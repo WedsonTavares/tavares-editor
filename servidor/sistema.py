@@ -67,6 +67,22 @@ class SistemaDoComputador:
         else:
             subprocess.Popen(["xdg-open", str(pasta)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None:
+        """Abre um terminal na pasta rodando o comando (o Claude), na conta pedida (CLAUDE_CONFIG_DIR)."""
+        env = dict(os.environ)
+        if config_dir:
+            env["CLAUDE_CONFIG_DIR"] = str(config_dir)
+        if WINDOWS:
+            # "start" abre uma janela nova do console, que herda o ambiente (com a conta) deste processo
+            subprocess.Popen(["cmd", "/c", "start", "Claude Code", "cmd", "/k", *comando], cwd=pasta, env=env)
+            return
+        for terminal, args in (("x-terminal-emulator", ["-e"]), ("gnome-terminal", ["--"]), ("konsole", ["-e"])):
+            if shutil.which(terminal):
+                subprocess.Popen([terminal, *args, *comando], cwd=pasta, env=env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+        print(f"Aviso: não achei um terminal para abrir. Rode em {pasta}: {' '.join(comando)}", flush=True)
+
     def abrir_janela(self, url: str) -> None:
         """Abre o painel numa janela própria, sem barra de endereço: Chrome em modo aplicativo.
 

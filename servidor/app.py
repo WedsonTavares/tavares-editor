@@ -34,6 +34,8 @@ class Sistema(Protocol):
 
     def abrir_pasta(self, pasta: Path) -> None: ...
 
+    def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None: ...
+
 
 class VoiceStudio(Protocol):
     def vozes(self) -> list[dict]: ...
@@ -65,6 +67,7 @@ class Contexto:
     claude: Claude
     eventos: Eventos
     pastas_escolhidas: set[Path] = field(default_factory=set)  # vindas da janela de pastas nesta sessão
+    contas: "object" = None  # servidor.contas.Contas
     fila: "object" = None    # servidor.fila.Fila
     etapas: "object" = None  # servidor.etapas.Etapas
 
@@ -121,8 +124,10 @@ def _erro_em_portugues(erro: dict) -> str:
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
               voicestudio: VoiceStudio | None = None, claude: Claude | None = None) -> FastAPI:
+    from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
+    from servidor.rotas import contas as rotas_contas
     from servidor.rotas import estudio, perfis, videos
     from servidor.rotas import sistema as rotas_sistema
 
@@ -134,8 +139,10 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         claude = ExecutorClaude()
     ctx = Contexto(cfg=cfg, banco=Banco(cfg.pasta_dados), sistema=sistema, voicestudio=voicestudio,
                    claude=claude, eventos=Eventos())
+    ctx.contas = Contas(ctx.banco, cfg.pasta_dados)
     ctx.etapas = Etapas(ctx)
-    ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=getattr(claude, "parar", lambda: None))
+    ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=getattr(claude, "parar", lambda: None),
+                    ao_ocioso=ctx.etapas.retomar_esperando_conta)
     ciclo = CicloDeVida(cfg, ao_desligar)
     origens = {f"http://{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
     hosts = {f"{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
@@ -174,6 +181,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(perfis.rotas(ctx))
     app.include_router(estudio.rotas(ctx))
     app.include_router(videos.rotas(ctx))
+    app.include_router(rotas_contas.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

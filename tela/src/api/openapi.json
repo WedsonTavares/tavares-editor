@@ -798,6 +798,91 @@
         }
       }
     },
+    "/api/etapas/{etapa_id}/pedido": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Copiar Pedido",
+        "operationId": "copiar_pedido_api_etapas__etapa_id__pedido_get",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/terminal": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Abrir No Terminal",
+        "description": "Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade.",
+        "operationId": "abrir_no_terminal_api_videos__video_id__terminal_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/perguntas-pendentes": {
       "get": {
         "tags": [
@@ -1006,6 +1091,248 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Eventos"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contas": {
+      "get": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_api_contas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContaClaude"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Api Contas Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Cadastrar",
+        "operationId": "cadastrar_api_contas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContaNova"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContaClaude"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contas/{conta_id}/entrar": {
+      "post": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Entrar",
+        "description": "Abre o terminal com o Claude nesta conta: lá você digita /login e entra com o e-mail dela.",
+        "operationId": "entrar_api_contas__conta_id__entrar_post",
+        "parameters": [
+          {
+            "name": "conta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__contas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contas/{conta_id}/liberar": {
+      "post": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Liberar",
+        "description": "Para quando você sabe que o limite já renovou: a conta volta a ser usada na hora.",
+        "operationId": "liberar_api_contas__conta_id__liberar_post",
+        "parameters": [
+          {
+            "name": "conta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__contas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/ordem-das-contas": {
+      "get": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Ver Ordem",
+        "operationId": "ver_ordem_api_perfis__perfil_id__ordem_das_contas_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrdemDasContas"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Mudar Ordem",
+        "operationId": "mudar_ordem_api_perfis__perfil_id__ordem_das_contas_put",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrdemDasContas"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrdemDasContas"
                 }
               }
             }
@@ -1236,6 +1563,72 @@
           "voz"
         ],
         "title": "CanalNovo"
+      },
+      "ContaClaude": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "com_login": {
+            "type": "boolean",
+            "title": "Com Login"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "bloqueada_ate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bloqueada Ate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "pasta",
+          "com_login",
+          "email",
+          "bloqueada_ate"
+        ],
+        "title": "ContaClaude"
+      },
+      "ContaNova": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "ContaNova"
       },
       "Estilo": {
         "properties": {
@@ -1548,6 +1941,22 @@
           "nome"
         ],
         "title": "NichoNovo"
+      },
+      "OrdemDasContas": {
+        "properties": {
+          "contas": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Contas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contas"
+        ],
+        "title": "OrdemDasContas"
       },
       "PastaEscolhida": {
         "properties": {
@@ -1921,6 +2330,17 @@
           "nome"
         ],
         "title": "Voz"
+      },
+      "servidor__rotas__contas__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
       },
       "servidor__rotas__sistema__Ok": {
         "properties": {

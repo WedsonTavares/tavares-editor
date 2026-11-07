@@ -66,6 +66,20 @@ CREATE TABLE IF NOT EXISTS item_fila (
     criado_em    TEXT NOT NULL DEFAULT (datetime('now')),
     terminado_em TEXT
 );
+CREATE TABLE IF NOT EXISTS conta_claude (
+    id            INTEGER PRIMARY KEY,
+    nome          TEXT NOT NULL,
+    pasta         TEXT NOT NULL UNIQUE,   -- CLAUDE_CONFIG_DIR da conta, na pasta de dados
+    ordem         INTEGER NOT NULL,
+    bloqueada_ate TEXT,                   -- no limite de uso até este horário
+    ultimo_aviso  TEXT
+);
+CREATE TABLE IF NOT EXISTS ordem_conta (
+    perfil_id INTEGER NOT NULL REFERENCES perfil(id),
+    conta_id  INTEGER NOT NULL REFERENCES conta_claude(id),
+    posicao   INTEGER NOT NULL,
+    PRIMARY KEY (perfil_id, conta_id)
+);
 CREATE TABLE IF NOT EXISTS ajuste (
     chave TEXT PRIMARY KEY,
     valor TEXT NOT NULL

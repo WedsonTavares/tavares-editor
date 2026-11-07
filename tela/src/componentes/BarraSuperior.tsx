@@ -1,8 +1,9 @@
-import { AudioLines, ListOrdered, MessageCircleQuestion, Power, Users } from "lucide-react";
+import { AudioLines, KeyRound, ListOrdered, MessageCircleQuestion, Power, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Perfil, type PerguntaPendente, type SituacaoDaFila } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Avatar, Marca } from "./Basicos";
+import { ContasDoClaude } from "./Contas";
 
 /** Situação do VoiceStudio, conferida a cada 30 s. */
 function useVoiceStudio() {
@@ -38,6 +39,7 @@ function resumoDaFila(fila: SituacaoDaFila) {
 export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props) {
   const voicestudio = useVoiceStudio();
   const perguntas = usePerguntasPendentes(perfil.id);
+  const [contas, setContas] = useState(false);
   return (
     <header className="barra">
       <Marca />
@@ -58,8 +60,10 @@ export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props)
         <Avatar nome={perfil.nome} />
         {perfil.nome}
       </div>
+      <button className="botao" onClick={() => setContas(true)}><KeyRound size={14} /> Contas do Claude</button>
       <button className="botao" onClick={aoTrocarPerfil}><Users size={14} /> Trocar perfil</button>
       <button className="botao perigo" onClick={aoFechar}><Power size={14} /> Fechar painel</button>
+      {contas && <ContasDoClaude perfil={perfil} aoFechar={() => setContas(false)} />}
     </header>
   );
 }

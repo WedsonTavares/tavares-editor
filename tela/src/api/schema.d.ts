@@ -295,6 +295,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/etapas/{etapa_id}/pedido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Copiar Pedido */
+        get: operations["copiar_pedido_api_etapas__etapa_id__pedido_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abrir No Terminal
+         * @description Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade.
+         */
+        post: operations["abrir_no_terminal_api_videos__video_id__terminal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/perguntas-pendentes": {
         parameters: {
             query?: never;
@@ -414,6 +451,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar */
+        get: operations["listar_api_contas_get"];
+        put?: never;
+        /** Cadastrar */
+        post: operations["cadastrar_api_contas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contas/{conta_id}/entrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entrar
+         * @description Abre o terminal com o Claude nesta conta: lá você digita /login e entra com o e-mail dela.
+         */
+        post: operations["entrar_api_contas__conta_id__entrar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contas/{conta_id}/liberar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Liberar
+         * @description Para quando você sabe que o limite já renovou: a conta volta a ser usada na hora.
+         */
+        post: operations["liberar_api_contas__conta_id__liberar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perfis/{perfil_id}/ordem-das-contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Ordem */
+        get: operations["ver_ordem_api_perfis__perfil_id__ordem_das_contas_get"];
+        /** Mudar Ordem */
+        put: operations["mudar_ordem_api_perfis__perfil_id__ordem_das_contas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -521,6 +634,26 @@ export interface components {
             /** Estilo */
             estilo: string;
             voz: components["schemas"]["Voz"];
+        };
+        /** ContaClaude */
+        ContaClaude: {
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+            /** Pasta */
+            pasta: string;
+            /** Com Login */
+            com_login: boolean;
+            /** Email */
+            email: string | null;
+            /** Bloqueada Ate */
+            bloqueada_ate: string | null;
+        };
+        /** ContaNova */
+        ContaNova: {
+            /** Nome */
+            nome: string;
         };
         /** Estilo */
         Estilo: {
@@ -641,6 +774,11 @@ export interface components {
             descricao?: string;
             /** Pasta Base */
             pasta_base?: string | null;
+        };
+        /** OrdemDasContas */
+        OrdemDasContas: {
+            /** Contas */
+            contas: number[];
         };
         /** PastaEscolhida */
         PastaEscolhida: {
@@ -791,6 +929,14 @@ export interface components {
             nome: string;
             /** Idioma */
             idioma?: string | null;
+        };
+        /** Ok */
+        servidor__rotas__contas__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
         };
         /** Ok */
         servidor__rotas__sistema__Ok: {
@@ -1395,6 +1541,68 @@ export interface operations {
             };
         };
     };
+    copiar_pedido_api_etapas__etapa_id__pedido_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_no_terminal_api_videos__video_id__terminal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     perguntas_pendentes_api_perguntas_pendentes_get: {
         parameters: {
             query?: never;
@@ -1556,6 +1764,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Eventos"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_contas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaClaude"][];
+                };
+            };
+        };
+    };
+    cadastrar_api_contas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContaNova"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaClaude"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    entrar_api_contas__conta_id__entrar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conta_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__contas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    liberar_api_contas__conta_id__liberar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conta_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__contas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_ordem_api_perfis__perfil_id__ordem_das_contas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrdemDasContas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_ordem_api_perfis__perfil_id__ordem_das_contas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrdemDasContas"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrdemDasContas"];
                 };
             };
             /** @description Validation Error */

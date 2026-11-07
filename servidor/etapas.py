@@ -7,16 +7,19 @@ Nada é apagado: refazer guarda a saída anterior em versoes/.
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
 from servidor import contexto, perguntas
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
+from servidor.contas import SemContaLivre
 
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
+CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
+                              "seguindo o pedido original. Releia o CONTEXTO.md se precisar.\n")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
 
 
@@ -50,6 +53,14 @@ class EtapaRecusada(Exception):
 
 class FalhaDaEtapa(Exception):
     """A etapa rodou, mas não entregou o combinado. A mensagem vai para a tela, em português."""
+
+
+class EsperandoConta(Exception):
+    """Todas as contas do Claude no limite: a etapa espera a primeira que libera e continua a mesma sessão."""
+
+    def __init__(self, sem_conta: SemContaLivre, sessao: str | None):
+        super().__init__(sem_conta.mensagem)
+        self.mensagem, self.sessao = sem_conta.mensagem, sessao
 
 
 class ClaudePerguntou(Exception):
@@ -224,6 +235,12 @@ class Etapas:
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado. A etapa volta para a fila na próxima abertura.")
                     return False
+            except EsperandoConta as e:
+                registrar(e.mensagem + " A etapa volta sozinha quando uma conta liberar.")
+                with self.ctx.banco.conexao() as con:
+                    self._mudar(con, etapa, "esperando_conta", mensagem=e.mensagem, sessao=e.sessao,
+                                retomar=2 if e.sessao else 0)
+                return True
             except ClaudePerguntou as e:
                 if cancelado():
                     return False
@@ -259,18 +276,59 @@ class Etapas:
         return True
 
     # -------------------------------------------------------------- Claude: pedido novo ou retomada
-    def _rodar_claude(self, etapa: dict, pasta: Path, texto: str, registrar, extras: list[Path]):
+    def _rodar_no_rodizio(self, pedido: PedidoClaude, perfil_id: int, registrar):
+        """Roda na primeira conta livre do perfil. No limite, bloqueia a conta e continua a mesma sessão na próxima."""
+        while True:
+            try:
+                conta = self.ctx.contas.escolher(perfil_id)
+            except SemContaLivre as e:
+                raise EsperandoConta(e, pedido.sessao) from e
+            tentativa = replace(pedido, config_dir=conta.pasta if conta else None)  # um pedido por conta, sem mexer no anterior
+            if conta:
+                registrar(f"Usando a conta {conta.nome} do Claude.")
+            resultado = self.ctx.claude.rodar(tentativa, registrar)
+            if not (resultado.limite and conta):
+                return resultado
+            ate = self.ctx.contas.bloquear(conta.id, resultado.renova_em, resultado.mensagem)
+            registrar(f"A conta {conta.nome} bateu no limite de uso (libera às {ate:%H:%M}). Seguindo na próxima conta.")
+            if resultado.sessao:
+                pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DO_LIMITE + PROTOCOLO_DE_PERGUNTAS)
+
+    def retomar_esperando_conta(self) -> None:
+        """Chamado pela fila quando está à toa: se alguma conta liberou, as etapas que esperavam voltam."""
+        with self.ctx.banco.conexao() as con:
+            esperando = [dict(e) for e in con.execute("SELECT * FROM etapa WHERE estado = 'esperando_conta'")]
+        if not esperando or not self.ctx.contas.alguma_livre():
+            return
+        for etapa in esperando:
+            with self.ctx.banco.conexao() as con:
+                self._mudar(con, etapa, "pronta")
+            self.rodar(etapa["id"])
+
+    def pedido_da_etapa(self, etapa_id: int) -> str:
+        """O pedido como o executor monta, para o "Copiar pedido" (colar numa conversa se o automático falhar)."""
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            video = self._video(con, etapa["alvo_id"])
+        if etapa["chave"] != "roteiro":
+            raise EtapaRecusada("Essa etapa ainda não tem pedido para o Claude.", 404)
+        return self._pedido_do_roteiro(etapa, video) + PROTOCOLO_DE_PERGUNTAS
+
+    def _rodar_claude(self, etapa: dict, pasta: Path, texto: str, registrar, extras: list[Path], perfil_id: int):
         """Roda o Claude na pasta. Se a etapa voltou de perguntas, continua a mesma sessão com as respostas.
         Se o Claude deixar perguntas.json, a etapa para e espera a resposta (ClaudePerguntou)."""
         sessao = None
-        if etapa["retomar"] and etapa["sessao"] and (respostas := perguntas.ultimas_respostas(pasta)):
+        if etapa["retomar"] == 1 and etapa["sessao"] and (respostas := perguntas.ultimas_respostas(pasta)):
             sessao = etapa["sessao"]
             texto = (f"O Wedson respondeu às suas perguntas. As respostas estão em {respostas.relative_to(pasta).as_posix()}.\n"
                      "Leia o arquivo e continue a tarefa de onde parou, seguindo o pedido original.\n")
             registrar("Retomando a sessão com as respostas do Wedson.")
-        resultado = self.ctx.claude.rodar(
-            PedidoClaude(pasta=pasta, texto=texto + PROTOCOLO_DE_PERGUNTAS, ferramentas=FERRAMENTAS_DE_TEXTO,
-                         pastas_extras=extras, sessao=sessao), registrar)
+        elif etapa["retomar"] == 2 and etapa["sessao"]:
+            sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DO_LIMITE
+            registrar("Uma conta liberou: continuando a mesma sessão.")
+        pedido = PedidoClaude(pasta=pasta, texto=texto + PROTOCOLO_DE_PERGUNTAS, ferramentas=FERRAMENTAS_DE_TEXTO,
+                              pastas_extras=extras, sessao=sessao)
+        resultado = self._rodar_no_rodizio(pedido, perfil_id, registrar)
         if not resultado.ok:
             raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")
         try:
@@ -282,15 +340,18 @@ class Etapas:
         return resultado
 
     # -------------------------------------------------------------- etapa 6: roteiro
-    def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
-        pasta = Path(video["pasta"])
+    def _pedido_do_roteiro(self, etapa: dict, video: dict) -> str:
         comentario = (f"\nO roteiro anterior foi reprovado. O que o Wedson pediu para mudar: {etapa['comentario']}\n"
                       if etapa["comentario"] else "")
-        texto = (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
+        return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], pasta_canal=video["canal_pasta"], comentario=comentario)
+
+    def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
+        pasta = Path(video["pasta"])
+        texto = self._pedido_do_roteiro(etapa, video)
         antes = contexto.marca(pasta)
-        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [Path(video["canal_pasta"])])
+        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [Path(video["canal_pasta"])], video["perfil_id"])
         roteiro = pasta / "roteiro.md"
         if not roteiro.exists() or not roteiro.read_text(encoding="utf-8").strip():
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")

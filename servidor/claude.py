@@ -5,9 +5,11 @@ restritas à pasta da etapa (mais as pastas extras de leitura, como a do canal).
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -27,6 +29,39 @@ class ResultadoClaude:
     ok: bool
     sessao: str | None = None
     mensagem: str = ""
+    limite: bool = False                # a conta bateu no limite de uso
+    renova_em: datetime | None = None   # quando a conta libera, se o Claude disse
+
+
+LIMITE = re.compile(r"usage limit|limit reached|hit your limit|rate.?limit", re.IGNORECASE)
+RENOVA = re.compile(r"resets? (?:([A-Z][a-z]{2}) (\d{1,2}), )?(\d{1,2})(?::(\d{2}))?\s*([ap]m)", re.IGNORECASE)
+MESES = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def ler_limite(texto: str, agora: datetime | None = None) -> tuple[bool, datetime | None]:
+    """Reconhece a mensagem de limite do Claude Code e o horário de renovação.
+
+    Formatos conhecidos: "5-hour limit reached ∙ resets 3pm", "Weekly limit reached ∙ resets Oct 9, 7am",
+    "You've hit your limit · resets 3pm (America/Sao_Paulo)" e "Claude AI usage limit reached|1736553600".
+    Mesma leitura do contas.py do Wedson no Linux.
+    """
+    if not texto or not LIMITE.search(texto):
+        return False, None
+    agora = agora or datetime.now()
+    if (m := re.search(r"\|(\d{10})\b", texto)):
+        return True, datetime.fromtimestamp(int(m.group(1)))
+    if not (m := RENOVA.search(texto)):
+        return True, None
+    mes, dia, hora, minuto, ampm = m.groups()
+    hora = int(hora) % 12 + (12 if ampm.lower() == "pm" else 0)
+    quando = agora.replace(hour=hora, minute=int(minuto or 0), second=0, microsecond=0)
+    if mes and mes.lower() in MESES:
+        quando = quando.replace(month=MESES[mes.lower()], day=int(dia))
+        if quando < agora:
+            quando = quando.replace(year=quando.year + 1)
+    elif quando <= agora:
+        quando += timedelta(days=1)
+    return True, quando
 
 
 class ClaudeNaoInstalado(Exception):
@@ -45,6 +80,10 @@ def _resumo(evento: dict) -> str | None:
                 partes.append(f"[{bloco.get('name')}] {alvo}".strip())
         return " · ".join(partes) or None
     return None
+
+
+def _texto_do_evento(evento: dict) -> str:
+    return " ".join(b.get("text", "") for b in evento.get("message", {}).get("content", []) if b.get("type") == "text")
 
 
 class ExecutorClaude:
@@ -74,7 +113,7 @@ class ExecutorClaude:
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         proc.stdin.write(pedido.texto)  # o pedido vai pela entrada padrão: sem limite de linha de comando
         proc.stdin.close()
-        sessao, resultado = pedido.sessao, None
+        sessao, resultado, aviso_de_limite = pedido.sessao, None, None
         for linha in proc.stdout:
             linha = linha.strip()
             if not linha:
@@ -85,11 +124,18 @@ class ExecutorClaude:
                 ao_evento(linha[:300])
                 continue
             sessao = evento.get("session_id") or sessao
+            if evento.get("error") == "rate_limit" and aviso_de_limite is None:
+                aviso_de_limite = _texto_do_evento(evento) or "limit reached"
             if evento.get("type") == "result":
                 resultado = evento
             elif (texto := _resumo(evento)):
                 ao_evento(texto)
         proc.wait()
+        texto_final = str((resultado or {}).get("result") or "")
+        limite, renova = ler_limite(aviso_de_limite or texto_final)
+        if limite:
+            return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
+                                   limite=True, renova_em=renova)
         if resultado is None:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).")
         if resultado.get("is_error"):

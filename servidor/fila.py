@@ -12,11 +12,12 @@ from servidor.eventos import Eventos
 
 class Fila:
     def __init__(self, banco: Banco, eventos: Eventos, executar: Callable[[dict, Callable[[], bool]], bool],
-                 ao_fechar: Callable[[], None] = lambda: None):
+                 ao_fechar: Callable[[], None] = lambda: None, ao_ocioso: Callable[[], None] = lambda: None):
         self.banco = banco
         self.eventos = eventos
         self._executar = executar
         self._ao_fechar = ao_fechar  # interrompe o que estiver rodando (nada fica rodando com o painel fechado)
+        self._ao_ocioso = ao_ocioso  # sem nada para rodar: confere se alguma conta do Claude liberou
         self._cond = threading.Condition()
         self._parar = False
         self._linha: threading.Thread | None = None
@@ -81,7 +82,13 @@ class Fila:
                 item = None if self.pausada else self._proximo()
                 if item is None:
                     self._cond.wait(0.5)
-                    continue
+            if item is None:
+                if not self.pausada:
+                    try:
+                        self._ao_ocioso()
+                    except Exception:  # noqa: BLE001 -- o laço da fila não pode morrer
+                        pass
+                continue
             self.eventos.publicar("fila", {"item": item["id"], "estado": "rodando"})
             ok = self._executar(item, lambda: self._parar)
             if self._parar:

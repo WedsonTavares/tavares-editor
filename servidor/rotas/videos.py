@@ -199,6 +199,29 @@ def rotas(ctx) -> APIRouter:
         except EtapaRecusada as e:
             raise _recusa(e) from e
 
+    @r.get("/etapas/{etapa_id}/pedido", response_class=PlainTextResponse)
+    def copiar_pedido(etapa_id: int):
+        try:
+            return ctx.etapas.pedido_da_etapa(etapa_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.post("/videos/{video_id}/terminal", response_model=Ok)
+    async def abrir_no_terminal(video_id: int):
+        """Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade."""
+        from servidor.contas import SemContaLivre
+        with ctx.banco.conexao() as con:
+            video = con.execute("SELECT v.pasta, n.perfil_id FROM video v JOIN canal c ON c.id = v.canal_id"
+                                " JOIN nicho n ON n.id = c.nicho_id WHERE v.id = ?", (video_id,)).fetchone()
+        if not video:
+            raise HTTPException(404, "Vídeo não encontrado.")
+        try:
+            conta = ctx.contas.escolher(video["perfil_id"])
+        except SemContaLivre as e:
+            raise HTTPException(409, e.mensagem) from e
+        await run_in_threadpool(ctx.sistema.abrir_terminal, Path(video["pasta"]), conta.pasta if conta else None, ["claude"])
+        return Ok()
+
     @r.get("/perguntas-pendentes", response_model=list[PerguntaPendente])
     def perguntas_pendentes():
         with ctx.banco.conexao() as con:

@@ -1,4 +1,4 @@
-import { Check, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, Trash2, X } from "lucide-react";
+import { Check, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro,
@@ -158,7 +158,13 @@ function EtapasDoVideo({ video }: { video: Video }) {
   return (
     <div className="area-corpo detalhes">
       <h3>{doisDigitos(video.numero)} · {video.titulo}</h3>
-      <button className="botao" onClick={async () => setErro((await abrirPasta(video.pasta)) ?? "")}><FolderOpen size={14} /> Abrir pasta</button>
+      <div className="acoes-etapa">
+        <button className="botao" onClick={async () => setErro((await abrirPasta(video.pasta)) ?? "")}><FolderOpen size={14} /> Abrir pasta</button>
+        <button className="botao" title="Abre o Claude Code nesta pasta, na conta livre da vez" onClick={async () => {
+          const { error } = await api.POST("/api/videos/{video_id}/terminal", { params: { path: { video_id: video.id } } });
+          setErro(error ? mensagemDeErro(error) : "");
+        }}><SquareTerminal size={14} /> Abrir no terminal</button>
+      </div>
       {erro && <p className="erro-texto">{erro}</p>}
       <ol className="etapas">
         {etapas.map((e) => (
@@ -169,6 +175,7 @@ function EtapasDoVideo({ video }: { video: Video }) {
               <SeloDeEstado estado={e.estado} />
             </div>
             {e.mensagem && e.estado === "falhou" && <p className="erro-texto">{e.mensagem}</p>}
+            {e.mensagem && e.estado === "esperando_conta" && <p className="dica">{e.mensagem}</p>}
             {e.comentario && e.estado === "pronta" && <p className="dica">Para refazer: {e.comentario}</p>}
             {!e.disponivel ? (
               e.estado !== "bloqueada" && <p className="dica">Chega numa próxima versão do painel.</p>
@@ -187,6 +194,12 @@ function EtapasDoVideo({ video }: { video: Video }) {
                     <button className="botao principal" onClick={() => acao(e, "aprovar")}><Check size={14} /> Aprovar</button>
                     <button className="botao" onClick={() => setReprovando(e)}><X size={14} /> Reprovar</button>
                   </>
+                )}
+                {e.trabalho === "claude" && (
+                  <button className="botao" title="Copia o pedido desta etapa para colar numa conversa com o Claude" onClick={async () => {
+                    const { data } = await api.GET("/api/etapas/{etapa_id}/pedido", { params: { path: { etapa_id: e.id } }, parseAs: "text" });
+                    if (data) await navigator.clipboard.writeText(data as unknown as string).catch(() => setErro("Não consegui copiar."));
+                  }}><ClipboardCopy size={14} /> Copiar pedido</button>
                 )}
                 {["concluida", "esperando_aprovacao"].includes(e.estado) && (
                   <button className="botao" onClick={() => acao(e, "refazer")} title="Guarda a versão atual em versoes/ e roda de novo">

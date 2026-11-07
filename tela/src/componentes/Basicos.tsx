@@ -72,7 +72,7 @@ export function IconeDoFormato({ formato, tamanho = 14 }: { formato: Formato; ta
 const NOME_DO_ESTADO: Record<string, string> = {
   bloqueada: "Bloqueada", pronta: "Pronta", na_fila: "Na fila", rodando: "Rodando",
   esperando_resposta: "Esperando resposta", esperando_aprovacao: "Esperando aprovação",
-  concluida: "Concluída", falhou: "Falhou", desatualizada: "Desatualizada",
+  concluida: "Concluída", falhou: "Falhou", desatualizada: "Desatualizada", esperando_conta: "Esperando conta",
 };
 
 export function SeloDeEstado({ estado }: { estado: string }) {

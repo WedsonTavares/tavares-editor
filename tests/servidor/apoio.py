@@ -29,6 +29,9 @@ class SistemaFalso:
     def abrir_pasta(self, pasta: Path) -> None:
         self.pedidos.append(("abrir_pasta", pasta))
 
+    def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None:
+        self.pedidos.append(("abrir_terminal", pasta, config_dir, comando))
+
 
 @dataclass
 class VoiceStudioFalso:
@@ -61,7 +64,7 @@ PERGUNTAS = {"perguntas": [
 class ClaudeFalso:
     """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
     "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha", "lento" (espera `liberar`),
-    "pergunta" (grava perguntas.json e para) ou "pergunta_invalida"."""
+    "pergunta" (grava perguntas.json e para), "pergunta_invalida" ou "limite" (bate no limite de uso da conta)."""
     cenarios: list = field(default_factory=lambda: ["escreve"])
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
@@ -75,6 +78,10 @@ class ClaudeFalso:
             self.liberar.wait(10)
         if cenario == "falha":
             return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude parou no meio.")
+        if cenario == "limite":
+            from datetime import datetime, timedelta
+            return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="5-hour limit reached ∙ resets 3pm",
+                                   limite=True, renova_em=datetime.now() + timedelta(hours=2))
         if cenario == "pergunta":
             (pedido.pasta / "perguntas.json").write_text(json.dumps(PERGUNTAS, ensure_ascii=False), encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")

@@ -16,16 +16,16 @@ print(json.dumps({{"type": "system", "subtype": "init", "session_id": "sessao-ab
 print(json.dumps({{"type": "assistant", "message": {{"content": [
     {{"type": "text", "text": "Lendo o CONTEXTO.md do canal"}},
     {{"type": "tool_use", "name": "Write", "input": {{"file_path": "roteiro.md"}}}}]}}}}))
-print(json.dumps({{"type": "result", "is_error": {erro}, "result": "Limite de uso atingido", "session_id": "sessao-abc"}}))
+print(json.dumps({{"type": "result", "is_error": {erro}, "result": {texto!r}, "session_id": "sessao-abc"}}))
 """
 
 
 @pytest.fixture
 def claude(tmp_path):
-    def montar(erro=False):
+    def montar(erro=False, texto="Limite de uso atingido"):
         registro = tmp_path / "registro.json"
         exe = tmp_path / "claude"
-        exe.write_text(CLAUDE_DE_MENTIRA.format(registro=str(registro), erro=erro), encoding="utf-8")
+        exe.write_text(CLAUDE_DE_MENTIRA.format(registro=str(registro), erro=erro, texto=texto), encoding="utf-8")
         exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
         return ExecutorClaude(executavel=str(exe)), registro
     return montar
@@ -77,3 +77,25 @@ def test_sem_claude_instalado_avisa(tmp_path, monkeypatch):
 
     with pytest.raises(ClaudeNaoInstalado):
         ExecutorClaude().rodar(pedido(tmp_path), lambda _: None)
+
+
+@pytest.mark.parametrize("mensagem, hora", [
+    ("5-hour limit reached ∙ resets 3pm", 15),
+    ("You've hit your limit · resets 11am (America/Sao_Paulo)", 11),
+    ("Weekly limit reached ∙ resets Oct 9, 7am", 7),
+])
+def test_limite_de_uso_vira_bloqueio_com_a_hora_de_renovar(tmp_path, claude, mensagem, hora):
+    executor, _ = claude(erro=True, texto=mensagem)
+
+    resultado = executor.rodar(pedido(tmp_path), lambda _: None)
+
+    assert resultado.limite is True and resultado.renova_em.hour == hora
+    assert resultado.sessao == "sessao-abc"
+
+
+def test_limite_sem_horario_tambem_e_reconhecido(tmp_path, claude):
+    executor, _ = claude(erro=True, texto="Claude AI usage limit reached")
+
+    resultado = executor.rodar(pedido(tmp_path), lambda _: None)
+
+    assert resultado.limite is True and resultado.renova_em is None
