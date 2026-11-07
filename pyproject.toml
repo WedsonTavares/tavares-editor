@@ -1,0 +1,20 @@
+[project]
+name = "tavares-editor"
+version = "0.1.0"
+description = "Painel local da Fábrica de Vídeos Dark"
+requires-python = ">=3.12"
+dependencies = [
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "imageio-ffmpeg>=0.5",  # FFmpeg embutido, para rodar os testes onde o FFmpeg não está instalado
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "lento: roda um motor de verdade (alguns segundos a minutos)",
+]

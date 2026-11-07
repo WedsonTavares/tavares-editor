@@ -1,0 +1,69 @@
+"""Testes de fumaça do motor do documentário, pela linha de comando."""
+import pytest
+from PIL import Image
+
+from conftest import MOTOR_DOC, eventos, rodar, sondar
+
+pytestmark = pytest.mark.lento
+
+
+def arquivos_do_motor():
+    return sorted(p.name for p in MOTOR_DOC.parent.iterdir())
+
+
+def test_modo_teste_monta_na_pasta_indicada_sem_internet_nem_voicestudio(documentario_minimo, ambiente):
+    antes = arquivos_do_motor()
+
+    r = rodar(MOTOR_DOC, [documentario_minimo, "--teste", "--rapido"], ambiente)
+
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    largura, altura, duracao = sondar(documentario_minimo / "teste_longo_rapido.mp4", ambiente)
+    assert (largura, altura) == (1280, 720)
+    assert 5 <= duracao <= 15  # 16 palavras a ~170 por minuto, mais as pausas
+    assert (documentario_minimo / "descricao_final.txt").exists()
+    assert arquivos_do_motor() == antes  # nada escrito ao lado do motor
+    assert not (documentario_minimo / "audio").exists()  # a narração muda do teste não vira narração de verdade
+
+
+def test_progresso_json_avisa_cada_fase_e_o_arquivo_pronto(documentario_minimo, ambiente):
+    r = rodar(MOTOR_DOC, [documentario_minimo, "--teste", "--rapido", "--progresso-json"], ambiente)
+
+    assert r.returncode == 0, r.stderr[-2000:]
+    ev = eventos(r.stdout)
+    fases = [e["fase"] for e in ev]
+    assert "imagens" in fases and "cenas" in fases
+    cenas = [e for e in ev if e["fase"] == "cenas"]
+    assert cenas[-1]["feito"] == cenas[-1]["total"]
+    assert ev[-1]["fase"] == "pronto"
+    assert ev[-1]["arquivo"].endswith("teste_longo_rapido.mp4")
+
+
+def test_quadro_chave_gera_capa_e_grade_com_todas_as_imagens(documentario_minimo, ambiente):
+    r = rodar(MOTOR_DOC, [documentario_minimo, "--quadro-chave", "--teste"], ambiente)
+
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    capa = documentario_minimo / "quadro-chave" / "capa.jpg"
+    grade = documentario_minimo / "quadro-chave" / "grade.jpg"
+    assert Image.open(capa).size == (1280, 720)
+    assert Image.open(grade).width >= 960
+    assert not list(documentario_minimo.glob("*.mp4"))
+
+
+def test_rodar_de_novo_reaproveita_as_cenas_ja_renderizadas(documentario_minimo, ambiente):
+    args = [documentario_minimo, "--teste", "--rapido"]
+    assert rodar(MOTOR_DOC, args, ambiente).returncode == 0
+    cena = sorted((documentario_minimo / "_montagem").glob("clips_*/*.mp4"))[0]
+    antes = cena.stat().st_mtime_ns
+
+    r = rodar(MOTOR_DOC, args, ambiente)
+
+    assert r.returncode == 0, r.stderr[-1500:]
+    assert cena.stat().st_mtime_ns == antes
+
+
+def test_sem_projeto_sai_com_evento_de_erro(tmp_path, ambiente):
+    r = rodar(MOTOR_DOC, [tmp_path, "--teste", "--progresso-json"], ambiente)
+
+    assert r.returncode != 0
+    erro = eventos(r.stdout)[-1]
+    assert erro["fase"] == "erro" and "projeto.json" in erro["mensagem"]
