@@ -8,6 +8,9 @@
 
 - [ ] Ao criar o canal, as etapas 3 e 4 entram na fila sozinhas. A 4 baixa pelo yt-dlp as legendas automáticas dos vídeos do canal modelo.
 - [ ] As perguntas do grilling chegam pelo formulário da tarefa 05.
+- [ ] A etapa 4 grava a skill do canal (estrutura de roteiro, ganchos, ritmo e DNA visual), com versão e data de cada regra.
+- [ ] Antes de cada lote de pautas, a etapa 5 confere o canal modelo e os vídeos do nicho que mais cresceram nos últimos 7 dias.
+- [ ] Opção "3 versões com ganchos diferentes" ao criar o vídeo de uma pauta.
 - [ ] A etapa 5 grava 15 pautas, e a aprovação 2 escolhe quais viram vídeo.
 - [ ] "Criar vídeo desta pauta" cria a pasta numerada do vídeo, com a pauta como entrada do roteiro.
 - [ ] Os pedidos são versionados e citam a skill fabrica-videos-dark e o método da Fábrica de Nichos.

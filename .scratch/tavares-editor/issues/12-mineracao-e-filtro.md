@@ -12,3 +12,4 @@
 - [ ] A etapa 2 aplica as regras da Fábrica (canal com até 3 semanas, 3 ou mais vídeos com 100 mil views, tema universal adaptável, sem compilação de terceiros nem personagem com dono) e grava os candidatos, com números e motivo, na pasta de pesquisa do nicho.
 - [ ] Aprovação 1: escolher um candidato e dar o nome cria o canal numerado com o canal modelo, já na etapa 3.
 - [ ] A pesquisa fica guardada no nicho e pode gerar outros canais depois.
+- [ ] Mineração com mais de 7 dias aparece como "desatualizada", com o botão de minerar de novo. Os números vêm sempre do dia (ressalva do Wedson na Q36).

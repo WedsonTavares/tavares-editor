@@ -39,9 +39,9 @@ Um painel que roda no próprio PC (pcprincipal) e é aberto pelo atalho da Área
 18. Como usuário, quero guardar no meu perfil a minha chave da YouTube Data API, para minerar e ler métricas.
 19. Como usuário, quero que a chave apareça mascarada na tela depois de salva, para ninguém copiar olhando a tela.
 20. Como usuário, quero que o painel me guie na criação da chave da YouTube Data API, com o link direto de cada passo e o que deve aparecer na tela, para não me perder no Google Cloud.
-21. Como usuária (esposa), quero entrar com a minha própria conta do Claude, para gastar a minha assinatura e não a do Wedson.
-22. Como usuário, quero que um perfil sem login próprio do Claude use o do Wedson, para começar a produzir antes de ter conta.
-23. Como usuário, quero ver na tela de perfil com qual conta do Claude o perfil está logado, para saber de quem é o limite gasto.
+21. Como usuário, quero cadastrar as três assinaturas do Claude (Wedson, Wedson 81 e Dini), cada uma com o seu login, para não ficar preso a uma só.
+22. Como usuário, quero que, quando a conta da vez bater no limite, o painel continue a mesma etapa na próxima conta, sem perder o contexto, para a produção não parar.
+23. Como usuário, quero ver em cada conta se ela está livre ou até que horas está no limite, para saber quanto ainda dá para produzir.
 24. Como usuário, quero definir a voz padrão do meu perfil, para não escolher do zero em cada canal.
 
 ### Estúdio e pastas
@@ -127,6 +127,28 @@ Um painel que roda no próprio PC (pcprincipal) e é aberto pelo atalho da Área
 85. Como usuário, quero que os estilos do Edit Labs (colagem histórica, explicador Vox, documentário de arquivo, colagem com camadas) fiquem na lista e funcionem quando o Higgsfield estiver conectado, para usá-los quando eu tiver conta.
 86. Como usuário, quero que o painel peça permissão antes de instalar o plugin do Edit Labs, para não instalar o que não vou usar.
 
+### Contexto, regras do canal e frescor
+
+102. Como usuário, quero que cada pasta (nicho, canal, vídeo) guarde o contexto do que foi decidido e do próximo passo, para nada se perder ao trocar de conta, de sessão ou de PC.
+103. Como usuário, quero que o que o painel aprende do canal modelo (roteiro, ganchos, ritmo, DNA visual) vire uma skill do canal, para todo vídeo seguir as mesmas regras.
+104. Como usuário, quero que o painel proponha atualizar a skill do canal quando um vídeo valida, para as regras melhorarem com o que funcionou.
+105. Como usuário, quero que a mineração tenha prazo de validade e avise quando estiver velha, porque o que viraliza muda rápido.
+106. Como usuário, quero uma checagem do que está bombando no nicho agora antes de cada lote de pautas, para as pautas seguirem o momento.
+
+### Vídeo a partir do meu material
+
+107. Como usuário, quero escolher em "Novo vídeo" entre criar a partir de uma pauta ou a partir do meu material, sem um jeito afetar o outro.
+108. Como usuário, quero arrastar gravações, áudios, fotos e músicas para campos separados na tela, e encontrar tudo organizado em subpastas do material do vídeo.
+109. Como usuário, quero que o painel transcreva as minhas falas com o tempo de cada palavra, para o Claude decidir os cortes pela fala.
+110. Como usuário, quero aprovar a decupagem (o que fica, o que sai e a ordem) antes da montagem, para o vídeo dizer o que eu quero.
+111. Como usuário, quero que a montagem corte erros e silêncios, ponha legenda palavra por palavra, enquadre o meu rosto no Vertical e use o meu material de apoio e o banco de assets, para não precisar abrir o editor.
+112. Como usuário, quero receber também a timeline do Premiere, para retocar quando quiser.
+113. Como usuário, quero tirar cortes verticais do mesmo material do vídeo longo, e 3 versões com ganchos diferentes, para validar mais rápido.
+
+### Banco de assets
+
+114. Como usuário, quero que imagens, ícones, trechos e músicas usados num vídeo vão para um banco do meu perfil, classificado e com a origem e a licença, para reaproveitar depois em qualquer canal.
+
 ### Instalação e atualização
 
 87. Como usuário, quero um instalador que confira Python 3.12, FFmpeg, Node, Git com Git Bash, yt-dlp, Deno e Claude Code, para saber o que falta.
@@ -197,7 +219,7 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 
 ### Módulos (cada um com interface pequena e implementação funda)
 
-1. **Perfis**: criar, listar, escolher e editar perfil. Cada perfil tem nome, pasta do estúdio, voz padrão, chave da YouTube Data API (guardada na pasta de dados e devolvida pela API só mascarada) e uma pasta de configuração do Claude própria, passada ao Claude Code pela variável `CLAUDE_CONFIG_DIR`. Um perfil sem login próprio usa a configuração do perfil do Wedson. Toda consulta é filtrada pelo perfil ativo.
+1. **Perfis**: criar, listar, escolher e editar perfil. Cada perfil tem nome, pasta do estúdio, voz padrão, chave da YouTube Data API (guardada na pasta de dados e devolvida pela API só mascarada) e a ordem preferida das contas do Claude. Toda consulta é filtrada pelo perfil ativo.
 2. **Estúdio**: único módulo que cria pastas. Faz nicho (só nome), canal (`NN - nome`) e vídeo (`NN - título`). O número é o maior existente mais um. Limpa nomes para o Windows (caracteres proibidos, nomes reservados, espaço e ponto no fim, limite de caminho). Grava em cada pasta um manifesto JSON com o id, para o painel reencontrar a pasta. Recusa qualquer caminho fora da pasta do perfil ou do nicho. Não apaga: refazer uma etapa move a saída anterior para uma subpasta de versões com data e hora.
 3. **Etapas**: máquina de estados das 12 etapas.
    - As etapas 1 (Minerar) e 2 (Filtrar) rodam no **nicho**, porque o canal ainda não existe. Aprovar o canal escolhido (aprovação 1) cria a pasta numerada do canal com o canal modelo, o nome brasileiro, o formato, o estilo e a voz. Um canal criado direto com o canal modelo informado começa na etapa 3.
@@ -209,7 +231,7 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
    - Cada etapa declara os arquivos que precisa produzir. A etapa só conclui se eles existirem e passarem na validação: por exemplo, o projeto de cada motor é conferido contra o esquema do motor.
 4. **Fila**: um trabalho por vez para todos os perfis, em ordem de chegada. Persistida no banco. Pausar, retomar e tirar item que não começou. Ao abrir o painel, a fila começa pausada. Um item interrompido volta como "na fila" e roda de novo do começo da etapa. Os motores já pulam o que estiver feito (quadros, narrações e imagens prontas), então o render continua de onde parou. Um erro marca a etapa como "falhou", com a mensagem em português, e a fila segue. Cada item tem um log próprio guardado na pasta da etapa.
 5. **Eventos ao vivo**: canal de eventos do servidor para a tela (Server-Sent Events) com mudança de estado, progresso, linhas de log e perguntas novas.
-6. **Executor Claude**: roda `claude -p` com o diretório de trabalho na pasta da etapa, o `CLAUDE_CONFIG_DIR` do perfil, saída em fluxo JSON (para o progresso ao vivo) e a lista de ferramentas liberadas daquela etapa (leitura e escrita na pasta, busca na web onde fizer sentido, e só os comandos necessários, como o yt-dlp e os motores). Nunca usa o modo que pula permissões. Guarda o id da sessão para retomar com `--resume` depois de uma pergunta. Os pedidos de cada etapa são modelos versionados no repositório e citam as skills (fabrica-videos-dark, humanizer, grilling) e os arquivos que a etapa precisa entregar.
+6. **Executor Claude**: roda `claude -p` com o diretório de trabalho na pasta da etapa, o `CLAUDE_CONFIG_DIR` da conta da vez (módulo 17), saída em fluxo JSON (para o progresso ao vivo) e a lista de ferramentas liberadas daquela etapa (leitura e escrita na pasta, busca na web onde fizer sentido, e só os comandos necessários, como o yt-dlp e os motores). Nunca usa o modo que pula permissões. Guarda o id da sessão para retomar com `--resume` depois de uma pergunta. Os pedidos de cada etapa são modelos versionados no repositório e citam as skills (fabrica-videos-dark, humanizer, grilling) e os arquivos que a etapa precisa entregar.
 7. **Perguntas**: protocolo entre o Claude e a tela. Quando precisa de uma decisão, o Claude grava um arquivo de perguntas na pasta da etapa e encerra. O painel valida o arquivo, mostra o formulário e grava as respostas ao lado. Depois retoma a sessão do Claude, avisando que as respostas estão lá. Formato de cada pergunta: id, título, texto, opções (opcional), recomendação e se aceita várias opções. O "sim" aceita todas as recomendações de uma vez.
 8. **VoiceStudio**: status (motor pronto ou não), lista de vozes pela API (`GET /profiles`), amostra de cada voz (`/profiles/<id>/audio`), geração de fala e transcrição palavra por palavra. A narração em si é feita pelos motores, que leem a voz do projeto. O painel grava no projeto a voz confirmada.
 9. **Motores**: o motor do mapa e o do documentário entram no repositório como parte do painel (deixam de ser copiados para cada pasta). O painel chama cada um como subprocesso, com a lista de argumentos (nunca pela linha de comando do shell), e lê o progresso das linhas de log. Prefatoração necessária: progresso em formato legível pela máquina, opção de gerar só alguns quadros (para o quadro-chave) e um modo de teste que rode sem VoiceStudio e sem placa (o do mapa já tem `--teste`).
@@ -223,6 +245,14 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 14. **Atualizar**: o painel é clonado do GitHub por HTTPS. No primeiro uso, o Git Credential Manager (que vem com o Git para Windows) pede o login do GitHub no navegador. O botão "Atualizar" busca as novidades, mostra as mensagens dos commits novos e só então aplica, sem mesclar nada à força. Reinstala dependências se elas mudaram e recompila a tela.
 15. **Migração**: copia do "Videos Dark Tavares" para o perfil do Wedson o Short 01 (projeto, roteiro, descrição revisada, música e o MP4 já renderizado) e as pautas 02 a 06 em `PAUTAS.md`, que viram pautas aprovadas do canal. Confere cada arquivo copiado por hash e grava um relatório. Nunca escreve na pasta de origem. Nada da Bíblia vai junto.
 16. **Pacote e métricas**: o pacote é gerado pelo Claude com o humanizer e gravado na pasta do vídeo, com botões de copiar e o link de envio do YouTube Studio. As métricas públicas vêm da API pelo link do vídeo. Retenção e taxa de cliques são digitadas. O placar do canal mostra os vídeos testados contra a regra dos 10 a 15.
+17. **Contas do Claude em rodízio** (rodada 4, substitui a ideia de um login fixo por perfil): cadastro das contas, cada uma com uma pasta de configuração própria na pasta de dados. Todas apontam a pasta de conversas para um mesmo lugar (junção de pastas no Windows), para uma conta retomar a sessão de outra. O executor lê o fluxo JSON do `claude -p` e reconhece o erro de limite e o horário de renovação ("resets 3pm", "resets Nov 9, 7am"). Ele marca a conta como bloqueada até esse horário (sem horário, 5 horas) e repete a etapa na próxima conta livre da ordem do perfil, retomando a mesma sessão. Com todas bloqueadas, a etapa fica "esperando conta" com o horário da primeira que libera, e a fila passa para itens que não usam o Claude. O "Abrir no terminal" usa a conta livre da vez. O `contas.py` do Wedson no Linux serve de referência.
+18. **Contexto por pasta** (Q35): cada nicho, canal e vídeo tem um `CONTEXTO.md` no formato do `handoff` (decisões, aprovações com comentários, estado e próximo passo). O pedido de toda etapa manda o Claude ler o contexto do canal e do vídeo antes de começar e atualizar o do alvo no fim. O painel também acrescenta ali as aprovações e as reprovações. A etapa não conclui se o contexto não foi atualizado.
+19. **Skill do canal** (Q36): a etapa 4 grava as regras do canal (estrutura de roteiro, ganchos, ritmo e DNA visual: fundo, assets, legenda, corte, cores e movimento) como uma skill na pasta do canal, com versão e data de cada regra. Todo pedido de etapa do canal a carrega. Quando um vídeo valida na etapa 12, o painel propõe uma atualização da skill, que só entra com aprovação.
+20. **Frescor** (ressalva da Q36: o que viraliza muda rápido): resultado de mineração vale 7 dias e depois aparece como "desatualizado", com o botão de minerar de novo. Antes de cada lote de pautas, a etapa 5 confere o canal modelo e os vídeos do nicho que mais cresceram nos últimos 7 dias, sempre com os números do dia pela API. Regra da skill do canal com mais de 30 dias sem vídeo validado vai para revisão.
+21. **Vídeo a partir do meu material** (Q37 a Q39): "Novo vídeo" pergunta o jeito: pauta (etapas 6 a 9 de sempre) ou material próprio. No material próprio, as etapas são: 6M Material, 7M Decupagem (aprovação), 8M Quadro-chave (aprovação) e 9M Montagem. Depois, as etapas 10 a 12 são as mesmas. A pasta do vídeo ganha `material/`, com as subpastas `gravacoes`, `audios`, `fotos`, `musicas` e `outros`. A tela tem um campo de arrastar para cada tipo, que envia o arquivo para a subpasta certa sem apagar nada que já esteja lá. A etapa 6M lista e mede os arquivos e transcreve as falas com o tempo de cada palavra (VoiceStudio). A 7M é o Claude propondo o roteiro de edição (trechos com início e fim, o que sai e por quê, a ordem e as cenas de apoio), seguindo a skill do canal. Esse jeito existe só quando o usuário escolhe não seguir a criação automática.
+22. **Motor de edição** (motor 3, Q40: próprio e grátis): recebe o material e o roteiro de edição aprovado. Faz cortes, legenda palavra por palavra no estilo do canal, enquadramento vertical pelo rosto (detecção de rosto do OpenCV), zoom de ênfase, o layout "você embaixo e a animação em cima", cenas de apoio (B-roll) e música. Sai em 1080p com NVENC em qualidade alta, com a timeline do Premiere. Segue as convenções dos outros motores: pasta como argumento, progresso em JSON, modo de teste, quadro-chave e retomada. O Edit Labs (decupagem e cortes) só entra como opção quando houver Higgsfield.
+23. **Variações** (Q41): na decupagem, a opção "tirar também cortes verticais" cria vídeos verticais filhos, com o mesmo material. Nos dois jeitos de criar, a opção "3 versões com ganchos diferentes" gera vídeos irmãos que mudam só o começo.
+24. **Banco de assets** (Q42): banco do perfil, compartilhado entre os canais. Imagens, ícones, trechos e músicas usados num vídeo entram com etiquetas (tema, canal, tipo), origem e licença, classificados pelo Claude. Antes de baixar ou gerar, os pedidos procuram no banco. Cada vídeo registra os assets que usou, para os créditos.
 
 ### Modelo de dados (banco)
 
@@ -236,10 +266,13 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 - item da fila: id, perfil, etapa, posição, estado, criado em, caminho do log.
 - métrica: vídeo, link, views, curtidas, comentários, retenção, taxa de cliques, lido em.
 - cota do YouTube: perfil, dia, unidades gastas.
+- conta do Claude: id, nome, e-mail, pasta de configuração, bloqueada até, último aviso de limite; ordem das contas por perfil.
+- material: vídeo, tipo, arquivo, duração, transcrição.
+- asset: id, perfil, arquivo, tipo, etiquetas, origem, licença; uso: asset, vídeo.
 
 ### Contrato da API (recursos)
 
-Perfis; nichos do perfil; canais do nicho; vídeos do canal; etapas de um alvo, com as ações rodar, refazer, aprovar e reprovar; perguntas, com a ação responder; fila, com as ações listar, pausar, retomar e tirar item; vozes do VoiceStudio e amostra; estilos; programas, com as ações verificar e instalar item; atualizar, com as ações ver novidades e aplicar; sistema, com as ações escolher pasta, abrir pasta, abrir terminal, abrir link e fechar painel; eventos ao vivo; sinal de vida. Os tipos TypeScript da tela são gerados a partir do OpenAPI do servidor.
+Perfis; nichos do perfil; canais do nicho; vídeos do canal; etapas de um alvo, com as ações rodar, refazer, aprovar e reprovar; perguntas, com a ação responder; fila, com as ações listar, pausar, retomar e tirar item; vozes do VoiceStudio e amostra; estilos; programas, com as ações verificar e instalar item; atualizar, com as ações ver novidades e aplicar; sistema, com as ações escolher pasta, abrir pasta, abrir terminal, abrir link e fechar painel; eventos ao vivo; sinal de vida; contas do Claude, com as ações entrar (abre o terminal de login) e ver situação; material do vídeo, com as ações enviar arquivo por tipo e listar; banco de assets, com as ações buscar e etiquetar. Os tipos TypeScript da tela são gerados a partir do OpenAPI do servidor.
 
 ## Decisões de teste
 

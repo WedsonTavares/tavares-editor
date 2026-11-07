@@ -17,7 +17,8 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 ## Perfis
 
 - Ao abrir, o painel pergunta "Quem está usando?": um perfil para você, outro para sua esposa. Os dois usam o mesmo PC e não há senha. (Q12)
-- Cada perfil tem a própria pasta, os próprios nichos e canais, voz padrão, chave do YouTube e login do Claude (`CLAUDE_CONFIG_DIR`). Se ela não tiver conta no Claude, usa a sua. Um perfil não vê o que é do outro. (Q12, Q13)
+- Cada perfil tem a própria pasta, os próprios nichos e canais, voz padrão e chave do YouTube. Um perfil não vê o que é do outro. (Q12)
+- **Contas do Claude em rodízio** (substitui a Q13): a tela "Contas do Claude" lista as três assinaturas (Wedson, Wedson 81 e Dini), cada uma com o login numa pasta própria e o histórico de conversas compartilhado. Quando a conta da vez bate no limite, o painel guarda até quando ela fica bloqueada (o horário que o Claude informa) e continua a mesma etapa na próxima conta, sem perder o contexto. Com todas no limite, a etapa espera a primeira que libera, e a fila segue com o que não usa o Claude. O "Abrir no terminal" também usa a conta livre da vez. A ordem padrão é Wedson → Wedson 81 → Dini, e o Wedson disse que a ordem tanto faz, desde que o contexto de cada pasta e a continuidade do trabalho nunca se percam. (Q31 a Q34)
 - Programas, motores e a fila são compartilhados, porque a placa de vídeo é uma só. Cada item da fila mostra de qual perfil é. (Q11, Q12)
 
 ## Organização das pastas
@@ -35,6 +36,21 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - As etapas que exigem raciocínio rodam no Claude Code (`claude -p`), com a assinatura e as skills. O progresso aparece ao vivo, o botão "Abrir no terminal" abre o terminal na pasta da etapa, e o "Copiar pedido" fica de reserva. (Q3)
 - Quando o Claude precisa de uma decisão sua, a etapa para e o painel mostra a pergunta num formulário, no formato do grilling e com a recomendação. A etapa continua quando você responde. O grilling também conduz a criação do canal e as pautas. (Q20, Q21)
 - A fila produz um vídeo por vez, fica visível e tem pausar e retomar. (Q11)
+
+## Contexto, regras do canal e frescor (rodada 5)
+
+- Cada pasta (nicho, canal, vídeo) tem um `CONTEXTO.md` no formato do `handoff`: decisões, aprovações, estado e próximo passo. Toda etapa do Claude lê esse contexto antes e atualiza depois, então trocar de conta, sessão ou PC não perde nada. (Q35, e a exigência da Q32)
+- O que a etapa 4 aprende do canal modelo vira a skill do canal, com versões. Todo vídeo segue essa skill, e um vídeo validado propõe atualizá-la. (Q36)
+- Ressalva do Wedson na Q36: o que viraliza muda muito rápido. Por isso, a mineração vale 7 dias e depois avisa que está desatualizada. Antes de cada lote de pautas, o painel confere o que mais cresceu no nicho nos últimos 7 dias, com os números do dia. Uma regra do canal com mais de 30 dias sem vídeo validado vai para revisão. (Q36)
+
+## Vídeo a partir do meu material (rodada 5)
+
+- "Novo vídeo" pergunta o jeito: a partir de uma pauta (criação automática) ou a partir do meu material. Um não afeta o outro, e os dois terminam em ajustes, vídeo final, pacote e métricas. (Q37)
+- O vídeo ganha a pasta `material/`, com as subpastas `gravacoes`, `audios`, `fotos`, `musicas` e `outros`. Na tela há um campo de arrastar para cada tipo. (Q38)
+- Etapas próprias: Material (transcrição com o tempo de cada palavra), Decupagem (aprovação), Quadro-chave (aprovação) e Montagem. O material pode misturar câmera, tela, áudio, fotos e vídeos, com enquadramento pelo rosto no Vertical. (Q38, Q39: só nesse jeito de criar)
+- Motor de edição próprio e grátis: FFmpeg, VoiceStudio, Claude e OpenCV, com saída em 1080p NVENC e a timeline do Premiere. O Wedson não soube escolher, e a decisão seguiu a regra de não gastar sem perguntar. O Edit Labs (pago, via Higgsfield) fica como opção futura. (Q40)
+- Opções "tirar também cortes verticais" e "3 versões com ganchos diferentes". (Q41)
+- Banco de assets do perfil, classificado, com origem e licença, reaproveitado em qualquer canal. (Q42: "com opção de reaproveitamento futuro")
 
 ## Ferramentas de cada etapa
 

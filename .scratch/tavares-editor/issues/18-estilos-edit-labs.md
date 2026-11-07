@@ -11,4 +11,5 @@
 - [ ] Nesses canais, o quadro-chave e a montagem são entregues ao Claude com a skill do estilo, na pasta do vídeo, passando pelas aprovações do painel.
 - [ ] Quando o plugin pedir crédito do Higgsfield, a pergunta chega pelo formulário com o custo, e nada é gasto sem o sim.
 - [ ] Nenhum código do Edit Labs é copiado para o repositório, porque ele não tem licença.
+- [ ] No vídeo a partir do meu material, a decupagem inteligente do Edit Labs aparece como opção do motor de edição quando o Higgsfield está conectado.
 - [ ] Testes com o Claude falso. O teste real fica para quando houver conta no Higgsfield.
