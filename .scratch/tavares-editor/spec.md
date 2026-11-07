@@ -162,6 +162,39 @@ Um painel que roda no próprio PC (pcprincipal) e é aberto pelo atalho da Área
 - Anti-suspensão: enquanto há item rodando, o servidor pede ao Windows para não suspender (estado de execução contínua) e libera quando a fila esvazia ou pausa.
 - Dados do painel (banco, logins do Claude por perfil, chaves) ficam na pasta de dados do usuário do Windows, fora do repositório e fora do estúdio. A atualização nunca toca nessa pasta nem no estúdio.
 
+### Interface: visual de editor de vídeo
+
+Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, só na interface (cores, painéis, densidade). Não entram logotipos, nomes nem ícones dessas marcas.
+
+- **Layout de editor**, com cinco áreas encostadas:
+  - barra superior fina: perfil ativo, situação do VoiceStudio e da placa, resumo da fila, Atualizar e Fechar painel;
+  - coluna esquerda "Estúdio": árvore de nichos, canais e vídeos, como o painel de projeto de um editor;
+  - centro "Monitor": o que a etapa produziu (quadro-chave, player do vídeo, áudio da narração, roteiro, candidatos);
+  - coluna direita "Inspetor": etapas do item selecionado, aprovações, perguntas e botões de ação;
+  - faixa inferior "Fila": os itens como blocos numa linha do tempo, coloridos pelo tipo de trabalho, com o item que está rodando destacado e a barra de progresso.
+- **Cores** (tokens CSS, tema escuro único):
+
+| Token | Cor | Uso |
+| --- | --- | --- |
+| fundo | #111113 | fundo da janela |
+| painel | #1a1a1e | áreas do layout |
+| painel elevado | #222228 | cartões, campos, menus |
+| borda | #2c2c33 | divisórias de 1 px |
+| texto | #e8e8ec | texto principal |
+| texto secundário | #9d9da8 | legendas, rótulos |
+| acento | #1fc8d8 | ação principal, seleção, item rodando |
+| azul | #3b8cf0 | links e foco do teclado |
+| sucesso | #3ccf7a | concluída, aprovada |
+| aviso | #f2b441 | esperando você |
+| erro | #f0566a | falhou |
+| fila: Claude | #8b6cf0 | blocos de etapas do Claude |
+| fila: voz | #1fc8d8 | blocos de narração |
+| fila: render | #3b8cf0 | blocos de montagem |
+
+- Texto em contraste AA sobre os painéis. Botão principal com fundo no acento e texto escuro.
+- Tipografia: Inter, embutida no painel para funcionar sem internet, com 13 px no corpo e números tabulares nos contadores. Cantos de 6 px e ícones Lucide.
+- Tela em português do Brasil, pensada a partir de 1280 px de largura. Em janela menor, Inspetor e Fila viram abas.
+
 ### Módulos (cada um com interface pequena e implementação funda)
 
 1. **Perfis**: criar, listar, escolher e editar perfil. Cada perfil tem nome, pasta do estúdio, voz padrão, chave da YouTube Data API (guardada na pasta de dados e devolvida pela API só mascarada) e uma pasta de configuração do Claude própria, passada ao Claude Code pela variável `CLAUDE_CONFIG_DIR`. Um perfil sem login próprio usa a configuração do perfil do Wedson. Toda consulta é filtrada pelo perfil ativo.

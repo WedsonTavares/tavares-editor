@@ -10,6 +10,10 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - Código: desenvolvido no Linux, guardado no repositório privado https://github.com/WedsonTavares/tavares-editor, com commits sem coautor. No Windows, o instalador baixa o painel do GitHub, e o botão "Atualizar" mostra o que mudou antes de trazer a versão nova. (Q23)
 - Instalador: confere o que falta e instala pelo winget, pedindo permissão para cada item: Python 3.12, FFmpeg, Node, Git com Git Bash, yt-dlp, Deno e Claude Code. Instala as skills fabrica-videos-dark, humanizer e mattpocock. Se o VoiceStudio não estiver instalado, só avisa. O Edit Labs só é instalado quando você ligar um estilo dele. (Q8)
 
+## Visual
+
+- Tema escuro de editor de vídeo, parecido com o CapCut e o Premiere só na interface (cores, painéis, densidade): Estúdio à esquerda, Monitor no centro, Inspetor à direita e a Fila embaixo, como uma linha do tempo. Cores e medidas estão na especificação. (pedido de 07/11)
+
 ## Perfis
 
 - Ao abrir, o painel pergunta "Quem está usando?": um perfil para você, outro para sua esposa. Os dois usam o mesmo PC e não há senha. (Q12)

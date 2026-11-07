@@ -1,0 +1,13 @@
+# 13: Micropúblico, formato e pautas
+
+**O que construir:** com o canal criado, o Claude estuda o micropúblico e disseca o formato do canal modelo (a partir das legendas dos vídeos dele) e entrega 15 pautas. O grilling conduz as decisões pelo formulário de perguntas. Você aprova as pautas, e cada pauta aprovada vira um vídeo com um clique.
+
+**Bloqueado por:** 12.
+
+**Status:** ready-for-agent
+
+- [ ] Ao criar o canal, as etapas 3 e 4 entram na fila sozinhas. A 4 baixa pelo yt-dlp as legendas automáticas dos vídeos do canal modelo.
+- [ ] As perguntas do grilling chegam pelo formulário da tarefa 05.
+- [ ] A etapa 5 grava 15 pautas, e a aprovação 2 escolhe quais viram vídeo.
+- [ ] "Criar vídeo desta pauta" cria a pasta numerada do vídeo, com a pauta como entrada do roteiro.
+- [ ] Os pedidos são versionados e citam a skill fabrica-videos-dark e o método da Fábrica de Nichos.

@@ -9,7 +9,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`. They are c
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file. The `triage` skill is not installed, so use these role strings as-is: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`, plus `done` when a ticket is finished
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
-- Write specs and tickets in Brazilian Portuguese (the owner reads them)
+- Write specs and tickets in Brazilian Portuguese (the owner reads them). In ticket files, the blocking line is `**Bloqueado por:**` (same meaning as "Blocked by") and the state line is `**Status:**`
 
 ## When a skill says "publish to the issue tracker"
 

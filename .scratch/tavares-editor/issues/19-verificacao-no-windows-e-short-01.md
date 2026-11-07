@@ -1,0 +1,17 @@
+# 19: Verificação no Windows e Short 01 pelo painel
+
+**O que construir:** a conferência da versão 1 no pcprincipal, de verdade, e o Short 01 feito do começo ao fim pelo painel, como primeiro teste (decisão Q19). Precisa do Wedson no Windows.
+
+**Bloqueado por:** 09, 10, 15, 16, 17.
+
+**Status:** ready-for-human
+
+- [ ] Instalador rodado no pcprincipal, pedindo permissão item a item.
+- [ ] O atalho abre o console minimizado e o Edge em modo aplicativo. "Fechar painel" e o X desligam o servidor.
+- [ ] A janela de pastas, "Abrir pasta", "Abrir no terminal" e "Abrir YouTube Studio" funcionam.
+- [ ] O PC não suspende durante a montagem.
+- [ ] VoiceStudio de verdade: lista de vozes, Ouvir e narração com a voz IA.
+- [ ] A montagem final usa NVENC (o log não traz o aviso de CPU).
+- [ ] "Atualizar" funciona com o login do GitHub pelo Git Credential Manager.
+- [ ] Short 01 trazido e terminado pelo painel: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova.
+- [ ] Perfil da esposa criado, sem enxergar nada do perfil do Wedson.
