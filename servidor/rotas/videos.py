@@ -11,6 +11,7 @@ from servidor import contexto
 from servidor.estudio import criar_com_manifesto, pasta_numerada_livre, uma_criacao_por_vez
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
+from servidor.perguntas import Perguntas
 
 
 class VideoNovo(BaseModel):
@@ -57,6 +58,20 @@ class Reprovacao(BaseModel):
         if not v:
             raise ValueError("Escreva o que mudar: o comentário vai para o Claude refazer na direção certa.")
         return v
+
+
+class Respostas(BaseModel):
+    respostas: dict[str, str] = {}
+    aceitar_recomendacoes: bool = False  # o "sim" das rodadas: aceita todas as recomendações
+
+
+class PerguntaPendente(BaseModel):
+    etapa_id: int
+    etapa: str
+    video_id: int
+    video: str
+    canal: str
+    perfil_id: int
 
 
 class ItemDaFila(BaseModel):
@@ -169,6 +184,30 @@ def rotas(ctx) -> APIRouter:
             return Ok(item=ctx.etapas.refazer(etapa_id))
         except EtapaRecusada as e:
             raise _recusa(e) from e
+
+    @r.get("/etapas/{etapa_id}/perguntas", response_model=Perguntas)
+    def ver_perguntas(etapa_id: int):
+        try:
+            return ctx.etapas.perguntas_da_etapa(etapa_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.post("/etapas/{etapa_id}/responder", response_model=Ok)
+    def responder(etapa_id: int, pedido: Respostas):
+        try:
+            return Ok(item=ctx.etapas.responder(etapa_id, pedido.respostas, pedido.aceitar_recomendacoes))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.get("/perguntas-pendentes", response_model=list[PerguntaPendente])
+    def perguntas_pendentes():
+        with ctx.banco.conexao() as con:
+            linhas = con.execute(
+                "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, v.titulo AS video, c.nome AS canal, n.perfil_id"
+                " FROM etapa e JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
+                " JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
+                " WHERE e.estado = 'esperando_resposta' ORDER BY e.atualizada_em").fetchall()
+        return [PerguntaPendente(**dict(l)) for l in linhas]
 
     # -------------------------------------------------------------- fila
     @r.get("/fila", response_model=SituacaoDaFila)

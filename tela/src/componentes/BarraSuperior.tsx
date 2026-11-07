@@ -1,6 +1,7 @@
-import { AudioLines, ListOrdered, Power, Users } from "lucide-react";
+import { AudioLines, ListOrdered, MessageCircleQuestion, Power, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Perfil, type SituacaoDaFila } from "../api/cliente";
+import { api, type Perfil, type PerguntaPendente, type SituacaoDaFila } from "../api/cliente";
+import { useAoVivo } from "../aoVivo";
 import { Avatar, Marca } from "./Basicos";
 
 /** Situação do VoiceStudio, conferida a cada 30 s. */
@@ -15,6 +16,15 @@ function useVoiceStudio() {
   return pronto;
 }
 
+/** Perguntas do Claude esperando resposta neste perfil. */
+function usePerguntasPendentes(perfilId: number) {
+  const [pendentes, setPendentes] = useState<PerguntaPendente[]>([]);
+  const carregar = () => api.GET("/api/perguntas-pendentes").then(({ data }) => setPendentes((data ?? []).filter((p) => p.perfil_id === perfilId)));
+  useEffect(() => { carregar(); }, [perfilId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAoVivo(["pergunta", "etapa"], () => { carregar(); });
+  return pendentes;
+}
+
 type Props = { perfil: Perfil; fila: SituacaoDaFila | null; aoTrocarPerfil: () => void; aoFechar: () => void };
 
 function resumoDaFila(fila: SituacaoDaFila) {
@@ -27,6 +37,7 @@ function resumoDaFila(fila: SituacaoDaFila) {
 
 export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props) {
   const voicestudio = useVoiceStudio();
+  const perguntas = usePerguntasPendentes(perfil.id);
   return (
     <header className="barra">
       <Marca />
@@ -35,6 +46,11 @@ export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props)
         <span className={voicestudio ? "situacao ok" : "situacao aviso"}
               title={voicestudio ? "VoiceStudio respondendo" : 'Abra o VoiceStudio e espere aparecer "Motor pronto".'}>
           <AudioLines size={14} /> {voicestudio ? "VoiceStudio pronto" : "VoiceStudio fechado"}
+        </span>
+      )}
+      {perguntas.length > 0 && (
+        <span className="situacao aviso" title={perguntas.map((p) => `${p.etapa}: ${p.video} (${p.canal})`).join("\n")}>
+          <MessageCircleQuestion size={14} /> {perguntas.length === 1 ? "1 pergunta esperando" : `${perguntas.length} perguntas esperando`}
         </span>
       )}
       {fila && <span className={fila.pausada && fila.itens.some((i) => i.estado === "na_fila") ? "situacao aviso" : "situacao"}><ListOrdered size={14} /> {resumoDaFila(fila)}</span>}

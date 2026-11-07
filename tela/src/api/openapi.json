@@ -704,6 +704,125 @@
         }
       }
     },
+    "/api/etapas/{etapa_id}/perguntas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Perguntas",
+        "operationId": "ver_perguntas_api_etapas__etapa_id__perguntas_get",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Perguntas"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/responder": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Responder",
+        "operationId": "responder_api_etapas__etapa_id__responder_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Respostas"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perguntas-pendentes": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Perguntas Pendentes",
+        "operationId": "perguntas_pendentes_api_perguntas_pendentes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PerguntaPendente"
+                  },
+                  "type": "array",
+                  "title": "Response Perguntas Pendentes Api Perguntas Pendentes Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fila": {
       "get": {
         "tags": [
@@ -1534,6 +1653,101 @@
         ],
         "title": "PerfilNovo"
       },
+      "Pergunta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "opcoes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Opcoes",
+            "default": []
+          },
+          "recomendacao": {
+            "type": "string",
+            "title": "Recomendacao"
+          },
+          "varias": {
+            "type": "boolean",
+            "title": "Varias",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "texto",
+          "recomendacao"
+        ],
+        "title": "Pergunta"
+      },
+      "PerguntaPendente": {
+        "properties": {
+          "etapa_id": {
+            "type": "integer",
+            "title": "Etapa Id"
+          },
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "video_id": {
+            "type": "integer",
+            "title": "Video Id"
+          },
+          "video": {
+            "type": "string",
+            "title": "Video"
+          },
+          "canal": {
+            "type": "string",
+            "title": "Canal"
+          },
+          "perfil_id": {
+            "type": "integer",
+            "title": "Perfil Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etapa_id",
+          "etapa",
+          "video_id",
+          "video",
+          "canal",
+          "perfil_id"
+        ],
+        "title": "PerguntaPendente"
+      },
+      "Perguntas": {
+        "properties": {
+          "perguntas": {
+            "items": {
+              "$ref": "#/components/schemas/Pergunta"
+            },
+            "type": "array",
+            "title": "Perguntas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perguntas"
+        ],
+        "title": "Perguntas"
+      },
       "Reprovacao": {
         "properties": {
           "comentario": {
@@ -1546,6 +1760,25 @@
           "comentario"
         ],
         "title": "Reprovacao"
+      },
+      "Respostas": {
+        "properties": {
+          "respostas": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Respostas",
+            "default": {}
+          },
+          "aceitar_recomendacoes": {
+            "type": "boolean",
+            "title": "Aceitar Recomendacoes",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Respostas"
       },
       "SituacaoDaFila": {
         "properties": {

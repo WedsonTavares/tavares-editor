@@ -1,4 +1,5 @@
 """Apoio aos testes do servidor: o painel de verdade, com o Windows e o VoiceStudio trocados por falsos."""
+import json
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,10 +50,18 @@ class VoiceStudioFalso:
         return b"RIFF-amostra-" + voz_id.encode(), "audio/wav"
 
 
+PERGUNTAS = {"perguntas": [
+    {"id": "Q1", "titulo": "Gancho", "texto": "Qual começo?", "opcoes": ["Pergunta do título", "Número que surpreende"],
+     "recomendacao": "Pergunta do título"},
+    {"id": "Q2", "titulo": "Duração", "texto": "Quantos segundos?", "recomendacao": "Uns 90 segundos"},
+]}
+
+
 @dataclass
 class ClaudeFalso:
     """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
-    "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha" ou "lento" (espera `liberar`)."""
+    "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha", "lento" (espera `liberar`),
+    "pergunta" (grava perguntas.json e para) ou "pergunta_invalida"."""
     cenarios: list = field(default_factory=lambda: ["escreve"])
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
@@ -66,6 +75,12 @@ class ClaudeFalso:
             self.liberar.wait(10)
         if cenario == "falha":
             return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude parou no meio.")
+        if cenario == "pergunta":
+            (pedido.pasta / "perguntas.json").write_text(json.dumps(PERGUNTAS, ensure_ascii=False), encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario == "pergunta_invalida":
+            (pedido.pasta / "perguntas.json").write_text('{"perguntas": "isso não é uma lista"}', encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao="sessao-1")
         if cenario in ("escreve", "lento", "sem_contexto"):
             (pedido.pasta / "roteiro.md").write_text("# Roteiro\n\nTexto do roteiro.\n", encoding="utf-8")
         if cenario in ("escreve", "lento", "sem_roteiro"):

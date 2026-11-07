@@ -14,7 +14,5 @@ Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Números e datas da fala vão por extenso.
 - Passe o texto final pela skill humanizer.
 
-Se precisar de uma decisão do Wedson, pergunte antes de seguir.
-
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que você decidiu e o próximo passo.
 Não mexa em arquivos fora desta pasta.

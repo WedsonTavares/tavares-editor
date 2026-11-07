@@ -261,6 +261,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/etapas/{etapa_id}/perguntas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Perguntas */
+        get: operations["ver_perguntas_api_etapas__etapa_id__perguntas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/etapas/{etapa_id}/responder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Responder */
+        post: operations["responder_api_etapas__etapa_id__responder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perguntas-pendentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Perguntas Pendentes */
+        get: operations["perguntas_pendentes_api_perguntas_pendentes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fila": {
         parameters: {
             query?: never;
@@ -627,10 +678,66 @@ export interface components {
             /** Pasta Estudio */
             pasta_estudio: string;
         };
+        /** Pergunta */
+        Pergunta: {
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+            /** Texto */
+            texto: string;
+            /**
+             * Opcoes
+             * @default []
+             */
+            opcoes?: string[];
+            /** Recomendacao */
+            recomendacao: string;
+            /**
+             * Varias
+             * @default false
+             */
+            varias?: boolean;
+        };
+        /** PerguntaPendente */
+        PerguntaPendente: {
+            /** Etapa Id */
+            etapa_id: number;
+            /** Etapa */
+            etapa: string;
+            /** Video Id */
+            video_id: number;
+            /** Video */
+            video: string;
+            /** Canal */
+            canal: string;
+            /** Perfil Id */
+            perfil_id: number;
+        };
+        /** Perguntas */
+        Perguntas: {
+            /** Perguntas */
+            perguntas: components["schemas"]["Pergunta"][];
+        };
         /** Reprovacao */
         Reprovacao: {
             /** Comentario */
             comentario: string;
+        };
+        /** Respostas */
+        Respostas: {
+            /**
+             * Respostas
+             * @default {}
+             */
+            respostas?: {
+                [key: string]: string;
+            };
+            /**
+             * Aceitar Recomendacoes
+             * @default false
+             */
+            aceitar_recomendacoes?: boolean;
         };
         /** SituacaoDaFila */
         SituacaoDaFila: {
@@ -1218,6 +1325,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_perguntas_api_etapas__etapa_id__perguntas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perguntas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    responder_api_etapas__etapa_id__responder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Respostas"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    perguntas_pendentes_api_perguntas_pendentes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerguntaPendente"][];
                 };
             };
         };

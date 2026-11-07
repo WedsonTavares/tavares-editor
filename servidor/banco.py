@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS etapa (
     comentario    TEXT,              -- o porquê da última reprovação, que vai no próximo pedido
     mensagem      TEXT,              -- o erro da última tentativa, em português
     sessao        TEXT,              -- sessão do Claude, para retomar
+    retomar       INTEGER NOT NULL DEFAULT 0,  -- 1: continuar a sessão com as respostas às perguntas
     versao        INTEGER NOT NULL DEFAULT 0,
     atualizada_em TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (alvo_tipo, alvo_id, numero)
@@ -78,6 +79,17 @@ class Banco:
         self.arquivo = pasta_dados / "tavares.db"
         with self.conexao() as con:
             con.executescript(ESQUEMA)
+            self._migrar(con)
+
+    @staticmethod
+    def _migrar(con) -> None:
+        """Colunas que entraram depois: acrescenta no banco que já existia, sem perder nada."""
+        novas = {"canal": [("voz_idioma", "TEXT")], "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")]}
+        for tabela, colunas in novas.items():
+            existentes = {linha["name"] for linha in con.execute(f"PRAGMA table_info({tabela})")}
+            for nome, tipo in colunas:
+                if nome not in existentes:
+                    con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo}")
 
     @contextmanager
     def conexao(self):

@@ -12,6 +12,8 @@ export type Etapa = Esquemas["Etapa"];
 export type ItemDaFila = Esquemas["ItemDaFila"];
 export type SituacaoDaFila = Esquemas["SituacaoDaFila"];
 export type Evento = Esquemas["Evento"];
+export type Pergunta = Esquemas["Pergunta"];
+export type PerguntaPendente = Esquemas["PerguntaPendente"];
 
 const CHAVE_TOKEN = "tavares-token";
 

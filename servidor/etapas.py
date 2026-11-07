@@ -12,10 +12,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import contexto
+from servidor import contexto, perguntas
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
 
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
+PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
 
 
@@ -49,6 +50,14 @@ class EtapaRecusada(Exception):
 
 class FalhaDaEtapa(Exception):
     """A etapa rodou, mas não entregou o combinado. A mensagem vai para a tela, em português."""
+
+
+class ClaudePerguntou(Exception):
+    """O Claude gravou perguntas.json e parou: a etapa espera a resposta do Wedson."""
+
+    def __init__(self, sessao: str | None, quantas: int):
+        super().__init__(f"{quantas} pergunta(s)")
+        self.sessao, self.quantas = sessao, quantas
 
 
 class Etapas:
@@ -121,6 +130,37 @@ class Etapas:
             contexto.anexar(Path(self._video(con, etapa["alvo_id"])["pasta"]),
                             f"{etapa['nome']} reprovado. O que mudar: {comentario}")
 
+    def perguntas_da_etapa(self, etapa_id: int) -> perguntas.Perguntas:
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+        if etapa["estado"] != "esperando_resposta":
+            raise EtapaRecusada(f"A etapa {etapa['nome']} não tem perguntas esperando resposta.", 404)
+        try:
+            pendentes = perguntas.pendentes(pasta)
+        except perguntas.PerguntasInvalidas as e:
+            raise EtapaRecusada(str(e), 400) from e
+        if pendentes is None:
+            raise EtapaRecusada("O arquivo de perguntas sumiu da pasta. Rode a etapa de novo.", 404)
+        return pendentes
+
+    def responder(self, etapa_id: int, respostas: dict[str, str], aceitar_recomendacoes: bool) -> int:
+        pendentes = self.perguntas_da_etapa(etapa_id)
+        if aceitar_recomendacoes:
+            respostas = {p.id: respostas.get(p.id) or p.recomendacao for p in pendentes.perguntas}
+        faltando = [p.id for p in pendentes.perguntas if not (respostas.get(p.id) or "").strip()]
+        if faltando:
+            raise EtapaRecusada(f"Faltou responder: {', '.join(faltando)}.", 400)
+        respostas = {p.id: respostas[p.id].strip() for p in pendentes.perguntas}
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            perguntas.guardar_respostas(pasta, pendentes, respostas)
+            contexto.anexar(pasta, "Respostas do Wedson: " + "; ".join(f"{p.titulo}: {respostas[p.id]}" for p in pendentes.perguntas))
+            con.execute("UPDATE etapa SET retomar = 1 WHERE id = ?", (etapa_id,))
+            self._mudar(con, etapa, "pronta")
+        return self.rodar(etapa_id)
+
     def refazer(self, etapa_id: int) -> int:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
@@ -184,6 +224,15 @@ class Etapas:
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado. A etapa volta para a fila na próxima abertura.")
                     return False
+            except ClaudePerguntou as e:
+                if cancelado():
+                    return False
+                registrar(f"O Claude fez {e.quantas} pergunta(s) e está esperando a sua resposta.")
+                with self.ctx.banco.conexao() as con:
+                    self._mudar(con, etapa, "esperando_resposta", sessao=e.sessao, retomar=0)
+                self.ctx.eventos.publicar("pergunta", {"etapa_id": etapa["id"], "video_id": video["id"],
+                                                       "video": video["titulo"], "quantas": e.quantas})
+                return True
             except (FalhaDaEtapa, ClaudeNaoInstalado) as e:
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado.")
@@ -203,11 +252,34 @@ class Etapas:
         definicao = POR_NUMERO[etapa["numero"]]
         with self.ctx.banco.conexao() as con:
             if definicao.aprovacao:
-                self._mudar(con, etapa, "esperando_aprovacao", sessao=sessao)
+                self._mudar(con, etapa, "esperando_aprovacao", sessao=sessao, retomar=0)
             else:
-                self._mudar(con, etapa, "concluida", sessao=sessao)
+                self._mudar(con, etapa, "concluida", sessao=sessao, retomar=0)
                 self._liberar_proxima(con, etapa)
         return True
+
+    # -------------------------------------------------------------- Claude: pedido novo ou retomada
+    def _rodar_claude(self, etapa: dict, pasta: Path, texto: str, registrar, extras: list[Path]):
+        """Roda o Claude na pasta. Se a etapa voltou de perguntas, continua a mesma sessão com as respostas.
+        Se o Claude deixar perguntas.json, a etapa para e espera a resposta (ClaudePerguntou)."""
+        sessao = None
+        if etapa["retomar"] and etapa["sessao"] and (respostas := perguntas.ultimas_respostas(pasta)):
+            sessao = etapa["sessao"]
+            texto = (f"O Wedson respondeu às suas perguntas. As respostas estão em {respostas.relative_to(pasta).as_posix()}.\n"
+                     "Leia o arquivo e continue a tarefa de onde parou, seguindo o pedido original.\n")
+            registrar("Retomando a sessão com as respostas do Wedson.")
+        resultado = self.ctx.claude.rodar(
+            PedidoClaude(pasta=pasta, texto=texto + PROTOCOLO_DE_PERGUNTAS, ferramentas=FERRAMENTAS_DE_TEXTO,
+                         pastas_extras=extras, sessao=sessao), registrar)
+        if not resultado.ok:
+            raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")
+        try:
+            pendentes = perguntas.pendentes(pasta)
+        except perguntas.PerguntasInvalidas as e:
+            raise FalhaDaEtapa(str(e)) from e
+        if pendentes:
+            raise ClaudePerguntou(resultado.sessao, len(pendentes.perguntas))
+        return resultado
 
     # -------------------------------------------------------------- etapa 6: roteiro
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
@@ -218,11 +290,7 @@ class Etapas:
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], pasta_canal=video["canal_pasta"], comentario=comentario)
         antes = contexto.marca(pasta)
-        resultado = self.ctx.claude.rodar(
-            PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO, pastas_extras=[Path(video["canal_pasta"])]),
-            registrar)
-        if not resultado.ok:
-            raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")
+        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [Path(video["canal_pasta"])])
         roteiro = pasta / "roteiro.md"
         if not roteiro.exists() or not roteiro.read_text(encoding="utf-8").strip():
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")
