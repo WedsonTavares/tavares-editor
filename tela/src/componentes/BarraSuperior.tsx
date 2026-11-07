@@ -1,6 +1,6 @@
-import { AudioLines, Power, Users } from "lucide-react";
+import { AudioLines, ListOrdered, Power, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Perfil } from "../api/cliente";
+import { api, type Perfil, type SituacaoDaFila } from "../api/cliente";
 import { Avatar, Marca } from "./Basicos";
 
 /** Situação do VoiceStudio, conferida a cada 30 s. */
@@ -15,9 +15,17 @@ function useVoiceStudio() {
   return pronto;
 }
 
-type Props = { perfil: Perfil; aoTrocarPerfil: () => void; aoFechar: () => void };
+type Props = { perfil: Perfil; fila: SituacaoDaFila | null; aoTrocarPerfil: () => void; aoFechar: () => void };
 
-export function BarraSuperior({ perfil, aoTrocarPerfil, aoFechar }: Props) {
+function resumoDaFila(fila: SituacaoDaFila) {
+  const rodando = fila.itens.filter((i) => i.estado === "rodando").length;
+  const esperando = fila.itens.filter((i) => i.estado === "na_fila").length;
+  if (!rodando && !esperando) return "Fila vazia";
+  const partes = [rodando && "1 rodando", esperando && `${esperando} na fila`].filter(Boolean).join(", ");
+  return fila.pausada ? `Fila pausada: ${partes}` : partes;
+}
+
+export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props) {
   const voicestudio = useVoiceStudio();
   return (
     <header className="barra">
@@ -29,6 +37,7 @@ export function BarraSuperior({ perfil, aoTrocarPerfil, aoFechar }: Props) {
           <AudioLines size={14} /> {voicestudio ? "VoiceStudio pronto" : "VoiceStudio fechado"}
         </span>
       )}
+      {fila && <span className={fila.pausada && fila.itens.some((i) => i.estado === "na_fila") ? "situacao aviso" : "situacao"}><ListOrdered size={14} /> {resumoDaFila(fila)}</span>}
       <div className="perfil-chip" title={perfil.pasta_estudio}>
         <Avatar nome={perfil.nome} />
         {perfil.nome}

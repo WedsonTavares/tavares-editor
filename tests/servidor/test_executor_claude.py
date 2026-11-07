@@ -1,0 +1,79 @@
+"""O executor de verdade do Claude Code, com um `claude` de mentira que registra como foi chamado."""
+import json
+import stat
+from pathlib import Path
+
+import pytest
+
+from servidor.claude import ClaudeNaoInstalado, ExecutorClaude, PedidoClaude
+
+CLAUDE_DE_MENTIRA = """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+Path({registro!r}).write_text(json.dumps({{"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.read(),
+                                         "config": os.environ.get("CLAUDE_CONFIG_DIR")}}))
+print(json.dumps({{"type": "system", "subtype": "init", "session_id": "sessao-abc"}}))
+print(json.dumps({{"type": "assistant", "message": {{"content": [
+    {{"type": "text", "text": "Lendo o CONTEXTO.md do canal"}},
+    {{"type": "tool_use", "name": "Write", "input": {{"file_path": "roteiro.md"}}}}]}}}}))
+print(json.dumps({{"type": "result", "is_error": {erro}, "result": "Limite de uso atingido", "session_id": "sessao-abc"}}))
+"""
+
+
+@pytest.fixture
+def claude(tmp_path):
+    def montar(erro=False):
+        registro = tmp_path / "registro.json"
+        exe = tmp_path / "claude"
+        exe.write_text(CLAUDE_DE_MENTIRA.format(registro=str(registro), erro=erro), encoding="utf-8")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+        return ExecutorClaude(executavel=str(exe)), registro
+    return montar
+
+
+def pedido(tmp_path, **extra):
+    pasta = tmp_path / "video"
+    pasta.mkdir(exist_ok=True)
+    return PedidoClaude(pasta=pasta, texto="Escreva o roteiro.", ferramentas=["Read", "Write"],
+                        pastas_extras=[tmp_path / "canal"], **extra)
+
+
+def test_roda_na_pasta_do_video_com_as_ferramentas_da_etapa_e_sem_pular_permissoes(tmp_path, claude):
+    executor, registro = claude()
+    eventos = []
+
+    resultado = executor.rodar(pedido(tmp_path), eventos.append)
+
+    chamada = json.loads(registro.read_text())
+    assert chamada["cwd"] == str(tmp_path / "video")
+    assert chamada["stdin"] == "Escreva o roteiro."
+    assert chamada["argv"][:5] == ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode"]
+    assert "Read,Write" in chamada["argv"] and str(tmp_path / "canal") in chamada["argv"]
+    assert not any("dangerously" in a for a in chamada["argv"])
+    assert (resultado.ok, resultado.sessao) == (True, "sessao-abc")
+    assert eventos == ["Lendo o CONTEXTO.md do canal · [Write] roteiro.md"]
+
+
+def test_retoma_a_sessao_e_usa_a_conta_pedida(tmp_path, claude):
+    executor, registro = claude()
+
+    executor.rodar(pedido(tmp_path, sessao="sessao-1", config_dir=tmp_path / "conta-wedson81"), lambda _: None)
+
+    chamada = json.loads(registro.read_text())
+    assert chamada["argv"][-2:] == ["--resume", "sessao-1"]
+    assert chamada["config"] == str(tmp_path / "conta-wedson81")
+
+
+def test_erro_do_claude_vira_mensagem_da_etapa(tmp_path, claude):
+    executor, _ = claude(erro=True)
+
+    resultado = executor.rodar(pedido(tmp_path), lambda _: None)
+
+    assert resultado.ok is False and resultado.mensagem == "Limite de uso atingido"
+
+
+def test_sem_claude_instalado_avisa(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    with pytest.raises(ClaudeNaoInstalado):
+        ExecutorClaude().rodar(pedido(tmp_path), lambda _: None)

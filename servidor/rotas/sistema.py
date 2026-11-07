@@ -50,6 +50,8 @@ def rotas(ctx, ciclo) -> APIRouter:
         pasta = normalizar(pedido.pasta)
         if not dentro_de(pasta, pastas_do_painel(ctx)):
             raise HTTPException(403, "O painel só abre pastas do estúdio.")
+        if not pasta.is_dir():  # nunca abre arquivo: no Windows isso poderia executar um .bat
+            raise HTTPException(404, "Essa pasta não existe mais. Confira o Estúdio.")
         await run_in_threadpool(ctx.sistema.abrir_pasta, pasta)
         return Ok()
 

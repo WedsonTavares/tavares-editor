@@ -16,7 +16,7 @@ def pnpm(*args):
 def test_os_tipos_da_tela_saem_do_contrato_atual(tmp_path):
     gerado = tmp_path / "schema.d.ts"
 
-    r = pnpm("exec", "openapi-typescript", "src/api/openapi.json", "-o", str(gerado))
+    r = pnpm("exec", "openapi-typescript", "src/api/openapi.json", "--default-non-nullable", "false", "-o", str(gerado))
 
     assert r.returncode == 0, r.stderr
     assert gerado.read_text(encoding="utf-8") == (TELA / "src" / "api" / "schema.d.ts").read_text(encoding="utf-8"), \

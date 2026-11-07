@@ -58,7 +58,8 @@ def test_canais_sao_numerados_seguindo_o_maior_numero_que_ja_existe(painel):
 
 def test_nomes_sao_limpos_para_o_windows(painel):
     perfil = criar_perfil(painel)
-    nomes = {"Roma: o fim?": "Roma - o fim", "CON": "CON_", "teste. ": "teste", '<A> "B" | C*': "A B C", "../../etc": "etc"}
+    nomes = {"Roma: o fim?": "Roma - o fim", "CON": "CON_", "con.txt": "con_.txt", "teste. ": "teste",
+             '<A> "B" | C*': "A B C", "../../etc": "etc"}
 
     for pedido, esperado in nomes.items():
         r = criar_nicho(painel, perfil, nome=pedido)
@@ -94,16 +95,65 @@ def test_um_perfil_nao_enxerga_o_estudio_do_outro(painel):
     assert painel.cliente.get(f"/api/perfis/{dini['id']}/estudio").json()["nichos"] == []
 
 
-def test_formato_invalido_e_estilo_indisponivel_sao_recusados(painel):
+def url_de_canais(painel):
+    nicho = criar_nicho(painel, criar_perfil(painel)).json()
+    return f"/api/nichos/{nicho['id']}/canais"
+
+
+def test_formato_desconhecido_e_recusado(painel):
+    assert painel.cliente.post(url_de_canais(painel), json={**CANAL, "formato": "quadrado"}).status_code == 422
+
+
+def test_estilo_indisponivel_e_recusado_com_o_motivo(painel):
+    r = painel.cliente.post(url_de_canais(painel), json={**CANAL, "estilo": "colagem-historica"})
+
+    assert r.status_code == 400 and "Higgsfield" in r.json()["detail"]
+
+
+def test_estilo_de_outro_formato_e_recusado(painel):
+    r = painel.cliente.post(url_de_canais(painel), json={**CANAL, "estilo": "documentario"})  # documentário é só Longo
+
+    assert r.status_code == 400 and "Longo" in r.json()["detail"]
+
+
+def test_dois_pedidos_ao_mesmo_tempo_nao_pegam_o_mesmo_numero(painel):
+    from concurrent.futures import ThreadPoolExecutor
+    url = url_de_canais(painel)
+
+    with ThreadPoolExecutor(8) as ex:
+        canais = list(ex.map(lambda i: painel.cliente.post(url, json={**CANAL, "nome": f"Canal {i}"}).json(), range(8)))
+
+    assert sorted(c["numero"] for c in canais) == list(range(1, 9))
+
+
+def test_pasta_feita_a_mao_com_ano_nao_entra_na_numeracao(painel):
     perfil = criar_perfil(painel)
     nicho = criar_nicho(painel, perfil).json()
-    url = f"/api/nichos/{nicho['id']}/canais"
+    (Path(nicho["pasta"]) / "1914 - Notas").mkdir()
 
-    assert painel.cliente.post(url, json={**CANAL, "formato": "quadrado"}).status_code == 422
-    r = painel.cliente.post(url, json={**CANAL, "estilo": "colagem-historica"})
-    assert r.status_code == 400 and "Higgsfield" in r.json()["detail"]
-    r = painel.cliente.post(url, json={**CANAL, "estilo": "documentario"})  # documentário é só Longo
-    assert r.status_code == 400 and "Longo" in r.json()["detail"]
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+
+    assert canal["numero"] == 1
+
+
+def test_nicho_nao_pode_ir_para_o_estudio_de_outro_perfil(painel):
+    wedson, dini = criar_perfil(painel, "Wedson"), criar_perfil(painel, "Dini")
+    painel.sistema.pasta_para_escolher = Path(dini["pasta_estudio"])
+    painel.cliente.post("/api/sistema/escolher-pasta", json={})
+
+    r = criar_nicho(painel, wedson, pasta_base=dini["pasta_estudio"])
+
+    assert r.status_code == 403
+
+
+def test_idioma_da_voz_fica_guardado(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "voz": {**CANAL["voz"], "idioma": "pt"}})
+
+    canal = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"][0]["canais"][0]
+
+    assert canal["voz"]["idioma"] == "pt"
 
 
 def test_catalogo_traz_os_sete_estilos_com_a_situacao(painel):
@@ -116,11 +166,13 @@ def test_catalogo_traz_os_sete_estilos_com_a_situacao(painel):
                ("mapa", "documentario", "desenho-history-in-bold"))
 
 
-def test_vozes_e_amostra_vem_do_voicestudio(painel):
-    vozes = painel.cliente.get("/api/vozes").json()
+def test_vozes_vem_do_voicestudio(painel):
+    assert [v["nome"] for v in painel.cliente.get("/api/vozes").json()] == ["IA", "Dini"]
+
+
+def test_amostra_da_voz_vem_do_voicestudio(painel):
     amostra = painel.cliente.get("/api/vozes/7de80535/amostra")
 
-    assert [v["nome"] for v in vozes] == ["IA", "Dini"]
     assert amostra.headers["content-type"] == "audio/wav" and amostra.content.startswith(b"RIFF")
 
 
@@ -142,3 +194,12 @@ def test_abrir_pasta_so_vale_dentro_do_estudio(painel):
 
     assert ok.status_code == 200 and ("abrir_pasta", Path(nicho["pasta"])) in painel.sistema.pedidos
     assert fora.status_code == 403
+
+
+def test_abrir_pasta_nunca_abre_arquivo(painel):
+    nicho = criar_nicho(painel, criar_perfil(painel)).json()
+
+    r = painel.cliente.post("/api/sistema/abrir-pasta", json={"pasta": str(Path(nicho["pasta"]) / "nicho.json")})
+
+    assert r.status_code == 404
+    assert not any(p[0] == "abrir_pasta" for p in painel.sistema.pedidos)

@@ -1,4 +1,4 @@
-import { Clapperboard } from "lucide-react";
+import { Clapperboard, MonitorPlay, RectangleVertical } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 export function Marca() {
@@ -60,4 +60,21 @@ export function Dialogo({ titulo, texto, confirmar, aoConfirmar, aoCancelar }: P
       </div>
     </Janela>
   );
+}
+
+export type Formato = "vertical" | "longo";
+export const NOME_DO_FORMATO: Record<Formato, string> = { vertical: "Vertical", longo: "Longo" };
+
+export function IconeDoFormato({ formato, tamanho = 14 }: { formato: Formato; tamanho?: number }) {
+  return formato === "vertical" ? <RectangleVertical size={tamanho} /> : <MonitorPlay size={tamanho} />;
+}
+
+const NOME_DO_ESTADO: Record<string, string> = {
+  bloqueada: "Bloqueada", pronta: "Pronta", na_fila: "Na fila", rodando: "Rodando",
+  esperando_resposta: "Esperando resposta", esperando_aprovacao: "Esperando aprovação",
+  concluida: "Concluída", falhou: "Falhou", desatualizada: "Desatualizada",
+};
+
+export function SeloDeEstado({ estado }: { estado: string }) {
+  return <span className={`estado estado-${estado}`}>{NOME_DO_ESTADO[estado] ?? estado}</span>;
 }

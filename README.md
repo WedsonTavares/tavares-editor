@@ -12,9 +12,10 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 
 | Já funciona | Próximo |
 | --- | --- |
-| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Fila, etapa de roteiro e contexto por pasta (04) |
-| Servidor seguro, perfis, janela de pastas, tela "Quem está usando?" e layout de editor (02) | Perguntas do Claude na tela (05) |
-| Nichos e canais com pastas numeradas, estilos, vozes do VoiceStudio com Ouvir (03) | Contas do Claude em rodízio (06) |
+| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Perguntas do Claude na tela (05) |
+| Servidor seguro, perfis, janela de pastas, tela "Quem está usando?" e layout de editor (02) | Contas do Claude em rodízio (06) |
+| Nichos e canais com pastas numeradas, estilos, vozes do VoiceStudio com Ouvir (03) | Quadro-chave, narração e montagem do mapa (07 e 08) |
+| Vídeo, fila única, etapa de roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | Instalador para Windows (16) |
 
 ## Instalar no Windows (manual, até o instalador da tarefa 16 ficar pronto)
 

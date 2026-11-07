@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from servidor.banco import Banco
+from servidor.eventos import Eventos
 
 HOSTS_LOCAIS = ("127.0.0.1", "localhost")
 
@@ -40,6 +41,10 @@ class VoiceStudio(Protocol):
     def amostra(self, voz_id: str) -> tuple[bytes, str]: ...
 
 
+class Claude(Protocol):
+    def rodar(self, pedido, ao_evento: Callable[[str], None]): ...
+
+
 @dataclass
 class Config:
     pasta_dados: Path
@@ -57,7 +62,11 @@ class Contexto:
     banco: Banco
     sistema: Sistema
     voicestudio: VoiceStudio
+    claude: Claude
+    eventos: Eventos
     pastas_escolhidas: set[Path] = field(default_factory=set)  # vindas da janela de pastas nesta sessão
+    fila: "object" = None    # servidor.fila.Fila
+    etapas: "object" = None  # servidor.etapas.Etapas
 
 
 class CicloDeVida:
@@ -111,14 +120,22 @@ def _erro_em_portugues(erro: dict) -> str:
 
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
-              voicestudio: VoiceStudio | None = None) -> FastAPI:
-    from servidor.rotas import estudio, perfis
+              voicestudio: VoiceStudio | None = None, claude: Claude | None = None) -> FastAPI:
+    from servidor.etapas import Etapas
+    from servidor.fila import Fila
+    from servidor.rotas import estudio, perfis, videos
     from servidor.rotas import sistema as rotas_sistema
 
     if voicestudio is None:
         from servidor.voicestudio import VoiceStudioLocal
         voicestudio = VoiceStudioLocal()
-    ctx = Contexto(cfg=cfg, banco=Banco(cfg.pasta_dados), sistema=sistema, voicestudio=voicestudio)
+    if claude is None:
+        from servidor.claude import ExecutorClaude
+        claude = ExecutorClaude()
+    ctx = Contexto(cfg=cfg, banco=Banco(cfg.pasta_dados), sistema=sistema, voicestudio=voicestudio,
+                   claude=claude, eventos=Eventos())
+    ctx.etapas = Etapas(ctx)
+    ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=getattr(claude, "parar", lambda: None))
     ciclo = CicloDeVida(cfg, ao_desligar)
     origens = {f"http://{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
     hosts = {f"{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
@@ -126,9 +143,11 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
 
     @asynccontextmanager
     async def ciclo_de_vida(_app):
+        ctx.fila.abrir()
         tarefa = asyncio.create_task(ciclo.vigiar())
         yield
         tarefa.cancel()
+        ctx.fila.fechar()  # nada fica rodando com o painel fechado
 
     # Sem /docs, /redoc nem /openapi.json: tudo que é da API exige o token.
     app = FastAPI(title="Tavares Editor", version="0.1.0", lifespan=ciclo_de_vida,
@@ -154,6 +173,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
 
     app.include_router(perfis.rotas(ctx))
     app.include_router(estudio.rotas(ctx))
+    app.include_router(videos.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

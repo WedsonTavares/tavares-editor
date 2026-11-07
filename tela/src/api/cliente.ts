@@ -7,6 +7,11 @@ export type Nicho = Esquemas["Nicho"];
 export type Canal = Esquemas["Canal"];
 export type Estilo = Esquemas["Estilo"];
 export type Voz = Esquemas["Voz"];
+export type Video = Esquemas["Video"];
+export type Etapa = Esquemas["Etapa"];
+export type ItemDaFila = Esquemas["ItemDaFila"];
+export type SituacaoDaFila = Esquemas["SituacaoDaFila"];
+export type Evento = Esquemas["Evento"];
 
 const CHAVE_TOKEN = "tavares-token";
 
@@ -35,3 +40,12 @@ export function mensagemDeErro(erro: unknown): string {
   const detalhe = (erro as { detail?: unknown } | undefined)?.detail;
   return typeof detalhe === "string" ? detalhe : "Algo deu errado. Tente de novo.";
 }
+
+/** Abre a pasta no Explorer. Devolve o erro em português, ou null. */
+export async function abrirPasta(pasta: string): Promise<string | null> {
+  const { error } = await api.POST("/api/sistema/abrir-pasta", { body: { pasta } });
+  return error ? mensagemDeErro(error) : null;
+}
+
+/** 1 -> "01": o número como aparece no nome da pasta. */
+export const doisDigitos = (n: number) => String(n).padStart(2, "0");

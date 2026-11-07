@@ -141,6 +141,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Videos */
+        get: operations["listar_videos_api_canais__canal_id__videos_get"];
+        put?: never;
+        /** Criar Video */
+        post: operations["criar_video_api_canais__canal_id__videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/etapas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etapas Do Video */
+        get: operations["etapas_do_video_api_videos__video_id__etapas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/roteiro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ler Roteiro */
+        get: operations["ler_roteiro_api_videos__video_id__roteiro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/etapas/{etapa_id}/rodar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rodar */
+        post: operations["rodar_api_etapas__etapa_id__rodar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/etapas/{etapa_id}/aprovar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aprovar */
+        post: operations["aprovar_api_etapas__etapa_id__aprovar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/etapas/{etapa_id}/reprovar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reprovar */
+        post: operations["reprovar_api_etapas__etapa_id__reprovar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/etapas/{etapa_id}/refazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refazer */
+        post: operations["refazer_api_etapas__etapa_id__refazer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Fila */
+        get: operations["ver_fila_api_fila_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila/pausar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pausar */
+        post: operations["pausar_api_fila_pausar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila/retomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retomar */
+        post: operations["retomar_api_fila_retomar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tirar Da Fila */
+        delete: operations["tirar_da_fila_api_fila__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila/{item_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ler Log */
+        get: operations["ler_log_api_fila__item_id__log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eventos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eventos */
+        get: operations["eventos_api_eventos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -258,24 +480,90 @@ export interface components {
             /** Descricao */
             descricao: string;
             /** Formatos */
-            formatos: string[];
+            formatos: ("vertical" | "longo")[];
             /** Disponivel */
             disponivel: boolean;
             /**
              * Motivo
              * @default
              */
-            motivo: string;
+            motivo?: string;
         };
         /** Estudio */
         Estudio: {
             /** Nichos */
             nichos: components["schemas"]["Nicho"][];
         };
+        /** Etapa */
+        Etapa: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Chave */
+            chave: string;
+            /** Nome */
+            nome: string;
+            /** Estado */
+            estado: string;
+            /** Aprovacao */
+            aprovacao: boolean;
+            /** Trabalho */
+            trabalho: string;
+            /** Disponivel */
+            disponivel: boolean;
+            /** Comentario */
+            comentario?: string | null;
+            /** Mensagem */
+            mensagem?: string | null;
+        };
+        /** Evento */
+        Evento: {
+            /** N */
+            n: number;
+            /** Tipo */
+            tipo: string;
+            /** Dados */
+            dados: {
+                [key: string]: unknown;
+            };
+        };
+        /** Eventos */
+        Eventos: {
+            /** Eventos */
+            eventos: components["schemas"]["Evento"][];
+            /** Ultimo */
+            ultimo: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ItemDaFila */
+        ItemDaFila: {
+            /** Id */
+            id: number;
+            /** Estado */
+            estado: string;
+            /** Etapa Id */
+            etapa_id: number;
+            /** Etapa */
+            etapa: string;
+            /** Numero */
+            numero: number;
+            /** Trabalho */
+            trabalho: string;
+            /** Video Id */
+            video_id: number;
+            /** Video */
+            video: string;
+            /** Canal */
+            canal: string;
+            /** Perfil */
+            perfil: string;
+            /** Criado Em */
+            criado_em: string;
         };
         /** Nicho */
         Nicho: {
@@ -289,22 +577,19 @@ export interface components {
              * Canais
              * @default []
              */
-            canais: components["schemas"]["Canal"][];
+            canais?: components["schemas"]["Canal"][];
         };
         /** NichoNovo */
         NichoNovo: {
             /** Nome */
             nome: string;
+            /**
+             * Descricao
+             * @default
+             */
+            descricao?: string;
             /** Pasta Base */
             pasta_base?: string | null;
-        };
-        /** Ok */
-        Ok: {
-            /**
-             * Ok
-             * @default true
-             */
-            ok: boolean;
         };
         /** PastaEscolhida */
         PastaEscolhida: {
@@ -342,6 +627,18 @@ export interface components {
             /** Pasta Estudio */
             pasta_estudio: string;
         };
+        /** Reprovacao */
+        Reprovacao: {
+            /** Comentario */
+            comentario: string;
+        };
+        /** SituacaoDaFila */
+        SituacaoDaFila: {
+            /** Pausada */
+            pausada: boolean;
+            /** Itens */
+            itens: components["schemas"]["ItemDaFila"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -355,6 +652,30 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** Video */
+        Video: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /** Pasta */
+            pasta: string;
+            /** Jeito */
+            jeito: string;
+        };
+        /** VideoNovo */
+        VideoNovo: {
+            /** Titulo */
+            titulo: string;
+            /**
+             * Jeito
+             * @default pauta
+             * @constant
+             */
+            jeito?: "pauta";
+        };
         /** Voz */
         Voz: {
             /** Id */
@@ -363,6 +684,24 @@ export interface components {
             nome: string;
             /** Idioma */
             idioma?: string | null;
+        };
+        /** Ok */
+        servidor__rotas__sistema__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+        };
+        /** Ok */
+        servidor__rotas__videos__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+            /** Item */
+            item?: number | null;
         };
     };
     responses: never;
@@ -627,6 +966,416 @@ export interface operations {
             };
         };
     };
+    listar_videos_api_canais__canal_id__videos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Video"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_video_api_canais__canal_id__videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoNovo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Video"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etapas_do_video_api_videos__video_id__etapas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Etapa"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_roteiro_api_videos__video_id__roteiro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rodar_api_etapas__etapa_id__rodar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aprovar_api_etapas__etapa_id__aprovar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprovar_api_etapas__etapa_id__reprovar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reprovacao"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refazer_api_etapas__etapa_id__refazer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_fila_api_fila_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDaFila"];
+                };
+            };
+        };
+    };
+    pausar_api_fila_pausar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+        };
+    };
+    retomar_api_fila_retomar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+        };
+    };
+    tirar_da_fila_api_fila__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_log_api_fila__item_id__log_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eventos_api_eventos_get: {
+        parameters: {
+            query?: {
+                depois?: number;
+                espera?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Eventos"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     escolher_pasta_api_sistema_escolher_pasta_post: {
         parameters: {
             query?: never;
@@ -679,7 +1428,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ok"];
+                    "application/json": components["schemas"]["servidor__rotas__sistema__Ok"];
                 };
             };
             /** @description Validation Error */
@@ -708,7 +1457,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ok"];
+                    "application/json": components["schemas"]["servidor__rotas__sistema__Ok"];
                 };
             };
         };
@@ -728,7 +1477,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ok"];
+                    "application/json": components["schemas"]["servidor__rotas__sistema__Ok"];
                 };
             };
         };

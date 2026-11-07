@@ -1,0 +1,222 @@
+"""Vídeos, etapas, fila e eventos ao vivo."""
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, field_validator
+
+from servidor import contexto
+from servidor.estudio import criar_com_manifesto, pasta_numerada_livre, uma_criacao_por_vez
+from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
+from servidor.etapas import EtapaRecusada
+
+
+class VideoNovo(BaseModel):
+    titulo: str
+    jeito: Literal["pauta"] = "pauta"  # "material" chega na tarefa 20
+
+    @field_validator("titulo")
+    @classmethod
+    def titulo_ok(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Digite o título do vídeo.")
+        return v[:120]
+
+
+class Video(BaseModel):
+    id: int
+    numero: int
+    titulo: str
+    pasta: str
+    jeito: str
+
+
+class Etapa(BaseModel):
+    id: int
+    numero: int
+    chave: str
+    nome: str
+    estado: str
+    aprovacao: bool
+    trabalho: str
+    disponivel: bool
+    comentario: str | None = None
+    mensagem: str | None = None
+
+
+class Reprovacao(BaseModel):
+    comentario: str
+
+    @field_validator("comentario")
+    @classmethod
+    def comentario_ok(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Escreva o que mudar: o comentário vai para o Claude refazer na direção certa.")
+        return v
+
+
+class ItemDaFila(BaseModel):
+    id: int
+    estado: str
+    etapa_id: int
+    etapa: str
+    numero: int
+    trabalho: str
+    video_id: int
+    video: str
+    canal: str
+    perfil: str
+    criado_em: str
+
+
+class SituacaoDaFila(BaseModel):
+    pausada: bool
+    itens: list[ItemDaFila]
+
+
+class Evento(BaseModel):
+    n: int
+    tipo: str
+    dados: dict
+
+
+class Eventos(BaseModel):
+    eventos: list[Evento]
+    ultimo: int
+
+
+class Ok(BaseModel):
+    ok: bool = True
+    item: int | None = None
+
+
+def _recusa(e: EtapaRecusada) -> HTTPException:
+    return HTTPException(e.status, e.mensagem)
+
+
+def rotas(ctx) -> APIRouter:
+    r = APIRouter(prefix="/api", tags=["videos"])
+
+    @r.post("/canais/{canal_id}/videos", response_model=Video, status_code=201)
+    def criar_video(canal_id: int, novo: VideoNovo):
+        with ctx.banco.conexao() as con:
+            canal = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+            if not canal:
+                raise HTTPException(404, "Canal não encontrado.")
+            try:
+                with uma_criacao_por_vez():
+                    numero, pasta = pasta_numerada_livre(Path(canal["pasta"]) / "videos", novo.titulo)
+                    cur = con.execute("INSERT INTO video (canal_id, numero, titulo, pasta, jeito) VALUES (?, ?, ?, ?, ?)",
+                                      (canal_id, numero, novo.titulo, str(pasta), novo.jeito))
+                    criar_com_manifesto(pasta, "video.json", {"id": cur.lastrowid, "tipo": "video", "numero": numero,
+                                                              "titulo": novo.titulo, "jeito": novo.jeito},
+                                        depois=lambda p: contexto.criar(p, "vídeo", f"{numero:02d} - {novo.titulo}"))
+            except ERROS_DE_PASTA as e:
+                raise erro_de_pasta(e) from e
+            ctx.etapas.criar_do_video(con, cur.lastrowid)
+            return Video(id=cur.lastrowid, numero=numero, titulo=novo.titulo, pasta=str(pasta), jeito=novo.jeito)
+
+    @r.get("/canais/{canal_id}/videos", response_model=list[Video])
+    def listar_videos(canal_id: int):
+        with ctx.banco.conexao() as con:
+            linhas = con.execute("SELECT id, numero, titulo, pasta, jeito FROM video WHERE canal_id = ? ORDER BY numero",
+                                 (canal_id,)).fetchall()
+        return [Video(**dict(l)) for l in linhas]
+
+    @r.get("/videos/{video_id}/etapas", response_model=list[Etapa])
+    def etapas_do_video(video_id: int):
+        return [Etapa(**e) for e in ctx.etapas.do_video(video_id)]
+
+    @r.get("/videos/{video_id}/roteiro", response_class=PlainTextResponse)
+    def ler_roteiro(video_id: int):
+        with ctx.banco.conexao() as con:
+            video = con.execute("SELECT pasta FROM video WHERE id = ?", (video_id,)).fetchone()
+        arq = Path(video["pasta"]) / "roteiro.md" if video else None
+        if not arq or not arq.exists():
+            raise HTTPException(404, "Este vídeo ainda não tem roteiro.")
+        return arq.read_text(encoding="utf-8")
+
+    @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
+    def rodar(etapa_id: int):
+        try:
+            return Ok(item=ctx.etapas.rodar(etapa_id))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.post("/etapas/{etapa_id}/aprovar", response_model=Ok)
+    def aprovar(etapa_id: int):
+        try:
+            ctx.etapas.aprovar(etapa_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+        return Ok()
+
+    @r.post("/etapas/{etapa_id}/reprovar", response_model=Ok)
+    def reprovar(etapa_id: int, pedido: Reprovacao):
+        try:
+            ctx.etapas.reprovar(etapa_id, pedido.comentario)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+        return Ok()
+
+    @r.post("/etapas/{etapa_id}/refazer", response_model=Ok)
+    def refazer(etapa_id: int):
+        try:
+            return Ok(item=ctx.etapas.refazer(etapa_id))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    # -------------------------------------------------------------- fila
+    @r.get("/fila", response_model=SituacaoDaFila)
+    def ver_fila():
+        with ctx.banco.conexao() as con:
+            linhas = con.execute(
+                "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, v.id AS video_id, v.titulo AS video,"
+                " c.nome AS canal, p.nome AS perfil, i.criado_em"
+                " FROM item_fila i JOIN etapa e ON e.id = i.etapa_id JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
+                " JOIN canal c ON c.id = v.canal_id JOIN perfil p ON p.id = i.perfil_id"
+                " WHERE i.estado IN ('na_fila', 'rodando')"
+                "    OR i.id IN (SELECT id FROM item_fila WHERE estado IN ('concluido', 'falhou') ORDER BY id DESC LIMIT 20)"
+                " ORDER BY i.id").fetchall()
+        from servidor.etapas import POR_NUMERO
+        itens = [ItemDaFila(**dict(l), trabalho=POR_NUMERO[l["numero"]].trabalho) for l in linhas]
+        return SituacaoDaFila(pausada=ctx.fila.pausada, itens=itens)
+
+    @r.post("/fila/pausar", response_model=Ok)
+    def pausar():
+        ctx.fila.pausar()
+        return Ok()
+
+    @r.post("/fila/retomar", response_model=Ok)
+    def retomar():
+        ctx.fila.retomar()
+        return Ok()
+
+    @r.delete("/fila/{item_id}", response_model=Ok)
+    def tirar_da_fila(item_id: int):
+        try:
+            ctx.etapas.remover_da_fila(item_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+        return Ok()
+
+    @r.get("/fila/{item_id}/log", response_class=PlainTextResponse)
+    def ler_log(item_id: int):
+        with ctx.banco.conexao() as con:
+            item = con.execute("SELECT log FROM item_fila WHERE id = ?", (item_id,)).fetchone()
+        if not item:
+            raise HTTPException(404, "Item não encontrado na fila.")
+        arq = Path(item["log"])
+        return arq.read_text(encoding="utf-8") if arq.exists() else ""
+
+    # -------------------------------------------------------------- eventos ao vivo
+    @r.get("/eventos", response_model=Eventos)
+    async def eventos(depois: int = 0, espera: float = 25.0):
+        lista, ultimo = await run_in_threadpool(ctx.eventos.depois_de, depois, max(0.0, min(espera, 25.0)))
+        return Eventos(eventos=[Evento(**e) for e in lista], ultimo=ultimo)
+
+    return r

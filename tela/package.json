@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "observar": "vite build --watch",
     "typecheck": "tsc --noEmit",
-    "tipos": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
+    "tipos": "openapi-typescript src/api/openapi.json --default-non-nullable false -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.1.0",

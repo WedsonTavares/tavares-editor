@@ -1,17 +1,11 @@
-import { ChevronDown, Folder, FolderOpen, FolderPlus, MonitorPlay, Plus, RectangleVertical, RefreshCw, Volume2 } from "lucide-react";
+import { ChevronDown, Folder, FolderOpen, FolderPlus, Plus, RefreshCw, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Nicho, type Perfil, type Voz } from "../api/cliente";
-import { Area, Janela } from "./Basicos";
+import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Nicho, type Perfil, type Voz } from "../api/cliente";
+import { Area, IconeDoFormato, Janela, NOME_DO_FORMATO, type Formato } from "./Basicos";
 
-export const NOME_DO_FORMATO = { vertical: "Vertical", longo: "Longo" } as const;
+type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; aoSelecionar: (c: Canal | null) => void };
 
-export function abrirPasta(pasta: string) {
-  api.POST("/api/sistema/abrir-pasta", { body: { pasta } });
-}
-
-type Props = { perfil: Perfil; selecionado: Canal | null; aoSelecionar: (c: Canal | null) => void };
-
-export function Estudio({ perfil, selecionado, aoSelecionar }: Props) {
+export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
   const [nichos, setNichos] = useState<Nicho[] | null>(null);
   const [erro, setErro] = useState("");
   const [novoNicho, setNovoNicho] = useState(false);
@@ -58,10 +52,9 @@ export function Estudio({ perfil, selecionado, aoSelecionar }: Props) {
             {!fechados.has(n.id) && n.canais?.map((c) => (
               <button key={c.id} className={selecionado?.id === c.id ? "linha-arvore canal ativo" : "linha-arvore canal"}
                       onClick={() => aoSelecionar(c)}>
-                <span className="numero numeros">{String(c.numero).padStart(2, "0")}</span>
+                <span className="numero numeros">{doisDigitos(c.numero)}</span>
                 <span className="texto-cortado">{c.nome}</span>
-                <span className="selo">{c.formato === "vertical" ? <RectangleVertical size={11} /> : <MonitorPlay size={11} />}
-                  {NOME_DO_FORMATO[c.formato]}</span>
+                <span className="selo"><IconeDoFormato formato={c.formato} tamanho={11} />{NOME_DO_FORMATO[c.formato]}</span>
               </button>
             ))}
             {!fechados.has(n.id) && n.canais?.length === 0 && (
@@ -72,7 +65,7 @@ export function Estudio({ perfil, selecionado, aoSelecionar }: Props) {
       </div>
       {novoNicho && <NovoNicho perfil={perfil} aoFechar={() => setNovoNicho(false)} aoCriar={() => { setNovoNicho(false); carregar(); }} />}
       {novoCanalEm && (
-        <NovoCanal nicho={novoCanalEm} aoFechar={() => setNovoCanalEm(null)}
+        <NovoCanal nicho={novoCanalEm} estilos={estilos} aoFechar={() => setNovoCanalEm(null)}
                    aoCriar={(c) => { setNovoCanalEm(null); carregar(); aoSelecionar(c); }} />
       )}
     </Area>
@@ -124,11 +117,10 @@ function NovoNicho({ perfil, aoFechar, aoCriar }: { perfil: Perfil; aoFechar: ()
   );
 }
 
-function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () => void; aoCriar: (c: Canal) => void }) {
+function NovoCanal({ nicho, estilos, aoFechar, aoCriar }: { nicho: Nicho; estilos: Estilo[]; aoFechar: () => void; aoCriar: (c: Canal) => void }) {
   const [nome, setNome] = useState("");
   const [modelo, setModelo] = useState("");
-  const [formato, setFormato] = useState<"vertical" | "longo">("vertical");
-  const [estilos, setEstilos] = useState<Estilo[]>([]);
+  const [formato, setFormato] = useState<Formato>("vertical");
   const [estilo, setEstilo] = useState("");
   const [vozes, setVozes] = useState<Voz[] | null>(null);
   const [avisoVoz, setAvisoVoz] = useState("");
@@ -145,7 +137,6 @@ function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () =>
   }, []);
 
   useEffect(() => {
-    api.GET("/api/estilos").then(({ data }) => setEstilos(data ?? []));
     carregarVozes();
   }, [carregarVozes]);
 
@@ -155,9 +146,9 @@ function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () =>
     if (e && !e.formatos.includes(formato)) setEstilo("");
   }, [formato, estilo, estilos]);
 
-  const ouvir = () => {
-    if (!audio.current || !voz) return;
-    audio.current.src = urlDeMidia(`/api/vozes/${encodeURIComponent(voz)}/amostra`);
+  const ouvir = (id: string) => {
+    if (!audio.current) return;
+    audio.current.src = urlDeMidia(`/api/vozes/${encodeURIComponent(id)}/amostra`);
     audio.current.play().catch(() => setAvisoVoz("Não consegui tocar a amostra dessa voz."));
   };
 
@@ -191,7 +182,7 @@ function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () =>
           <div className="alternador" role="radiogroup">
             {(["vertical", "longo"] as const).map((f) => (
               <button key={f} type="button" role="radio" aria-checked={formato === f} onClick={() => setFormato(f)}>
-                {f === "vertical" ? <RectangleVertical size={14} /> : <MonitorPlay size={14} />}
+                <IconeDoFormato formato={f} />
                 {NOME_DO_FORMATO[f]} <small>{f === "vertical" ? "Shorts, Reels e TikTok" : "vídeo do YouTube"}</small>
               </button>
             ))}
@@ -209,7 +200,7 @@ function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () =>
                   <strong>{e.nome}</strong>
                   <span>{e.descricao}</span>
                   {!e.disponivel && <em>{e.motivo}</em>}
-                  {e.disponivel && !serve && <em>Só no formato {e.formatos.map((f) => NOME_DO_FORMATO[f as "vertical" | "longo"]).join(" ou ")}.</em>}
+                  {e.disponivel && !serve && <em>Só no formato {e.formatos.map((f) => NOME_DO_FORMATO[f]).join(" ou ")}.</em>}
                 </button>
               );
             })}
@@ -218,11 +209,17 @@ function NovoCanal({ nicho, aoFechar, aoCriar }: { nicho: Nicho; aoFechar: () =>
         <div className="campo">
           <span>Voz do canal</span>
           {vozes ? (
-            <div className="linha">
-              <select className="entrada" value={voz} onChange={(e) => setVoz(e.target.value)}>
-                {vozes.map((v) => <option key={v.id} value={v.id}>{v.nome}{v.idioma ? ` (${v.idioma})` : ""}</option>)}
-              </select>
-              <button type="button" className="botao" onClick={ouvir} disabled={!voz}><Volume2 size={14} /> Ouvir</button>
+            <div className="vozes" role="radiogroup">
+              {vozes.map((v) => (
+                <div key={v.id} className="voz-linha">
+                  <button type="button" role="radio" aria-checked={voz === v.id} className="voz" onClick={() => setVoz(v.id)}>
+                    {v.nome}{v.idioma ? <small> {v.idioma}</small> : null}
+                  </button>
+                  <button type="button" className="botao" onClick={() => ouvir(v.id)} aria-label={`Ouvir a voz ${v.nome}`}>
+                    <Volume2 size={14} /> Ouvir
+                  </button>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="linha aviso-linha">

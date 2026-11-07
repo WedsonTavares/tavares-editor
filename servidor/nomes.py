@@ -12,6 +12,7 @@ def nome_de_pasta(nome: str) -> str:
     limpo = " ".join(limpo.split())[:LIMITE].strip(" .")
     if not limpo:
         return "sem nome"
-    if limpo.split(".")[0].upper() in RESERVADOS:
-        limpo += "_"
+    base, ponto, resto = limpo.partition(".")
+    if base.upper() in RESERVADOS:
+        limpo = f"{base}_{ponto}{resto}"
     return limpo

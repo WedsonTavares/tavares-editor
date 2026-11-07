@@ -34,7 +34,11 @@ class VoiceStudioLocal:
             raise VoiceStudioFechado() from e
 
     def vozes(self) -> list[dict]:
-        dados, _ = self._get("/profiles", timeout=5)
+        try:
+            self._get("/health", timeout=5)  # o mesmo que os motores conferem antes de narrar
+            dados, _ = self._get("/profiles", timeout=5)
+        except VozNaoEncontrada as e:
+            raise VoiceStudioFechado() from e
         return [{"id": v["id"], "nome": v.get("name") or v["id"], "idioma": v.get("language")}
                 for v in json.loads(dados)]
 

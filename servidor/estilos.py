@@ -1,5 +1,9 @@
 """Catálogo de estilos (decisão Q16): o que já funciona e o que falta para os outros."""
+from typing import Literal
+
 from pydantic import BaseModel
+
+Formato = Literal["vertical", "longo"]
 
 HIGGSFIELD = "Precisa do Higgsfield conectado (conta paga). Liga quando você conectar."
 
@@ -8,7 +12,7 @@ class Estilo(BaseModel):
     id: str
     nome: str
     descricao: str
-    formatos: list[str]  # "vertical" e/ou "longo"
+    formatos: list[Formato]
     disponivel: bool
     motivo: str = ""     # por que ainda não dá para usar
 

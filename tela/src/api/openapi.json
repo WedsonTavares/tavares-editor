@@ -342,6 +342,568 @@
         }
       }
     },
+    "/api/canais/{canal_id}/videos": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Criar Video",
+        "operationId": "criar_video_api_canais__canal_id__videos_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoNovo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Listar Videos",
+        "operationId": "listar_videos_api_canais__canal_id__videos_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Video"
+                  },
+                  "title": "Response Listar Videos Api Canais  Canal Id  Videos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/etapas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Etapas Do Video",
+        "operationId": "etapas_do_video_api_videos__video_id__etapas_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Etapa"
+                  },
+                  "title": "Response Etapas Do Video Api Videos  Video Id  Etapas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/roteiro": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ler Roteiro",
+        "operationId": "ler_roteiro_api_videos__video_id__roteiro_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/rodar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Rodar",
+        "operationId": "rodar_api_etapas__etapa_id__rodar_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/aprovar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Aprovar",
+        "operationId": "aprovar_api_etapas__etapa_id__aprovar_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/reprovar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Reprovar",
+        "operationId": "reprovar_api_etapas__etapa_id__reprovar_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reprovacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/refazer": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Refazer",
+        "operationId": "refazer_api_etapas__etapa_id__refazer_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fila": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Fila",
+        "operationId": "ver_fila_api_fila_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDaFila"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fila/pausar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Pausar",
+        "operationId": "pausar_api_fila_pausar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fila/retomar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Retomar",
+        "operationId": "retomar_api_fila_retomar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fila/{item_id}": {
+      "delete": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Tirar Da Fila",
+        "operationId": "tirar_da_fila_api_fila__item_id__delete",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fila/{item_id}/log": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ler Log",
+        "operationId": "ler_log_api_fila__item_id__log_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/eventos": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Eventos",
+        "operationId": "eventos_api_eventos_get",
+        "parameters": [
+          {
+            "name": "depois",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Depois"
+            }
+          },
+          {
+            "name": "espera",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 25.0,
+              "title": "Espera"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Eventos"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -406,7 +968,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/servidor__rotas__sistema__Ok"
                 }
               }
             }
@@ -437,7 +999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/servidor__rotas__sistema__Ok"
                 }
               }
             }
@@ -458,7 +1020,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ok"
+                  "$ref": "#/components/schemas/servidor__rotas__sistema__Ok"
                 }
               }
             }
@@ -572,7 +1134,11 @@
           },
           "formatos": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "vertical",
+                "longo"
+              ]
             },
             "type": "array",
             "title": "Formatos"
@@ -613,6 +1179,121 @@
         ],
         "title": "Estudio"
       },
+      "Etapa": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "chave": {
+            "type": "string",
+            "title": "Chave"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "aprovacao": {
+            "type": "boolean",
+            "title": "Aprovacao"
+          },
+          "trabalho": {
+            "type": "string",
+            "title": "Trabalho"
+          },
+          "disponivel": {
+            "type": "boolean",
+            "title": "Disponivel"
+          },
+          "comentario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comentario"
+          },
+          "mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "chave",
+          "nome",
+          "estado",
+          "aprovacao",
+          "trabalho",
+          "disponivel"
+        ],
+        "title": "Etapa"
+      },
+      "Evento": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "dados": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Dados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "tipo",
+          "dados"
+        ],
+        "title": "Evento"
+      },
+      "Eventos": {
+        "properties": {
+          "eventos": {
+            "items": {
+              "$ref": "#/components/schemas/Evento"
+            },
+            "type": "array",
+            "title": "Eventos"
+          },
+          "ultimo": {
+            "type": "integer",
+            "title": "Ultimo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "eventos",
+          "ultimo"
+        ],
+        "title": "Eventos"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -625,6 +1306,69 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ItemDaFila": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "etapa_id": {
+            "type": "integer",
+            "title": "Etapa Id"
+          },
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "trabalho": {
+            "type": "string",
+            "title": "Trabalho"
+          },
+          "video_id": {
+            "type": "integer",
+            "title": "Video Id"
+          },
+          "video": {
+            "type": "string",
+            "title": "Video"
+          },
+          "canal": {
+            "type": "string",
+            "title": "Canal"
+          },
+          "perfil": {
+            "type": "string",
+            "title": "Perfil"
+          },
+          "criado_em": {
+            "type": "string",
+            "title": "Criado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "estado",
+          "etapa_id",
+          "etapa",
+          "numero",
+          "trabalho",
+          "video_id",
+          "video",
+          "canal",
+          "perfil",
+          "criado_em"
+        ],
+        "title": "ItemDaFila"
       },
       "Nicho": {
         "properties": {
@@ -663,6 +1407,11 @@
             "type": "string",
             "title": "Nome"
           },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao",
+            "default": ""
+          },
           "pasta_base": {
             "anyOf": [
               {
@@ -680,17 +1429,6 @@
           "nome"
         ],
         "title": "NichoNovo"
-      },
-      "Ok": {
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "title": "Ok",
-            "default": true
-          }
-        },
-        "type": "object",
-        "title": "Ok"
       },
       "PastaEscolhida": {
         "properties": {
@@ -796,6 +1534,40 @@
         ],
         "title": "PerfilNovo"
       },
+      "Reprovacao": {
+        "properties": {
+          "comentario": {
+            "type": "string",
+            "title": "Comentario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comentario"
+        ],
+        "title": "Reprovacao"
+      },
+      "SituacaoDaFila": {
+        "properties": {
+          "pausada": {
+            "type": "boolean",
+            "title": "Pausada"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemDaFila"
+            },
+            "type": "array",
+            "title": "Itens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pausada",
+          "itens"
+        ],
+        "title": "SituacaoDaFila"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -836,6 +1608,58 @@
         ],
         "title": "ValidationError"
       },
+      "Video": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "jeito": {
+            "type": "string",
+            "title": "Jeito"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "titulo",
+          "pasta",
+          "jeito"
+        ],
+        "title": "Video"
+      },
+      "VideoNovo": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "jeito": {
+            "type": "string",
+            "const": "pauta",
+            "title": "Jeito",
+            "default": "pauta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo"
+        ],
+        "title": "VideoNovo"
+      },
       "Voz": {
         "properties": {
           "id": {
@@ -864,6 +1688,39 @@
           "nome"
         ],
         "title": "Voz"
+      },
+      "servidor__rotas__sistema__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
+      },
+      "servidor__rotas__videos__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          }
+        },
+        "type": "object",
+        "title": "Ok"
       }
     }
   }

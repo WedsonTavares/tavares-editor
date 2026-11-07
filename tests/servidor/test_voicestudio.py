@@ -1,0 +1,71 @@
+"""O adaptador de verdade do VoiceStudio, contra um servidor HTTP de mentira na mesma máquina."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from servidor.voicestudio import VoiceStudioFechado, VoiceStudioLocal, VozNaoEncontrada
+
+
+def servidor_de_mentira(rotas: dict):
+    class Atende(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            if self.path not in rotas:
+                self.send_response(404)
+                self.end_headers()
+                return
+            corpo, tipo = rotas[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", tipo)
+            self.end_headers()
+            self.wfile.write(corpo)
+
+    srv = HTTPServer(("127.0.0.1", 0), Atende)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+@pytest.fixture
+def voicestudio():
+    rotas = {"/health": (b"{}", "application/json"),
+             "/profiles": (json.dumps([{"id": "7de80535", "name": "IA", "language": "pt"}]).encode(), "application/json"),
+             "/profiles/7de80535/audio": (b"RIFF....", "audio/wav")}
+    srv = servidor_de_mentira(rotas)
+    yield VoiceStudioLocal(f"http://127.0.0.1:{srv.server_port}"), rotas
+    srv.shutdown()
+
+
+def test_lista_as_vozes_com_nome_e_idioma(voicestudio):
+    vs, _ = voicestudio
+
+    assert vs.vozes() == [{"id": "7de80535", "nome": "IA", "idioma": "pt"}]
+
+
+def test_amostra_da_voz(voicestudio):
+    vs, _ = voicestudio
+
+    assert vs.amostra("7de80535") == (b"RIFF....", "audio/wav")
+
+
+def test_voz_sem_amostra(voicestudio):
+    vs, _ = voicestudio
+
+    with pytest.raises(VozNaoEncontrada):
+        vs.amostra("nao-existe")
+
+
+def test_motor_ainda_carregando_conta_como_fechado(voicestudio):
+    vs, rotas = voicestudio
+    del rotas["/health"]
+
+    with pytest.raises(VoiceStudioFechado):
+        vs.vozes()
+
+
+def test_voicestudio_desligado():
+    with pytest.raises(VoiceStudioFechado):
+        VoiceStudioLocal("http://127.0.0.1:9").vozes()

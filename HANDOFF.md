@@ -63,7 +63,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - 30 testes passando.
    - Rodada 4: contas do Claude em rodízio (Wedson, Wedson 81 e Dini), como o `~/.claude-contas/contas.py` do Linux.
    - Rodada 5: `CONTEXTO.md` por pasta, skill do canal, frescor da mineração e o jeito "vídeo a partir do meu material", com motor de edição próprio e banco de assets.
-   - Próximas tarefas: 03 (nicho e canal) e 04 (fila, roteiro e contexto). O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
+   - Também feitas em 07/11: **tarefa 03** (nichos e canais numerados, estilos, vozes com Ouvir) e **tarefa 04** (fila única que abre pausada, etapa de roteiro pelo Claude Code, aprovar, reprovar com comentário e refazer com versões, `CONTEXTO.md` por pasta, eventos ao vivo e log por item). As tarefas 01 a 04 passaram pela revisão em dois eixos e tiveram os achados corrigidos.
+   - O painel abre no **Chrome** em modo aplicativo (pedido do Wedson), com o Edge de reserva.
+   - Próximas tarefas: 05 (perguntas do Claude na tela), 06 (contas em rodízio), 07 a 10 (quadro-chave, narração, montagem, ajustes e pacote do mapa) e 16 (instalador). O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
+   - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
    - Ambiente de desenvolvimento: `.venv` com `pip install -e ".[dev]"` e `pnpm --dir tela install`. Este Linux não tem FFmpeg, e os testes usam o do `imageio-ffmpeg`.
 
 ## O que o painel precisa fazer (pedido do Wedson, 07/11 16:11)

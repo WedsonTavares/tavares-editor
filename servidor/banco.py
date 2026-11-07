@@ -29,7 +29,45 @@ CREATE TABLE IF NOT EXISTS canal (
     estilo       TEXT NOT NULL,
     voz_id       TEXT NOT NULL,
     voz_nome     TEXT NOT NULL,
+    voz_idioma   TEXT,
     criado_em    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS video (
+    id        INTEGER PRIMARY KEY,
+    canal_id  INTEGER NOT NULL REFERENCES canal(id),
+    numero    INTEGER NOT NULL,
+    titulo    TEXT NOT NULL,
+    pasta     TEXT NOT NULL UNIQUE,
+    jeito     TEXT NOT NULL DEFAULT 'pauta',  -- 'pauta' ou 'material'
+    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS etapa (
+    id            INTEGER PRIMARY KEY,
+    alvo_tipo     TEXT NOT NULL,     -- 'nicho', 'canal' ou 'video'
+    alvo_id       INTEGER NOT NULL,
+    numero        INTEGER NOT NULL,
+    chave         TEXT NOT NULL,
+    nome          TEXT NOT NULL,
+    estado        TEXT NOT NULL,
+    comentario    TEXT,              -- o porquê da última reprovação, que vai no próximo pedido
+    mensagem      TEXT,              -- o erro da última tentativa, em português
+    sessao        TEXT,              -- sessão do Claude, para retomar
+    versao        INTEGER NOT NULL DEFAULT 0,
+    atualizada_em TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (alvo_tipo, alvo_id, numero)
+);
+CREATE TABLE IF NOT EXISTS item_fila (
+    id           INTEGER PRIMARY KEY,
+    perfil_id    INTEGER NOT NULL REFERENCES perfil(id),
+    etapa_id     INTEGER NOT NULL REFERENCES etapa(id),
+    estado       TEXT NOT NULL,      -- 'na_fila', 'rodando', 'concluido', 'falhou', 'removido'
+    log          TEXT,
+    criado_em    TEXT NOT NULL DEFAULT (datetime('now')),
+    terminado_em TEXT
+);
+CREATE TABLE IF NOT EXISTS ajuste (
+    chave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
 );
 """
 
@@ -44,7 +82,7 @@ class Banco:
     @contextmanager
     def conexao(self):
         """Uma conexão por operação. Grava no fim; se der erro no meio, desfaz tudo."""
-        con = sqlite3.connect(self.arquivo)
+        con = sqlite3.connect(self.arquivo, timeout=15)  # a fila grava de outra linha de execução
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")
         try:

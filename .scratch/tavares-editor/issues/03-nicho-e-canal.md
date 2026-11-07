@@ -23,3 +23,18 @@
   - estilo indisponível, ou de outro formato, é recusado com o motivo;
   - a barra superior mostra se o VoiceStudio está pronto;
   - "Abrir pasta" só abre pastas do estúdio.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia:
+  - corrida na numeração: agora há uma trava, e um pedido duplicado vira 409, não erro 500;
+  - "1914 - Notas" feita à mão não entra mais na numeração (só prefixos de 2 ou 3 dígitos);
+  - `con.txt` agora vira `con_.txt`;
+  - um nicho não pode mais ficar no estúdio de outro perfil;
+  - `abrir-pasta` só abre pasta, nunca arquivo;
+  - falha de disco não deixa pasta órfã e devolve a mensagem em português;
+  - o caminho inteiro tem limite;
+  - o idioma da voz fica guardado no banco;
+  - o VoiceStudio confere o `/health`, e um 404 em `/profiles` conta como fechado;
+  - o VoiceStudio falso virou servidor HTTP, para os testes do adaptador;
+  - um botão Ouvir por voz;
+  - o contraste dos estilos indisponíveis passou a ser AA.
+- Decisão: o nicho ganhou uma descrição opcional (história 34), gravada no `nicho.json` e no `CONTEXTO.md`, nunca no nome da pasta.
+- Ficou para depois: o exemplo de cada estilo no catálogo (imagem) e checar o perfil nas rotas de canal (mesmo PC, sem senha, por decisão).

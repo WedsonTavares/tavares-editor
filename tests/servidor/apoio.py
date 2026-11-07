@@ -50,22 +50,50 @@ class VoiceStudioFalso:
 
 
 @dataclass
+class ClaudeFalso:
+    """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
+    "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha" ou "lento" (espera `liberar`)."""
+    cenarios: list = field(default_factory=lambda: ["escreve"])
+    chamadas: list = field(default_factory=list)
+    liberar: threading.Event = field(default_factory=threading.Event)
+
+    def rodar(self, pedido, ao_evento):
+        from servidor.claude import ResultadoClaude
+        cenario = self.cenarios[min(len(self.chamadas), len(self.cenarios) - 1)]
+        self.chamadas.append(pedido)
+        ao_evento("Lendo o contexto do canal e do vídeo")
+        if cenario == "lento":
+            self.liberar.wait(10)
+        if cenario == "falha":
+            return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude parou no meio.")
+        if cenario in ("escreve", "lento", "sem_contexto"):
+            (pedido.pasta / "roteiro.md").write_text("# Roteiro\n\nTexto do roteiro.\n", encoding="utf-8")
+        if cenario in ("escreve", "lento", "sem_roteiro"):
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Roteiro escrito pelo Claude.\n")
+        return ResultadoClaude(ok=True, sessao="sessao-1")
+
+
+@dataclass
 class Painel:
     cliente: TestClient
     sistema: SistemaFalso
     voicestudio: VoiceStudioFalso
+    claude: "ClaudeFalso"
     desligou: threading.Event
     dados: Path
     raiz: Path
 
 
-def montar(tmp_path, **config):
+def montar(tmp_path, claude=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
     voicestudio = VoiceStudioFalso()
-    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio)
+    claude = claude or ClaudeFalso()
+    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude)
     app.state.voicestudio_falso = voicestudio
+    app.state.claude_falso = claude
     return app, sistema, desligou
 
 
