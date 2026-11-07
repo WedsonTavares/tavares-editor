@@ -1,0 +1,30 @@
+#!/bin/sh
+# Trava de segurança: barra o commit quando algo parece chave, token, senha ou dado de perfil.
+# Funciona no Linux e no Git Bash do Windows. Ativada com: git config core.hooksPath .githooks
+
+falhou=0
+
+# 1. Arquivos que nunca devem entrar
+proibidos=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '(^|/)\.env($|\.)|(^|/)(dados|segredos)/|\.(pem|key|p12|pfx|sqlite3?|db)$' \
+  | grep -v -E '(^|/)\.env\.exemplo$')
+if [ -n "$proibidos" ]; then
+  echo "pre-commit: estes arquivos não podem ir para o Git:" >&2
+  echo "$proibidos" | sed 's/^/  /' >&2
+  falhou=1
+fi
+
+# 2. Conteúdo com cara de chave ou token
+padrao='AIza[0-9A-Za-z_-]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+achados=$(git diff --cached -U0 --no-color --diff-filter=ACMR | grep '^+' | grep -v '^+++' | grep -E "$padrao")
+if [ -n "$achados" ]; then
+  echo "pre-commit: parece haver uma chave ou token no que vai ser commitado:" >&2
+  echo "$achados" | cut -c1-120 | sed 's/^/  /' >&2
+  falhou=1
+fi
+
+if [ "$falhou" -ne 0 ]; then
+  echo "Guarde segredos na pasta de dados do perfil ou num .env (o Git ignora os dois) e tente de novo." >&2
+  exit 1
+fi
+exit 0

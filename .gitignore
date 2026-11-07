@@ -1,0 +1,39 @@
+# Segredos e dados de cada perfil: nunca entram no Git
+.env
+.env.*
+!.env.exemplo
+*.pem
+*.key
+*.p12
+*.pfx
+dados/
+segredos/
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+
+# Conteúdo produzido: fica no PC, não no repositório
+estudio/
+**/_montagem/
+**/_quadros/
+
+# Dependências e builds
+node_modules/
+frontend/dist/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/

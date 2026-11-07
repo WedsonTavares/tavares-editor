@@ -1,0 +1,1 @@
+Scripts que geraram os assets do motor (mapa base, zonas, navios, efeitos). Precisam dos dados do Natural Earth (ne_10m_land, ne_10m_lakes) e do historical-basemaps (world_bc100.geojson) baixados em prep/dl e prep/hb. Só servem para refazer os assets.

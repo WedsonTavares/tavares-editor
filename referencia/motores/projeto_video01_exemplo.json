@@ -1,0 +1,174 @@
+{
+  "titulo": "Missa de 7º dia: de onde veio e o que a Bíblia diz sobre orar pelos mortos",
+  "arquivo_saida": "Video01_Missa_de_7_dia.mp4",
+  "formato": {
+    "largura": 1920,
+    "altura": 1080,
+    "fps": 30
+  },
+  "pausa_entre_secoes_seg": 0.8,
+  "segundos_por_imagem": 18,
+  "volume_musica": 0.12,
+  "voz": {
+    "perfil": "7de80535",
+    "nome": "IA",
+    "modelo": "omnivoice",
+    "idioma": "pt",
+    "velocidade": 1.0,
+    "num_step": 32
+  },
+  "capa": {
+    "imagem": "Almeida Júnior - Saudade (Longing) - Google Art Project.jpg",
+    "linha1": "MISSA DE 7º DIA",
+    "linha2": "É BÍBLICA?"
+  },
+  "descricao": [
+    "Missa de 7º dia é bíblica? De onde vem o costume de lembrar quem partiu no sétimo dia, e o que a Bíblia diz sobre orar pelos mortos? Neste vídeo, a pergunta que divide tantas famílias brasileiras, a avó católica e o neto evangélico, é respondida com calma e com a Bíblia aberta.",
+    "Começamos no luto de sete dias que José fez por Jacó (Gênesis 50), passamos por Saul, Jó e a shivá judaica, e chegamos aos primeiros cristãos: as catacumbas de Roma, o túmulo de Abércio, Tertuliano e as Constituições Apostólicas. Depois vemos o que diz a Igreja Católica (2 Macabeus 12, o Catecismo e o purgatório) e o que dizem os evangélicos (o cânon da Bíblia, Hebreus 9:27, Lucas 16 e Lucas 23:43).",
+    "No final, o ponto em que católicos e evangélicos concordam: Jesus chorou diante do túmulo de Lázaro, e a Bíblia manda chorar com os que choram. Conta nos comentários como é na sua família."
+  ],
+  "tags": [
+    "missa de sétimo dia",
+    "missa de 7 dia",
+    "o que a bíblia diz",
+    "orar pelos mortos",
+    "rezar pelos mortos",
+    "purgatório",
+    "2 macabeus",
+    "luto na bíblia",
+    "shivá",
+    "católicos e evangélicos",
+    "estudo bíblico",
+    "bíblia explicada",
+    "morte na bíblia",
+    "Jesus chorou",
+    "tradições brasileiras"
+  ],
+  "secoes": [
+    {
+      "id": "01",
+      "titulo": "A avó, o neto e a missa de 7º dia",
+      "texto": "narracao/01-abertura.txt",
+      "imagens": [
+        "Almeida Júnior - Saudade (Longing) - Google Art Project.jpg",
+        "Interior da Igreja São Pedro do B. Limoeiro durante missa, Ipatinga MG.JPG",
+        "Almeida Júnior - Scene of Adolfo Pinto’s Family - Google Art Project.jpg",
+        "Missa na Igreja Rosário dos Pretos.jpg",
+        "Candles in the Chapel of the Angel. Church of the Holy Sepulchre, Jerusalem 048 - Aug 2011.jpg",
+        "Cemitério da Consolação, São Paulo city 01.jpg",
+        "Celebração de missa na Igreja da Ordem Terceira do Carmo.jpg",
+        "Cemitério da Consolação, São Paulo city 02.jpg"
+      ]
+    },
+    {
+      "id": "02",
+      "titulo": "O sete na Bíblia: José, Saul e Jó",
+      "texto": "narracao/02-o-sete-na-biblia.txt",
+      "imagens": [
+        "029.Jacob Goes to Egypt.jpg",
+        "Tissot Joseph and His Brethren Welcomed by Pharaoh.jpg",
+        "Tissot Joseph Makes Himself Known to His Brethren.jpg",
+        "017.The Burial of Sarah.jpg",
+        "076.The Death of Saul.jpg",
+        "077.Jabesh-Gileadites Recover the Bodies of Saul and His Sons.jpg",
+        "118.Job Hears of His Misfortunes.jpg",
+        "Job and his friends.jpg",
+        "119.Job Speaks with His Friends.jpg"
+      ]
+    },
+    {
+      "id": "03",
+      "titulo": "Shivá: o luto judaico de sete dias",
+      "texto": "narracao/03-shiva.txt",
+      "imagens": [
+        "Jacob Isaackszoon van Ruisdael - The Jewish Cemetery (1654 or 1655).jpg",
+        "Moritz Daniel Oppenheim - Sabbath Rest (Sabbath-Ruhe auf der Gasse) - Google Art Project.jpg",
+        "Praha Old Jewish Cemetery Panorama 01.jpg",
+        "Moses with the Tablets of the Law by Moritz Daniel Oppenheim, 1818.jpg",
+        "Maurycy Gottlieb - Jews Praying in the Synagogue on Yom Kippur.jpg",
+        "Isidor Kaufmann - The Kabbalist (c. 1910-20).jpg",
+        "Moritz Daniel Oppenheim - The Conclusion of the Sabbath (Sabbath-Ausgang) - Google Art Project.jpg"
+      ]
+    },
+    {
+      "id": "04",
+      "titulo": "Como os primeiros cristãos lembravam os mortos",
+      "texto": "narracao/04-primeiros-cristaos.txt",
+      "imagens": [
+        "Catacombe.jpg",
+        "Consecrated Virgin, praying with Orans position, wearing dalmatic, tunic, and veil, from the Catacomb of Priscilla, 3rd century AD cropped.jpg",
+        "The Good Shepherd, Priscilla Catacomb,from the 1903 book Die Malereien der Katakomben Roms (Tafeln) by Wilpert, Joseph.jpg",
+        "Portrait of deceased Christian woman, Catacomb of Vigna Massimo, from the book Die Malereien der Katakomben Roms (Tafeln), ed. by Joseph Wilpert, plate 175.jpg",
+        "Abbaye Saint-Victor Marseille - early christian sarcophagus - black and white - Marc Julien.jpg",
+        "Brooklyn Museum - The Resurrection (La Résurrection) - James Tissot.jpg",
+        "Strasbourg crypte de la cathédrale Notre Dame messe de Requiem 2013 01.JPG",
+        "SLNSW 24556 Requiem Mass for Pope.jpg"
+      ]
+    },
+    {
+      "id": "05",
+      "titulo": "O que diz a Igreja Católica",
+      "texto": "narracao/05-igreja-catolica.txt",
+      "imagens": [
+        "145.Judas Maccabeus before the Army of Nicanor.jpg",
+        "143.Judas Maccabeus Pursues Timotheus.jpg",
+        "150.The Courage of a Mother.jpg",
+        "144.The Death of Eleazar.jpg",
+        "Luca Giordano - Madonna and Child with Souls in Purgatory - BF.2004.1 - Museum of Fine Arts.jpg",
+        "Interior da Igreja Matriz de Nossa Senhora da Conceição de Carrancas.jpg",
+        "Missa em homenagem a Nossa Senhora do Carmo (9366784234).jpg",
+        "Meirelles-primeiramissa2.jpg"
+      ]
+    },
+    {
+      "id": "06",
+      "titulo": "O que dizem os evangélicos",
+      "texto": "narracao/06-evangelicos.txt",
+      "imagens": [
+        "Lucas Cranach d.Ä. - Martin Luther, 1528 (Veste Coburg).jpg",
+        "Title page of Luther's first edition of the entire Bible Wittenberg, 1534.png",
+        "Lazarus and the Rich Man (89482442).jpg",
+        "Luca Giordano - Dives and Lazarus - 1976.100 - Fogg Museum.jpg",
+        "Gustave Doré-Le Calvaire.jpg",
+        "Gustave Doré - Crucifixion of Jesus.jpg",
+        "Júnior, José Ferraz de Almeida - A Conversão de São Paulo a Caminho de Damasco, Acervo do Museu Paulista da USP.jpg",
+        "Lázaro y el rico Epulón.jpg",
+        "Cristo-Morto Pedro-Américo(1901).jpg"
+      ]
+    },
+    {
+      "id": "07",
+      "titulo": "Onde católicos e evangélicos concordam",
+      "texto": "narracao/07-onde-concordam.txt",
+      "imagens": [
+        "Job and his friends.jpg",
+        "Brooklyn Museum - Jesus Mary Magdalene and Martha at Bethany (Jésus à Bethanie Marie Madeleine et Marthe) - James Tissot.jpg",
+        "Brooklyn Museum - Jesus Wept (Jésus pleura) - James Tissot.jpg",
+        "Giotto di Bondone - No. 25 Scenes from the Life of Christ - 9. Raising of Lazarus - WGA09204.jpg",
+        "Rembrandt Harmensz. van Rijn - The Raising of Lazarus - Google Art Project.jpg",
+        "Cristo-Morto Pedro-Américo(1901).jpg",
+        "Vincent van Gogh - The raising of Lazarus (after Rembrandt) - Google Art Project.jpg",
+        "017.The Burial of Sarah.jpg",
+        "Francis Danby - Funeral Procession - Google Art Project.jpg",
+        "Almeida Júnior - Scene of Adolfo Pinto’s Family - Google Art Project.jpg"
+      ]
+    },
+    {
+      "id": "08",
+      "titulo": "Então, a missa de 7º dia é bíblica?",
+      "texto": "narracao/08-conclusao.txt",
+      "imagens": [
+        "Almeida Júnior - Saudade (Longing) - Google Art Project.jpg",
+        "Interior da Igreja Matriz de São Sebastião, Coronel Fabriciano MG.jpg",
+        "Missa na Igreja Rosário dos Pretos.jpg",
+        "Leitura by José Ferraz de Almeida Júnior 1892.jpg",
+        "Candles in the Chapel of the Angel. Church of the Holy Sepulchre, Jerusalem 048 - Aug 2011.jpg",
+        "Yerevan, Votive candles, Armenian church, Armenia.jpg",
+        "Cemitério da Consolação, São Paulo city 02.jpg",
+        "Cemitério da Consolação, São Paulo.jpg",
+        "Almeida Júnior - Scene of Adolfo Pinto’s Family - Google Art Project.jpg",
+        "Christen Købke, Motiv fra Capri, kort efter solens opgang, , kms445, Statens Museum for Kunst.jpg"
+      ]
+    }
+  ]
+}

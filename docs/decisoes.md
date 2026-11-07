@@ -1,0 +1,72 @@
+# Tavares Editor: decisões
+
+Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunta que decidiu cada ponto. Este arquivo é a base da especificação (to-spec).
+
+## Onde e como roda
+
+- Servidor local no PC de produção (pcprincipal), com a tela no navegador. Abre por um atalho na Área de Trabalho, numa janela própria: o Edge em modo aplicativo, sem barra de endereço. (Q1, Q24)
+- Tecnologia: Python (FastAPI), React com TypeScript (Vite), SQLite e as próprias pastas. (Q2)
+- O painel só trabalha com a janela aberta. Minimizar não atrapalha. Enquanto a fila anda, ele não deixa o PC suspender. Se você fechar a janela com vídeo na fila, ele pergunta antes; se confirmar, pausa a fila e desliga o servidor. Quando você abrir de novo, a fila espera você clicar em Retomar. Nada liga com o Windows e nada fica rodando escondido. (Q24, Q8)
+- Código: desenvolvido no Linux, guardado no repositório privado https://github.com/WedsonTavares/tavares-editor, com commits sem coautor. No Windows, o instalador baixa o painel do GitHub, e o botão "Atualizar" mostra o que mudou antes de trazer a versão nova. (Q23)
+- Instalador: confere o que falta e instala pelo winget, pedindo permissão para cada item: Python 3.12, FFmpeg, Node, Git com Git Bash, yt-dlp, Deno e Claude Code. Instala as skills fabrica-videos-dark, humanizer e mattpocock. Se o VoiceStudio não estiver instalado, só avisa. O Edit Labs só é instalado quando você ligar um estilo dele. (Q8)
+
+## Perfis
+
+- Ao abrir, o painel pergunta "Quem está usando?": um perfil para você, outro para sua esposa. Os dois usam o mesmo PC e não há senha. (Q12)
+- Cada perfil tem a própria pasta, os próprios nichos e canais, voz padrão, chave do YouTube e login do Claude (`CLAUDE_CONFIG_DIR`). Se ela não tiver conta no Claude, usa a sua. Um perfil não vê o que é do outro. (Q12, Q13)
+- Programas, motores e a fila são compartilhados, porque a placa de vídeo é uma só. Cada item da fila mostra de qual perfil é. (Q11, Q12)
+
+## Organização das pastas
+
+- A ordem é Nicho → Canal → Vídeo. A pasta do perfil é escolhida quando o perfil é criado, pela janela de pastas do Windows. A sugestão é `Área de Trabalho\Tavares Editor\estudio\<perfil>`. (Q4, Q14)
+- Ao criar um nicho, a pasta já vem preenchida dentro da pasta do perfil, e dá para trocar. O nicho fica só com o nome. Canais e vídeos são numerados na ordem em que forem criados: `<Nicho>\01 - <Canal>\videos\01 - <título>\`. (Q4, Q14)
+- Cada canal guarda o canal gringo que serve de modelo, o formato (Vertical para Shorts, Reels e TikTok, ou Longo), o estilo e a voz. (Q4, Q15, Q16)
+- O que vai para o painel: só o Canal 2, no seu perfil. Fica no nicho "História e impérios em mapas", canal "01 - Roma em Mapas", com o motor, o Short 01 e as pautas 02 a 06. Os arquivos são copiados e a "Videos Dark Tavares" fica intacta. Nada da Bíblia por enquanto. O perfil da sua esposa começa vazio. (Q9, Q18, Q27)
+
+## Etapas
+
+- Do canal: 1 Minerar, 2 Filtrar, 3 Micropúblico, 4 Dissecar o formato, 5 Pautas. (Q5)
+- Do vídeo: 6 Roteiro (com humanizer), 7 Quadro-chave do estilo, 8 Narração, 9 Montagem, 10 Ajustes, 11 Pacote de publicação, 12 Métricas e decisão. (Q5)
+- Você aprova em cinco pontos: canal escolhido, pautas, roteiro, quadro-chave e vídeo final. Além disso, confirma a voz a cada narração, com um clique. (Q5, Q15)
+- As etapas que exigem raciocínio rodam no Claude Code (`claude -p`), com a assinatura e as skills. O progresso aparece ao vivo, o botão "Abrir no terminal" abre o terminal na pasta da etapa, e o "Copiar pedido" fica de reserva. (Q3)
+- Quando o Claude precisa de uma decisão sua, a etapa para e o painel mostra a pergunta num formulário, no formato do grilling e com a recomendação. A etapa continua quando você responde. O grilling também conduz a criação do canal e as pautas. (Q20, Q21)
+- A fila produz um vídeo por vez, fica visível e tem pausar e retomar. (Q11)
+
+## Ferramentas de cada etapa
+
+- humanizer: roteiro, título, descrição e tags. (Q21)
+- VoiceStudio: lista de vozes (`GET /profiles`, com a amostra em `/profiles/<id>/audio`), narração e tempo de cada palavra (o WhisperX roda dentro dele). (Q15, Q21, Q22)
+- Mineração: as duas buscas juntas, a YouTube Data API (chave grátis, que também confirma os números) e a busca interna do YouTube pelo yt-dlp, com o filtro "Shorts deste mês". Sem chave, ou quando acaba a cota do dia, a mineração continua só pelo terminal. (Q7, Q17)
+- Edit Labs AI: faz a montagem nos estilos 4 a 7 e só funciona com o Higgsfield conectado. O código dele não é copiado, porque o repositório não tem licença. (Q16, Q22)
+- ComfyUI, na versão 2: FLUX.1 schnell para as imagens, BiRefNet para o recorte de fundo e Wan 2.2 para vídeo, se algum estilo pedir. (Q22)
+- Música: a Biblioteca de Áudio do YouTube, guardada na pasta `musica\` do canal. (Q22)
+
+## Estilos
+
+| # | Estilo | Formato | Quando |
+| --- | --- | --- | --- |
+| 1 | Mapa ilustrado (motor do Short 01) | Vertical | Versão 1 |
+| 2 | Documentário com imagens do Wikimedia, com trava de um tipo de imagem só | Longo | Versão 1 |
+| 3 | Desenho ilustrado no estilo History In Bold (ComfyUI) | Vertical e longo | Versão 2 |
+| 4 | Edit Labs: colagem histórica | Vertical | Aparece na lista; liga com o Higgsfield |
+| 5 | Edit Labs: explicador Vox | Vertical | Aparece na lista; liga com o Higgsfield |
+| 6 | Edit Labs: documentário de arquivo | Vertical | Aparece na lista; liga com o Higgsfield |
+| 7 | Edit Labs: colagem com camadas | Vertical | Aparece na lista; liga com o Higgsfield |
+
+Ficaram fora da lista os cortes de podcast e a decupagem: os dois precisam de vídeo gravado, e cortar vídeo dos outros vai contra a regra da Fábrica. (Q6, Q16)
+
+## Publicação e métricas
+
+- Versão 1: o envio é manual. O painel monta o pacote (vídeo, capa, título, descrição, tags e o lembrete de "conteúdo alterado ou sintético"), com botões para copiar cada campo e um que abre o YouTube Studio na página de envio. O envio pela API fica para a versão 2, sempre com o seu clique final. (Q25)
+- Métricas: views, curtidas e comentários chegam pela chave grátis, colando o link do vídeo. Retenção e taxa de cliques são dois campos que você preenche olhando o Studio. Escalar ou descartar segue a regra da Fábrica: testar de 10 a 15 vídeos antes. (Q26)
+
+## Ordem do trabalho
+
+1. Painel e pastas organizadas.
+2. Short 01, já feito pelo painel, como primeiro teste. (Q10, Q19)
+
+## Para a versão 2
+
+- ComfyUI e estilo 3.
+- Envio ao YouTube pela API.
+- A ver: retenção e cliques automáticos pelo YouTube Analytics (pede o login do Google no canal).

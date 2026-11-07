@@ -1,0 +1,2 @@
+Coloque aqui uma faixa de música de fundo (mp3, wav ou m4a) da Biblioteca de áudio do YouTube Studio, sem exigência de atribuição.
+O motor usa a primeira que encontrar, em volume baixo. Sem música, o vídeo sai só com voz e efeitos.
