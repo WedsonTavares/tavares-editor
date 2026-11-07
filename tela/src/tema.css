@@ -1,0 +1,146 @@
+/* Tema escuro de editor de vídeo (especificação, "Interface"). Só tema escuro. */
+:root {
+  --fundo: #111113;
+  --painel: #1a1a1e;
+  --elevado: #222228;
+  --borda: #2c2c33;
+  --texto: #e8e8ec;
+  --texto-2: #9d9da8;
+  --acento: #1fc8d8;
+  --acento-texto: #08191c;
+  --azul: #3b8cf0;
+  --sucesso: #3ccf7a;
+  --aviso: #f2b441;
+  --erro: #f0566a;
+  --fila-claude: #8b6cf0;
+  --fila-voz: #1fc8d8;
+  --fila-render: #3b8cf0;
+  --raio: 6px;
+  color-scheme: dark;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+* { box-sizing: border-box; }
+html, body, #raiz { height: 100%; margin: 0; }
+body { background: var(--fundo); color: var(--texto); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.numeros { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------ botões e campos */
+.botao {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: var(--raio);
+  border: 1px solid var(--borda); background: var(--elevado); cursor: pointer;
+  white-space: nowrap;
+}
+.botao:hover:not(:disabled) { border-color: #3a3a44; background: #26262d; }
+.botao:disabled { opacity: .45; cursor: default; }
+.botao.principal { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+.botao.principal:hover:not(:disabled) { background: #3dd6e4; border-color: #3dd6e4; }
+.botao.perigo:hover:not(:disabled) { border-color: var(--erro); color: var(--erro); }
+.botao.icone { width: 30px; padding: 0; justify-content: center; }
+
+.campo { display: grid; gap: 6px; }
+.campo > span { color: var(--texto-2); font-size: 12px; }
+.entrada {
+  height: 32px; padding: 0 10px; border-radius: var(--raio);
+  border: 1px solid var(--borda); background: var(--fundo); min-width: 0;
+}
+.entrada:focus { border-color: var(--azul); outline: none; }
+.linha { display: flex; gap: 8px; align-items: center; }
+.linha > .entrada { flex: 1; }
+.erro-texto { color: var(--erro); font-size: 12px; }
+.dica { color: var(--texto-2); font-size: 12px; }
+
+/* ------------------------------------------------------------ layout de editor */
+.app {
+  display: grid; height: 100vh; gap: 1px; background: var(--borda);
+  grid-template-columns: 264px minmax(0, 1fr) 320px;
+  grid-template-rows: 40px minmax(0, 1fr) 176px;
+  grid-template-areas: "barra barra barra" "estudio monitor inspetor" "fila fila fila";
+}
+.app > * { background: var(--painel); min-height: 0; }
+.barra { grid-area: barra; }
+.estudio { grid-area: estudio; }
+.monitor { grid-area: monitor; background: #0d0d0f; }
+.inspetor { grid-area: inspetor; }
+.fila { grid-area: fila; }
+
+/* janela menor: Inspetor e Fila viram abas embaixo */
+.app.estreita {
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-areas: "barra barra" "estudio monitor" "abas abas";
+  grid-template-rows: 40px minmax(0, 1fr) 236px;
+}
+.abas-baixo { grid-area: abas; display: grid; grid-template-rows: 32px minmax(0, 1fr); }
+.abas-baixo > nav { display: flex; border-bottom: 1px solid var(--borda); }
+.abas-baixo > nav button { border: 0; background: none; padding: 0 14px; color: var(--texto-2); cursor: pointer; }
+.abas-baixo > nav button[aria-selected="true"] { color: var(--texto); box-shadow: inset 0 -2px 0 var(--acento); }
+
+.area { display: grid; grid-template-rows: 32px minmax(0, 1fr); }
+.area-topo {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 10px 0 12px; border-bottom: 1px solid var(--borda);
+}
+.rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); }
+.area-corpo { overflow: auto; padding: 12px; }
+.vazio {
+  height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px;
+  text-align: center; color: var(--texto-2); padding: 16px;
+}
+.vazio svg { color: #4a4a55; }
+.vazio strong { color: var(--texto); font-weight: 600; }
+
+/* barra superior */
+.barra { display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; }
+.marca { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .01em; }
+.marca-icone {
+  width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center;
+  background: var(--acento); color: var(--acento-texto);
+}
+.barra .espaco { flex: 1; }
+.perfil-chip { display: flex; align-items: center; gap: 8px; }
+.avatar {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: #2a3a3d; color: var(--acento); font-weight: 700; font-size: 12px;
+}
+.avatar.grande { width: 56px; height: 56px; font-size: 22px; }
+
+/* fila em linha do tempo */
+.regua {
+  display: flex; height: 20px; border-bottom: 1px solid var(--borda);
+  color: #6c6c78; font-size: 10px; padding-left: 12px;
+}
+.regua span { flex: 1; border-left: 1px solid var(--borda); padding-left: 4px; }
+.legenda-fila { display: flex; gap: 12px; color: var(--texto-2); font-size: 12px; }
+.legenda-fila i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* ------------------------------------------------------------ quem está usando */
+.entrada-painel {
+  min-height: 100%; display: grid; place-items: center; padding: 32px 16px;
+  background: radial-gradient(1200px 600px at 50% -10%, #17262a 0%, var(--fundo) 60%);
+}
+.cartao-entrada { width: min(760px, 100%); display: grid; gap: 24px; }
+.cartao-entrada h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.perfis { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.perfil-cartao {
+  display: grid; justify-items: center; gap: 10px; padding: 20px 12px; text-align: center;
+  border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); cursor: pointer;
+}
+.perfil-cartao:hover { border-color: var(--acento); }
+.perfil-cartao small { color: var(--texto-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perfil-cartao.novo { border-style: dashed; color: var(--texto-2); }
+.formulario { display: grid; gap: 14px; padding: 20px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); }
+.formulario h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.acoes { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ------------------------------------------------------------ diálogo */
+.fundo-dialogo { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 16px; z-index: 10; }
+.dialogo { width: min(420px, 100%); display: grid; gap: 12px; padding: 20px; border-radius: 10px; background: var(--elevado); border: 1px solid #34343d; }
+.dialogo h2 { margin: 0; font-size: 15px; }
+.dialogo p { margin: 0; color: var(--texto-2); }

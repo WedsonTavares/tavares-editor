@@ -20,7 +20,7 @@ estudio/
 
 # Dependências e builds
 node_modules/
-frontend/dist/
+tela/dist/
 .venv/
 venv/
 __pycache__/
@@ -37,3 +37,7 @@ Thumbs.db
 desktop.ini
 *.swp
 .idea/
+
+# Instalação editável do Python
+*.egg-info/
+build/

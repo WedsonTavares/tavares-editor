@@ -1,0 +1,344 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Tavares Editor",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/perfis": {
+      "get": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Listar Perfis",
+        "operationId": "listar_perfis_api_perfis_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Perfil"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Perfis Api Perfis Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Criar Perfil",
+        "operationId": "criar_perfil_api_perfis_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerfilNovo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Perfil"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/sugestao-de-pasta": {
+      "get": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Sugerir Pasta",
+        "operationId": "sugerir_pasta_api_perfis_sugestao_de_pasta_get",
+        "parameters": [
+          {
+            "name": "nome",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nome"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastaEscolhida"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sistema/escolher-pasta": {
+      "post": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Escolher Pasta",
+        "operationId": "escolher_pasta_api_sistema_escolher_pasta_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDePasta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastaEscolhida"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sinal-de-vida": {
+      "post": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Sinal De Vida",
+        "operationId": "sinal_de_vida_api_sinal_de_vida_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sistema/fechar": {
+      "post": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Fechar Painel",
+        "operationId": "fechar_painel_api_sistema_fechar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
+      },
+      "PastaEscolhida": {
+        "properties": {
+          "pasta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pasta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta"
+        ],
+        "title": "PastaEscolhida"
+      },
+      "PedidoDePasta": {
+        "properties": {
+          "sugestao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sugestao"
+          }
+        },
+        "type": "object",
+        "title": "PedidoDePasta"
+      },
+      "Perfil": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta_estudio": {
+            "type": "string",
+            "title": "Pasta Estudio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "pasta_estudio"
+        ],
+        "title": "Perfil"
+      },
+      "PerfilNovo": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta_estudio": {
+            "type": "string",
+            "title": "Pasta Estudio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "pasta_estudio"
+        ],
+        "title": "PerfilNovo"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

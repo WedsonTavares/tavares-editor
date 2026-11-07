@@ -4,14 +4,20 @@ version = "0.1.0"
 description = "Painel local da Fábrica de Vídeos Dark"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115",
     "pillow>=10",
+    "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "httpx>=0.27",
     "pytest>=8",
     "imageio-ffmpeg>=0.5",  # FFmpeg embutido, para rodar os testes onde o FFmpeg não está instalado
 ]
+
+[tool.setuptools]
+packages = ["servidor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
