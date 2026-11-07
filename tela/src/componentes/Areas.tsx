@@ -1,70 +1,70 @@
-import { Film, FolderTree, ListChecks, Pause } from "lucide-react";
-import type { Perfil } from "../api/cliente";
+import { ExternalLink, Film, FolderOpen, ListChecks, Pause } from "lucide-react";
+import type { Canal, Estilo } from "../api/cliente";
+import { Area } from "./Basicos";
+import { abrirPasta, NOME_DO_FORMATO } from "./Estudio";
 
-export function Estudio({ perfil }: { perfil: Perfil }) {
+export function Monitor({ canal }: { canal: Canal | null }) {
   return (
-    <section className="estudio area" aria-label="Estúdio">
-      <div className="area-topo"><span className="rotulo">Estúdio</span></div>
-      <div className="area-corpo">
-        <div className="vazio">
-          <FolderTree size={32} />
-          <strong>Nenhum nicho ainda</strong>
-          <span className="dica" title={perfil.pasta_estudio}>Os nichos, canais e vídeos de {perfil.nome} vão aparecer aqui.</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Monitor() {
-  return (
-    <section className="monitor area" aria-label="Monitor">
-      <div className="area-topo"><span className="rotulo">Monitor</span></div>
+    <Area nome="Monitor" classe="monitor">
       <div className="vazio">
         <Film size={40} />
-        <strong>Nada para mostrar</strong>
-        <span>Escolha um vídeo no Estúdio para ver o que cada etapa produziu.</span>
+        <strong>{canal ? canal.nome : "Nada para mostrar"}</strong>
+        <span>{canal ? "Os vídeos deste canal vão aparecer aqui." : "Escolha um canal no Estúdio."}</span>
       </div>
-    </section>
+    </Area>
   );
 }
 
-export function Inspetor({ semTopo = false }: { semTopo?: boolean }) {
+function link(modelo: string) {
+  if (/^https?:\/\//.test(modelo)) return modelo;
+  if (modelo.startsWith("@")) return `https://www.youtube.com/${modelo}`;
+  return null;
+}
+
+export function Inspetor({ canal, estilos, semTopo = false }: { canal: Canal | null; estilos: Estilo[]; semTopo?: boolean }) {
+  const estilo = estilos.find((e) => e.id === canal?.estilo);
+  const url = canal ? link(canal.canal_modelo) : null;
   return (
-    <section className={semTopo ? "area-corpo" : "inspetor area"} aria-label="Inspetor">
-      {!semTopo && <div className="area-topo"><span className="rotulo">Inspetor</span></div>}
-      <div className="vazio">
-        <ListChecks size={32} />
-        <span>As etapas, aprovações e perguntas do item escolhido aparecem aqui.</span>
-      </div>
-    </section>
+    <Area nome="Inspetor" classe="inspetor" semTopo={semTopo}>
+      {canal ? (
+        <div className="area-corpo detalhes">
+          <h3>{String(canal.numero).padStart(2, "0")} · {canal.nome}</h3>
+          <dl>
+            <dt>Canal modelo</dt>
+            <dd>{url ? <a href={url} target="_blank" rel="noreferrer">{canal.canal_modelo} <ExternalLink size={12} /></a> : canal.canal_modelo}</dd>
+            <dt>Formato</dt><dd>{NOME_DO_FORMATO[canal.formato]}</dd>
+            <dt>Estilo</dt><dd>{estilo?.nome ?? canal.estilo}</dd>
+            <dt>Voz</dt><dd>{canal.voz.nome}</dd>
+            <dt>Pasta</dt><dd className="texto-quebrado">{canal.pasta}</dd>
+          </dl>
+          <button className="botao" onClick={() => abrirPasta(canal.pasta)}><FolderOpen size={14} /> Abrir pasta</button>
+          <p className="dica">As etapas do canal (micropúblico, formato e pautas) chegam nas próximas versões.</p>
+        </div>
+      ) : (
+        <div className="vazio">
+          <ListChecks size={32} />
+          <span>As etapas, aprovações e perguntas do item escolhido aparecem aqui.</span>
+        </div>
+      )}
+    </Area>
   );
 }
-
-const MARCAS = ["0:00", "5:00", "10:00", "15:00", "20:00", "25:00", "30:00", "35:00"];
 
 export function Fila({ semTopo = false }: { semTopo?: boolean }) {
   return (
-    <section className={semTopo ? "" : "fila area"} aria-label="Fila">
-      {!semTopo && (
-        <div className="area-topo">
-          <span className="rotulo">Fila</span>
-          <div className="legenda-fila">
-            <span><i style={{ background: "var(--fila-claude)" }} />Claude</span>
-            <span><i style={{ background: "var(--fila-voz)" }} />Voz</span>
-            <span><i style={{ background: "var(--fila-render)" }} />Montagem</span>
-          </div>
-          <button className="botao" disabled title="A fila chega com as etapas">
-            <Pause size={14} /> Pausar
-          </button>
+    <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
+      <>
+        <div className="legenda-fila">
+          <span><i style={{ background: "var(--fila-claude)" }} />Claude</span>
+          <span><i style={{ background: "var(--fila-voz)" }} />Voz</span>
+          <span><i style={{ background: "var(--fila-render)" }} />Montagem</span>
         </div>
-      )}
-      <div>
-        <div className="regua numeros" aria-hidden>{MARCAS.map((m) => <span key={m}>{m}</span>)}</div>
-        <div className="vazio" style={{ height: 100 }}>
-          <span>Nada na fila.</span>
-        </div>
+        <button className="botao" disabled title="A fila chega com as etapas"><Pause size={14} /> Pausar</button>
+      </>
+    }>
+      <div className="trilha">
+        <div className="vazio"><span>Nada na fila. Cada etapa que rodar aparece aqui como um bloco, em ordem.</span></div>
       </div>
-    </section>
+    </Area>
   );
 }

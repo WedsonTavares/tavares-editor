@@ -7,7 +7,7 @@
 **Status:** ready-for-human
 
 - [ ] Instalador rodado no pcprincipal, pedindo permissão item a item.
-- [ ] O atalho abre o console minimizado e o Edge em modo aplicativo. "Fechar painel" e o X desligam o servidor.
+- [ ] O atalho abre o console minimizado e o Chrome em modo aplicativo (o Edge fica de reserva). "Fechar painel" e o X desligam o servidor.
 - [ ] A janela de pastas, "Abrir pasta", "Abrir no terminal" e "Abrir YouTube Studio" funcionam.
 - [ ] O PC não suspende durante a montagem.
 - [ ] VoiceStudio de verdade: lista de vozes, Ouvir e narração com a voz IA.

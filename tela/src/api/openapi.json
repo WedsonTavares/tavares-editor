@@ -93,10 +93,241 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PastaEscolhida"
+                  "$ref": "#/components/schemas/PastaSugerida"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/estudio": {
+      "get": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Ver Estudio",
+        "operationId": "ver_estudio_api_perfis__perfil_id__estudio_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estudio"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/nichos": {
+      "post": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Criar Nicho",
+        "operationId": "criar_nicho_api_perfis__perfil_id__nichos_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NichoNovo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nicho"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nichos/{nicho_id}/canais": {
+      "post": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Criar Canal",
+        "operationId": "criar_canal_api_nichos__nicho_id__canais_post",
+        "parameters": [
+          {
+            "name": "nicho_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nicho Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanalNovo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/estilos": {
+      "get": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Listar Estilos",
+        "operationId": "listar_estilos_api_estilos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Estilo"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Estilos Api Estilos Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vozes": {
+      "get": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Listar Vozes",
+        "operationId": "listar_vozes_api_vozes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Voz"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Vozes Api Vozes Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vozes/{voz_id}/amostra": {
+      "get": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Tocar Amostra",
+        "operationId": "tocar_amostra_api_vozes__voz_id__amostra_get",
+        "parameters": [
+          {
+            "name": "voz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voz Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -135,6 +366,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PastaEscolhida"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sistema/abrir-pasta": {
+      "post": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Abrir Pasta",
+        "operationId": "abrir_pasta_api_sistema_abrir_pasta_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastaParaAbrir"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -197,6 +469,150 @@
   },
   "components": {
     "schemas": {
+      "Canal": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "canal_modelo": {
+            "type": "string",
+            "title": "Canal Modelo"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "vertical",
+              "longo"
+            ],
+            "title": "Formato"
+          },
+          "estilo": {
+            "type": "string",
+            "title": "Estilo"
+          },
+          "voz": {
+            "$ref": "#/components/schemas/Voz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "nome",
+          "pasta",
+          "canal_modelo",
+          "formato",
+          "estilo",
+          "voz"
+        ],
+        "title": "Canal"
+      },
+      "CanalNovo": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "canal_modelo": {
+            "type": "string",
+            "title": "Canal Modelo"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "vertical",
+              "longo"
+            ],
+            "title": "Formato"
+          },
+          "estilo": {
+            "type": "string",
+            "title": "Estilo"
+          },
+          "voz": {
+            "$ref": "#/components/schemas/Voz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "canal_modelo",
+          "formato",
+          "estilo",
+          "voz"
+        ],
+        "title": "CanalNovo"
+      },
+      "Estilo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao"
+          },
+          "formatos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formatos"
+          },
+          "disponivel": {
+            "type": "boolean",
+            "title": "Disponivel"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "descricao",
+          "formatos",
+          "disponivel"
+        ],
+        "title": "Estilo"
+      },
+      "Estudio": {
+        "properties": {
+          "nichos": {
+            "items": {
+              "$ref": "#/components/schemas/Nicho"
+            },
+            "type": "array",
+            "title": "Nichos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nichos"
+        ],
+        "title": "Estudio"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -209,6 +625,61 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Nicho": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "canais": {
+            "items": {
+              "$ref": "#/components/schemas/Canal"
+            },
+            "type": "array",
+            "title": "Canais",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "pasta"
+        ],
+        "title": "Nicho"
+      },
+      "NichoNovo": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pasta_base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pasta Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "NichoNovo"
       },
       "Ok": {
         "properties": {
@@ -240,6 +711,32 @@
           "pasta"
         ],
         "title": "PastaEscolhida"
+      },
+      "PastaParaAbrir": {
+        "properties": {
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta"
+        ],
+        "title": "PastaParaAbrir"
+      },
+      "PastaSugerida": {
+        "properties": {
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta"
+        ],
+        "title": "PastaSugerida"
       },
       "PedidoDePasta": {
         "properties": {
@@ -338,6 +835,35 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Voz": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "Voz"
       }
     }
   }

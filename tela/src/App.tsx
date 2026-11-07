@@ -1,30 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, type Perfil } from "./api/cliente";
+import { useEffect, useState } from "react";
+import { api, token, type Canal, type Estilo, type Perfil } from "./api/cliente";
 import { BarraSuperior } from "./componentes/BarraSuperior";
-import { Dialogo } from "./componentes/Dialogo";
-import { Estudio, Fila, Inspetor, Monitor } from "./componentes/Areas";
+import { Dialogo } from "./componentes/Basicos";
+import { Fila, Inspetor, Monitor } from "./componentes/Areas";
+import { Estudio } from "./componentes/Estudio";
 import { PainelDesligado } from "./componentes/PainelDesligado";
 import { QuemEstaUsando } from "./componentes/QuemEstaUsando";
 
 const CHAVE_PERFIL = "tavares-perfil";
 const SINAL_MS = 5000;
 
-/** Manda sinal de vida enquanto a janela está aberta; se o servidor sumir, avisa. */
+/** Sinal de vida enquanto a janela está aberta, mesmo minimizada (o Worker não é freado pelo Chrome). */
 function useSinalDeVida(aoPerder: () => void) {
   useEffect(() => {
+    const worker = new Worker(new URL("./sinal-de-vida.worker.ts", import.meta.url), { type: "module" });
     let falhas = 0;
-    const enviar = async () => {
-      try {
-        const { response } = await api.POST("/api/sinal-de-vida");
-        falhas = response.ok ? 0 : falhas + 1;
-      } catch {
-        falhas += 1;
-      }
+    worker.onmessage = (e: MessageEvent<boolean>) => {
+      falhas = e.data ? 0 : falhas + 1;
       if (falhas >= 2) aoPerder();
     };
-    enviar();
-    const id = window.setInterval(enviar, SINAL_MS);
-    return () => window.clearInterval(id);
+    worker.postMessage({ token, intervaloMs: SINAL_MS });
+    // Segurar uma trava da página evita que o Chrome a congele quando fica muito tempo em segundo plano.
+    let soltar: () => void = () => undefined;
+    navigator.locks?.request("tavares-editor-aberto", () => new Promise<void>((ok) => { soltar = ok; }));
+    return () => { worker.terminate(); soltar(); };
   }, [aoPerder]);
 }
 
@@ -48,17 +47,25 @@ function lerPerfilDaSessao(): Perfil | null {
   }
 }
 
+const aoPerderOServidor = (setDesligado: (v: boolean) => void) => () => setDesligado(true);
+
 export default function App() {
   const [perfil, setPerfil] = useState<Perfil | null>(lerPerfilDaSessao);
   const [desligado, setDesligado] = useState(false);
   const [confirmarFechar, setConfirmarFechar] = useState(false);
   const [aba, setAba] = useState<"inspetor" | "fila">("inspetor");
+  const [canal, setCanal] = useState<Canal | null>(null);
+  const [estilos, setEstilos] = useState<Estilo[]>([]);
+  const [aoPerder] = useState(() => aoPerderOServidor(setDesligado));
   const estreita = useJanelaEstreita();
-  useSinalDeVida(useCallback(() => setDesligado(true), []));
+  useSinalDeVida(aoPerder);
+
+  useEffect(() => { api.GET("/api/estilos").then(({ data }) => setEstilos(data ?? [])); }, []);
 
   const escolher = (p: Perfil | null) => {
     if (p) sessionStorage.setItem(CHAVE_PERFIL, JSON.stringify(p));
     else sessionStorage.removeItem(CHAVE_PERFIL);
+    setCanal(null);
     setPerfil(p);
   };
 
@@ -75,26 +82,26 @@ export default function App() {
   return (
     <div className={estreita ? "app estreita" : "app"}>
       <BarraSuperior perfil={perfil} aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} />
-      <Estudio perfil={perfil} />
-      <Monitor />
+      <Estudio perfil={perfil} selecionado={canal} aoSelecionar={setCanal} />
+      <Monitor canal={canal} />
       {estreita ? (
         <section className="abas-baixo" aria-label="Inspetor e fila">
           <nav role="tablist">
             <button role="tab" aria-selected={aba === "inspetor"} onClick={() => setAba("inspetor")}>Inspetor</button>
             <button role="tab" aria-selected={aba === "fila"} onClick={() => setAba("fila")}>Fila</button>
           </nav>
-          {aba === "inspetor" ? <Inspetor semTopo /> : <Fila semTopo />}
+          {aba === "inspetor" ? <Inspetor canal={canal} estilos={estilos} semTopo /> : <Fila semTopo />}
         </section>
       ) : (
         <>
-          <Inspetor />
+          <Inspetor canal={canal} estilos={estilos} />
           <Fila />
         </>
       )}
       {confirmarFechar && (
         <Dialogo
           titulo="Fechar o painel?"
-          texto="A fila pausa e o painel desliga. Para voltar, use o atalho Tavares Editor da Área de Trabalho."
+          texto="O painel desliga. Para voltar, use o atalho Tavares Editor da Área de Trabalho."
           confirmar="Fechar painel"
           aoConfirmar={fechar}
           aoCancelar={() => setConfirmarFechar(false)}

@@ -4,14 +4,22 @@
 
 **Bloqueado por:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Criar nicho cria a pasta com o nome limpo para o Windows dentro da pasta do perfil, ou na pasta escolhida, e grava o manifesto com o id.
-- [ ] Criar canal cria `01 - <nome>`, depois `02 - <nome>`. O número segue o maior que já existe, mesmo com pasta criada à mão.
-- [ ] Nomes com `<>:"/\|?*`, nomes reservados (CON, NUL, COM1...) e ponto ou espaço no fim são corrigidos.
-- [ ] Caminho fora da pasta do perfil, ou de uma pasta escolhida pela janela, é recusado.
-- [ ] O canal guarda o canal modelo, o formato (Vertical ou Longo), o estilo e a voz.
-- [ ] O catálogo de estilos devolve os 7 estilos com a situação: 1 e 2 disponíveis, 3 "versão 2", e de 4 a 7 "precisa do Higgsfield conectado".
-- [ ] A lista de vozes e a amostra vêm do VoiceStudio (falso nos testes). Com ele fechado, a API devolve o aviso "Abra o VoiceStudio e espere Motor pronto".
-- [ ] Um perfil não enxerga os nichos e canais do outro.
-- [ ] Tela: árvore do Estúdio, formulários de nicho e de canal, botão Ouvir e "Abrir pasta".
+- [x] Criar nicho cria a pasta com o nome limpo para o Windows dentro da pasta do perfil, ou na pasta escolhida, e grava o manifesto com o id.
+- [x] Criar canal cria `01 - <nome>`, depois `02 - <nome>`. O número segue o maior que já existe, mesmo com pasta criada à mão.
+- [x] Nomes com `<>:"/\|?*`, nomes reservados (CON, NUL, COM1...) e ponto ou espaço no fim são corrigidos.
+- [x] Caminho fora da pasta do perfil, ou de uma pasta escolhida pela janela, é recusado.
+- [x] O canal guarda o canal modelo, o formato (Vertical ou Longo), o estilo e a voz.
+- [x] O catálogo de estilos devolve os 7 estilos com a situação: 1 e 2 disponíveis, 3 "versão 2", e de 4 a 7 "precisa do Higgsfield conectado".
+- [x] A lista de vozes e a amostra vêm do VoiceStudio (falso nos testes). Com ele fechado, a API devolve o aviso "Abra o VoiceStudio e espere Motor pronto".
+- [x] Um perfil não enxerga os nichos e canais do outro.
+- [x] Tela: árvore do Estúdio, formulários de nicho e de canal, botão Ouvir e "Abrir pasta".
+
+## Comments
+
+- 07/11/2026: conferida pela tela no Linux, com um VoiceStudio falso na porta 3900: perfil, nicho, canal e Inspetor. Detalhes:
+  - o nicho guarda `nicho.json` e o canal guarda `canal.json`;
+  - estilo indisponível, ou de outro formato, é recusado com o motivo;
+  - a barra superior mostra se o VoiceStudio está pronto;
+  - "Abrir pasta" só abre pastas do estúdio.

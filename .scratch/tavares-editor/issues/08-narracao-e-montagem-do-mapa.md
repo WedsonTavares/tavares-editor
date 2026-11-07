@@ -14,3 +14,4 @@
 - [ ] Enquanto um item roda, a anti-suspensão fica ligada (o adaptador falso registra) e desliga quando a fila termina ou pausa.
 - [ ] Um item de montagem interrompido volta para a fila e, quando roda de novo, reaproveita os quadros já feitos.
 - [ ] A Fila mostra o progresso do render (quadros feitos e total, tempo que falta).
+- [ ] A barra superior mostra a situação da placa de vídeo (livre ou em uso pelo painel).

@@ -12,3 +12,4 @@
 - [ ] Reinstala as dependências quando elas mudaram, recompila a tela e pede para reabrir o painel.
 - [ ] Estúdio e pasta de dados ficam intocados (o teste confere).
 - [ ] Os testes usam como origem um repositório Git local de mentira.
+- [ ] O botão "Atualizar" fica na barra superior e avisa quando há versão nova.

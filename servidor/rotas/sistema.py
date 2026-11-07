@@ -1,0 +1,66 @@
+"""Pedidos ao sistema operacional e ciclo de vida do painel."""
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
+
+from servidor.estudio import dentro_de, normalizar
+
+
+class PedidoDePasta(BaseModel):
+    sugestao: str | None = None
+
+
+class PastaEscolhida(BaseModel):
+    pasta: str | None
+
+
+class PastaParaAbrir(BaseModel):
+    pasta: str
+
+
+class Ok(BaseModel):
+    ok: bool = True
+
+
+def pastas_do_painel(ctx) -> list[Path]:
+    """Pastas que o painel pode abrir: estúdios dos perfis e nichos que ficam fora deles."""
+    with ctx.banco.conexao() as con:
+        estudios = [Path(r[0]) for r in con.execute("SELECT pasta_estudio FROM perfil")]
+        nichos = [Path(r[0]) for r in con.execute("SELECT pasta FROM nicho")]
+    return estudios + nichos
+
+
+def rotas(ctx, ciclo) -> APIRouter:
+    r = APIRouter(prefix="/api", tags=["sistema"])
+
+    @r.post("/sistema/escolher-pasta", response_model=PastaEscolhida)
+    async def escolher_pasta(pedido: PedidoDePasta):
+        sugestao = Path(pedido.sugestao) if pedido.sugestao else None
+        escolhida = await run_in_threadpool(ctx.sistema.escolher_pasta, sugestao)
+        if not escolhida:
+            return PastaEscolhida(pasta=None)
+        escolhida = normalizar(escolhida)
+        ctx.pastas_escolhidas.add(escolhida)
+        return PastaEscolhida(pasta=str(escolhida))
+
+    @r.post("/sistema/abrir-pasta", response_model=Ok)
+    async def abrir_pasta(pedido: PastaParaAbrir):
+        pasta = normalizar(pedido.pasta)
+        if not dentro_de(pasta, pastas_do_painel(ctx)):
+            raise HTTPException(403, "O painel só abre pastas do estúdio.")
+        await run_in_threadpool(ctx.sistema.abrir_pasta, pasta)
+        return Ok()
+
+    @r.post("/sinal-de-vida", response_model=Ok)
+    def sinal_de_vida():
+        ciclo.sinal()
+        return Ok()
+
+    @r.post("/sistema/fechar", response_model=Ok)
+    def fechar_painel(tarefas: BackgroundTasks):
+        tarefas.add_task(ciclo.desligar)
+        return Ok()
+
+    return r

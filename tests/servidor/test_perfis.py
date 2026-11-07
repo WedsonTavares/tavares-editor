@@ -1,7 +1,7 @@
 """Perfis: quem está usando o painel, cada um com a sua pasta do estúdio."""
 from fastapi.testclient import TestClient
 
-from tests.servidor.conftest import ENDERECO, TOKEN, montar
+from tests.servidor.apoio import ENDERECO, TOKEN, montar
 
 
 def test_criar_perfil_cria_a_pasta_do_estudio_e_aparece_na_lista(painel):
@@ -70,3 +70,26 @@ def test_dados_ficam_na_pasta_de_dados_e_sobrevivem_a_reabrir_o_painel(tmp_path)
     app2, _, _ = montar(tmp_path)
     with TestClient(app2, base_url=ENDERECO, headers={"X-Tavares-Token": TOKEN}) as c:
         assert [p["nome"] for p in c.get("/api/perfis").json()] == ["Wedson"]
+
+
+def test_caminho_com_ponto_ponto_fica_gravado_ja_resolvido(painel):
+    r = painel.cliente.post("/api/perfis", json={"nome": "Ana", "pasta_estudio": str(painel.raiz / "a" / ".." / "b")})
+
+    assert r.json()["pasta_estudio"] == str((painel.raiz / "b").resolve())
+
+
+def test_dois_perfis_nao_dividem_a_mesma_pasta(painel):
+    painel.cliente.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(painel.raiz / "estudio")})
+
+    mesma = painel.cliente.post("/api/perfis", json={"nome": "Dini", "pasta_estudio": str(painel.raiz / "estudio")})
+    dentro = painel.cliente.post("/api/perfis", json={"nome": "Dini", "pasta_estudio": str(painel.raiz / "estudio" / "x")})
+
+    assert mesma.status_code == dentro.status_code == 409
+    assert "Wedson" in mesma.json()["detail"]
+
+
+def test_erro_de_validacao_vem_em_portugues(painel):
+    r = painel.cliente.post("/api/perfis", json={"nome": "Ana"})
+
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Falta preencher: pasta_estudio."

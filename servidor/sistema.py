@@ -61,19 +61,31 @@ class SistemaDoComputador:
         escolha = r.stdout.strip()
         return Path(escolha) if escolha else None
 
-    def abrir_janela(self, url: str) -> None:
-        """Abre o painel numa janela própria (Edge em modo aplicativo); sem Edge, no navegador padrão."""
+    def abrir_pasta(self, pasta: Path) -> None:
         if WINDOWS:
-            for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-                edge = Path(base or "") / "Microsoft" / "Edge" / "Application" / "msedge.exe"
-                if base and edge.exists():
-                    subprocess.Popen([str(edge), f"--app={url}", "--window-size=1440,900", "--new-window"])
-                    return
+            os.startfile(pasta)  # noqa: S606 -- abre no Explorer
         else:
-            for nome in ("microsoft-edge", "google-chrome", "chromium", "chromium-browser"):
-                exe = shutil.which(nome)
-                if exe:
-                    subprocess.Popen([exe, f"--app={url}", "--window-size=1440,900"],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    return
+            subprocess.Popen(["xdg-open", str(pasta)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def abrir_janela(self, url: str) -> None:
+        """Abre o painel numa janela própria, sem barra de endereço: Chrome em modo aplicativo.
+
+        Sem Chrome, usa o Edge (todo Windows tem). Sem os dois, o navegador padrão, com aviso.
+        """
+        for exe in _navegadores():
+            subprocess.Popen([str(exe), f"--app={url}", "--window-size=1440,900"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        print("Aviso: não achei o Chrome nem o Edge; abrindo no navegador padrão (com barra de endereço).", flush=True)
         webbrowser.open(url)
+
+
+def _navegadores() -> list[Path]:
+    """Chrome primeiro (o navegador do Wedson), Edge de reserva."""
+    if WINDOWS:
+        bases = [os.environ.get(v) for v in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")]
+        candidatos = [Path(b) / "Google" / "Chrome" / "Application" / "chrome.exe" for b in bases if b]
+        candidatos += [Path(b) / "Microsoft" / "Edge" / "Application" / "msedge.exe" for b in bases if b]
+        return [c for c in candidatos if c.exists()]
+    nomes = ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")
+    return [Path(exe) for n in nomes if (exe := shutil.which(n))]

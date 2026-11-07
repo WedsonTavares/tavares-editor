@@ -3,7 +3,7 @@ import time
 
 from fastapi.testclient import TestClient
 
-from tests.servidor.conftest import ENDERECO, TOKEN, montar
+from tests.servidor.apoio import ENDERECO, TOKEN, montar
 
 
 def abrir(tmp_path, **config):

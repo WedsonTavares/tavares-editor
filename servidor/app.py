@@ -1,7 +1,7 @@
 """O servidor do painel: API em /api e a tela compilada em /.
 
-Montado por `criar_app`, que recebe a configuração e o adaptador do sistema operacional.
-Nos testes, o sistema é um falso; no PC, é o de `servidor.sistema`.
+`criar_app` recebe a configuração e os adaptadores dos programas de fora (sistema operacional e
+VoiceStudio). Nos testes eles são falsos; no PC, são os de `servidor.sistema` e `servidor.voicestudio`.
 """
 from __future__ import annotations
 
@@ -10,18 +10,16 @@ import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.concurrency import run_in_threadpool
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, field_validator
 
 from servidor.banco import Banco
-from servidor.nomes import nome_de_pasta
 
 HOSTS_LOCAIS = ("127.0.0.1", "localhost")
 
@@ -32,6 +30,14 @@ class Sistema(Protocol):
     def area_de_trabalho(self) -> Path: ...
 
     def escolher_pasta(self, sugestao: Path | None) -> Path | None: ...
+
+    def abrir_pasta(self, pasta: Path) -> None: ...
+
+
+class VoiceStudio(Protocol):
+    def vozes(self) -> list[dict]: ...
+
+    def amostra(self, voz_id: str) -> tuple[bytes, str]: ...
 
 
 @dataclass
@@ -44,147 +50,111 @@ class Config:
     pasta_tela: Path | None = None     # tela compilada (tela/dist)
 
 
-# ------------------------------------------------------------------ contratos da API
-
-class Perfil(BaseModel):
-    id: int
-    nome: str
-    pasta_estudio: str
-
-
-class PerfilNovo(BaseModel):
-    nome: str
-    pasta_estudio: str
-
-    @field_validator("nome")
-    @classmethod
-    def nome_preenchido(cls, v: str) -> str:
-        v = " ".join(v.split())
-        if not v:
-            raise ValueError("Digite um nome para o perfil.")
-        if len(v) > 60:
-            raise ValueError("Use um nome com até 60 letras.")
-        return v
-
-    @field_validator("pasta_estudio")
-    @classmethod
-    def pasta_completa(cls, v: str) -> str:
-        if not Path(v).is_absolute():
-            raise ValueError("Escolha a pasta pela janela de pastas (o caminho precisa ser completo).")
-        return v
+@dataclass
+class Contexto:
+    """O que as rotas compartilham."""
+    cfg: Config
+    banco: Banco
+    sistema: Sistema
+    voicestudio: VoiceStudio
+    pastas_escolhidas: set[Path] = field(default_factory=set)  # vindas da janela de pastas nesta sessão
 
 
-class PedidoDePasta(BaseModel):
-    sugestao: str | None = None
+class CicloDeVida:
+    """O painel só vive com a janela aberta: sem sinal de vida, desliga (uma vez só)."""
 
+    def __init__(self, cfg: Config, ao_desligar: Callable[[], None]):
+        self.cfg = cfg
+        self._ao_desligar = ao_desligar
+        self._inicio = time.monotonic()
+        self._ultimo_sinal: float | None = None
+        self._trava = threading.Lock()
+        self._desligado = False
 
-class PastaEscolhida(BaseModel):
-    pasta: str | None
+    def sinal(self) -> None:
+        self._ultimo_sinal = time.monotonic()
 
-
-class Ok(BaseModel):
-    ok: bool = True
-
-
-# ------------------------------------------------------------------ montagem
-
-def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None]) -> FastAPI:
-    banco = Banco(cfg.pasta_dados)
-    origens = {f"http://{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
-    vida = {"inicio": time.monotonic(), "ultimo_sinal": None}
-    trava_desligar = threading.Lock()
-    desligado = {"feito": False}
-
-    def desligar():
-        with trava_desligar:
-            if desligado["feito"]:
+    def desligar(self) -> None:
+        with self._trava:
+            if self._desligado:
                 return
-            desligado["feito"] = True
-        ao_desligar()
+            self._desligado = True
+        self._ao_desligar()
 
-    async def vigiar_sinal_de_vida():
-        passo = max(0.05, min(1.0, cfg.limite_sinal_s / 4))
-        while True:
+    def _passou_do_limite(self) -> bool:
+        agora = time.monotonic()
+        if self._ultimo_sinal is None:
+            return agora - self._inicio > self.cfg.carencia_inicial_s
+        return agora - self._ultimo_sinal > self.cfg.limite_sinal_s
+
+    async def vigiar(self) -> None:
+        self._inicio = time.monotonic()
+        passo = max(0.05, min(1.0, self.cfg.limite_sinal_s / 4))
+        while not self._passou_do_limite():
             await asyncio.sleep(passo)
-            agora = time.monotonic()
-            ultimo = vida["ultimo_sinal"]
-            if ultimo is None and agora - vida["inicio"] > cfg.carencia_inicial_s:
-                break
-            if ultimo is not None and agora - ultimo > cfg.limite_sinal_s:
-                break
-        desligar()
+        self.desligar()
+
+
+def _campo(erro: dict) -> str:
+    return ".".join(str(p) for p in erro.get("loc", ())[1:]) or "pedido"
+
+
+def _erro_em_portugues(erro: dict) -> str:
+    tipo, msg = erro.get("type", ""), erro.get("msg", "")
+    if tipo == "value_error":
+        return msg.removeprefix("Value error, ")
+    if tipo == "missing":
+        return f"Falta preencher: {_campo(erro)}."
+    if tipo == "literal_error":
+        return f"Valor não aceito em {_campo(erro)}."
+    return f"Valor inválido em {_campo(erro)}."
+
+
+def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
+              voicestudio: VoiceStudio | None = None) -> FastAPI:
+    from servidor.rotas import estudio, perfis
+    from servidor.rotas import sistema as rotas_sistema
+
+    if voicestudio is None:
+        from servidor.voicestudio import VoiceStudioLocal
+        voicestudio = VoiceStudioLocal()
+    ctx = Contexto(cfg=cfg, banco=Banco(cfg.pasta_dados), sistema=sistema, voicestudio=voicestudio)
+    ciclo = CicloDeVida(cfg, ao_desligar)
+    origens = {f"http://{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
+    hosts = {f"{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
+    token_esperado = cfg.token.encode()
 
     @asynccontextmanager
     async def ciclo_de_vida(_app):
-        vida["inicio"] = time.monotonic()
-        tarefa = asyncio.create_task(vigiar_sinal_de_vida())
+        tarefa = asyncio.create_task(ciclo.vigiar())
         yield
         tarefa.cancel()
 
-    app = FastAPI(title="Tavares Editor", version="0.1.0", lifespan=ciclo_de_vida)
+    # Sem /docs, /redoc nem /openapi.json: tudo que é da API exige o token.
+    app = FastAPI(title="Tavares Editor", version="0.1.0", lifespan=ciclo_de_vida,
+                  docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def so_o_proprio_pc(request: Request, call_next):
-        host = request.headers.get("host", "")
-        nome, _, porta = host.rpartition(":") if host.count(":") == 1 else (host, "", "")
-        if nome not in HOSTS_LOCAIS or (porta and porta != str(cfg.porta)):
+        if request.headers.get("host", "") not in hosts:
             return JSONResponse({"detail": "Acesso permitido só pelo próprio PC."}, status_code=403)
         origem = request.headers.get("origin")
         if origem is not None and origem not in origens:
             return JSONResponse({"detail": "Pedido de outro site recusado."}, status_code=403)
         if request.url.path.startswith("/api"):
+            # na URL (?t=) só para o que o navegador carrega sozinho: áudio e vídeo nas tags <audio>/<video>
             token = request.headers.get("x-tavares-token") or request.query_params.get("t") or ""
-            if not secrets.compare_digest(token, cfg.token):
+            if not secrets.compare_digest(token.encode(), token_esperado):
                 return JSONResponse({"detail": "Sessão inválida. Abra o painel pelo atalho."}, status_code=403)
         return await call_next(request)
 
-    # -------------------------------------------------------------- perfis
+    @app.exception_handler(RequestValidationError)
+    async def validacao_em_portugues(_request: Request, exc: RequestValidationError):
+        return JSONResponse({"detail": " ".join(_erro_em_portugues(e) for e in exc.errors())}, status_code=422)
 
-    def ler_perfis():
-        with banco.conexao() as c:
-            linhas = c.execute("SELECT id, nome, pasta_estudio FROM perfil ORDER BY chave").fetchall()
-        return [Perfil(**dict(l)) for l in linhas]
-
-    @app.get("/api/perfis", response_model=list[Perfil], tags=["perfis"])
-    def listar_perfis():
-        return ler_perfis()
-
-    @app.post("/api/perfis", response_model=Perfil, status_code=201, tags=["perfis"])
-    def criar_perfil(novo: PerfilNovo):
-        chave = novo.nome.casefold()
-        with banco.conexao() as c:
-            if c.execute("SELECT 1 FROM perfil WHERE chave = ?", (chave,)).fetchone():
-                raise HTTPException(409, f"Já existe um perfil chamado {novo.nome}.")
-            try:
-                Path(novo.pasta_estudio).mkdir(parents=True, exist_ok=True)
-            except OSError as e:
-                raise HTTPException(400, f"Não consegui criar a pasta do estúdio: {e.strerror or e}.") from e
-            cur = c.execute("INSERT INTO perfil (nome, chave, pasta_estudio) VALUES (?, ?, ?)",
-                            (novo.nome, chave, novo.pasta_estudio))
-            return Perfil(id=cur.lastrowid, nome=novo.nome, pasta_estudio=novo.pasta_estudio)
-
-    @app.get("/api/perfis/sugestao-de-pasta", response_model=PastaEscolhida, tags=["perfis"])
-    def sugerir_pasta(nome: str):
-        pasta = sistema.area_de_trabalho() / "Tavares Editor" / "estudio" / nome_de_pasta(nome)
-        return PastaEscolhida(pasta=str(pasta))
-
-    # -------------------------------------------------------------- sistema e ciclo de vida
-
-    @app.post("/api/sistema/escolher-pasta", response_model=PastaEscolhida, tags=["sistema"])
-    async def escolher_pasta(pedido: PedidoDePasta):
-        sugestao = Path(pedido.sugestao) if pedido.sugestao else None
-        escolhida = await run_in_threadpool(sistema.escolher_pasta, sugestao)
-        return PastaEscolhida(pasta=str(escolhida) if escolhida else None)
-
-    @app.post("/api/sinal-de-vida", response_model=Ok, tags=["sistema"])
-    def sinal_de_vida():
-        vida["ultimo_sinal"] = time.monotonic()
-        return Ok()
-
-    @app.post("/api/sistema/fechar", response_model=Ok, tags=["sistema"])
-    def fechar_painel(tarefas: BackgroundTasks):
-        tarefas.add_task(desligar)
-        return Ok()
+    app.include_router(perfis.rotas(ctx))
+    app.include_router(estudio.rotas(ctx))
+    app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():
         app.mount("/", StaticFiles(directory=cfg.pasta_tela, html=True), name="tela")

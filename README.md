@@ -12,9 +12,9 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 
 | Já funciona | Próximo |
 | --- | --- |
-| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Nicho e canal com pastas numeradas (03) |
-| Servidor seguro, perfis, janela de pastas, tela "Quem está usando?" e layout de editor (02) | Fila, etapa de roteiro e contexto por pasta (04) |
-| | Instalador para Windows (16) |
+| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Fila, etapa de roteiro e contexto por pasta (04) |
+| Servidor seguro, perfis, janela de pastas, tela "Quem está usando?" e layout de editor (02) | Perguntas do Claude na tela (05) |
+| Nichos e canais com pastas numeradas, estilos, vozes do VoiceStudio com Ouvir (03) | Contas do Claude em rodízio (06) |
 
 ## Instalar no Windows (manual, até o instalador da tarefa 16 ficar pronto)
 
@@ -42,7 +42,7 @@ pnpm --dir tela build
 ```
 
 - No `git clone`, o Git abre o navegador para você entrar no GitHub. O repositório é privado, então entre com a conta **WedsonTavares**. Página para conferir: https://github.com/WedsonTavares/tavares-editor (tem de abrir, e não dar "404").
-- Para abrir o painel: dois cliques em `ABRIR_PAINEL.bat`. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Edge sem barra de endereço.
+- Para abrir o painel: dois cliques em `ABRIR_PAINEL.bat`. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Chrome sem barra de endereço (sem Chrome, no Edge).
 - Para desligar: botão "Fechar painel" ou fechar a janela. O servidor desliga sozinho uns 20 segundos depois.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
 

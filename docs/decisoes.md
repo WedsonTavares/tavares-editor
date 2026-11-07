@@ -4,7 +4,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 
 ## Onde e como roda
 
-- Servidor local no PC de produção (pcprincipal), com a tela no navegador. Abre por um atalho na Área de Trabalho, numa janela própria: o Edge em modo aplicativo, sem barra de endereço. (Q1, Q24)
+- Servidor local no PC de produção (pcprincipal), com a tela no navegador. Abre por um atalho na Área de Trabalho, numa janela própria: o Chrome em modo aplicativo (o Edge fica de reserva), sem barra de endereço. (Q1, Q24)
 - Tecnologia: Python (FastAPI), React com TypeScript (Vite), SQLite e as próprias pastas. (Q2)
 - O painel só trabalha com a janela aberta. Minimizar não atrapalha. Enquanto a fila anda, ele não deixa o PC suspender. Se você fechar a janela com vídeo na fila, ele pergunta antes; se confirmar, pausa a fila e desliga o servidor. Quando você abrir de novo, a fila espera você clicar em Retomar. Nada liga com o Windows e nada fica rodando escondido. (Q24, Q8)
 - Código: desenvolvido no Linux, guardado no repositório privado https://github.com/WedsonTavares/tavares-editor, com commits sem coautor. No Windows, o instalador baixa o painel do GitHub, e o botão "Atualizar" mostra o que mudou antes de trazer a versão nova. (Q23)

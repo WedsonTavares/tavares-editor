@@ -1,7 +1,7 @@
-import { Clapperboard, FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, mensagemDeErro, type Perfil } from "../api/cliente";
-import { inicial } from "./BarraSuperior";
+import { Avatar, Marca } from "./Basicos";
 
 type Props = { aoEscolher: (p: Perfil) => void };
 
@@ -22,17 +22,14 @@ export function QuemEstaUsando({ aoEscolher }: Props) {
   return (
     <main className="entrada-painel">
       <div className="cartao-entrada">
-        <div className="marca">
-          <span className="marca-icone" aria-hidden><Clapperboard size={14} strokeWidth={2.4} /></span>
-          Tavares Editor
-        </div>
+        <Marca />
         <h1>{semPerfis ? "Crie o primeiro perfil" : "Quem está usando?"}</h1>
         {erro && <p className="erro-texto">{erro}</p>}
         {perfis && !semPerfis && (
           <div className="perfis">
             {perfis.map((p) => (
               <button key={p.id} className="perfil-cartao" onClick={() => aoEscolher(p)}>
-                <span className="avatar grande" aria-hidden>{inicial(p.nome)}</span>
+                <Avatar nome={p.nome} grande />
                 <strong>{p.nome}</strong>
                 <small title={p.pasta_estudio}>{p.pasta_estudio}</small>
               </button>

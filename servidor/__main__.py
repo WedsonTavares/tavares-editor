@@ -1,6 +1,6 @@
 """Liga o painel: escolhe a porta, cria o token da sessão, sobe o servidor e abre a janela.
 
-    python -m servidor               abre a janela do painel (Edge em modo aplicativo)
+    python -m servidor               abre a janela do painel (Chrome em modo aplicativo)
     python -m servidor --sem-janela  só mostra o endereço (para desenvolver)
 """
 import argparse

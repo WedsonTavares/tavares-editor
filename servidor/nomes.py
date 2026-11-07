@@ -1,10 +1,17 @@
 """Nomes de pasta que o Windows aceita."""
 import re
 
-PROIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+PROIBIDOS = re.compile(r'[<>"/\\|?*\x00-\x1f]')
+RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+LIMITE = 80  # deixa folga para o caminho inteiro caber nos 260 caracteres do Windows
 
 
 def nome_de_pasta(nome: str) -> str:
-    """Troca os caracteres que o Windows não aceita por hífen e tira espaços e pontos das pontas."""
-    limpo = PROIBIDOS.sub("-", " ".join(nome.split())).strip(" .")
-    return limpo or "sem nome"
+    """'Roma: o fim?' -> 'Roma - o fim'. Tira o que o Windows não aceita e evita nomes reservados."""
+    limpo = PROIBIDOS.sub(" ", nome.replace(":", " -"))
+    limpo = " ".join(limpo.split())[:LIMITE].strip(" .")
+    if not limpo:
+        return "sem nome"
+    if limpo.split(".")[0].upper() in RESERVADOS:
+        limpo += "_"
+    return limpo

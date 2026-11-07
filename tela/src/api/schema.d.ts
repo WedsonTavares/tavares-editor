@@ -39,6 +39,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/estudio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Estudio */
+        get: operations["ver_estudio_api_perfis__perfil_id__estudio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perfis/{perfil_id}/nichos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Criar Nicho */
+        post: operations["criar_nicho_api_perfis__perfil_id__nichos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nichos/{nicho_id}/canais": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Criar Canal */
+        post: operations["criar_canal_api_nichos__nicho_id__canais_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/estilos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Estilos */
+        get: operations["listar_estilos_api_estilos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vozes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Vozes */
+        get: operations["listar_vozes_api_vozes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vozes/{voz_id}/amostra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tocar Amostra */
+        get: operations["tocar_amostra_api_vozes__voz_id__amostra_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -50,6 +152,23 @@ export interface paths {
         put?: never;
         /** Escolher Pasta */
         post: operations["escolher_pasta_api_sistema_escolher_pasta_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sistema/abrir-pasta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abrir Pasta */
+        post: operations["abrir_pasta_api_sistema_abrir_pasta_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -94,10 +213,90 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Canal */
+        Canal: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Nome */
+            nome: string;
+            /** Pasta */
+            pasta: string;
+            /** Canal Modelo */
+            canal_modelo: string;
+            /**
+             * Formato
+             * @enum {string}
+             */
+            formato: "vertical" | "longo";
+            /** Estilo */
+            estilo: string;
+            voz: components["schemas"]["Voz"];
+        };
+        /** CanalNovo */
+        CanalNovo: {
+            /** Nome */
+            nome: string;
+            /** Canal Modelo */
+            canal_modelo: string;
+            /**
+             * Formato
+             * @enum {string}
+             */
+            formato: "vertical" | "longo";
+            /** Estilo */
+            estilo: string;
+            voz: components["schemas"]["Voz"];
+        };
+        /** Estilo */
+        Estilo: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+            /** Descricao */
+            descricao: string;
+            /** Formatos */
+            formatos: string[];
+            /** Disponivel */
+            disponivel: boolean;
+            /**
+             * Motivo
+             * @default
+             */
+            motivo: string;
+        };
+        /** Estudio */
+        Estudio: {
+            /** Nichos */
+            nichos: components["schemas"]["Nicho"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Nicho */
+        Nicho: {
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+            /** Pasta */
+            pasta: string;
+            /**
+             * Canais
+             * @default []
+             */
+            canais: components["schemas"]["Canal"][];
+        };
+        /** NichoNovo */
+        NichoNovo: {
+            /** Nome */
+            nome: string;
+            /** Pasta Base */
+            pasta_base?: string | null;
         };
         /** Ok */
         Ok: {
@@ -111,6 +310,16 @@ export interface components {
         PastaEscolhida: {
             /** Pasta */
             pasta: string | null;
+        };
+        /** PastaParaAbrir */
+        PastaParaAbrir: {
+            /** Pasta */
+            pasta: string;
+        };
+        /** PastaSugerida */
+        PastaSugerida: {
+            /** Pasta */
+            pasta: string;
         };
         /** PedidoDePasta */
         PedidoDePasta: {
@@ -145,6 +354,15 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Voz */
+        Voz: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+            /** Idioma */
+            idioma?: string | null;
         };
     };
     responses: never;
@@ -225,8 +443,178 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PastaEscolhida"];
+                    "application/json": components["schemas"]["PastaSugerida"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_estudio_api_perfis__perfil_id__estudio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estudio"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_nicho_api_perfis__perfil_id__nichos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NichoNovo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Nicho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_canal_api_nichos__nicho_id__canais_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nicho_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanalNovo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_estilos_api_estilos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estilo"][];
+                };
+            };
+        };
+    };
+    listar_vozes_api_vozes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Voz"][];
+                };
+            };
+        };
+    };
+    tocar_amostra_api_vozes__voz_id__amostra_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -259,6 +647,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PastaEscolhida"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_pasta_api_sistema_abrir_pasta_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastaParaAbrir"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

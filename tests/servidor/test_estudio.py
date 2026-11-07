@@ -1,0 +1,144 @@
+"""Estúdio: nichos com o nome e canais numerados, cada pasta com o seu manifesto."""
+import json
+from pathlib import Path
+
+CANAL = {"nome": "Roma em Mapas", "canal_modelo": "https://www.youtube.com/@MapExtraa", "formato": "vertical",
+         "estilo": "mapa", "voz": {"id": "7de80535", "nome": "IA"}}
+
+
+def criar_perfil(painel, nome="Wedson"):
+    return painel.cliente.post("/api/perfis", json={"nome": nome, "pasta_estudio": str(painel.raiz / "estudio" / nome)}).json()
+
+
+def criar_nicho(painel, perfil, nome="História e impérios em mapas", **extra):
+    return painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": nome, **extra})
+
+
+def test_criar_nicho_cria_a_pasta_com_o_nome_e_o_manifesto(painel):
+    perfil = criar_perfil(painel)
+
+    r = criar_nicho(painel, perfil)
+
+    assert r.status_code == 201, r.text
+    pasta = Path(perfil["pasta_estudio"]) / "História e impérios em mapas"
+    assert json.loads((pasta / "nicho.json").read_text(encoding="utf-8"))["id"] == r.json()["id"]
+
+
+def test_nicho_pode_ficar_numa_pasta_escolhida_pela_janela(painel):
+    perfil = criar_perfil(painel)
+    painel.sistema.pasta_para_escolher = painel.raiz / "Disco D"
+    painel.cliente.post("/api/sistema/escolher-pasta", json={})
+
+    r = criar_nicho(painel, perfil, pasta_base=str(painel.raiz / "Disco D"))
+
+    assert r.status_code == 201, r.text
+    assert (painel.raiz / "Disco D" / "História e impérios em mapas" / "nicho.json").exists()
+
+
+def test_pasta_que_nao_veio_da_janela_nem_do_perfil_e_recusada(painel):
+    perfil = criar_perfil(painel)
+
+    r = criar_nicho(painel, perfil, pasta_base=str(painel.raiz / "qualquer"))
+
+    assert r.status_code == 403
+    assert not (painel.raiz / "qualquer").exists()
+
+
+def test_canais_sao_numerados_seguindo_o_maior_numero_que_ja_existe(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+    primeiro = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+    (Path(nicho["pasta"]) / "07 - Feito à mão").mkdir()
+
+    segundo = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "nome": "Grécia em Mapas"}).json()
+
+    assert Path(primeiro["pasta"]).name == "01 - Roma em Mapas"
+    assert Path(segundo["pasta"]).name == "08 - Grécia em Mapas"
+
+
+def test_nomes_sao_limpos_para_o_windows(painel):
+    perfil = criar_perfil(painel)
+    nomes = {"Roma: o fim?": "Roma - o fim", "CON": "CON_", "teste. ": "teste", '<A> "B" | C*': "A B C", "../../etc": "etc"}
+
+    for pedido, esperado in nomes.items():
+        r = criar_nicho(painel, perfil, nome=pedido)
+        assert Path(r.json()["pasta"]).name == esperado, pedido
+
+
+def test_canal_guarda_modelo_formato_estilo_e_voz(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+
+    manifesto = json.loads((Path(canal["pasta"]) / "canal.json").read_text(encoding="utf-8"))
+    assert {k: manifesto[k] for k in ("canal_modelo", "formato", "estilo", "voz")} == \
+           {k: CANAL[k] for k in ("canal_modelo", "formato", "estilo", "voz")}
+
+
+def test_estudio_mostra_nichos_e_canais_do_perfil(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL)
+
+    estudio = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()
+
+    assert [(n["nome"], [(c["numero"], c["nome"]) for c in n["canais"]]) for n in estudio["nichos"]] == \
+           [("História e impérios em mapas", [(1, "Roma em Mapas")])]
+
+
+def test_um_perfil_nao_enxerga_o_estudio_do_outro(painel):
+    wedson, dini = criar_perfil(painel, "Wedson"), criar_perfil(painel, "Dini")
+    criar_nicho(painel, wedson)
+
+    assert painel.cliente.get(f"/api/perfis/{dini['id']}/estudio").json()["nichos"] == []
+
+
+def test_formato_invalido_e_estilo_indisponivel_sao_recusados(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+    url = f"/api/nichos/{nicho['id']}/canais"
+
+    assert painel.cliente.post(url, json={**CANAL, "formato": "quadrado"}).status_code == 422
+    r = painel.cliente.post(url, json={**CANAL, "estilo": "colagem-historica"})
+    assert r.status_code == 400 and "Higgsfield" in r.json()["detail"]
+    r = painel.cliente.post(url, json={**CANAL, "estilo": "documentario"})  # documentário é só Longo
+    assert r.status_code == 400 and "Longo" in r.json()["detail"]
+
+
+def test_catalogo_traz_os_sete_estilos_com_a_situacao(painel):
+    estilos = {e["id"]: e for e in painel.cliente.get("/api/estilos").json()}
+
+    assert len(estilos) == 7
+    assert estilos["mapa"]["disponivel"] and estilos["documentario"]["disponivel"]
+    assert "versão 2" in estilos["desenho-history-in-bold"]["motivo"]
+    assert all("Higgsfield" in e["motivo"] for e in estilos.values() if e["id"] not in
+               ("mapa", "documentario", "desenho-history-in-bold"))
+
+
+def test_vozes_e_amostra_vem_do_voicestudio(painel):
+    vozes = painel.cliente.get("/api/vozes").json()
+    amostra = painel.cliente.get("/api/vozes/7de80535/amostra")
+
+    assert [v["nome"] for v in vozes] == ["IA", "Dini"]
+    assert amostra.headers["content-type"] == "audio/wav" and amostra.content.startswith(b"RIFF")
+
+
+def test_voicestudio_fechado_vira_aviso_claro(painel):
+    painel.voicestudio.ligado = False
+
+    r = painel.cliente.get("/api/vozes")
+
+    assert r.status_code == 503
+    assert "Abra o VoiceStudio e espere" in r.json()["detail"]
+
+
+def test_abrir_pasta_so_vale_dentro_do_estudio(painel):
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+
+    ok = painel.cliente.post("/api/sistema/abrir-pasta", json={"pasta": nicho["pasta"]})
+    fora = painel.cliente.post("/api/sistema/abrir-pasta", json={"pasta": str(painel.raiz)})
+
+    assert ok.status_code == 200 and ("abrir_pasta", Path(nicho["pasta"])) in painel.sistema.pedidos
+    assert fora.status_code == 403

@@ -1,7 +1,12 @@
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
 
-export type Perfil = components["schemas"]["Perfil"];
+type Esquemas = components["schemas"];
+export type Perfil = Esquemas["Perfil"];
+export type Nicho = Esquemas["Nicho"];
+export type Canal = Esquemas["Canal"];
+export type Estilo = Esquemas["Estilo"];
+export type Voz = Esquemas["Voz"];
 
 const CHAVE_TOKEN = "tavares-token";
 
@@ -17,14 +22,16 @@ function lerToken(): string {
   return sessionStorage.getItem(CHAVE_TOKEN) ?? "";
 }
 
-export const api = createClient<paths>({ baseUrl: "", headers: { "X-Tavares-Token": lerToken() } });
+export const token = lerToken();
+export const api = createClient<paths>({ baseUrl: "", headers: { "X-Tavares-Token": token } });
 
-/** Texto em português a partir do erro que a API devolveu. */
+/** Endereço para <audio>/<video>, que não mandam cabeçalho: o token vai na URL. */
+export function urlDeMidia(caminho: string): string {
+  return `${caminho}?t=${encodeURIComponent(token)}`;
+}
+
+/** A API já devolve as mensagens em português, num texto só. */
 export function mensagemDeErro(erro: unknown): string {
   const detalhe = (erro as { detail?: unknown } | undefined)?.detail;
-  if (typeof detalhe === "string") return detalhe;
-  if (Array.isArray(detalhe) && detalhe.length) {
-    return detalhe.map((d: { msg?: string }) => (d.msg ?? "").replace(/^Value error, /, "")).join(" ");
-  }
-  return "Algo deu errado. Tente de novo.";
+  return typeof detalhe === "string" ? detalhe : "Algo deu errado. Tente de novo.";
 }

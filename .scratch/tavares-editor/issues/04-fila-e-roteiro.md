@@ -16,6 +16,7 @@
 - [ ] Reiniciar o servidor com o mesmo banco deixa a fila pausada, e o item que rodava volta para "na fila".
 - [ ] "Fechar painel" com item na fila pede confirmação ("Tem N vídeos na fila. Pausar e fechar?") e, confirmado, pausa e desliga.
 - [ ] Cada item tem um log próprio na pasta da etapa, que dá para ler pela API.
+- [ ] A barra superior mostra o resumo da fila (rodando, na fila, pausada).
 - [ ] O pedido do roteiro é um modelo versionado no repositório, citando as skills fabrica-videos-dark e humanizer.
 - [ ] Cada nicho, canal e vídeo tem um `CONTEXTO.md` (formato do `handoff`). O pedido manda ler o do canal e o do vídeo e atualizar o do vídeo. A etapa só conclui com o contexto atualizado, e aprovações e reprovações também entram nele.
 - [ ] Tela: etapas do vídeo no Inspetor, roteiro no Monitor e Fila na faixa inferior, com blocos coloridos pelo tipo e barra de progresso.
