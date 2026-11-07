@@ -2,7 +2,7 @@
 
 Documento para continuar no Claude Code (VS Code) a conversa que começou no app do Claude em 07/11/2026. Ele substitui o histórico: tudo o que foi decidido e feito até agora está aqui ou nos arquivos citados.
 
-Próximo foco: **especificar e construir o painel Tavares Editor**. As perguntas foram respondidas em três rodadas no dia 07/11, e o resumo confirmado pelo Wedson está em `docs/decisoes.md`.
+Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scratch/tavares-editor/issues/`). As perguntas foram respondidas em cinco rodadas no dia 07/11 (`docs/perguntas-rodada-1.md` a `-5.md`). O resumo está em `docs/decisoes.md` e a especificação em `.scratch/tavares-editor/spec.md`. Como instalar, desenvolver e testar está no `README.md`.
 
 ## Quem é o usuário e como ele trabalha
 
@@ -54,7 +54,17 @@ Próximo foco: **especificar e construir o painel Tavares Editor**. As perguntas
 
 1. **Short 01**: renderizado pelo Wedson em 07/11, fora do painel (`Short01_Piratas.mp4` na pasta `Videos`, 2min03s, 1080x1920). Título, descrição, tags e configurações de envio revisados com o humanizer em `referencia/canal2-roma-em-mapas/Short 01 - Piratas/descricao.txt`. Falta o Wedson publicar no canal Roma Em Mapas (0 inscritos, primeiro vídeo).
 2. **Organizar as pastas por nicho**: estrutura decidida (Q4 e Q14 em `docs/decisoes.md`), `<Nicho>\01 - <Canal>\videos\01 - <título>\`. A cópia do Roma em Mapas para o perfil do Wedson é feita pelo painel. Nada da Bíblia vai junto (Q18).
-3. **Painel Tavares Editor**: decisões fechadas em `docs/decisoes.md`. Repositório privado `git@github.com:WedsonTavares/tavares-editor.git`. Envio por SSH, porque a chave daqui entra como WedsonTavares e o `gh` está na conta `tavareswedson81-hub`, sem acesso. Commits sem coautor e com confirmação antes de cada envio. Próximo passo: configurar o rastreador de tarefas (setup-matt-pocock-skills), depois especificação (to-spec), tarefas (to-tickets) e implementação (implement + tdd + code-review).
+3. **Painel Tavares Editor**: decisões fechadas em `docs/decisoes.md`. Repositório privado `git@github.com:WedsonTavares/tavares-editor.git`. Envio por SSH, porque a chave daqui entra como WedsonTavares e o `gh` está na conta `tavareswedson81-hub`, sem acesso. Commits sem coautor e com confirmação antes de cada envio.
+   - Feito em 07/11:
+     - rastreador local em `.scratch/`;
+     - especificação e 25 tarefas;
+     - **tarefa 01**: motores do mapa e do documentário em `motores/`, com progresso em JSON, quadro-chave e modo de teste isolado em `_teste/`;
+     - **tarefa 02**: servidor seguro (só 127.0.0.1, token, Host e Origin), perfis, sinal de vida, a tela de editor em React, `ABRIR_PAINEL.bat` e o `README.md`;
+     - 30 testes passando.
+   - Rodada 4: contas do Claude em rodízio (Wedson, Wedson 81 e Dini), como o `~/.claude-contas/contas.py` do Linux.
+   - Rodada 5: `CONTEXTO.md` por pasta, skill do canal, frescor da mineração e o jeito "vídeo a partir do meu material", com motor de edição próprio e banco de assets.
+   - Próximas tarefas: 03 (nicho e canal) e 04 (fila, roteiro e contexto). O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
+   - Ambiente de desenvolvimento: `.venv` com `pip install -e ".[dev]"` e `pnpm --dir tela install`. Este Linux não tem FFmpeg, e os testes usam o do `imageio-ffmpeg`.
 
 ## O que o painel precisa fazer (pedido do Wedson, 07/11 16:11)
 
