@@ -7,11 +7,11 @@ Os motores que o painel chama para montar os vídeos. Cada um roda sozinho pela 
 | `mapa/mapa_shorts.py` | 1, mapa ilustrado (Short 01) | Vertical, 1080x1920 | `python motores/mapa/mapa_shorts.py "<pasta>" [opções]` |
 | `documentario/montar_video.py` | 2, documentário com imagens do Wikimedia (Vídeo 01) | Longo, 1920x1080 | `python motores/documentario/montar_video.py "<pasta>" [opções]` |
 
-As opções de cada um estão no começo do arquivo (rode sem argumentos ou com `--help`).
+Rode qualquer um dos dois com `--help` para ver todas as opções.
 
 ## Opções que os dois têm
 
-- `--teste`: roda sem VoiceStudio e codifica pela CPU. A narração é muda, com o tempo estimado pelas palavras. No documentário, as imagens são desenhadas na hora, sem internet. Os arquivos de teste ficam em `_montagem/`, separados da narração e das imagens de verdade.
+- `--teste`: roda sem VoiceStudio e codifica pela CPU. A narração é muda, com o tempo estimado pelas palavras. No documentário, as imagens são desenhadas na hora, sem internet. Tudo o que o teste gera fica na subpasta `_teste/` da pasta do vídeo, e os arquivos de verdade (vídeo, capa, descrição, narração, imagens) não são tocados.
 - `--rapido`: prévia leve (mapa em 540x960 a 15 qps, documentário em 1280x720 a 24 qps).
 - `--cpu`: codifica pela CPU mesmo com placa NVIDIA.
 - `--progresso-json`: além do log de sempre, imprime eventos para o painel (ver abaixo).
@@ -19,7 +19,7 @@ As opções de cada um estão no começo do arquivo (rode sem argumentos ou com 
 ## Quadro-chave
 
 - Mapa: `--quadros 0.5,50%,fim` desenha só esses instantes em `quadro-chave/quadro_NN_TTT.Ts.png`, em 1080x1920. Aceita segundos, porcentagem da duração ou `fim`. Não usa o VoiceStudio: sem narração gravada, usa o tempo estimado pela fala.
-- Documentário: `--quadro-chave` baixa as imagens e gera `quadro-chave/capa.jpg` (1280x720) e `quadro-chave/grade.jpg`, com todas as imagens escolhidas e a parte de cada uma.
+- Documentário: `--quadro-chave` baixa as imagens e gera `quadro-chave/capa.jpg` (1280x720) e `quadro-chave/grade.jpg`, com todas as imagens escolhidas e a parte de cada uma. Imagem que ainda não baixou aparece como um quadro vazio marcado "não baixou", e o evento `pronto` traz a lista em `faltando`.
 
 ## Eventos de progresso (`--progresso-json`)
 
@@ -31,10 +31,10 @@ Cada evento é uma linha que começa com `@@ `, seguida de um objeto JSON. As li
 @@ {"fase": "erro", "mensagem": "O VoiceStudio não está respondendo..."}
 ```
 
-- Campos: `fase` (sempre presente), `feito` e `total` (quando dá para contar), `mensagem` e `arquivo`, quando fizer sentido.
+- Campos: `fase` (sempre presente), `feito` e `total` (quando dá para contar), `mensagem` e `arquivo`, quando fizer sentido. O primeiro evento de `quadros` (mapa) ou `cenas` (documentário) já conta o que estava pronto de uma execução anterior e traz `retomado: true`.
 - Fases do mapa: `narracao`, `sincronizacao`, `quadros`, `audio`, `codificacao`, `aviso`, `pronto`, `erro`.
-- Fases do documentário: `imagens`, `narracao`, `cenas`, `legendas`, `pronto`, `erro`.
-- O último evento de uma execução é sempre `pronto` ou `erro`. Com erro, o código de saída é diferente de zero.
+- Fases do documentário: `imagens`, `narracao`, `cenas`, `mixagem`, `legendas`, `aviso`, `pronto`, `erro`.
+- O último evento de uma execução é sempre `pronto` ou `erro`, inclusive em erro inesperado. Com erro, o código de saída é diferente de zero.
 
 ## Continuar de onde parou
 

@@ -4,12 +4,12 @@
 
 **Bloqueado por:** nenhuma (pode começar agora).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Os dois motores ficam numa área própria de motores no repositório, com os assets do mapa. A pasta `referencia/` fica como está.
-- [ ] Cada motor recebe a pasta do vídeo como argumento e não escreve fora dela (hoje o do documentário roda de dentro da pasta).
-- [ ] Com a opção de progresso, cada motor imprime um evento JSON por linha (fase, feito, total, mensagem), sem perder o log atual.
-- [ ] Opção de quadros: o motor do mapa gera em PNG só os instantes pedidos; o do documentário gera a capa e a grade das imagens escolhidas.
-- [ ] Modo de teste nos dois: narração muda com tempo estimado (sem VoiceStudio), codificação pela CPU e, no documentário, imagens locais de exemplo em vez do Wikimedia.
-- [ ] Rodar de novo continua de onde parou (quadros, narrações e imagens prontos são pulados), como hoje.
-- [ ] Teste de fumaça (marcado como lento) roda cada motor em modo de teste num projeto mínimo e confere com o ffprobe a resolução e a duração do MP4.
+- [x] Os dois motores ficam numa área própria de motores no repositório, com os assets do mapa. A pasta `referencia/` fica como está.
+- [x] Cada motor recebe a pasta do vídeo como argumento e não escreve fora dela (hoje o do documentário roda de dentro da pasta).
+- [x] Com a opção de progresso, cada motor imprime um evento JSON por linha (fase, feito, total, mensagem), sem perder o log atual.
+- [x] Opção de quadros: o motor do mapa gera em PNG só os instantes pedidos; o do documentário gera a capa e a grade das imagens escolhidas.
+- [x] Modo de teste nos dois: narração muda com tempo estimado (sem VoiceStudio), codificação pela CPU e, no documentário, imagens locais de exemplo em vez do Wikimedia.
+- [x] Rodar de novo continua de onde parou (quadros, narrações e imagens prontos são pulados), como hoje.
+- [x] Teste de fumaça (marcado como lento) roda cada motor em modo de teste num projeto mínimo e confere com o ffprobe a resolução e a duração do MP4.

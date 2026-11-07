@@ -137,6 +137,7 @@ def gerar_narracao(proj, pasta):
         tmp = os.path.join(pasta, 'audio', '_gerando.wav')
         open(tmp, 'wb').write(audio)
         os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
+    progresso('narracao', feito=len(faltam), total=len(faltam))
 
 def transcrever(path, prompt=''):
     b = uuid.uuid4().hex
@@ -1151,6 +1152,7 @@ def _init(proj, pasta, teste, escala):
 
 def _render_faixa(args):
     i0, i1, fps, pasta_q = args
+    feitos = 0
     for i in range(i0, i1):
         p = os.path.join(pasta_q, f'{i:05d}.jpg')
         if os.path.exists(p):
@@ -1158,7 +1160,8 @@ def _render_faixa(args):
         im = _V.quadro(i / fps)
         im.save(p + '.tmp.jpg', quality=93, subsampling=0)
         os.replace(p + '.tmp.jpg', p)
-    return i1 - i0
+        feitos += 1
+    return feitos
 
 def tem_nvenc(ff):
     try:
@@ -1204,7 +1207,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         vm = float(proj.get('volume_musica', 0.09))
         filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m]'); rot2.append('[m]'); n += 1
     filtros.append(f'{"".join(rot2)}amix=inputs={len(rot2)}:normalize=0:dropout_transition=0,atrim=0:{linha.total:.3f},alimiter=limit=0.95[out]')
-    graf = os.path.join(pasta, '_render', 'audio_filtro.txt')
+    graf = os.path.join(os.path.dirname(saida), 'audio_filtro.txt')
     open(graf, 'w', encoding='utf-8').write(';\n'.join(filtros))
     erro = ''
     for opcao in (['-/filter_complex', graf], ['-filter_complex_script', graf]):
@@ -1256,7 +1259,7 @@ def opcao(args, nome):
 def main():
     global ESCALA, W, H, PROGRESSO
     args = sys.argv[1:]
-    if not args:
+    if not args or args[0] in ('-h', '--help'):
         print(__doc__); sys.exit(0)
     PROGRESSO = '--progresso-json' in args
     pasta = os.path.abspath(args[0])
@@ -1275,7 +1278,9 @@ def main():
     if spec_quadros:
         desenhar_quadros(proj, pasta, spec_quadros); return
     ff = ffmpeg_bin()
-    os.makedirs(os.path.join(pasta, '_render'), exist_ok=True)
+    trabalho = os.path.join(pasta, '_teste') if teste else pasta  # o teste nunca toca nos arquivos de verdade
+    render = os.path.join(trabalho, '_render')
+    os.makedirs(render, exist_ok=True)
     if not teste:
         gerar_narracao(proj, pasta)
         # transcrição para sincronizar legenda e animações
@@ -1301,7 +1306,7 @@ def main():
     nq = int(math.ceil(total * fps))
     log(f'Duração: {linha.total:.1f} s · {nq} quadros · {W}x{H} @ {fps}')
     tag = f'{W}x{H}_{fps}'
-    pasta_q = os.path.join(pasta, '_render', 'quadros_' + tag)
+    pasta_q = os.path.join(render, 'quadros_' + tag)
     # invalida os quadros se o projeto ou a narração mudaram
     assinatura = json.dumps([proj, {k: round(v, 3) for k, v in linha.inicio.items()}, round(linha.total, 3),
                              os.path.getmtime(os.path.abspath(__file__))], sort_keys=True, ensure_ascii=False)
@@ -1315,24 +1320,27 @@ def main():
     passo = max(10, nq // (nproc * 6))
     for i in range(0, nq, passo):
         fatias.append((i, min(nq, i + passo), fps, pasta_q))
-    t0 = time.time(); feitos = 0
+    t0 = time.time()
+    ja = sum(1 for i in range(nq) if os.path.exists(os.path.join(pasta_q, f'{i:05d}.jpg')))
+    feitos = ja
     log(f'Desenhando os quadros com {nproc} processos...')
-    progresso('quadros', feito=0, total=nq)
+    progresso('quadros', feito=ja, total=nq, retomado=ja > 0)
     with Pool(nproc, initializer=_init, initargs=(proj, pasta, teste, escala)) as pool:
         for n in pool.imap_unordered(_render_faixa, fatias):
             feitos += n
             el = time.time() - t0
-            falta = (nq - feitos) / max(0.1, feitos / max(1, el))
-            log(f'  {feitos}/{nq} quadros ({feitos / max(1, el):.1f}/s, falta ~{falta / 60:.1f} min)')
+            ritmo = (feitos - ja) / max(1, el)
+            falta = (nq - feitos) / max(0.1, ritmo)
+            log(f'  {feitos}/{nq} quadros ({ritmo:.1f}/s, falta ~{falta / 60:.1f} min)')
             progresso('quadros', feito=feitos, total=nq, falta_s=round(falta))
     log('Montando o áudio...')
     progresso('audio', mensagem='Montando o áudio')
-    aud = os.path.join(pasta, '_render', 'audio_final.wav')
+    aud = os.path.join(render, 'audio_final.wav')
     montar_audio(ff, proj, pasta, linha, video, aud, teste)
     nome = proj.get('arquivo_saida', 'short.mp4')
     if rapido:
         nome = nome.replace('.mp4', '_previa.mp4')
-    saida = os.path.join(pasta, nome)
+    saida = os.path.join(trabalho, nome)
     log('Codificando o vídeo...')
     progresso('codificacao', mensagem='Codificando o vídeo')
     nv = (not rapido) and (not cpu) and tem_nvenc(ff)
@@ -1361,11 +1369,18 @@ def main():
                 h_ = int(x // 3600); m_ = int(x % 3600 // 60); s_ = x % 60
                 return f'{h_:02d}:{m_:02d}:{s_:06.3f}'.replace('.', ',')
             srt.append(f'{n}\n{ts(b[0][1])} --> {ts(b[-1][2] + 0.2)}\n{" ".join(w for w, s, e in b)}\n'); n += 1
-    open(os.path.join(pasta, 'legendas.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
+    open(os.path.join(trabalho, 'legendas.srt'), 'w', encoding='utf-8').write('\n'.join(srt))
     if not rapido and '--manter-quadros' not in args:
         shutil.rmtree(pasta_q, ignore_errors=True)  # libera espaço (os quadros ocupam ~2 GB)
     log(f'Pronto: {saida} ({total:.1f} s)')
     progresso('pronto', arquivo=saida, duracao=round(total, 2))
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # todo erro precisa chegar ao painel como evento
+        import traceback
+        traceback.print_exc()
+        die(f'Erro inesperado no motor: {type(e).__name__}: {e}')

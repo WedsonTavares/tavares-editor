@@ -42,7 +42,8 @@ AUDIO_EXT = (".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac", ".opus")
 
 # Definidos em main() a partir da pasta do vídeo e das opções
 BASE = Path.cwd()        # pasta do vídeo (projeto.json, narracao/, audio/, musica/)
-AUDIO = BASE / "audio"   # narração; no modo de teste, uma pasta dentro de _montagem
+AUDIO = BASE / "audio"   # narração; no modo de teste, uma pasta dentro de _teste/_montagem
+SAIDA = BASE            # onde saem os arquivos prontos; no modo de teste, a subpasta _teste
 TESTE = False
 PROGRESSO = False
 
@@ -326,7 +327,7 @@ def gerar_capa(cfg, pasta_img, destino=None):
     for texto, f, yy, cor in ((l1, f1, y1, (255, 255, 255)), (l2, f2, y2, (255, 212, 0))):
         largura = draw.textlength(texto, font=f)
         draw.text(((W - largura) / 2, yy), texto, font=f, fill=cor, stroke_width=8, stroke_fill=(0, 0, 0))
-    destino = destino or BASE / "capa.jpg"
+    destino = destino or SAIDA / "capa.jpg"
     destino.parent.mkdir(parents=True, exist_ok=True)
     img.save(destino, quality=92)
     log(f"Capa gerada: {destino.relative_to(BASE)}")
@@ -339,29 +340,36 @@ def gerar_grade(cfg, pasta_img, destino):
     itens = []
     for sec in cfg["secoes"]:
         for t in sec["imagens"]:
-            if (pasta_img / slug(t)).exists() and (sec["id"], t) not in itens:
+            if (sec["id"], t) not in itens:
                 itens.append((sec["id"], t))
-    if not itens:
+    faltando = [t for _, t in itens if not (pasta_img / slug(t)).exists()]
+    if len(faltando) == len(itens):
         die("Nenhuma imagem baixada para montar o quadro-chave. Rode de novo daqui a alguns minutos.")
+    if faltando:
+        log(f"Aviso: {len(faltando)} imagem(ns) ainda não baixaram e aparecem vazias na grade.")
+        progresso("aviso", mensagem=f"{len(faltando)} imagem(ns) ainda não baixaram", faltando=faltando)
     tw, th, gap, cols = 320, 180, 8, min(4, len(itens))
     linhas = (len(itens) + cols - 1) // cols
     grade = Image.new("RGB", (cols * tw + (cols + 1) * gap, linhas * (th + 24) + (linhas + 1) * gap), (17, 17, 19))
     d = ImageDraw.Draw(grade)
     fonte = ImageFont.truetype(str(FONTE_PAINEL), 14) if FONTE_PAINEL.exists() else ImageFont.load_default()
     for i, (sid, t) in enumerate(itens):
-        img = Image.open(pasta_img / slug(t)).convert("RGB")
-        esc = max(tw / img.width, th / img.height)
-        img = img.resize((max(tw, round(img.width * esc)), max(th, round(img.height * esc))), Image.LANCZOS)
-        x0, y0 = (img.width - tw) // 2, (img.height - th) // 2
-        img = img.crop((x0, y0, x0 + tw, y0 + th))
         x = gap + (i % cols) * (tw + gap)
         y = gap + (i // cols) * (th + 24 + gap)
-        grade.paste(img, (x, y))
+        if t in faltando:
+            d.rectangle((x, y, x + tw - 1, y + th - 1), fill=(34, 34, 40), outline=(240, 86, 106), width=2)
+            d.text((x + 12, y + th // 2 - 8), "não baixou", font=fonte, fill=(240, 86, 106))
+        else:
+            img = Image.open(pasta_img / slug(t)).convert("RGB")
+            esc = max(tw / img.width, th / img.height)
+            img = img.resize((max(tw, round(img.width * esc)), max(th, round(img.height * esc))), Image.LANCZOS)
+            x0, y0 = (img.width - tw) // 2, (img.height - th) // 2
+            grade.paste(img.crop((x0, y0, x0 + tw, y0 + th)), (x, y))
         d.text((x, y + th + 4), f"parte {sid} · {t[:38]}", font=fonte, fill=(157, 157, 168))
     destino.parent.mkdir(parents=True, exist_ok=True)
     grade.save(destino, quality=90)
     log(f"Grade do quadro-chave: {destino.relative_to(BASE)} ({len(itens)} imagens)")
-    return destino
+    return destino, faltando
 
 
 # ----------------------------------------------------------------- áudio
@@ -606,11 +614,12 @@ def montar_video(cfg, args, build, pasta_img, duracoes):
             n += 1
         inicio += D
 
-    log(f"Renderizando {len(jobs)} cenas com movimento (pode demorar)...")
-    feitos = 0
-    progresso("cenas", feito=0, total=len(jobs))
+    pendentes = [j for j in jobs if not (j[1].exists() and j[1].stat().st_size > 0)]
+    feitos = len(jobs) - len(pendentes)
+    log(f"Renderizando {len(pendentes)} de {len(jobs)} cenas com movimento (pode demorar)...")
+    progresso("cenas", feito=feitos, total=len(jobs), retomado=feitos > 0)
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        for _ in ex.map(render_clip, jobs):
+        for _ in ex.map(render_clip, pendentes):
             feitos += 1
             progresso("cenas", feito=feitos, total=len(jobs))
             if feitos % 5 == 0 or feitos == len(jobs):
@@ -625,7 +634,7 @@ def montar_video(cfg, args, build, pasta_img, duracoes):
 
 def mixar(cfg, args, sem_audio, narracao, total):
     musicas = [p for p in (BASE / "musica").glob("*") if p.suffix.lower() in AUDIO_EXT] if (BASE / "musica").exists() else []
-    saida = BASE / cfg.get("arquivo_saida", "video_final.mp4")
+    saida = SAIDA / cfg.get("arquivo_saida", "video_final.mp4")
     if args.rapido:
         saida = saida.with_name(saida.stem + "_rapido.mp4")
     voz = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
@@ -714,7 +723,7 @@ def exportar_premiere(cfg, args, jobs, fmt, narracao, total, cap):
            f'<track>{"".join(video)}</track></video>'
            f'<audio><track>{trilha_voz}</track>{trilha_musica}</audio></media></sequence></xmeml>\n')
     nome = "timeline_premiere_rapido.xml" if args.rapido else "timeline_premiere.xml"
-    (BASE / nome).write_text(xml, encoding="utf-8")
+    (SAIDA / nome).write_text(xml, encoding="utf-8")
     log(f"Timeline para o Premiere: {nome} (não mova a pasta _montagem, o Premiere lê as cenas de lá)")
 
 
@@ -862,7 +871,7 @@ def escrever_descricao(cfg, cap, creditos):
                 linhas.append(f"- {c['autor']} ({c.get('licenca', 'ver licença na página')}): {pagina}")
             else:
                 linhas.append(f"- {pagina}")
-    (BASE / "descricao_final.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    (SAIDA / "descricao_final.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
     log("Descrição com capítulos e créditos: descricao_final.txt")
 
 
@@ -886,7 +895,7 @@ def achar_ffmpeg():
 
 
 def main():
-    global BASE, AUDIO, TESTE, PROGRESSO
+    global BASE, AUDIO, TESTE, PROGRESSO, SAIDA
     ap = argparse.ArgumentParser(description="Monta o vídeo do projeto.json")
     ap.add_argument("pasta", nargs="?", default=".", help="pasta do vídeo, com o projeto.json (padrão: a atual)")
     ap.add_argument("--imagens", action="store_true", help="só baixa as imagens e gera a capa")
@@ -904,7 +913,8 @@ def main():
     if TESTE:
         args.cpu = True
     BASE = Path(args.pasta).resolve()
-    build = BASE / "_montagem"
+    SAIDA = BASE / "_teste" if TESTE else BASE  # o teste nunca toca nos arquivos de verdade
+    build = SAIDA / "_montagem"
     AUDIO = build / "audio_teste" if TESTE else BASE / "audio"
     pasta_img = build / "imagens_teste" if TESTE else BASE / "imagens"
 
@@ -921,14 +931,15 @@ def main():
     if precisa_ffmpeg and not shutil.which("ffmpeg"):
         die("FFmpeg não encontrado. No Windows: abra o PowerShell e rode  winget install Gyan.FFmpeg  "
             "(depois feche e abra o terminal). No Linux: sudo apt install ffmpeg")
-    build.mkdir(exist_ok=True)
+    build.mkdir(parents=True, exist_ok=True)
 
     t0 = time.time()
     if args.quadro_chave:
         baixar_imagens(cfg, pasta_img)
-        capa = gerar_capa(cfg, pasta_img, BASE / "quadro-chave" / "capa.jpg")
-        grade = gerar_grade(cfg, pasta_img, BASE / "quadro-chave" / "grade.jpg")
-        progresso("pronto", arquivo=str(BASE / "quadro-chave"), capa=str(capa) if capa else None, grade=str(grade))
+        capa = gerar_capa(cfg, pasta_img, SAIDA / "quadro-chave" / "capa.jpg")
+        grade, faltando = gerar_grade(cfg, pasta_img, SAIDA / "quadro-chave" / "grade.jpg")
+        progresso("pronto", arquivo=str(SAIDA / "quadro-chave"), capa=str(capa) if capa else None, grade=str(grade),
+                  faltando=faltando)
         log("Pronto (quadro-chave).")
         return
     if args.narracao:
@@ -938,7 +949,7 @@ def main():
         return
     if args.legendas:
         _, duracoes = preparar_narracao(cfg, build)
-        video = BASE / cfg.get("arquivo_saida", "video_final.mp4")
+        video = SAIDA / cfg.get("arquivo_saida", "video_final.mp4")
         if args.rapido:
             video = video.with_name(video.stem + "_rapido.mp4")
         gerar_legendas(cfg, args, duracoes, video)
@@ -955,6 +966,7 @@ def main():
     total = sum(duracoes)
     log(f"Duração total: {ts(total)}")
     sem_audio, cap, jobs, fmt = montar_video(cfg, args, build, pasta_img, duracoes)
+    progresso("mixagem", mensagem="Juntando vídeo, narração e música")
     saida = mixar(cfg, args, sem_audio, narracao, total)
     escrever_descricao(cfg, cap, creditos)
     try:
@@ -973,5 +985,11 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except SystemExit:
+        raise
     except RuntimeError as e:
         die(str(e))
+    except Exception as e:  # noqa: BLE001 -- todo erro precisa chegar ao painel como evento
+        import traceback
+        traceback.print_exc()
+        die(f"Erro inesperado no motor: {type(e).__name__}: {e}")

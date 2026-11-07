@@ -1,6 +1,6 @@
-# 19: Verificação no Windows e Short 01 pelo painel
+# 19: Verificação no Windows e Short 02 pelo painel
 
-**O que construir:** a conferência da versão 1 no pcprincipal, de verdade, e o Short 01 feito do começo ao fim pelo painel, como primeiro teste (decisão Q19). Precisa do Wedson no Windows.
+**O que construir:** a conferência da versão 1 no pcprincipal, de verdade, e o Short 02 (primeira pauta do Roma em Mapas) feito do começo ao fim pelo painel, como primeiro teste. A decisão Q19 previa o Short 01, mas ele foi renderizado fora do painel em 07/11. Precisa do Wedson no Windows.
 
 **Bloqueado por:** 09, 10, 15, 16, 17.
 
@@ -13,5 +13,6 @@
 - [ ] VoiceStudio de verdade: lista de vozes, Ouvir e narração com a voz IA.
 - [ ] A montagem final usa NVENC (o log não traz o aviso de CPU).
 - [ ] "Atualizar" funciona com o login do GitHub pelo Git Credential Manager.
-- [ ] Short 01 trazido e terminado pelo painel: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova.
+- [ ] Short 01 trazido pela migração e aparecendo como vídeo pronto.
+- [ ] Short 02 feito pelo painel do roteiro ao pacote: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova.
 - [ ] Perfil da esposa criado, sem enxergar nada do perfil do Wedson.

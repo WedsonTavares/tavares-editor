@@ -67,7 +67,7 @@ Ficaram fora da lista os cortes de podcast e a decupagem: os dois precisam de v�
 ## Ordem do trabalho
 
 1. Painel e pastas organizadas.
-2. Short 01, já feito pelo painel, como primeiro teste. (Q10, Q19)
+2. Short 02, já feito pelo painel, como primeiro teste. O Short 01 previsto na Q19 foi renderizado fora do painel em 07/11 e entra na migração como vídeo pronto. (Q10, Q19)
 
 ## Para a versão 2
 

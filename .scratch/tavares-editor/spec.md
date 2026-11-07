@@ -221,7 +221,7 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 12. **Sistema Windows**: janela de escolher pasta, abrir pasta no Explorer, abrir o terminal na pasta com o Claude e o login do perfil, abrir link no navegador, anti-suspensão e Edge em modo aplicativo. É o único módulo que conhece o Windows. No Linux, ele tem uma versão para desenvolvimento.
 13. **Programas e instalador**: detecta cada programa e a versão. Instala pelo winget com permissão item por item. O Claude Code vem pelo instalador oficial da Anthropic quando não houver pacote no winget. O instalador também instala as skills na pasta de skills do usuário, cria o ambiente Python do painel, compila a tela e cria o atalho. O VoiceStudio só gera aviso.
 14. **Atualizar**: o painel é clonado do GitHub por HTTPS. No primeiro uso, o Git Credential Manager (que vem com o Git para Windows) pede o login do GitHub no navegador. O botão "Atualizar" busca as novidades, mostra as mensagens dos commits novos e só então aplica, sem mesclar nada à força. Reinstala dependências se elas mudaram e recompila a tela.
-15. **Migração**: copia do "Videos Dark Tavares" para o perfil do Wedson o Short 01 (projeto, roteiro, descrição e música) e as pautas 02 a 06 em `PAUTAS.md`, que viram pautas aprovadas do canal. Confere cada arquivo copiado por hash e grava um relatório. Nunca escreve na pasta de origem. Nada da Bíblia vai junto.
+15. **Migração**: copia do "Videos Dark Tavares" para o perfil do Wedson o Short 01 (projeto, roteiro, descrição revisada, música e o MP4 já renderizado) e as pautas 02 a 06 em `PAUTAS.md`, que viram pautas aprovadas do canal. Confere cada arquivo copiado por hash e grava um relatório. Nunca escreve na pasta de origem. Nada da Bíblia vai junto.
 16. **Pacote e métricas**: o pacote é gerado pelo Claude com o humanizer e gravado na pasta do vídeo, com botões de copiar e o link de envio do YouTube Studio. As métricas públicas vêm da API pelo link do vídeo. Retenção e taxa de cliques são digitadas. O placar do canal mostra os vídeos testados contra a regra dos 10 a 15.
 
 ### Modelo de dados (banco)
@@ -264,7 +264,7 @@ Perfis; nichos do perfil; canais do nicho; vídeos do canal; etapas de um alvo, 
   - migração sobre uma pasta de origem de mentira, conferindo que a origem não mudou;
   - segurança: chamada sem token, `Host` estranho e `Origin` estranho recusados, e chave mascarada nas respostas.
 - Tela: sem teste próprio. Os tipos gerados do OpenAPI quebram a compilação quando a API muda. A compilação e a checagem de tipos rodam junto com os testes.
-- Windows real: uma lista de verificação manual no pcprincipal (atalho, janela do Edge, janela de pastas, winget com permissão, anti-suspensão, Git Credential Manager, "Abrir no terminal", VoiceStudio de verdade, NVENC), conferida antes de declarar a versão 1 pronta. O primeiro teste completo é o Short 01 feito pelo painel.
+- Windows real: uma lista de verificação manual no pcprincipal (atalho, janela do Edge, janela de pastas, winget com permissão, anti-suspensão, Git Credential Manager, "Abrir no terminal", VoiceStudio de verdade, NVENC), conferida antes de declarar a versão 1 pronta. O primeiro teste completo é o Short 02 feito pelo painel (o Short 01 foi renderizado fora dele em 07/11).
 - Exemplos de testes que já existem: nenhuma suíte de testes. O modo `--teste` do motor do mapa e o VoiceStudio falso do Short 01 são o ponto de partida.
 - Ferramentas: pytest com o cliente de teste do FastAPI, para o servidor; tsc e build do Vite, para a tela.
 

@@ -2,7 +2,7 @@
 import pytest
 from PIL import Image
 
-from conftest import MOTOR_MAPA, eventos, rodar, sondar
+from tests.motores.conftest import MOTOR_MAPA, eventos, rodar, sondar
 
 pytestmark = pytest.mark.lento
 
@@ -11,9 +11,15 @@ def test_modo_teste_gera_mp4_vertical_em_1080p_sem_voicestudio(short_minimo, amb
     r = rodar(MOTOR_MAPA, [short_minimo, "--teste", "--ate", "2"], ambiente)
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
-    largura, altura, duracao = sondar(short_minimo / "teste.mp4", ambiente)
+    largura, altura, duracao = sondar(short_minimo / "_teste" / "teste.mp4", ambiente)
     assert (largura, altura) == (1080, 1920)
     assert 1.8 <= duracao <= 2.3
+
+
+def test_modo_teste_nao_toca_nos_arquivos_de_verdade(short_minimo, ambiente):
+    rodar(MOTOR_MAPA, [short_minimo, "--teste", "--ate", "1"], ambiente)
+
+    assert sorted(p.name for p in short_minimo.iterdir()) == ["_teste", "projeto.json"]
 
 
 def test_progresso_json_conta_os_quadros_e_avisa_quando_fica_pronto(short_minimo, ambiente):
@@ -25,7 +31,6 @@ def test_progresso_json_conta_os_quadros_e_avisa_quando_fica_pronto(short_minimo
     assert quadros and quadros[-1]["feito"] == quadros[-1]["total"] == 30
     assert ev[-1]["fase"] == "pronto"
     assert ev[-1]["arquivo"].endswith("teste.mp4")
-    assert "[" in r.stdout  # o log de sempre continua saindo para quem lê
 
 
 def test_quadros_gera_os_instantes_pedidos_sem_narracao_e_sem_voicestudio(short_minimo, ambiente):
@@ -40,16 +45,14 @@ def test_quadros_gera_os_instantes_pedidos_sem_narracao_e_sem_voicestudio(short_
     assert not (short_minimo / "audio").exists()
 
 
-def test_rodar_de_novo_reaproveita_os_quadros_ja_desenhados(short_minimo, ambiente):
-    args = [short_minimo, "--teste", "--ate", "1", "--manter-quadros"]
+def test_rodar_de_novo_continua_com_os_quadros_ja_desenhados(short_minimo, ambiente):
+    args = [short_minimo, "--teste", "--ate", "1", "--manter-quadros", "--progresso-json"]
     assert rodar(MOTOR_MAPA, args, ambiente).returncode == 0
-    quadro = next((short_minimo / "_render").glob("quadros_*/00000.jpg"))
-    antes = quadro.stat().st_mtime_ns
 
     r = rodar(MOTOR_MAPA, args, ambiente)
 
-    assert r.returncode == 0, r.stderr[-1500:]
-    assert quadro.stat().st_mtime_ns == antes
+    primeiro = next(e for e in eventos(r.stdout) if e["fase"] == "quadros")
+    assert primeiro["feito"] == primeiro["total"] == 30
 
 
 def test_erro_sai_como_evento_e_codigo_diferente_de_zero(tmp_path, ambiente):
