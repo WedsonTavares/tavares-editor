@@ -2,19 +2,26 @@ TÍTULO
 Como Roma acabou com os piratas em 3 meses?
 
 DESCRIÇÃO
-Em 67 a.C., mais de mil navios piratas dominavam o Mediterrâneo e Roma passava fome. A Lei Gabínia deu a Pompeu o comando do mar inteiro por três anos. Ele dividiu o mar em 13 zonas, atacou todas ao mesmo tempo e terminou a guerra em menos de três meses. Depois, transformou mais de 20 mil piratas em agricultores.
+Em 67 a.C., mais de mil navios piratas circulavam pelo Mediterrâneo, e Roma passava fome porque os navios de trigo não conseguiam mais chegar. A Lei Gabínia deu a Pompeu o comando do mar inteiro por três anos. Ele dividiu o mar em 13 zonas e mandou todas atacarem juntas, e o pirata que fugia de uma caía na zona vizinha. A guerra acabou em menos de três meses, e mais de 20 mil prisioneiros ganharam terra para plantar.
 
-Fontes: Plutarco, Vida de Pompeu (24 a 28); Cícero, Sobre o comando de Cneu Pompeu (33 a 35).
+Qual outro problema de Roma você quer ver no mapa? Escreve aqui nos comentários.
 
-Mapa: Natural Earth (domínio público) e historical-basemaps (aourednik, GitHub).
-Ícones: game-icons.net, por Delapouite e Lorc, licença CC BY 3.0.
+Fontes: Plutarco, Vida de Pompeu (24 a 28); Cícero, Sobre o comando de Cneu Pompeu (33 a 35); Veleio Patérculo (2.31).
 
-#shorts #historia #roma #imperioromano #pompeu #piratas #mapas
+Mapa: Natural Earth (domínio público) e historical-basemaps, de André Ourednik (GitHub).
+Ícones: game-icons.net, de Delapouite, Lorc e sbed, licença CC BY 3.0.
+
+#shorts #historia #imperioromano #roma #pompeu #piratas
 
 TAGS
-história, roma antiga, império romano, pompeu, piratas, lei gabínia, mediterrâneo, cilícia, história em mapas, curiosidades históricas, república romana, shorts de história
+história, roma antiga, império romano, pompeu, piratas, lei gabínia, mediterrâneo, cilícia, república romana, história em mapas, curiosidades históricas, roma em mapas
 
 AO PUBLICAR
-- Público: não é conteúdo para crianças.
-- Conteúdo alterado ou sintético: a narração usa voz clonada por IA. Na dúvida, marque "Sim".
-- Legenda: o arquivo legendas.srt pode ser enviado em "Legendas" no YouTube Studio (opcional, a legenda já está no vídeo).
+- Público: "Não, não é conteúdo para crianças". Sem restrição de idade.
+- Conteúdo alterado ou sintético: "Sim" (a narração usa a voz clonada do Wedson).
+- Categoria: Educação. Idioma do vídeo: Português (Brasil).
+- Licença padrão do YouTube, incorporação permitida, publicar no feed de inscrições.
+- Remixagem: permitir remixes de vídeo e áudio.
+- Comentários ativados, moderação básica, ordenar por mais populares.
+- Música: só da Biblioteca de áudio do YouTube. Short com mais de 1 minuto e reivindicação de Content ID fica bloqueado.
+- Legenda: o arquivo legendas.srt pode ir em "Legendas" (opcional, a legenda já está no vídeo).

@@ -52,7 +52,7 @@ Próximo foco: **especificar e construir o painel Tavares Editor**. As perguntas
 
 ## Pendências
 
-1. **Short 01**: as 18 narrações estão no histórico do VoiceStudio do Windows, IDs na ordem S01 a S18: 282bbaba, 1655dfdb, 425cbe41, 7c4fff3e, 87d69852, cd976b6c, e1952b89, d7c38eee, ed3fae21, 864b3ef5, 2b3f6d38, e05e39e5, 4d9b4d90, f4c37904, 36cf9704, 8a8e78e8, 726c135c, 616c056b. Falta levar para `Short 01 - Piratas\audio\S01.wav…S18.wav` e rodar o motor. Decisão Q19: fica para depois do painel e sai por ele, como primeiro teste.
+1. **Short 01**: renderizado pelo Wedson em 07/11, fora do painel (`Short01_Piratas.mp4` na pasta `Videos`, 2min03s, 1080x1920). Título, descrição, tags e configurações de envio revisados com o humanizer em `referencia/canal2-roma-em-mapas/Short 01 - Piratas/descricao.txt`. Falta o Wedson publicar no canal Roma Em Mapas (0 inscritos, primeiro vídeo).
 2. **Organizar as pastas por nicho**: estrutura decidida (Q4 e Q14 em `docs/decisoes.md`), `<Nicho>\01 - <Canal>\videos\01 - <título>\`. A cópia do Roma em Mapas para o perfil do Wedson é feita pelo painel. Nada da Bíblia vai junto (Q18).
 3. **Painel Tavares Editor**: decisões fechadas em `docs/decisoes.md`. Repositório privado `git@github.com:WedsonTavares/tavares-editor.git`. Envio por SSH, porque a chave daqui entra como WedsonTavares e o `gh` está na conta `tavareswedson81-hub`, sem acesso. Commits sem coautor e com confirmação antes de cada envio. Próximo passo: configurar o rastreador de tarefas (setup-matt-pocock-skills), depois especificação (to-spec), tarefas (to-tickets) e implementação (implement + tdd + code-review).
 
