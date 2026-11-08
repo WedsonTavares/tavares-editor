@@ -1,99 +1,245 @@
 """Conferência da narração: a voz tem de sair perfeita (pedido do Wedson).
 
-Cada parte é medida e comparada com o texto:
-- a transcrição palavra por palavra (o motor já transcreve cada parte pelo WhisperX do VoiceStudio para sincronizar
-  a legenda) contra a fala e contra o texto da legenda (números por extenso ou em algarismos);
-- o volume: estourado (pico no máximo) ou quase mudo;
-- a duração, contra o esperado pelo número de palavras.
+Cada parte é transcrita **sem o texto esperado** (para a transcrição não "adivinhar" o que devia ter sido dito) e
+comparada palavra por palavra com a fala:
+- números, siglas e abreviações viram palavras dos dois lados ("120.000" = "cento e vinte mil", "a.C." = "antes de
+  Cristo"), e cada palavra vira uma chave fonética (Cilícia = Silícia), para não reprovar leitura certa;
+- palavra trocada, engolida ou acrescentada aparece com o nome ("leu 'bar' no lugar de 'mar'");
+- o volume (amostras cortadas ou quase mudo) e a duração também são medidos, em WAV de 16 bits ou ponto flutuante.
+
+A parte que você aprova de ouvido fica marcada e não é refeita depois.
 """
 import array
 import difflib
 import json
 import re
+import struct
 import unicodedata
-import wave
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Callable
 
 ARQUIVO = "conferencia.json"   # dentro de audio/
-NOTA_MINIMA = 85                # abaixo disso, a voz não leu o texto direito
-PALAVRAS_POR_MINUTO = 165
+PALAVRAS_POR_MINUTO = 165       # ritmo da voz IA (o mesmo do projeto do motor)
+CORTE = 0.999                   # amostra no limite
+SEGUIDAS_NO_LIMITE = 3          # 3 ou mais amostras seguidas no limite = onda cortada reta (o estouro que se ouve)
+TRECHOS_CORTADOS = 2            # mais que isso por parte = estouro audível
+VOLUME_MINIMO = 0.01            # abaixo disso (média), quase mudo
+DURACAO_MIN, DURACAO_MAX = 0.45, 2.2  # proporção da duração esperada pelas palavras
 
 
 @dataclass
 class Parte:
     cena: str
-    conferida: bool
-    nota: int | None = None        # 0 a 100: o quanto a leitura bate com o texto (None: sem transcrição)
+    conferida: bool | None             # None: não deu para conferir (sem transcrição): ouça
+    nota: int | None = None            # 0 a 100: o quanto a leitura bate com a fala
     motivos: list[str] = field(default_factory=list)
-    transcrito: str | None = None  # o que a voz leu, segundo a transcrição
+    transcrito: str | None = None      # o que a voz leu, segundo a transcrição
+    aprovada_de_ouvido: bool = False
+    assinatura: str | None = None      # tamanho e data do WAV quando foi aprovado de ouvido
 
 
-def _palavras(texto: str) -> list[str]:
-    sem_acento = unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
-    return re.findall(r"[a-z0-9]+", sem_acento)
+# ------------------------------------------------------------------ texto: números, siglas, fonética
+
+UNIDADES = ["zero", "um", "dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze",
+            "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+DEZENAS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+CENTENAS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+            "oitocentos", "novecentos"]
+ORDINAIS = {1: "primeiro", 2: "segundo", 3: "terceiro", 4: "quarto", 5: "quinto", 6: "sexto", 7: "setimo",
+            8: "oitavo", 9: "nono", 10: "decimo"}
+SINONIMOS = {"catorze": "quatorze", "duas": "dois", "uma": "um", "duzentas": "duzentos", "trezentas": "trezentos"}
 
 
-def _semelhanca(a: list[str], b: list[str]) -> float:
-    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0.0
+def _ate_mil(n: int) -> str:
+    if n < 20:
+        return UNIDADES[n]
+    if n < 100:
+        return DEZENAS[n // 10] + ("" if n % 10 == 0 else " " + UNIDADES[n % 10])
+    if n == 100:
+        return "cem"
+    return CENTENAS[n // 100] + ("" if n % 100 == 0 else " " + _ate_mil(n % 100))
 
 
-def _nivel(arquivo: Path) -> tuple[float, float, float] | None:
-    """(duração em s, pico de 0 a 1, volume médio de 0 a 1) de um WAV de 16 bits."""
+def por_extenso(n: int) -> str:
+    """Número inteiro por extenso, sem os "e" (a comparação ignora o "e" dos dois lados)."""
+    if n >= 1_000_000_000:
+        return str(n)
+    partes = []
+    milhoes, resto = divmod(n, 1_000_000)
+    milhares, unidades = divmod(resto, 1000)
+    if milhoes:
+        partes.append("um milhao" if milhoes == 1 else _ate_mil(milhoes) + " milhoes")
+    if milhares:
+        partes.append("mil" if milhares == 1 else _ate_mil(milhares) + " mil")
+    if unidades or not partes:
+        partes.append(_ate_mil(unidades))
+    return " ".join(partes)
+
+
+def _numeros(texto: str) -> str:
+    def trocar(m: re.Match) -> str:
+        bruto, ordinal = m.group(1), m.group(2)
+        if "," in bruto:
+            inteiro, decimal = bruto.replace(".", "").split(",", 1)
+            return f" {por_extenso(int(inteiro))} virgula {' '.join(UNIDADES[int(d)] for d in decimal)} "
+        n = int(bruto.replace(".", ""))
+        if ordinal and n in ORDINAIS:
+            return f" {ORDINAIS[n]} "
+        return f" {por_extenso(n)} "
+    return re.sub(r"(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)\s*([ºª°])?", trocar, texto)
+
+
+def palavras(texto: str) -> list[str]:
+    """Texto normalizado para comparar: siglas e números por extenso, sem acento, sem pontuação, sem 'e'."""
+    t = texto.lower()
+    t = re.sub(r"\ba\.\s?c\.?(?=\W|$)", " antes de cristo ", t)
+    t = re.sub(r"\bd\.\s?c\.?(?=\W|$)", " depois de cristo ", t)
+    t = re.sub(r"(\d)\s*km\b", r"\1 quilometros", t)
+    t = t.replace("%", " por cento ")
+    t = _numeros(t)
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
+    return [SINONIMOS.get(p, p) for p in re.findall(r"[a-z]+", t) if p != "e"]
+
+
+def fonetica(p: str) -> str:
+    """Chave de som em português: Cilícia e Silícia, Pompeu e Ponpeu, cassar e caçar dão a mesma chave."""
+    p = p.replace("ph", "f").replace("th", "t").replace("y", "i").replace("w", "v")
+    p = p.replace("ch", "x").replace("lh", "l").replace("nh", "n").replace("h", "")
+    p = re.sub(r"c(?=[ei])", "s", p).replace("qu", "k").replace("c", "k")
+    p = re.sub(r"g(?=[ei])", "j", p).replace("gu", "g")
+    p = p.replace("z", "s").replace("x", "s")
+    p = re.sub(r"(.)\1+", r"\1", p)
+    p = re.sub(r"m$", "n", p).replace("mp", "np").replace("mb", "nb")
+    return p
+
+
+def diferencas(fala: str, lido: str) -> tuple[int, list[str]]:
+    """Nota de 0 a 100 e o que a voz trocou, engoliu ou acrescentou (palavras de 3 letras ou mais)."""
+    esperado, ouvido = palavras(fala), palavras(lido)
+    a, b = [fonetica(p) for p in esperado], [fonetica(p) for p in ouvido]
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    achados = []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        antes = [p for p in esperado[i1:i2] if len(p) >= 3]
+        depois = [p for p in ouvido[j1:j2] if len(p) >= 3]
+        if op == "replace" and (antes or depois):
+            achados.append(f"leu '{' '.join(ouvido[j1:j2])}' no lugar de '{' '.join(esperado[i1:i2])}'")
+        elif op == "delete" and antes:
+            achados.append(f"pulou '{' '.join(esperado[i1:i2])}'")
+        elif op == "insert" and depois:
+            achados.append(f"acrescentou '{' '.join(ouvido[j1:j2])}'")
+    return round(100 * sm.ratio()) if a and b else 0, achados
+
+
+# ------------------------------------------------------------------ áudio: WAV de 16 bits ou ponto flutuante
+
+def _trechos_cortados(valores, escala: float, canais: int) -> int:
+    """Quantas vezes a onda fica "cortada reta" no limite. Um pico normalizado em 0 dBFS não conta: só o achatado."""
+    trechos, seguidas = 0, 0
+    for v in valores[::canais]:
+        if abs(v) / escala >= CORTE:
+            seguidas += 1
+            if seguidas == SEGUIDAS_NO_LIMITE:
+                trechos += 1
+        else:
+            seguidas = 0
+    return trechos
+
+
+def medir_wav(arquivo: Path) -> tuple[float, int, float] | None:
+    """(duração em s, trechos cortados no limite, volume médio de 0 a 1). None se o arquivo não for WAV."""
     try:
-        with wave.open(str(arquivo)) as w:
-            quadros, taxa, largura, canais = w.getnframes(), w.getframerate(), w.getsampwidth(), w.getnchannels()
-            bruto = w.readframes(quadros)
-    except (wave.Error, EOFError, OSError):
+        dados = arquivo.read_bytes()
+    except OSError:
         return None
-    duracao = quadros / taxa if taxa else 0.0
-    if largura != 2 or not bruto:
-        return duracao, 0.5, 0.1  # outro formato: não dá para medir o nível aqui, só a duração
-    amostras = array.array("h", bruto[: len(bruto) - len(bruto) % 2])[:: max(1, canais * 4)]
-    pico = max((abs(a) for a in amostras), default=0) / 32768
-    media = (sum(a * a for a in amostras) / max(1, len(amostras))) ** 0.5 / 32768
-    return duracao, pico, media
+    if dados[:4] != b"RIFF" or dados[8:12] != b"WAVE":
+        return None
+    formato = canais = taxa = bits = None
+    pos, amostras = 12, b""
+    while pos + 8 <= len(dados):
+        nome, tamanho = dados[pos:pos + 4], struct.unpack("<I", dados[pos + 4:pos + 8])[0]
+        corpo = dados[pos + 8:pos + 8 + tamanho]
+        if nome == b"fmt ":
+            formato, canais, taxa, _, _, bits = struct.unpack("<HHIIHH", corpo[:16])
+            if formato == 0xFFFE and len(corpo) >= 26:  # WAVE_FORMAT_EXTENSIBLE: o formato de verdade vem no subformato
+                formato = struct.unpack("<H", corpo[24:26])[0]
+        elif nome == b"data":
+            amostras = corpo
+        pos += 8 + tamanho + (tamanho % 2)
+    if not taxa or not canais or not bits or not amostras:
+        return None
+    if formato == 3 and bits == 32:
+        valores = array.array("f", amostras[: len(amostras) - len(amostras) % 4])
+        escala = 1.0
+    elif formato == 1 and bits == 16:
+        valores = array.array("h", amostras[: len(amostras) - len(amostras) % 2])
+        escala = 32768.0
+    else:
+        return len(amostras) / (taxa * canais * (bits // 8)), 0, 0.1  # outro formato: só a duração
+    duracao = len(valores) / (taxa * canais)
+    amostra = valores[:: max(1, canais * 2)]
+    if not amostra:
+        return duracao, 0, 0.0
+    media = (sum(v * v for v in amostra) / len(amostra)) ** 0.5 / escala
+    return duracao, _trechos_cortados(valores, escala, canais), media
 
 
-def conferir_parte(pasta: Path, cena: dict) -> Parte:
+# ------------------------------------------------------------------ conferência
+
+def _assinatura(arquivo: Path) -> str:
+    s = arquivo.stat()
+    return f"{s.st_size}-{s.st_mtime_ns}"
+
+
+def conferir_parte(pasta: Path, cena: dict, transcrever: Callable[[Path], str], antes: Parte | None = None) -> Parte:
     audio = pasta / "audio" / f"{cena['id']}.wav"
     if not audio.exists():
         return Parte(cena["id"], False, 0, ["falta o áudio"])
-    medida = _nivel(audio)
+    if antes and antes.aprovada_de_ouvido and antes.assinatura == _assinatura(audio):
+        return Parte(cena["id"], True, antes.nota, ["aprovada de ouvido"], antes.transcrito, True, antes.assinatura)
+    medida = medir_wav(audio)
     if medida is None:
         return Parte(cena["id"], False, 0, ["o arquivo de áudio está corrompido"])
-    duracao, pico, media = medida
+    duracao, cortados, media = medida
     motivos = []
-    if pico >= 0.995:
-        motivos.append("áudio estourado (o volume bate no máximo)")
-    if media < 0.01:
+    if cortados > TRECHOS_CORTADOS:
+        motivos.append(f"áudio estourado ({cortados} trechos cortados no limite)")
+    if media < VOLUME_MINIMO:
         motivos.append("volume muito baixo (quase mudo)")
-    fala, texto = cena.get("fala") or cena["texto"], cena["texto"]
-    esperado = max(1.0, len(_palavras(fala)) / PALAVRAS_POR_MINUTO * 60)
-    if duracao < esperado * 0.45 or duracao > esperado * 2.2:
+    fala = cena.get("fala") or cena["texto"]
+    esperado = max(1.0, len(palavras(fala)) / PALAVRAS_POR_MINUTO * 60)
+    if duracao < esperado * DURACAO_MIN or duracao > esperado * DURACAO_MAX:
         motivos.append(f"duração estranha ({duracao:.1f} s; o esperado era perto de {esperado:.1f} s)")
-    nota, transcrito = None, None
-    trans = pasta / "audio" / f"{cena['id']}.json"
-    if trans.exists():
-        try:
-            dados = json.loads(trans.read_text(encoding="utf-8"))
-            transcrito = (dados.get("text") or " ".join(w.get("word", "") for w in dados.get("words", []))).strip()
-        except ValueError:
-            transcrito = None
-        if transcrito is not None:
-            lido = _palavras(transcrito)
-            nota = round(100 * max(_semelhanca(lido, _palavras(fala)), _semelhanca(lido, _palavras(texto))))
-            if nota < NOTA_MINIMA:
-                motivos.append(f"a voz não leu exatamente o texto (nota {nota})")
-    return Parte(cena["id"], not motivos, nota, motivos, transcrito)
+    try:
+        lido = transcrever(audio)
+    except Exception:  # noqa: BLE001 -- sem transcrição, a parte vai para você ouvir
+        return Parte(cena["id"], None, None, motivos + ["não deu para transcrever: ouça esta parte"])
+    nota, achados = diferencas(fala, lido)
+    return Parte(cena["id"], not (motivos or achados), nota, motivos + achados, lido)
 
 
-def conferir(pasta: Path, projeto: dict) -> list[Parte]:
-    partes = [conferir_parte(pasta, c) for c in projeto.get("cenas", [])]
+def conferir(pasta: Path, projeto: dict, transcrever: Callable[[Path], str]) -> list[Parte]:
+    antes = ler(pasta)
+    partes = [conferir_parte(pasta, c, transcrever, antes.get(c["id"])) for c in projeto.get("cenas", [])]
+    gravar(pasta, partes)
+    return partes
+
+
+def gravar(pasta: Path, partes: list[Parte]) -> None:
     (pasta / "audio").mkdir(exist_ok=True)
     (pasta / "audio" / ARQUIVO).write_text(json.dumps([asdict(p) for p in partes], ensure_ascii=False, indent=2),
                                            encoding="utf-8")
-    return partes
+
+
+def aprovar_de_ouvido(pasta: Path) -> None:
+    """Você ouviu e aprovou: as partes que a conferência marcou ficam aprovadas enquanto o áudio não mudar."""
+    partes = list(ler(pasta).values())
+    for p in partes:
+        audio = pasta / "audio" / f"{p.cena}.wav"
+        if not p.conferida and audio.exists():
+            p.aprovada_de_ouvido, p.assinatura = True, _assinatura(audio)
+    gravar(pasta, partes)
 
 
 def ler(pasta: Path) -> dict[str, Parte]:
@@ -106,11 +252,42 @@ def ler(pasta: Path) -> dict[str, Parte]:
         return {}
 
 
+# ------------------------------------------------------------------ áudio velho: fala ou voz mudaram
+
+def _meta(pasta: Path, cena_id: str) -> Path:
+    return pasta / "audio" / f"{cena_id}.meta.json"
+
+
+def audio_velho(pasta: Path, projeto: dict) -> list[str]:
+    """Cenas cujo áudio foi gravado com outra fala ou outra voz (ou sem registro): precisam de narração nova."""
+    voz = (projeto.get("voz") or {}).get("perfil")
+    velhas = []
+    for c in projeto.get("cenas", []):
+        if not (pasta / "audio" / f"{c['id']}.wav").exists():
+            continue
+        try:
+            meta = json.loads(_meta(pasta, c["id"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        if meta.get("fala") != (c.get("fala") or c["texto"]) or meta.get("voz") != voz:
+            velhas.append(c["id"])
+    return velhas
+
+
+def registrar_audio(pasta: Path, projeto: dict) -> None:
+    """Anota com que fala e que voz cada WAV sem registro foi gravado (os desta rodada)."""
+    voz = (projeto.get("voz") or {}).get("perfil")
+    for c in projeto.get("cenas", []):
+        if (pasta / "audio" / f"{c['id']}.wav").exists() and not _meta(pasta, c["id"]).exists():
+            _meta(pasta, c["id"]).write_text(json.dumps({"fala": c.get("fala") or c["texto"], "voz": voz}, ensure_ascii=False),
+                                              encoding="utf-8")
+
+
 def duracao_da_narracao(pasta: Path, projeto: dict) -> float | None:
     """Quanto o vídeo deve durar pela narração: as partes, as pausas entre cenas e os respiros do começo e do fim."""
-    partes = [_nivel(pasta / "audio" / f"{c['id']}.wav") for c in projeto.get("cenas", [])]
-    if not partes or any(p is None for p in partes):
+    medidas = [medir_wav(pasta / "audio" / f"{c['id']}.wav") for c in projeto.get("cenas", [])]
+    if not medidas or any(m is None for m in medidas):
         return None
-    pausas = float(projeto.get("pausa_entre_cenas", 0.12)) * len(partes)
+    pausas = float(projeto.get("pausa_entre_cenas", 0.12)) * len(medidas)
     pausas += sum(float(c.get("pausa_depois", 0)) for c in projeto.get("cenas", []))
-    return sum(p[0] for p in partes) + float(projeto.get("respiro_inicial", 0.3)) + pausas + float(projeto.get("respiro_final", 1.2))
+    return sum(m[0] for m in medidas) + float(projeto.get("respiro_inicial", 0.3)) + pausas + float(projeto.get("respiro_final", 1.2))

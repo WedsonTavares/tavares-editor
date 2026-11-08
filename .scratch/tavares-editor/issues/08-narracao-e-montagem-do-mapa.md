@@ -27,3 +27,15 @@
 - A montagem roda a prévia rápida e depois o final. A Fila mostra a porcentagem e o tempo que falta, e a barra mostra se a placa está livre ou em uso.
 - O PC não suspende enquanto a fila trabalha (`SetThreadExecutionState` no Windows; não faz nada no Linux). Ainda falta conferir isso no pcprincipal (tarefa 19).
 - A conferência do vídeo final (volume, quadros pretos, sincronia, NVENC) entra na tarefa 09, junto com a aprovação final.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia:
+  - a conferência transcreve **sem o texto esperado**. Antes, o Whisper recebia o texto como dica e ficava viciado nele;
+  - números, siglas e nomes viram palavras e chaves fonéticas: "120.000" e "cento e vinte mil", "a.C." e "antes de Cristo", Cilícia e Silícia batem;
+  - a diferença é palavra por palavra ("leu 'bar' no lugar de 'mar'", "pulou 'ficou'"), no lugar da nota 85, que aprovava troca de palavra;
+  - o leitor de WAV entende ponto flutuante de 32 bits, e o estouro é medido pela onda cortada reta (um pico normalizado em 0 dBFS não conta);
+  - sem transcrição, a parte vai para você ouvir;
+  - a parte aprovada de ouvido não é refeita depois;
+  - áudio gravado com outra fala ou outra voz é refeito (cada WAV guarda com que fala e voz foi gravado);
+  - refazer a narração inteira pede a voz de novo;
+  - "Refazer esta parte" vale também com a etapa parada para ouvir;
+  - a montagem usa a música do canal (`musica/` do canal) e guarda o vídeo anterior em `versoes/`;
+  - as pastas de versão não colidem mais no mesmo segundo.

@@ -42,6 +42,24 @@ class VoiceStudioLocal:
         return [{"id": v["id"], "nome": v.get("name") or v["id"], "idioma": v.get("language")}
                 for v in json.loads(dados)]
 
+    def transcrever(self, arquivo) -> str:
+        """Transcreve o áudio sem receber o texto esperado: é a conferência da narração (a voz leu o que devia?)."""
+        import uuid
+        limite = uuid.uuid4().hex
+        partes = []
+        for nome, valor in (("model", "whisper-1"), ("language", "pt"), ("response_format", "json")):
+            partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="{nome}"\r\n\r\n{valor}\r\n'.encode())
+        partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="file"; filename="parte.wav"\r\n'
+                      "Content-Type: audio/wav\r\n\r\n".encode() + arquivo.read_bytes() + b"\r\n")
+        partes.append(f"--{limite}--\r\n".encode())
+        pedido = urllib.request.Request(self.url + "/v1/audio/transcriptions", data=b"".join(partes),
+                                        headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
+        try:
+            with self._abridor.open(pedido, timeout=300) as r:
+                return json.loads(r.read().decode("utf-8")).get("text", "")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise VoiceStudioFechado() from e
+
     def amostra(self, voz_id: str) -> tuple[bytes, str]:
         dados, tipo = self._get(f"/profiles/{urllib.parse.quote(voz_id, safe='')}/audio", timeout=20)
         return dados, tipo or "audio/wav"

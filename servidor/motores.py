@@ -5,6 +5,8 @@ Os motores e o formato dos eventos estão em motores/README.md.
 import json
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -26,7 +28,9 @@ class ResultadoMotor:
 
 
 class ExecutorDeMotor:
-    def __init__(self):
+    def __init__(self, motores: dict[str, Path] | None = None, inatividade_s: float = 900):
+        self._motores = motores or MOTORES
+        self._inatividade_s = inatividade_s  # sem nenhuma linha por esse tempo, o motor travou: é encerrado
         self._proc: subprocess.Popen | None = None
         self._parado = False
 
@@ -39,12 +43,24 @@ class ExecutorDeMotor:
     def rodar(self, motor: str, pasta: Path, args: list[str], ao_progresso: Callable[[dict], None]) -> ResultadoMotor:
         if self._parado:
             return ResultadoMotor(ok=False, mensagem="O painel está fechando.")
-        cmd = [sys.executable, str(MOTORES[motor]), str(pasta), *args, "--progresso-json"]
+        cmd = [sys.executable, str(self._motores[motor]), str(pasta), *args, "--progresso-json"]
         proc = self._proc = subprocess.Popen(cmd, cwd=pasta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                              encoding="utf-8", errors="replace", **GRUPO_PROPRIO)
         ultimo: dict | None = None
+        sinal = {"em": time.monotonic(), "travou": False}
+
+        def vigiar():
+            while proc.poll() is None:
+                if time.monotonic() - sinal["em"] > self._inatividade_s:
+                    sinal["travou"] = True
+                    encerrar_arvore(proc)
+                    return
+                time.sleep(min(1.0, self._inatividade_s / 4))
+
+        threading.Thread(target=vigiar, name="vigia-do-motor", daemon=True).start()
         try:
             for linha in proc.stdout:
+                sinal["em"] = time.monotonic()
                 linha = linha.rstrip()
                 if linha.startswith("@@ "):
                     try:
@@ -58,6 +74,8 @@ class ExecutorDeMotor:
         finally:
             encerrar_arvore(proc)
             self._proc = None
+        if sinal["travou"]:
+            return ResultadoMotor(ok=False, mensagem=f"O motor ficou {self._inatividade_s / 60:.0f} min sem responder e foi parado. Rode de novo (ele continua de onde parou).")
         if ultimo and ultimo.get("fase") == "erro":
             return ResultadoMotor(ok=False, mensagem=ultimo.get("mensagem", "O motor parou com erro."))
         if proc.returncode != 0 or not ultimo or ultimo.get("fase") != "pronto":

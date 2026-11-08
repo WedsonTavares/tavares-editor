@@ -29,3 +29,14 @@ def test_motor_sem_projeto_devolve_a_mensagem_de_erro(tmp_path):
     resultado = ExecutorDeMotor().rodar("mapa", tmp_path, ["--quadros", "50%"], lambda _: None)
 
     assert resultado.ok is False and "projeto.json" in resultado.mensagem
+
+
+def test_motor_que_trava_e_parado_e_avisa(tmp_path):
+    travado = tmp_path / "travado.py"
+    travado.write_text("import time\nprint('começando', flush=True)\ntime.sleep(30)\n", encoding="utf-8")
+    inicio = __import__("time").monotonic()
+
+    resultado = ExecutorDeMotor(motores={"travado": travado}, inatividade_s=1).rodar("travado", tmp_path, [], lambda _: None)
+
+    assert resultado.ok is False and "sem responder" in resultado.mensagem
+    assert __import__("time").monotonic() - inicio < 10

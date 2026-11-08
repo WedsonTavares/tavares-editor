@@ -1,5 +1,6 @@
 """Validação do projeto.json do motor do mapa, antes de gastar tempo de render (referência em motores/mapa/PROJETO.md)."""
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -59,6 +60,57 @@ class ProjetoInvalido(Exception):
     pass
 
 
+ASSETS = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "assets"
+ICONES = {p.stem for p in (ASSETS / "icones").glob("*.png")}
+NAVIOS = {p.stem for p in (ASSETS / "navios").glob("*.png")}
+CAMADAS = set(json.loads((ASSETS / "mapa_meta.json").read_text(encoding="utf-8")).get("camadas", {}))
+COR = re.compile(r"^#[0-9a-fA-F]{6}$")
+REFERENCIA_DE_CENA = re.compile(r"^(S\d+[a-z]?)(?=$|[:+\-])")
+CAMPOS_DE_TEMPO = ("em", "ate", "queda")
+
+
+def _numeros(valor, quantos: int) -> bool:
+    return isinstance(valor, (list, tuple)) and len(valor) == quantos and all(isinstance(v, (int, float)) for v in valor)
+
+
+def _conferir_elementos(projeto: dict) -> list[str]:
+    """O que passaria pelo esquema e quebraria o motor: ícone, camada ou navio que não existem, cor ou posição
+    inválidas e referência de tempo para uma cena que não existe."""
+    ids = {c["id"] for c in projeto["cenas"]}
+    problemas: list[str] = []
+
+    def olhar(no, onde: str) -> None:
+        if isinstance(no, list):
+            for i, x in enumerate(no):
+                olhar(x, f"{onde}[{i}]")
+            return
+        if not isinstance(no, dict):
+            return
+        if (icone := no.get("icone")) is not None and icone not in ICONES:
+            problemas.append(f"{onde}: o ícone '{icone}' não existe")
+        if no.get("tipo") == "territorio" and no.get("camada") not in CAMADAS:
+            problemas.append(f"{onde}: a camada '{no.get('camada')}' não existe (há: {', '.join(sorted(CAMADAS))})")
+        if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:
+            problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
+        if (cor := no.get("cor")) is not None and not (isinstance(cor, str) and COR.match(cor)):
+            problemas.append(f"{onde}: cor '{cor}' (use #RRGGBB)")
+        if "pos" in no and not (_numeros(no["pos"], 2) or (isinstance(no["pos"], dict) and _numeros([no["pos"].get("x"), no["pos"].get("y")], 2))):
+            problemas.append(f"{onde}: pos '{no['pos']}' (use [longitude, latitude] ou {{\"x\": ..., \"y\": ...}})")
+        for campo in ("de", "para"):
+            if campo in no and no.get("tipo") in ("seta", "regua") and not _numeros(no[campo], 2):
+                problemas.append(f"{onde}: {campo} '{no[campo]}' (use [longitude, latitude])")
+        for campo in CAMPOS_DE_TEMPO:
+            if isinstance(ref := no.get(campo), str) and (m := REFERENCIA_DE_CENA.match(ref)) and m.group(1) not in ids:
+                problemas.append(f"{onde}: {campo} '{ref}' aponta para a cena {m.group(1)}, que não existe")
+        for chave, valor in no.items():
+            if isinstance(valor, (list, dict)):
+                olhar(valor, f"{onde}.{chave}")
+
+    for c in projeto["cenas"]:
+        olhar(c.get("elementos", []), f"cena {c['id']}")
+    return problemas
+
+
 PADROES = {"fps": 30, "respiro_inicial": 0.3, "pausa_entre_cenas": 0.12, "respiro_final": 1.2,
            "palavras_por_minuto": 165, "legendas": True}
 
@@ -78,6 +130,9 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str) -> dict:
         else:
             detalhe = str(e).splitlines()[0]
         raise ProjetoInvalido(f"O projeto.json não serve para o motor do mapa ({detalhe[:200]}).") from e
+    if (problemas := _conferir_elementos(bruto)):
+        raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
+                              (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}
     arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return projeto

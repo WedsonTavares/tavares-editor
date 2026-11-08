@@ -21,3 +21,6 @@
 - Refazer uma etapa tira da fila as seguintes que ainda não começaram, e recusa se uma delas estiver rodando.
 - Os motores rodam num executor próprio (`servidor/motores.py`), que encerra o motor e o FFmpeg quando o painel fecha.
 - O quadro-chave do documentário fica para a tarefa 14 e aparece como indisponível nos canais desse estilo.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia:
+  - o projeto agora é conferido contra o que o motor tem: ícones, camadas e navios que existem, cores `#RRGGBB`, posições em números e referências de tempo para cenas que existem. Antes, isso passava e quebrava ou travava o motor;
+  - o motor que fica 15 min sem responder é encerrado, com aviso.

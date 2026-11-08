@@ -177,6 +177,8 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
             if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), comentario=None):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
+            if etapa["chave"] == "narracao":
+                conferencia.aprovar_de_ouvido(Path(self._video(con, etapa["alvo_id"])["pasta"]))
             proxima = self._liberar_proxima(con, etapa)
             video = self._video(con, etapa["alvo_id"])
             contexto.anexar(Path(video["pasta"]), f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
@@ -256,7 +258,9 @@ class Etapas:
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
             self._mudar(con, etapa, "pronta")
             contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/.")
-        return self.rodar(etapa_id, voz_confirmada=True)
+        if POR_NUMERO[etapa["numero"]].confirma_voz:
+            return None  # a narração espera você confirmar a voz de novo
+        return self.rodar(etapa_id)
 
     def _invalidar_seguintes(self, con, seguintes: list[dict]) -> None:
         """O que veio depois foi feito com a saída velha: concluídas ficam desatualizadas, as outras voltam a bloqueadas."""
@@ -294,7 +298,7 @@ class Etapas:
                                      (video_id,)).fetchone() or {})
             if not etapa:
                 raise EtapaRecusada("Vídeo não encontrado.", 404)
-            if etapa["estado"] not in ("concluida", "falhou", "desatualizada"):
+            if etapa["estado"] not in ("concluida", "falhou", "desatualizada", "esperando_aprovacao"):
                 raise EtapaRecusada("Espere a narração terminar para refazer uma parte.")
             pasta = Path(self._video(con, video_id)["pasta"])
             audio = pasta / "audio" / f"{cena}.wav"
@@ -304,11 +308,7 @@ class Etapas:
                                                       (video_id, etapa["numero"])).fetchall()]
             if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
                 raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer a narração.")
-            destino = pasta / "versoes" / f"08-narracao-{cena}-{datetime.now():%Y%m%d-%H%M%S}"
-            destino.mkdir(parents=True)
-            for arq in (audio, audio.with_suffix(".json")):
-                if arq.exists():
-                    shutil.move(str(arq), str(destino / arq.name))
+            self._guardar_partes(pasta, [cena], f"08-narracao-{cena}")
             self._invalidar_seguintes(con, seguintes)
             self._mudar(con, etapa, "pronta")
             contexto.anexar(pasta, f"Narração da cena {cena} mandada refazer; a anterior foi guardada em versoes/.")
@@ -514,42 +514,86 @@ class Etapas:
             raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
         self._narrar_e_conferir(pasta, registrar)
 
-    def _narrar_e_conferir(self, pasta: Path, registrar) -> None:
-        """Narra as cenas que ainda não têm áudio e confere todas; o que não passa é refeito uma vez."""
-        registrar("Gerando a narração no VoiceStudio, cena por cena (as prontas são puladas)...")
+    def _guardar_partes(self, pasta: Path, cenas: list[str], motivo: str) -> None:
+        """Tira da pasta de áudio as partes indicadas (WAV, transcrição e registros) e guarda em versoes/."""
+        destino = self._pasta_de_versao(pasta, motivo)
+        for cena in cenas:
+            for arq in (pasta / "audio").glob(f"{cena}.*"):
+                if arq.name != conferencia.ARQUIVO:
+                    shutil.move(str(arq), str(destino / arq.name))
+
+    @staticmethod
+    def _pasta_de_versao(pasta: Path, nome: str) -> Path:
+        """versoes/<nome>-<data e hora>, sem colidir com outra criada no mesmo segundo."""
+        base = pasta / "versoes" / f"{nome}-{datetime.now():%Y%m%d-%H%M%S}"
+        destino, n = base, 2
+        while destino.exists():
+            destino, n = base.with_name(f"{base.name}-{n}"), n + 1
+        destino.mkdir(parents=True)
+        return destino
+
+    def _narrar_uma_rodada(self, pasta: Path, projeto: dict, registrar) -> list:
         motor = self.ctx.motores.rodar("mapa", pasta, ["--narracao"], self._ao_motor(registrar))
         if not motor.ok:
             raise FalhaDaEtapa(motor.mensagem)
-        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        conferencia.registrar_audio(pasta, projeto)
         faltando = [c["id"] for c in projeto["cenas"] if not (pasta / "audio" / f"{c['id']}.wav").exists()]
         if faltando:
             raise FalhaDaEtapa(f"Faltou narrar: {', '.join(faltando)}. Rode de novo (as prontas são puladas).")
-        ruins = [p for p in conferencia.conferir(pasta, projeto) if not p.conferida]
-        if ruins:
+        registrar("Conferindo cada parte: transcrição sem o texto esperado, volume e duração...")
+        return conferencia.conferir(pasta, projeto, self.ctx.voicestudio.transcrever)
+
+    def _narrar_e_conferir(self, pasta: Path, registrar) -> None:
+        """Narra as cenas sem áudio (ou com áudio de outra fala ou outra voz) e confere todas.
+        O que não passa é refeito uma vez; o que continuar ruim, ou não puder ser transcrito, vai para você ouvir."""
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        if (velhas := conferencia.audio_velho(pasta, projeto)):
+            registrar(f"Áudio gravado com outra fala ou outra voz em {', '.join(velhas)}: narrando de novo.")
+            self._guardar_partes(pasta, velhas, "08-narracao-anterior")
+        registrar("Gerando a narração no VoiceStudio, cena por cena (as prontas são puladas)...")
+        partes = self._narrar_uma_rodada(pasta, projeto, registrar)
+        refazer = [p for p in partes if p.conferida is False]  # sem transcrição (None) não adianta gerar de novo
+        if refazer:
             # a voz varia de uma geração para outra: refaz sozinho, uma vez, só as partes que não passaram
-            registrar("Conferência: " + "; ".join(f"{p.cena}: {', '.join(p.motivos)}" for p in ruins) + ". Refazendo essas partes.")
-            destino = pasta / "versoes" / f"08-narracao-conferencia-{datetime.now():%Y%m%d-%H%M%S}"
-            destino.mkdir(parents=True)
-            for p in ruins:
-                for arq in (pasta / "audio" / f"{p.cena}.wav", pasta / "audio" / f"{p.cena}.json"):
-                    if arq.exists():
-                        shutil.move(str(arq), str(destino / arq.name))
-            motor = self.ctx.motores.rodar("mapa", pasta, ["--narracao"], self._ao_motor(registrar))
-            if not motor.ok:
-                raise FalhaDaEtapa(motor.mensagem)
-            ruins = [p for p in conferencia.conferir(pasta, projeto) if not p.conferida]
-        if ruins:
+            registrar("Conferência: " + "; ".join(f"{p.cena}: {', '.join(p.motivos)}" for p in refazer) + ". Refazendo essas partes.")
+            self._guardar_partes(pasta, [p.cena for p in refazer], "08-narracao-conferencia")
+            partes = self._narrar_uma_rodada(pasta, projeto, registrar)
+        if (pendentes := [p for p in partes if not p.conferida]):
             raise PrecisaOuvir("Confira de ouvido antes da montagem: " +
-                               "; ".join(f"{p.cena} ({', '.join(p.motivos)})" for p in ruins) +
+                               "; ".join(f"{p.cena} ({', '.join(p.motivos)})" for p in pendentes) +
                                ". Refaça a parte ou aprove se estiver boa.")
         registrar("Narração pronta e conferida: todas as partes batem com o texto.")
+
+    @staticmethod
+    def _trazer_musica_do_canal(pasta: Path, video: dict, registrar) -> None:
+        """O motor usa a música da pasta do vídeo; sem música lá, vem a primeira da pasta de música do canal."""
+        audio = (".mp3", ".wav", ".m4a", ".ogg")
+        destino = pasta / "musica"
+        if destino.is_dir() and any(p.suffix.lower() in audio for p in destino.iterdir()):
+            return
+        do_canal = sorted(p for p in (Path(video["canal_pasta"]) / "musica").glob("*") if p.suffix.lower() in audio) \
+            if (Path(video["canal_pasta"]) / "musica").is_dir() else []
+        if do_canal:
+            destino.mkdir(exist_ok=True)
+            shutil.copy2(do_canal[0], destino / do_canal[0].name)
+            registrar(f"Música do canal: {do_canal[0].name}")
+        else:
+            registrar("Sem música: a pasta musica do canal está vazia (o vídeo sai só com voz e efeitos).")
 
     def _executar_montagem(self, etapa: dict, video: dict, registrar) -> None:
         self._montar(Path(video["pasta"]), video, registrar)
 
     def _montar(self, pasta: Path, video: dict, registrar) -> None:
-        """Prévia rápida (para o ritmo) e depois o vídeo final em 1080p."""
+        """Prévia rápida (para o ritmo) e depois o vídeo final em 1080p, com a música do canal."""
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        anteriores = [pasta / projeto["arquivo_saida"], pasta / projeto["arquivo_saida"].replace(".mp4", "_previa.mp4")]
+        if any(a.exists() for a in anteriores):
+            destino = self._pasta_de_versao(pasta, "09-montagem")
+            for a in anteriores:
+                if a.exists():
+                    shutil.move(str(a), str(destino / a.name))
+            registrar("O vídeo anterior foi guardado em versoes/.")
+        self._trazer_musica_do_canal(pasta, video, registrar)
         saida = pasta / projeto["arquivo_saida"]
         registrar("Prévia rápida (540x960) para conferir o ritmo...")
         previa = self.ctx.motores.rodar("mapa", pasta, ["--rapido"], self._ao_motor(registrar))

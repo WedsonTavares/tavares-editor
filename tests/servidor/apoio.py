@@ -55,6 +55,16 @@ class VoiceStudioFalso:
             raise VoiceStudioFechado()
         return b"RIFF-amostra-" + voz_id.encode(), "audio/wav"
 
+    transcricao_quebrada: bool = False
+
+    def transcrever(self, arquivo: Path) -> str:
+        """Transcreve sem saber o texto esperado: devolve o que a "voz" de mentira leu."""
+        from servidor.voicestudio import VoiceStudioFechado
+        if not self.ligado or self.transcricao_quebrada:
+            raise VoiceStudioFechado()
+        lido = arquivo.with_suffix(".lido.txt")
+        return lido.read_text(encoding="utf-8") if lido.exists() else ""
+
 
 PERGUNTAS = {"perguntas": [
     {"id": "Q1", "titulo": "Gancho", "texto": "Qual começo?", "opcoes": ["Pergunta do título", "Número que surpreende"],
@@ -79,7 +89,7 @@ def wav_mudo(arquivo: Path, segundos: float = 1.0) -> None:
         w.writeframes(b"\x00\x00" * int(8000 * segundos))
 
 
-def narrar_de_mentira(pasta: Path, cena: dict, leitura: str | None = None) -> None:
+def narrar_de_mentira(pasta: Path, cena: dict, leitura: str | None = None, flutuante: bool = False, pico: float = 0.18) -> None:
     """Uma parte da narração como o motor deixa: WAV com som (um tom, como uma voz em volume normal)
     e a transcrição palavra por palavra. `leitura` troca o que a "voz" leu, para simular erro de leitura."""
     import math
@@ -90,10 +100,17 @@ def narrar_de_mentira(pasta: Path, cena: dict, leitura: str | None = None) -> No
     segundos = max(1.0, len(palavras) / 165 * 60)
     arquivo = pasta / "audio" / f"{cena['id']}.wav"
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(arquivo), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
-        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(2 * math.pi * 220 * i / 8000)))
-                               for i in range(int(8000 * segundos))))
+    amostras = [pico * math.sin(2 * math.pi * 220 * i / 8000) for i in range(int(8000 * segundos))]
+    if flutuante:  # WAV em ponto flutuante de 32 bits (formato 3), como alguns programas de voz gravam
+        dados = b"".join(struct.pack("<f", a) for a in amostras)
+        fmt = struct.pack("<HHIIHH", 3, 1, 8000, 8000 * 4, 4, 32)
+        arquivo.write_bytes(b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(dados)) + b"WAVE"
+                            + b"fmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(dados)) + dados)
+    else:
+        with wave.open(str(arquivo), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(b"".join(struct.pack("<h", int(32767 * a)) for a in amostras))
+    (pasta / "audio" / f"{cena['id']}.lido.txt").write_text(fala, encoding="utf-8")
     passo = segundos / max(1, len(palavras))
     (pasta / "audio" / f"{cena['id']}.json").write_text(json.dumps({"text": fala, "words": [
         {"word": p, "start": round(i * passo, 2), "end": round((i + 1) * passo, 2)} for i, p in enumerate(palavras)]},
@@ -106,6 +123,9 @@ class MotorFalso:
     ok: bool = True
     aviso_cpu: bool = False
     leituras_erradas: dict = field(default_factory=dict)  # cena -> quantas vezes a "voz" lê errado antes de acertar
+    leituras: dict = field(default_factory=dict)  # cena -> o que a "voz" lê sempre (no lugar da fala)
+    flutuante: bool = False  # grava os WAVs em ponto flutuante de 32 bits
+    pico: float = 0.18       # 1.0 = normalizado em 0 dBFS
     chamadas: list = field(default_factory=list)
 
     def rodar(self, motor, pasta, args, ao_progresso):
@@ -119,7 +139,8 @@ class MotorFalso:
                 if not (pasta / "audio" / f"{cena['id']}.wav").exists():
                     erros = self.leituras_erradas.get(cena["id"], 0)
                     self.leituras_erradas[cena["id"]] = max(0, erros - 1)
-                    narrar_de_mentira(pasta, cena, "palavras completamente diferentes daqui" if erros else None)
+                    leitura = "palavras completamente diferentes daqui" if erros else self.leituras.get(cena["id"])
+                    narrar_de_mentira(pasta, cena, leitura, self.flutuante, self.pico)
                     ao_progresso({"fase": "narracao", "mensagem": f"Narração {cena['id']}"})
             return ResultadoMotor(ok=True, final={"fase": "pronto"})
         if "--quadros" not in args:
@@ -164,6 +185,7 @@ class ClaudeFalso:
     "pergunta" (grava perguntas.json e para), "pergunta_invalida", "limite" (bate no limite de uso da conta),
     "projeto" (projeto de cenas do mapa) ou "projeto_invalido"."""
     cenarios: list = field(default_factory=lambda: ["escreve"])
+    projeto: dict | None = None  # o projeto que o cenário "projeto" escreve (padrão: PROJETO_MAPA)
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
     parado: threading.Event = field(default_factory=threading.Event)
@@ -216,7 +238,7 @@ class ClaudeFalso:
                 f.write("\n- Ajuste feito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-2")
         if cenario in ("projeto", "projeto_invalido"):
-            projeto = PROJETO_MAPA if cenario == "projeto" else {"titulo": "sem cenas"}
+            projeto = (self.projeto or PROJETO_MAPA) if cenario == "projeto" else {"titulo": "sem cenas"}
             (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Projeto de cenas escrito.\n")

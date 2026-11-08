@@ -33,6 +33,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - Do canal: 1 Minerar, 2 Filtrar, 3 Micropúblico, 4 Dissecar o formato, 5 Pautas. (Q5)
 - Do vídeo: 6 Roteiro (com humanizer), 7 Quadro-chave do estilo, 8 Narração, 9 Montagem, 10 Ajustes, 11 Pacote de publicação, 12 Métricas e decisão. (Q5)
 - Você aprova em cinco pontos: canal escolhido, pautas, roteiro, quadro-chave e vídeo final. Além disso, confirma a voz a cada narração, com um clique. (Q5, Q15)
+- Pedido do Wedson em 07/11 ("a voz e a edição têm de sair perfeitas"): a narração e o vídeo final passam por conferência automática. Uma parte que continua ruim depois de refeita uma vez, ou que não deu para transcrever, faz a narração parar para você ouvir. É uma parada a mais, que só acontece quando a conferência acha problema.
 - As etapas que exigem raciocínio rodam no Claude Code (`claude -p`), com a assinatura e as skills. O progresso aparece ao vivo, o botão "Abrir no terminal" abre o terminal na pasta da etapa, e o "Copiar pedido" fica de reserva. (Q3)
 - Quando o Claude precisa de uma decisão sua, a etapa para e o painel mostra a pergunta num formulário, no formato do grilling e com a recomendação. A etapa continua quando você responde. O grilling também conduz a criação do canal e as pautas. (Q20, Q21)
 - A fila produz um vídeo por vez, fica visível e tem pausar e retomar. (Q11)

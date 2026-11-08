@@ -19,6 +19,13 @@ Formato = Literal["vertical", "longo"]
 NOME_DO_FORMATO = {"vertical": "Vertical", "longo": "Longo"}
 
 
+def criar_pasta_de_musica(canal: Path) -> None:
+    (canal / "musica").mkdir(exist_ok=True)
+    (canal / "musica" / "LEIA.txt").write_text(
+        "Ponha aqui a música de fundo do canal (MP3, WAV, M4A ou OGG), por exemplo da Biblioteca de Áudio do YouTube,\n"
+        "que não gera reclamação de direitos. A montagem usa a primeira em ordem alfabética.\n", encoding="utf-8")
+
+
 def erro_de_pasta(e: Exception) -> HTTPException:
     """Problemas ao criar pasta, em português."""
     if isinstance(e, PastaJaExiste):
@@ -173,7 +180,7 @@ def rotas(ctx) -> APIRouter:
                         "id": cur.lastrowid, "tipo": "canal", "numero": numero, "nome": novo.nome,
                         "canal_modelo": novo.canal_modelo, "formato": novo.formato, "estilo": novo.estilo,
                         "voz": novo.voz.model_dump(exclude_none=True)},
-                        depois=lambda p: contexto.criar(p, "canal", f"{numero:02d} - {novo.nome}"))
+                        depois=lambda p: (contexto.criar(p, "canal", f"{numero:02d} - {novo.nome}"), criar_pasta_de_musica(p)))
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
             return Canal(id=cur.lastrowid, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,

@@ -1,0 +1,138 @@
+"""A conferência da voz pega troca de palavra, aceita número e nome transcritos de outro jeito e lê qualquer WAV."""
+import copy
+from pathlib import Path
+
+import pytest
+
+from tests.servidor.apoio import PROJETO_MAPA, ClaudeFalso, ConferenteFalso, MotorFalso, cliente, montar
+from tests.servidor.test_fila_e_roteiro import esperar, etapa
+from tests.servidor.test_narracao_e_montagem import DINI, ate_a_narracao, confirmar
+
+PROJETO = copy.deepcopy(PROJETO_MAPA)
+PROJETO["cenas"][0].update(texto="Pompeu levou 120.000 soldados até a Cilícia.", fala="Pompeu levou cento e vinte mil soldados até a Cilícia.")
+PROJETO["cenas"][1].update(texto="O mar ficou livre em 67 a.C.", fala="O mar ficou livre em sessenta e sete antes de Cristo.")
+
+
+def painel(tmp_path, **motor):
+    m = MotorFalso(**motor)
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=PROJETO), motores=m,
+                     conferente=ConferenteFalso())
+    return app, m
+
+
+def parte(c, video, cena):
+    return next(p for p in c.get(f"/api/videos/{video['id']}/narracao").json()["partes"] if p["cena"] == cena)
+
+
+@pytest.mark.parametrize("lido_s01, lido_s02", [
+    ("Pompeu levou 120 mil soldados até a Silícia.", "O mar ficou livre em 67 antes de Cristo."),
+    ("pompeu levou cento e vinte mil soldados ate a cilicia", "o mar ficou livre em 67 a.C."),
+])
+def test_numero_sigla_e_nome_transcritos_de_outro_jeito_passam(tmp_path, lido_s01, lido_s02):
+    app, _ = painel(tmp_path, leituras={"S01": lido_s01, "S02": lido_s02})
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+
+        esperar(c, video, 8, "concluida")
+
+
+@pytest.mark.parametrize("lido, achado", [
+    ("O bar ficou livre em sessenta e sete antes de Cristo.", "bar"),
+    ("O mar ficou livre em setenta e sete antes de Cristo.", "setenta"),
+    ("O mar livre em sessenta e sete antes de Cristo.", "ficou"),
+])
+def test_palavra_trocada_ou_engolida_vai_para_voce_ouvir(tmp_path, lido, achado):
+    app, _ = painel(tmp_path, leituras={"S02": lido})
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+
+        esperar(c, video, 8, "esperando_aprovacao")
+        assert achado in " ".join(parte(c, video, "S02")["motivos"])
+
+
+def test_wav_em_ponto_flutuante_e_pico_normalizado_passam(tmp_path):
+    app, _ = painel(tmp_path, flutuante=True, pico=1.0)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+
+        esperar(c, video, 8, "concluida")
+
+
+def test_sem_transcricao_a_parte_vai_para_voce_ouvir(tmp_path):
+    app, motor = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        app.state.voicestudio_falso.transcricao_quebrada = True
+        confirmar(c, video)
+
+        assert "transcrever" in esperar(c, video, 8, "esperando_aprovacao")["mensagem"]
+        assert sum("--narracao" in a for (_, _, a) in motor.chamadas) == 1  # gerar de novo não resolve transcrição
+
+
+def test_parte_aprovada_de_ouvido_nao_e_refeita_depois(tmp_path):
+    app, _ = painel(tmp_path, leituras={"S02": "O bar ficou livre em sessenta e sete antes de Cristo."})
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+        parada = esperar(c, video, 8, "esperando_aprovacao")
+        s02 = Path(video["pasta"]) / "audio" / "S02.wav"
+        antes = s02.stat().st_mtime_ns
+
+        c.post(f"/api/etapas/{parada['id']}/aprovar")
+        esperar(c, video, 9, "concluida")
+        c.post(f"/api/videos/{video['id']}/narracao/S01/refazer")
+        esperar(c, video, 8, "concluida")
+
+        assert s02.stat().st_mtime_ns == antes
+
+
+def test_trocar_a_voz_narra_tudo_de_novo(tmp_path):
+    app, _ = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+        esperar(c, video, 9, "concluida")
+        s01 = Path(video["pasta"]) / "audio" / "S01.wav"
+        antes = s01.stat().st_mtime_ns
+
+        c.post(f"/api/etapas/{etapa(c, video, 8)['id']}/refazer")
+        assert etapa(c, video, 8)["estado"] == "pronta"  # refazer a narração pede a voz de novo
+        confirmar(c, video, voz=DINI)
+        esperar(c, video, 8, "concluida")
+
+        assert s01.stat().st_mtime_ns != antes
+
+
+def test_refazer_parte_vale_tambem_com_a_etapa_parada_para_ouvir(tmp_path):
+    app, _ = painel(tmp_path, leituras={"S02": "O bar ficou livre em sessenta e sete antes de Cristo."})
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+        esperar(c, video, 8, "esperando_aprovacao")
+
+        assert c.post(f"/api/videos/{video['id']}/narracao/S02/refazer").status_code == 200
+
+
+def test_audio_cortado_reto_no_limite_e_pego_e_refeito(tmp_path):
+    import struct
+    import wave
+    app, _ = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+        esperar(c, video, 9, "concluida")
+        s01 = Path(video["pasta"]) / "audio" / "S01.wav"
+        with wave.open(str(s01), "rb") as w:
+            quadros, taxa = w.readframes(w.getnframes()), w.getframerate()
+        amostras = struct.unpack(f"<{len(quadros) // 2}h", quadros)
+        with wave.open(str(s01), "wb") as w:  # volume alto demais: a onda achata no limite (mesma fala, mesma voz)
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa)
+            w.writeframes(struct.pack(f"<{len(amostras)}h", *(max(-32767, min(32767, a * 8)) for a in amostras)))
+
+        c.post(f"/api/videos/{video['id']}/narracao/S02/refazer")  # nova conferência de todas as partes
+
+        esperar(c, video, 8, "concluida")
+        assert list((Path(video["pasta"]) / "versoes").glob("08-narracao-conferencia-*/S01.wav"))
