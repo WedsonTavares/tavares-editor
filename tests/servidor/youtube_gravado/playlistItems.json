@@ -1,0 +1,67 @@
+{
+ "kind": "youtube#playlistItemListResponse",
+ "etag": "p",
+ "items": [
+  {
+   "kind": "youtube#playlistItem",
+   "etag": "pkR4mP1r4t01",
+   "id": "PIkR4mP1r4t01",
+   "snippet": {
+    "publishedAt": "2026-11-07T15:02:11Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Como Roma acabou com os piratas em 3 meses?",
+    "playlistId": "UUr0m4Em4p4sTavares00001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "kR4mP1r4t01"
+    }
+   },
+   "contentDetails": {
+    "videoId": "kR4mP1r4t01",
+    "videoPublishedAt": "2026-11-07T15:02:11Z"
+   }
+  },
+  {
+   "kind": "youtube#playlistItem",
+   "etag": "pkR4mL4g0s02",
+   "id": "PIkR4mL4g0s02",
+   "snippet": {
+    "publishedAt": "2026-11-09T14:00:00Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Como Roma transformou dois lagos numa base naval?",
+    "playlistId": "UUr0m4Em4p4sTavares00001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "kR4mL4g0s02"
+    }
+   },
+   "contentDetails": {
+    "videoId": "kR4mL4g0s02",
+    "videoPublishedAt": "2026-11-09T14:00:00Z"
+   }
+  },
+  {
+   "kind": "youtube#playlistItem",
+   "etag": "pkR4mF0r4003",
+   "id": "PIkR4mF0r4003",
+   "snippet": {
+    "publishedAt": "2026-11-08T10:00:00Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Teste publicado fora do painel",
+    "playlistId": "UUr0m4Em4p4sTavares00001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "kR4mF0r4003"
+    }
+   },
+   "contentDetails": {
+    "videoId": "kR4mF0r4003",
+    "videoPublishedAt": "2026-11-08T10:00:00Z"
+   }
+  }
+ ],
+ "pageInfo": {
+  "totalResults": 3,
+  "resultsPerPage": 50
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "kind": "youtube#videoListResponse",
+ "etag": "lista",
+ "items": [
+  {
+   "kind": "youtube#video",
+   "etag": "e-kR4mP1r4t01",
+   "id": "kR4mP1r4t01",
+   "snippet": {
+    "publishedAt": "2026-11-07T15:02:11Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Como Roma acabou com os piratas em 3 meses?",
+    "channelTitle": "Roma Em Mapas"
+   },
+   "statistics": {
+    "viewCount": "528",
+    "favoriteCount": "0",
+    "likeCount": "41",
+    "commentCount": "6"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "etag": "e-kR4mL4g0s02",
+   "id": "kR4mL4g0s02",
+   "snippet": {
+    "publishedAt": "2026-11-09T14:00:00Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Como Roma transformou dois lagos numa base naval?",
+    "channelTitle": "Roma Em Mapas"
+   },
+   "statistics": {
+    "viewCount": "1904",
+    "favoriteCount": "0",
+    "likeCount": "120",
+    "commentCount": "15"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "etag": "e-kR4mF0r4003",
+   "id": "kR4mF0r4003",
+   "snippet": {
+    "publishedAt": "2026-11-08T10:00:00Z",
+    "channelId": "UCr0m4Em4p4sTavares00001",
+    "title": "Teste publicado fora do painel",
+    "channelTitle": "Roma Em Mapas"
+   },
+   "statistics": {
+    "viewCount": "37",
+    "favoriteCount": "0"
+   }
+  }
+ ],
+ "pageInfo": {
+  "totalResults": 3,
+  "resultsPerPage": 3
+ }
+}

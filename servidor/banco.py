@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS canal (
     voz_id       TEXT NOT NULL,
     voz_nome     TEXT NOT NULL,
     voz_idioma   TEXT,
+    youtube_link     TEXT,           -- o canal no YouTube (tarefa 11): para ler os números de todos os vídeos
+    youtube_canal_id TEXT,
+    youtube_uploads  TEXT,
     criado_em    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS video (
@@ -106,7 +109,8 @@ class Banco:
     @staticmethod
     def _migrar(con) -> None:
         """Colunas que entraram depois: acrescenta no banco que já existia, sem perder nada."""
-        novas = {"canal": [("voz_idioma", "TEXT")], "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")]}
+        novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT")],
+                 "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")]}
         for tabela, colunas in novas.items():
             existentes = {linha["name"] for linha in con.execute(f"PRAGMA table_info({tabela})")}
             for nome, tipo in colunas:

@@ -1,0 +1,26 @@
+{
+ "kind": "youtube#channelListResponse",
+ "etag": "c",
+ "pageInfo": {
+  "totalResults": 1,
+  "resultsPerPage": 5
+ },
+ "items": [
+  {
+   "kind": "youtube#channel",
+   "etag": "c1",
+   "id": "UCr0m4Em4p4sTavares00001",
+   "snippet": {
+    "title": "Roma Em Mapas",
+    "customUrl": "@romaemmapas",
+    "publishedAt": "2026-11-07T12:00:00Z"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "likes": "",
+     "uploads": "UUr0m4Em4p4sTavares00001"
+    }
+   }
+  }
+ ]
+}

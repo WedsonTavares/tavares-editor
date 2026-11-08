@@ -800,6 +800,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/youtube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Chave */
+        get: operations["ver_chave_api_perfis__perfil_id__youtube_get"];
+        /** Guardar Chave */
+        put: operations["guardar_chave_api_perfis__perfil_id__youtube_put"];
+        post?: never;
+        /** Apagar Chave */
+        delete: operations["apagar_chave_api_perfis__perfil_id__youtube_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/metricas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Metricas */
+        get: operations["ver_metricas_api_videos__video_id__metricas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/publicacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar Publicacao */
+        put: operations["guardar_publicacao_api_videos__video_id__publicacao_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/metricas/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ler Video */
+        post: operations["ler_video_api_videos__video_id__metricas_ler_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/decisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decidir */
+        post: operations["decidir_api_videos__video_id__decisao_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/proposta/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Descartar */
+        post: operations["descartar_api_videos__video_id__proposta_descartar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/youtube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar Canal */
+        put: operations["guardar_canal_api_canais__canal_id__youtube_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/metricas/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ler Canal */
+        post: operations["ler_canal_api_canais__canal_id__metricas_ler_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/placar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Placar */
+        get: operations["placar_api_canais__canal_id__placar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -913,6 +1068,18 @@ export interface components {
             estilo: string;
             voz: components["schemas"]["Voz"];
         };
+        /** CanalAchado */
+        CanalAchado: {
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+        };
+        /** CanalNoYouTube */
+        CanalNoYouTube: {
+            /** Link */
+            link: string;
+        };
         /** CanalNovo */
         CanalNovo: {
             /** Nome */
@@ -927,6 +1094,11 @@ export interface components {
             /** Estilo */
             estilo: string;
             voz: components["schemas"]["Voz"];
+        };
+        /** ChaveNova */
+        ChaveNova: {
+            /** Chave */
+            chave: string;
         };
         /** CommitNovo */
         CommitNovo: {
@@ -963,6 +1135,25 @@ export interface components {
         ContaNova: {
             /** Nome */
             nome: string;
+        };
+        /** Cota */
+        Cota: {
+            /** Usado */
+            usado: number;
+            /** Limite */
+            limite: number;
+            /** Zera Em */
+            zera_em: string;
+        };
+        /** Decisao */
+        Decisao: {
+            /** Validou */
+            validou: boolean;
+            /**
+             * Porque
+             * @default
+             */
+            porque?: string;
         };
         /** Estilo */
         Estilo: {
@@ -1072,6 +1263,57 @@ export interface components {
             /** Criado Em */
             criado_em: string;
         };
+        /** Leitura */
+        Leitura: {
+            /** Data */
+            data: string;
+            /** Visualizacoes */
+            visualizacoes?: number | null;
+            /** Curtidas */
+            curtidas?: number | null;
+            /** Comentarios */
+            comentarios?: number | null;
+            /** Horas De Exibicao */
+            horas_de_exibicao?: number | null;
+            /** Inscritos Ganhos */
+            inscritos_ganhos?: number | null;
+            /** Fonte */
+            fonte?: string | null;
+        };
+        /** LeituraDoCanal */
+        LeituraDoCanal: {
+            /** Lidos */
+            lidos: number;
+            /** Unidades */
+            unidades: number;
+            /** Fora Do Painel */
+            fora_do_painel: number;
+        };
+        /** LinhaDoPlacar */
+        LinhaDoPlacar: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /** Youtube Id */
+            youtube_id: string | null;
+            /** Visualizacoes */
+            visualizacoes: number | null;
+            /** Curtidas */
+            curtidas: number | null;
+            /** Comentarios */
+            comentarios: number | null;
+            /** Lido Em */
+            lido_em: string | null;
+            /** Retencao */
+            retencao: number | null;
+            /** Ctr */
+            ctr: number | null;
+            /** Decisao */
+            decisao: string | null;
+        };
         /** ListaDeProgramas */
         ListaDeProgramas: {
             /** Winget */
@@ -1080,6 +1322,29 @@ export interface components {
             link_do_winget: string;
             /** Programas */
             programas: components["schemas"]["SituacaoDoPrograma"][];
+        };
+        /** MetricasDoVideo */
+        MetricasDoVideo: {
+            /** Perfil Id */
+            perfil_id: number;
+            /** Tem Chave */
+            tem_chave: boolean;
+            /** Link */
+            link: string | null;
+            /** Youtube Id */
+            youtube_id: string | null;
+            /** Leituras */
+            leituras: components["schemas"]["Leitura"][];
+            /** Retencao */
+            retencao: number | null;
+            /** Ctr */
+            ctr: number | null;
+            /** Decisao */
+            decisao: string | null;
+            /** Porque */
+            porque: string | null;
+            /** Proposta */
+            proposta: string | null;
         };
         /** Narracao */
         Narracao: {
@@ -1248,6 +1513,36 @@ export interface components {
             /** Perguntas */
             perguntas: components["schemas"]["Pergunta"][];
         };
+        /** Placar */
+        Placar: {
+            /** Perfil Id */
+            perfil_id: number;
+            /** Tem Chave */
+            tem_chave: boolean;
+            /** Canal Youtube */
+            canal_youtube: string | null;
+            /** Testados */
+            testados: number;
+            /** Meta */
+            meta: number[];
+            /** Regra */
+            regra: string;
+            /** Monetizacao */
+            monetizacao: string | null;
+            /** Videos */
+            videos: components["schemas"]["LinhaDoPlacar"][];
+            /** Fora Do Painel */
+            fora_do_painel: components["schemas"]["SoNoYouTube"][];
+        };
+        /** Publicacao */
+        Publicacao: {
+            /** Link */
+            link?: string | null;
+            /** Retencao */
+            retencao?: number | null;
+            /** Ctr */
+            ctr?: number | null;
+        };
         /** Quadros */
         Quadros: {
             /** Quadros */
@@ -1330,6 +1625,23 @@ export interface components {
             /** Mensagem */
             mensagem: string | null;
         };
+        /** SituacaoDoYouTube */
+        SituacaoDoYouTube: {
+            /** Tem Chave */
+            tem_chave: boolean;
+            /** Chave */
+            chave: string | null;
+            cota: components["schemas"]["Cota"];
+        };
+        /** SoNoYouTube */
+        SoNoYouTube: {
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+            /** Publicado Em */
+            publicado_em?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1385,6 +1697,14 @@ export interface components {
         };
         /** Ok */
         servidor__rotas__contas__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+        };
+        /** Ok */
+        servidor__rotas__metricas__Ok: {
             /**
              * Ok
              * @default true
@@ -2922,6 +3242,363 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AtualizacaoAplicada"];
+                };
+            };
+        };
+    };
+    ver_chave_api_perfis__perfil_id__youtube_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDoYouTube"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_chave_api_perfis__perfil_id__youtube_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChaveNova"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDoYouTube"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apagar_chave_api_perfis__perfil_id__youtube_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDoYouTube"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_metricas_api_videos__video_id__metricas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricasDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_publicacao_api_videos__video_id__publicacao_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Publicacao"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__metricas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_video_api_videos__video_id__metricas_ler_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leitura"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decidir_api_videos__video_id__decisao_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decisao"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__metricas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    descartar_api_videos__video_id__proposta_descartar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__metricas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_canal_api_canais__canal_id__youtube_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanalNoYouTube"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanalAchado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_canal_api_canais__canal_id__metricas_ler_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeituraDoCanal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    placar_api_canais__canal_id__placar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Placar"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -2057,6 +2057,504 @@
         }
       }
     },
+    "/api/perfis/{perfil_id}/youtube": {
+      "get": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Ver Chave",
+        "operationId": "ver_chave_api_perfis__perfil_id__youtube_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDoYouTube"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Guardar Chave",
+        "operationId": "guardar_chave_api_perfis__perfil_id__youtube_put",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChaveNova"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDoYouTube"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Apagar Chave",
+        "operationId": "apagar_chave_api_perfis__perfil_id__youtube_delete",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDoYouTube"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/metricas": {
+      "get": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Ver Metricas",
+        "operationId": "ver_metricas_api_videos__video_id__metricas_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricasDoVideo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/publicacao": {
+      "put": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Guardar Publicacao",
+        "operationId": "guardar_publicacao_api_videos__video_id__publicacao_put",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publicacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__metricas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/metricas/ler": {
+      "post": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Ler Video",
+        "operationId": "ler_video_api_videos__video_id__metricas_ler_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Leitura"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/decisao": {
+      "post": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Decidir",
+        "operationId": "decidir_api_videos__video_id__decisao_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decisao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__metricas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/proposta/descartar": {
+      "post": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Descartar",
+        "operationId": "descartar_api_videos__video_id__proposta_descartar_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__metricas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/youtube": {
+      "put": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Guardar Canal",
+        "operationId": "guardar_canal_api_canais__canal_id__youtube_put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanalNoYouTube"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanalAchado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/metricas/ler": {
+      "post": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Ler Canal",
+        "operationId": "ler_canal_api_canais__canal_id__metricas_ler_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeituraDoCanal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/placar": {
+      "get": {
+        "tags": [
+          "metricas"
+        ],
+        "summary": "Placar",
+        "operationId": "placar_api_canais__canal_id__placar_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Placar"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -2296,6 +2794,37 @@
         ],
         "title": "Canal"
       },
+      "CanalAchado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo"
+        ],
+        "title": "CanalAchado"
+      },
+      "CanalNoYouTube": {
+        "properties": {
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "link"
+        ],
+        "title": "CanalNoYouTube"
+      },
       "CanalNovo": {
         "properties": {
           "nome": {
@@ -2331,6 +2860,19 @@
           "voz"
         ],
         "title": "CanalNovo"
+      },
+      "ChaveNova": {
+        "properties": {
+          "chave": {
+            "type": "string",
+            "title": "Chave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chave"
+        ],
+        "title": "ChaveNova"
       },
       "CommitNovo": {
         "properties": {
@@ -2441,6 +2983,48 @@
           "nome"
         ],
         "title": "ContaNova"
+      },
+      "Cota": {
+        "properties": {
+          "usado": {
+            "type": "integer",
+            "title": "Usado"
+          },
+          "limite": {
+            "type": "integer",
+            "title": "Limite"
+          },
+          "zera_em": {
+            "type": "string",
+            "title": "Zera Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usado",
+          "limite",
+          "zera_em"
+        ],
+        "title": "Cota"
+      },
+      "Decisao": {
+        "properties": {
+          "validou": {
+            "type": "boolean",
+            "title": "Validou"
+          },
+          "porque": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Porque",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "validou"
+        ],
+        "title": "Decisao"
       },
       "Estilo": {
         "properties": {
@@ -2722,6 +3306,227 @@
         ],
         "title": "ItemDaFila"
       },
+      "Leitura": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "title": "Data"
+          },
+          "visualizacoes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visualizacoes"
+          },
+          "curtidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curtidas"
+          },
+          "comentarios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comentarios"
+          },
+          "horas_de_exibicao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horas De Exibicao"
+          },
+          "inscritos_ganhos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inscritos Ganhos"
+          },
+          "fonte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fonte"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Leitura"
+      },
+      "LeituraDoCanal": {
+        "properties": {
+          "lidos": {
+            "type": "integer",
+            "title": "Lidos"
+          },
+          "unidades": {
+            "type": "integer",
+            "title": "Unidades"
+          },
+          "fora_do_painel": {
+            "type": "integer",
+            "title": "Fora Do Painel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lidos",
+          "unidades",
+          "fora_do_painel"
+        ],
+        "title": "LeituraDoCanal"
+      },
+      "LinhaDoPlacar": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "youtube_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Id"
+          },
+          "visualizacoes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visualizacoes"
+          },
+          "curtidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curtidas"
+          },
+          "comentarios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comentarios"
+          },
+          "lido_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lido Em"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retencao"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "decisao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "titulo",
+          "youtube_id",
+          "visualizacoes",
+          "curtidas",
+          "comentarios",
+          "lido_em",
+          "retencao",
+          "ctr",
+          "decisao"
+        ],
+        "title": "LinhaDoPlacar"
+      },
       "ListaDeProgramas": {
         "properties": {
           "winget": {
@@ -2747,6 +3552,116 @@
           "programas"
         ],
         "title": "ListaDeProgramas"
+      },
+      "MetricasDoVideo": {
+        "properties": {
+          "perfil_id": {
+            "type": "integer",
+            "title": "Perfil Id"
+          },
+          "tem_chave": {
+            "type": "boolean",
+            "title": "Tem Chave"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "youtube_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Id"
+          },
+          "leituras": {
+            "items": {
+              "$ref": "#/components/schemas/Leitura"
+            },
+            "type": "array",
+            "title": "Leituras"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retencao"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "decisao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisao"
+          },
+          "porque": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Porque"
+          },
+          "proposta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perfil_id",
+          "tem_chave",
+          "link",
+          "youtube_id",
+          "leituras",
+          "retencao",
+          "ctr",
+          "decisao",
+          "porque",
+          "proposta"
+        ],
+        "title": "MetricasDoVideo"
       },
       "Narracao": {
         "properties": {
@@ -3207,6 +4122,125 @@
         ],
         "title": "Perguntas"
       },
+      "Placar": {
+        "properties": {
+          "perfil_id": {
+            "type": "integer",
+            "title": "Perfil Id"
+          },
+          "tem_chave": {
+            "type": "boolean",
+            "title": "Tem Chave"
+          },
+          "canal_youtube": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canal Youtube"
+          },
+          "testados": {
+            "type": "integer",
+            "title": "Testados"
+          },
+          "meta": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Meta"
+          },
+          "regra": {
+            "type": "string",
+            "title": "Regra"
+          },
+          "monetizacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monetizacao"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaDoPlacar"
+            },
+            "type": "array",
+            "title": "Videos"
+          },
+          "fora_do_painel": {
+            "items": {
+              "$ref": "#/components/schemas/SoNoYouTube"
+            },
+            "type": "array",
+            "title": "Fora Do Painel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "perfil_id",
+          "tem_chave",
+          "canal_youtube",
+          "testados",
+          "meta",
+          "regra",
+          "monetizacao",
+          "videos",
+          "fora_do_painel"
+        ],
+        "title": "Placar"
+      },
+      "Publicacao": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retencao"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          }
+        },
+        "type": "object",
+        "title": "Publicacao"
+      },
       "Quadros": {
         "properties": {
           "quadros": {
@@ -3432,6 +4466,64 @@
         ],
         "title": "SituacaoDoPrograma"
       },
+      "SituacaoDoYouTube": {
+        "properties": {
+          "tem_chave": {
+            "type": "boolean",
+            "title": "Tem Chave"
+          },
+          "chave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chave"
+          },
+          "cota": {
+            "$ref": "#/components/schemas/Cota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tem_chave",
+          "chave",
+          "cota"
+        ],
+        "title": "SituacaoDoYouTube"
+      },
+      "SoNoYouTube": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "publicado_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo"
+        ],
+        "title": "SoNoYouTube"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3577,6 +4669,17 @@
         "title": "VozConfirmada"
       },
       "servidor__rotas__contas__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
+      },
+      "servidor__rotas__metricas__Ok": {
         "properties": {
           "ok": {
             "type": "boolean",

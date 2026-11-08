@@ -13,6 +13,7 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 | Já funciona | Próximo |
 | --- | --- |
 | Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Conferência no Windows e o Short 02 feito pelo painel (19) |
+| | Mineração e filtro (12), micropúblico, formato e pautas (13), estilo documentário (14) |
 | Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | |
 | Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | |
 | Perguntas do Claude na tela; as três contas do Claude em rodízio (05, 06) | Mineração, pautas, métricas e o estilo documentário (11 a 14) |
@@ -20,6 +21,7 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 | Conferência do vídeo final e Pedir ajuste; pacote de publicação (09, 10) | |
 | Instalador do Windows e a tela Programas (16) | |
 | Trazer o Roma em Mapas para o painel (15) e o botão Atualizar pelo GitHub (17) | |
+| Chave do YouTube por perfil, métricas de cada vídeo, decisão, skill do canal e placar (11) | |
 
 ## Instalar no Windows
 
@@ -48,6 +50,7 @@ Se o Windows disser que não conhece o `winget`, instale o Instalador de Aplicat
 - O botão **Programas**, na barra de cima do painel, mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
 - **Trazer o Roma em Mapas** (uma vez só): no Estúdio, o cartão "Trazer o Roma em Mapas" pede a pasta `Videos Dark Tavares` e copia o Short 01 publicado e as pautas 02 a 06. A pasta de lá não muda.
+- **Métricas:** na aba Métricas de cada vídeo ficam os números lidos do YouTube, a retenção e a taxa de cliques (copiadas do Studio) e a sua decisão. No canal, o placar lê todos os vídeos de uma vez pelo botão "Atualizar números". A chave do YouTube é grátis; o guia na tela mostra como criar, com o link de cada passo.
 - **Atualizar:** quando há versão nova no GitHub, o botão **Atualizar** da barra de cima fica destacado. Ele mostra o que mudou e, se você aplicar, pede para fechar e abrir o painel. Na abertura seguinte, a janela do atalho prepara só o que mudou (pode levar um ou dois minutos).
 
 ## Desenvolver no Linux

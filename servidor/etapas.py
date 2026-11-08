@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import conferencia, contexto, pacote, perguntas
+from servidor import conferencia, contexto, metricas, pacote, perguntas, skill_do_canal
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -59,7 +59,8 @@ ETAPAS_DO_VIDEO = [
     Definicao(9, "montagem", "Montagem", False, "render"),
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude", guardar_ao_rodar=False, refaz_ao_reprovar=True),
     Definicao(11, "pacote", "Pacote de publicação", False, "claude", (pacote.ARQUIVO,)),
-    Definicao(12, "metricas", "Métricas e decisão", False, "claude"),
+    # roda só quando você marca o vídeo como validado: o Claude propõe a skill do canal, que só entra com aprovação
+    Definicao(12, "metricas", "Métricas e decisão", True, "claude", (skill_do_canal.PROPOSTA,), refaz_ao_reprovar=True),
 ]
 POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO}
 
@@ -99,7 +100,10 @@ class Etapas:
         self.ctx = ctx
         self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave,
                                                 "narracao": self._executar_narracao, "montagem": self._executar_montagem,
-                                                "ajustes": self._executar_ajustes, "pacote": self._executar_pacote}
+                                                "ajustes": self._executar_ajustes, "pacote": self._executar_pacote,
+                           "metricas": self._executar_metricas}
+        self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
+                           "metricas": self._aprovar_skill}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
@@ -171,6 +175,8 @@ class Etapas:
             video_da_etapa = self._video(con, etapa["alvo_id"])
             if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
                 raise EtapaRecusada("Essa etapa chega numa próxima versão do painel.", 400)
+            if etapa["chave"] == "metricas" and metricas.ler_publicacao(Path(video_da_etapa["pasta"])).get("decisao") != "validou":
+                raise EtapaRecusada("A etapa 12 começa pela sua decisão: na aba Métricas, marque se o vídeo validou.", 400)
             if etapa["estado"] not in ("pronta", "falhou", "desatualizada", "esperando_resposta"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
             video = self._video(con, etapa["alvo_id"])
@@ -196,8 +202,8 @@ class Etapas:
             else:
                 if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), comentario=None):
                     raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
-                if etapa["chave"] == "narracao":
-                    conferencia.aprovar_de_ouvido(pasta)
+                if (ao_aprovar := self.ao_aprovar.get(etapa["chave"])):
+                    ao_aprovar(video, pasta)
                 proxima = self._liberar_proxima(con, etapa)
                 contexto.anexar(pasta, f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
                 remontar = False
@@ -205,6 +211,45 @@ class Etapas:
             self.rodar(etapa_id)
         else:
             self._rodar_a_seguinte(proxima, video)
+
+    def _aprovar_skill(self, video: dict, pasta: Path) -> None:
+        canal = Path(video["canal_pasta"])
+        versao = skill_do_canal.aplicar(canal, video["canal_nome"], pasta, f"{video['numero']:02d} - {video['titulo']}")
+        contexto.anexar(canal, f"Skill do canal versão {versao} aprovada por {video['perfil_nome']}, "
+                               f"a partir do vídeo {video['numero']:02d} - {video['titulo']}.")
+
+    def decidir(self, video_id: int, validou: bool, porque: str) -> None:
+        """A decisão da etapa 12. Validou: o Claude propõe a skill do canal (entra na fila). Não validou: a etapa conclui."""
+        with self.ctx.banco.conexao() as con:
+            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'metricas'",
+                                     (video_id,)).fetchone() or {})
+            if not etapa:
+                raise EtapaRecusada("Vídeo não encontrado.", 404)
+            if etapa["estado"] not in ("pronta", "concluida", "falhou"):
+                raise EtapaRecusada("A etapa 12 ainda não está pronta ou já está trabalhando numa proposta.")
+            video = self._video(con, video_id)
+            pasta = Path(video["pasta"])
+            metricas.gravar_publicacao(pasta, decisao="validou" if validou else "nao_validou", porque=porque,
+                                       decidido_em=datetime.now().isoformat(timespec="minutes"))
+            contexto.anexar(pasta, f"Decisão de {video['perfil_nome']} na etapa 12: {'validou' if validou else 'não validou'}. {porque}")
+            if validou:
+                self._mudar(con, etapa, "pronta", comentario=None, mensagem=None)
+            else:
+                self._mudar(con, etapa, "concluida", mensagem=f"Não validou: {porque}".strip())
+        if validou:
+            self.rodar(etapa["id"])
+
+    def descartar_proposta(self, video_id: int) -> None:
+        with self.ctx.banco.conexao() as con:
+            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'metricas'",
+                                     (video_id,)).fetchone() or {})
+            if not etapa or etapa["estado"] != "esperando_aprovacao":
+                raise EtapaRecusada("Não há proposta de skill esperando a sua aprovação.")
+            pasta = Path(self._video(con, video_id)["pasta"])
+            if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), mensagem="Proposta descartada; a skill ficou como estava."):
+                raise EtapaRecusada("A proposta já foi decidida.")
+            skill_do_canal.descartar(pasta)
+            contexto.anexar(pasta, "Proposta de skill do canal descartada.")
 
     @staticmethod
     def _tem_video_final(pasta: Path) -> bool:
@@ -734,6 +779,32 @@ class Etapas:
                                ". Assista e aprove, ou peça um ajuste.")
         registrar("Vídeo final conferido; esperando a sua aprovação.")
 
+    # -------------------------------------------------------------- etapa 12: métricas e a skill do canal
+    def _executar_metricas(self, etapa: dict, video: dict, registrar) -> str | None:
+        pasta, canal = Path(video["pasta"]), Path(video["canal_pasta"])
+        publicacao = metricas.ler_publicacao(pasta)
+        if publicacao.get("decisao") != "validou":
+            raise FalhaDaEtapa("A etapa 12 começa pela sua decisão: na aba Métricas, marque se o vídeo validou.")
+        numeros = "\n".join(f"- {json.dumps(l, ensure_ascii=False)}" for l in metricas.leituras(pasta)) or "- (nenhuma leitura ainda)"
+        numeros += f"\n- Retenção: {publicacao.get('retencao', 'não informada')}%; taxa de cliques: {publicacao.get('ctr', 'não informada')}%"
+        skill = skill_do_canal.atual(canal)
+        comentario = (f"\n- Você já propôs antes, e o {video['perfil_nome']} pediu para mudar: {etapa['comentario']}"
+                      if etapa["comentario"] else "")
+        texto = (PEDIDOS / "skill-do-canal.md").read_text(encoding="utf-8").format(
+            quem=video["perfil_nome"], canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"],
+            titulo=video["titulo"], numero=f"{video['numero']:02d}", porque=publicacao.get("porque") or "(sem motivo escrito)",
+            metricas=numeros, contexto_canal=self._contexto_do_canal(video), versao=skill[0] if skill else 0,
+            skill=skill[1] if skill else "(o canal ainda não tem skill: esta proposta é a primeira versão)",
+            hoje=f"{datetime.now():%d/%m/%Y}", comentario=comentario)
+        marca = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, video, texto, registrar)
+        self._exigir_contexto(pasta, marca, "a etapa")
+        proposta = pasta / skill_do_canal.PROPOSTA
+        if not proposta.is_file() or "## O que muda" not in proposta.read_text(encoding="utf-8"):
+            raise FalhaDaEtapa("O Claude não entregou a proposta da skill (skill-proposta.md, com a seção O que muda). Rode de novo.")
+        registrar("Proposta da skill do canal pronta; esperando a sua aprovação.")
+        return resultado.sessao
+
     # -------------------------------------------------------------- etapa 7: quadro-chave do mapa
     def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])
@@ -781,6 +852,8 @@ class Etapas:
         """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal."""
         arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
         texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
+        if (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill dele
+            texto += f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue:\n\n{skill[1].strip()}"
         return "\n".join("    " + linha for linha in texto.splitlines())
 
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:

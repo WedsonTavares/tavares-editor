@@ -7,7 +7,9 @@ import {
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
 import { ConfirmarVoz, PartesDaNarracao } from "./Narracao";
+import { MetricasDoVideoPublicado } from "./Metricas";
 import { PacoteDePublicacao } from "./Pacote";
+import { PlacarDoCanal } from "./Placar";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -70,6 +72,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
           </button>
         ))}
       </div>
+      {!!videos?.length && <PlacarDoCanal canal={canal} />}
     </div>
   );
 }
@@ -83,7 +86,7 @@ function segundosDoQuadro(nome: string) {
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
-  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video" | "pacote">("roteiro");
+  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">("roteiro");
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -105,9 +108,11 @@ function VideoNoMonitor({ video }: { video: Video }) {
         <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>
         <button role="tab" aria-selected={aba === "video"} onClick={() => setAba("video")}>Vídeo</button>
         <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
+        <button role="tab" aria-selected={aba === "metricas"} onClick={() => setAba("metricas")}>Métricas</button>
       </nav>
       {aba === "roteiro" ? <Roteiro video={video} /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
-       aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> : quadros.length ? (
+       aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> :
+       aba === "metricas" ? <MetricasDoVideoPublicado video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
           {quadros.map((q) => (
             <figure key={q}>
@@ -209,6 +214,7 @@ type PropsInspetor = { canal: Canal | null; video: Video | null; estilos: Estilo
 
 /** Na etapa 10, a parada para ouvir uma parte da narração vem antes do vídeo: aprovar ali é seguir para a montagem. */
 function rotuloDeAprovar(e: Etapa): string {
+  if (e.chave === "metricas") return "Aprovar a nova skill";
   if (e.chave !== "ajustes") return "Aprovar";
   return e.mensagem?.startsWith("Confira de ouvido") ? "Aprovar a narração e montar" : "Aprovar vídeo final";
 }
@@ -299,7 +305,10 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
               e.estado !== "bloqueada" && <p className="dica">Chega numa próxima versão do painel.</p>
             ) : (
               <div className="acoes-etapa">
-                {["pronta", "falhou", "desatualizada"].includes(e.estado) && (e.confirma_voz ? (
+                {e.chave === "metricas" && ["pronta", "falhou", "concluida"].includes(e.estado) && (
+                  <p className="dica">Na aba Métricas do vídeo: os números, a sua decisão e, se validou, a proposta para a skill do canal.</p>
+                )}
+                {e.chave !== "metricas" && ["pronta", "falhou", "desatualizada"].includes(e.estado) && (e.confirma_voz ? (
                   <button className="botao principal" onClick={() => setNarrando(e)}><Play size={14} /> Confirmar voz e narrar</button>
                 ) : (
                   <button className="botao principal" onClick={() => acao(e, "rodar")}><Play size={14} /> Rodar</button>
@@ -315,7 +324,7 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                       <Check size={14} /> {rotuloDeAprovar(e)}
                     </button>
                     <button className="botao" onClick={() => setReprovando(e)}>
-                      <X size={14} /> {e.chave === "ajustes" ? "Pedir ajuste" : "Reprovar"}
+                      <X size={14} /> {e.chave === "ajustes" ? "Pedir ajuste" : e.chave === "metricas" ? "Pedir outra proposta" : "Reprovar"}
                     </button>
                   </>
                 )}
@@ -325,7 +334,7 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                     if (data) await navigator.clipboard.writeText(data as unknown as string).catch(() => setErro("Não consegui copiar."));
                   }}><ClipboardCopy size={14} /> Copiar pedido</button>
                 )}
-                {["concluida", "esperando_aprovacao"].includes(e.estado) && (
+                {e.chave !== "metricas" && ["concluida", "esperando_aprovacao"].includes(e.estado) && (
                   <button className="botao" onClick={() => acao(e, "refazer")} title="Guarda a versão atual em versoes/ e roda de novo">
                     <RotateCcw size={14} /> Refazer
                   </button>

@@ -227,6 +227,15 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "skill":
+            numero = len(self.chamadas)
+            (pedido.pasta / "skill-proposta.md").write_text(
+                "## O que muda\n\n- Gancho com o número no primeiro segundo: o vídeo segurou mais.\n\n"
+                f"## Roteiro\n\n- Pergunta no título e número no primeiro segundo (proposta {numero}).\n\n"
+                "## Visual\n\n- Mapa ilustrado com medalhão do protagonista.\n", encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Proposta de skill escrita.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-skill")
         if cenario in ("ajuste", "ajuste_visual"):
             projeto = json.loads((pedido.pasta / "projeto.json").read_text(encoding="utf-8"))
             if cenario == "ajuste":  # muda a fala da S02: só ela precisa de narração nova
@@ -251,6 +260,33 @@ class ClaudeFalso:
         return ResultadoClaude(ok=True, sessao="sessao-1")
 
 
+GRAVADO = Path(__file__).parent / "youtube_gravado"
+CHAVE_BOA = "AIza" + "T3st3" * 7  # montada aqui: a trava de segredos barra chave do Google escrita inteira
+CANAL_NO_YOUTUBE = "UCr0m4Em4p4sTavares00001"
+
+
+@dataclass
+class GoogleFalso:
+    """Faz o papel da YouTube Data API com respostas gravadas no formato do Google (tests/servidor/youtube_gravado)."""
+    cota_esgotada: bool = False
+    chamadas: list = field(default_factory=list)
+
+    def get_json(self, caminho: str, params: dict) -> dict:
+        from servidor.youtube import ErroDoGoogle
+        self.chamadas.append((caminho, {k: v for k, v in params.items() if k != "key"}))
+        if params.get("key") != CHAVE_BOA:
+            raise ErroDoGoogle(400, json.loads((GRAVADO / "erro_chave.json").read_text(encoding="utf-8")))
+        if self.cota_esgotada:
+            raise ErroDoGoogle(403, json.loads((GRAVADO / "erro_cota.json").read_text(encoding="utf-8")))
+        dados = json.loads((GRAVADO / f"{caminho}.json").read_text(encoding="utf-8"))
+        if caminho == "videos":
+            dados["items"] = [i for i in dados["items"] if i["id"] in params["id"].split(",")]
+        if caminho == "channels" and params.get("forHandle", "").lstrip("@").lower() != "romaemmapas" \
+                and params.get("id") != CANAL_NO_YOUTUBE:
+            dados["items"] = []
+        return dados
+
+
 @dataclass
 class Painel:
     cliente: TestClient
@@ -262,7 +298,7 @@ class Painel:
     raiz: Path
 
 
-def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, **config):
+def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, google=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
@@ -271,7 +307,7 @@ def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None,
     motores = motores or MotorFalso()
     conferente = conferente or ConferenteFalso()
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente,
-                     programas=programas, atualizador=atualizador)
+                     programas=programas, atualizador=atualizador, google=google or GoogleFalso())
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores

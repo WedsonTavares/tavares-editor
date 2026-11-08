@@ -22,6 +22,9 @@ export type SituacaoDaMigracao = Esquemas["SituacaoDaMigracao"];
 export type ResultadoDaMigracao = Esquemas["ResultadoDaMigracao"];
 export type NovidadesDoPainel = Esquemas["NovidadesDoPainel"];
 export type AtualizacaoAplicada = Esquemas["AtualizacaoAplicada"];
+export type SituacaoDoYouTube = Esquemas["SituacaoDoYouTube"];
+export type MetricasDoVideo = Esquemas["MetricasDoVideo"];
+export type Placar = Esquemas["Placar"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 
