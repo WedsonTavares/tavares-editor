@@ -15,14 +15,25 @@ from pathlib import Path
 from typing import Callable
 
 from servidor import contexto, perguntas
+from servidor.projeto_mapa import ProjetoInvalido, validar_e_completar
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
 from servidor.contas import SemContaLivre
+from servidor.nomes import nome_de_pasta
 
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
+REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
+INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
                               "seguindo o pedido original. Releia o CONTEXTO.md se precisar.\n")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
+
+
+def nome_de_arquivo(titulo: str) -> str:
+    """Título do vídeo como nome de arquivo: sem acento, espaço nem pontuação."""
+    import unicodedata
+    simples = unicodedata.normalize("NFKD", nome_de_pasta(titulo)).encode("ascii", "ignore").decode()
+    return "_".join(p for p in "".join(ch if ch.isalnum() else " " for ch in simples).split())[:50] or "video"
 
 
 @dataclass(frozen=True)
@@ -37,7 +48,7 @@ class Definicao:
 
 ETAPAS_DO_VIDEO = [
     Definicao(6, "roteiro", "Roteiro", True, "claude", ("roteiro.md",)),
-    Definicao(7, "quadro-chave", "Quadro-chave", True, "render"),
+    Definicao(7, "quadro-chave", "Quadro-chave", True, "render", ("projeto.json", "quadro-chave")),
     Definicao(8, "narracao", "Narração", False, "voz"),
     Definicao(9, "montagem", "Montagem", False, "render"),
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude"),
@@ -76,18 +87,26 @@ class ClaudePerguntou(Exception):
 class Etapas:
     def __init__(self, ctx):
         self.ctx = ctx
-        self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro}
+        self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave}
+
+    @staticmethod
+    def suportada(chave: str, estilo: str) -> bool:
+        """O quadro-chave depende do estilo: por enquanto só o mapa ilustrado (o documentário vem na tarefa 14)."""
+        return chave != "quadro-chave" or estilo == "mapa"
 
     # -------------------------------------------------------------- leitura
     def do_video(self, video_id: int) -> list[dict]:
         with self.ctx.banco.conexao() as con:
             linhas = con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? ORDER BY numero",
                                  (video_id,)).fetchall()
-        return [self._publica(dict(l)) for l in linhas]
+            estilo = con.execute("SELECT c.estilo FROM video v JOIN canal c ON c.id = v.canal_id WHERE v.id = ?",
+                                 (video_id,)).fetchone()
+        return [self._para_a_tela(dict(l), estilo["estilo"] if estilo else "") for l in linhas]
 
-    def _publica(self, e: dict) -> dict:
+    def _para_a_tela(self, e: dict, estilo: str) -> dict:
         d = POR_NUMERO[e["numero"]]
-        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho, "disponivel": d.chave in self.executores}
+        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho,
+                "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo)}
 
     def _ler(self, con, etapa_id: int) -> dict:
         e = con.execute("SELECT * FROM etapa WHERE id = ?", (etapa_id,)).fetchone()
@@ -98,6 +117,7 @@ class Etapas:
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
             "SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, c.formato, c.estilo, c.canal_modelo, n.perfil_id,"
+            " c.voz_id, c.voz_nome, c.voz_idioma,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
@@ -124,7 +144,8 @@ class Etapas:
     def rodar(self, etapa_id: int) -> int:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
-            if etapa["chave"] not in self.executores:
+            video_da_etapa = self._video(con, etapa["alvo_id"])
+            if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
                 raise EtapaRecusada("Essa etapa chega numa próxima versão do painel.", 400)
             if etapa["estado"] not in ("pronta", "falhou", "desatualizada"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
@@ -141,9 +162,11 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
             if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), comentario=None):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
-            self._liberar_proxima(con, etapa)
+            proxima = self._liberar_proxima(con, etapa)
             video = self._video(con, etapa["alvo_id"])
             contexto.anexar(Path(video["pasta"]), f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
+        if proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"]):
+            self.rodar(proxima["id"])  # aprovada uma etapa, a seguinte entra na fila sozinha
 
     def reprovar(self, etapa_id: int, comentario: str) -> None:
         with self.ctx.banco.conexao() as con:
@@ -192,13 +215,19 @@ class Etapas:
             if etapa["estado"] not in ("concluida", "esperando_aprovacao", "falhou", "desatualizada"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode ser refeita agora.")
             pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero > ?",
+                                                      (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"])).fetchall()]
+            rodando = next((s for s in seguintes if s["estado"] == "rodando"), None)
+            if rodando:
+                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer {etapa['nome']}.")
             self._guardar_versao(pasta, etapa)
-            for seguinte in con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero > ?",
-                                        (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"])).fetchall():
-                seguinte = dict(seguinte)
+            for seguinte in seguintes:
                 if seguinte["estado"] in ("concluida", "esperando_aprovacao"):
                     self._mudar(con, seguinte, "desatualizada")
-                elif seguinte["estado"] in ("pronta", "falhou"):
+                elif seguinte["estado"] in ("pronta", "falhou", "na_fila", "esperando_resposta", "esperando_conta"):
+                    for item in con.execute("SELECT id FROM item_fila WHERE etapa_id = ? AND estado = 'na_fila'",
+                                            (seguinte["id"],)).fetchall():
+                        self.ctx.fila.remover(con, item["id"])  # rodaria com a saída velha desta etapa
                     self._mudar(con, seguinte, "bloqueada")
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
             self._mudar(con, etapa, "pronta")
@@ -217,6 +246,8 @@ class Etapas:
                               (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"] + 1)).fetchone()
         if proxima and proxima["estado"] in ("bloqueada", "desatualizada"):
             self._mudar(con, dict(proxima), "pronta")
+            return dict(proxima)
+        return None
 
     def remover_da_fila(self, item_id: int) -> None:
         with self.ctx.banco.conexao() as con:
@@ -365,6 +396,40 @@ class Etapas:
         if pendentes:
             raise ClaudePerguntou(resultado.sessao, len(pendentes.perguntas))
         return resultado
+
+    # -------------------------------------------------------------- etapa 7: quadro-chave do mapa
+    def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:
+        pasta = Path(video["pasta"])
+        if video["estilo"] != "mapa":
+            raise FalhaDaEtapa("O quadro-chave deste estilo ainda não está pronto no painel.")
+        roteiro = pasta / "roteiro.md"
+        if not roteiro.exists():
+            raise FalhaDaEtapa("Falta o roteiro.md aprovado. Refaça a etapa Roteiro.")
+        comentario = (f"\nO quadro-chave anterior foi reprovado. O que o Wedson pediu para mudar: {etapa['comentario']}\n"
+                      if etapa["comentario"] else "")
+        texto = (PEDIDOS / "quadro-chave-mapa.md").read_text(encoding="utf-8").format(
+            canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
+            comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
+            referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"))
+        antes = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [], video["perfil_id"])
+        if contexto.marca(pasta) == antes:
+            raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
+        voz = {"perfil": video["voz_id"], "nome": video["voz_nome"], "modelo": "omnivoice",
+               "idioma": video["voz_idioma"] or "pt", "velocidade": 1.0, "num_step": 32}
+        try:
+            validar_e_completar(pasta / "projeto.json", voz, f"{video['numero']:02d}_{nome_de_arquivo(video['titulo'])}.mp4")
+        except ProjetoInvalido as e:
+            raise FalhaDaEtapa(str(e)) from e
+        registrar("Projeto de cenas conferido. Desenhando os quadros do começo, do meio e do fim...")
+        motor = self.ctx.motores.rodar("mapa", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE],
+                                       lambda ev: registrar(ev.get("mensagem") or f"{ev.get('fase')}: {ev.get('feito', '')}/{ev.get('total', '')}"))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        if len(list((pasta / "quadro-chave").glob("*.png"))) < 3:
+            raise FalhaDaEtapa("O motor não desenhou os três quadros. Veja o log.")
+        registrar("Quadro-chave pronto; esperando a sua aprovação.")
+        return resultado.sessao
 
     # -------------------------------------------------------------- etapa 6: roteiro
     def _pedido_do_roteiro(self, etapa: dict, video: dict) -> str:

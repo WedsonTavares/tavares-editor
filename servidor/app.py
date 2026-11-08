@@ -70,6 +70,7 @@ class Contexto:
     eventos: Eventos
     pastas_escolhidas: set[Path] = field(default_factory=set)  # vindas da janela de pastas nesta sessão
     contas: "object" = None  # servidor.contas.Contas
+    motores: "object" = None  # servidor.motores.ExecutorDeMotor
     fila: "object" = None    # servidor.fila.Fila
     etapas: "object" = None  # servidor.etapas.Etapas
 
@@ -127,7 +128,7 @@ def _erro_em_portugues(erro: dict) -> str:
 
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
-              voicestudio: VoiceStudio | None = None, claude: Claude | None = None) -> FastAPI:
+              voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
@@ -143,6 +144,10 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         claude = ExecutorClaude()
     ctx = Contexto(cfg=cfg, banco=Banco(cfg.pasta_dados), sistema=sistema, voicestudio=voicestudio,
                    claude=claude, eventos=Eventos())
+    if motores is None:
+        from servidor.motores import ExecutorDeMotor
+        motores = ExecutorDeMotor()
+    ctx.motores = motores
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados)
     ctx.etapas = Etapas(ctx)
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
@@ -150,6 +155,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
 
     def parar_tudo():
         ctx.fila.fechar()
+        ctx.motores.parar()
         ctx.eventos.encerrar()
 
     ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)

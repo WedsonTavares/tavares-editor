@@ -5,13 +5,13 @@ restritas à pasta da etapa (mais as pastas extras de leitura, como a do canal).
 """
 import json
 import os
-import platform
 import re
-import signal
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+
+from servidor.processos import GRUPO_PROPRIO, encerrar_arvore
 from pathlib import Path
 from typing import Callable
 
@@ -88,31 +88,6 @@ def _texto_do_evento(evento: dict) -> str:
     return " ".join(b.get("text", "") for b in evento.get("message", {}).get("content", []) if b.get("type") == "text")
 
 
-WINDOWS = platform.system() == "Windows"
-
-
-def _encerrar_arvore(proc: subprocess.Popen) -> None:
-    """Encerra o Claude e tudo o que ele abriu (comandos, servidores MCP), sem deixar processo órfão."""
-    if proc.poll() is not None:
-        return
-    if WINDOWS:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
-    else:
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
-            pass
-    try:
-        proc.wait(5)
-    except subprocess.TimeoutExpired:
-        if not WINDOWS:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-        proc.kill()
-
-
 class ExecutorClaude:
     def __init__(self, executavel: str | None = None):
         self.executavel = executavel
@@ -123,7 +98,7 @@ class ExecutorClaude:
         """Painel fechando: o Claude não pode continuar rodando escondido, nem começar outro depois."""
         self._parado = True
         if self._proc:
-            _encerrar_arvore(self._proc)
+            encerrar_arvore(self._proc)
 
     def rodar(self, pedido: PedidoClaude, ao_evento: Callable[[str], None]) -> ResultadoClaude:
         if self._parado:
@@ -140,13 +115,13 @@ class ExecutorClaude:
         env = dict(os.environ)
         if pedido.config_dir:
             env["CLAUDE_CONFIG_DIR"] = str(pedido.config_dir)
-        grupo = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True})
         proc = self._proc = subprocess.Popen(cmd, cwd=pedido.pasta, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **grupo)
+                                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                             **GRUPO_PROPRIO)
         try:
             return self._acompanhar(proc, pedido, ao_evento)
         finally:
-            _encerrar_arvore(proc)  # se algo der errado no meio (até no log), o Claude não fica órfão
+            encerrar_arvore(proc)  # se algo der errado no meio (até no log), o Claude não fica órfão
             self._proc = None
 
     def _acompanhar(self, proc: subprocess.Popen, pedido: PedidoClaude, ao_evento) -> ResultadoClaude:

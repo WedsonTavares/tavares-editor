@@ -92,7 +92,7 @@ def test_sem_atualizar_o_contexto_a_etapa_nao_conclui(tmp_path):
         assert "CONTEXTO.md" in esperar(c, video, 6, "falhou")["mensagem"]
 
 
-def test_aprovar_libera_a_proxima_etapa_e_entra_no_contexto(painel):
+def test_aprovar_poe_a_proxima_etapa_na_fila_e_entra_no_contexto(painel):
     c = painel.cliente
     video = criar_video(c, criar_canal(c, painel.raiz))
     rodar_roteiro(c, video)
@@ -101,7 +101,7 @@ def test_aprovar_libera_a_proxima_etapa_e_entra_no_contexto(painel):
     assert c.post(f"/api/etapas/{roteiro['id']}/aprovar").status_code == 200
 
     assert etapa(c, video, 6)["estado"] == "concluida"
-    assert etapa(c, video, 7)["estado"] == "pronta"
+    assert "Quadro-chave" in [i["etapa"] for i in c.get("/api/fila").json()["itens"]]
     assert "Roteiro aprovado" in (Path(video["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
 
 
@@ -127,6 +127,7 @@ def test_refazer_guarda_a_versao_anterior_e_volta_as_seguintes(painel):
     rodar_roteiro(c, video)
     roteiro = esperar(c, video, 6, "esperando_aprovacao")
     c.post(f"/api/etapas/{roteiro['id']}/aprovar")
+    esperar(c, video, 7, "falhou")  # o Claude falso não escreve projeto: o quadro-chave falha e para
 
     assert c.post(f"/api/etapas/{roteiro['id']}/refazer").status_code == 200
 
@@ -202,3 +203,19 @@ def test_eventos_ao_vivo_contam_as_mudancas_de_estado(painel):
     estados = [e["dados"]["estado"] for e in eventos["eventos"] if e["tipo"] == "etapa"]
     assert estados[-3:] == ["na_fila", "rodando", "esperando_aprovacao"]
     assert eventos["ultimo"] >= len(eventos["eventos"])
+
+
+def test_refazer_tira_da_fila_a_etapa_seguinte_que_ainda_nao_comecou(painel):
+    c = painel.cliente
+    video = criar_video(c, criar_canal(c, painel.raiz))
+    rodar_roteiro(c, video)
+    roteiro = esperar(c, video, 6, "esperando_aprovacao")
+    c.post("/api/fila/pausar")
+    c.post(f"/api/etapas/{roteiro['id']}/aprovar")
+    assert etapa(c, video, 7)["estado"] == "na_fila"
+
+    c.post(f"/api/etapas/{roteiro['id']}/refazer")
+
+    assert etapa(c, video, 7)["estado"] == "bloqueada"
+    na_fila = [i["etapa"] for i in c.get("/api/fila").json()["itens"] if i["estado"] == "na_fila"]
+    assert na_fila == ["Roteiro"]

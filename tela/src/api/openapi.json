@@ -526,6 +526,97 @@
         }
       }
     },
+    "/api/videos/{video_id}/quadros": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Listar Quadros",
+        "operationId": "listar_quadros_api_videos__video_id__quadros_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quadros"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/quadros/{nome}": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Quadro",
+        "operationId": "ver_quadro_api_videos__video_id__quadros__nome__get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "nome",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nome"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/etapas/{etapa_id}/rodar": {
       "post": {
         "tags": [
@@ -2156,6 +2247,22 @@
           "perguntas"
         ],
         "title": "Perguntas"
+      },
+      "Quadros": {
+        "properties": {
+          "quadros": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Quadros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quadros"
+        ],
+        "title": "Quadros"
       },
       "Reprovacao": {
         "properties": {

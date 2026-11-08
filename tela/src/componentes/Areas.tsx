@@ -1,7 +1,7 @@
 import { Check, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
-  abrirPasta, api, doisDigitos, mensagemDeErro,
+  abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
   type Canal, type Estilo, type Etapa, type ItemDaFila, type Pergunta, type SituacaoDaFila, type Video,
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -16,7 +16,7 @@ export function Monitor({ canal, video, aoEscolherVideo }: PropsMonitor) {
     <Area nome="Monitor" classe="monitor" extras={video && (
       <button className="botao" onClick={() => aoEscolherVideo(null)}>Voltar aos vídeos</button>
     )}>
-      {video ? <Roteiro video={video} /> : canal ? <VideosDoCanal canal={canal} aoEscolher={aoEscolherVideo} /> : (
+      {video ? <VideoNoMonitor video={video} /> : canal ? <VideosDoCanal canal={canal} aoEscolher={aoEscolherVideo} /> : (
         <div className="vazio">
           <Film size={40} />
           <strong>Nada para mostrar</strong>
@@ -68,6 +68,54 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** "quadro_01_003.0s.png" -> "3 s": o instante do vídeo que o quadro mostra. */
+function segundosDoQuadro(nome: string) {
+  const m = nome.match(/_(\d+(?:\.\d+)?)s\./);
+  return m ? `${Number(m[1]).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : nome;
+}
+
+/** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
+function VideoNoMonitor({ video }: { video: Video }) {
+  const [quadros, setQuadros] = useState<string[]>([]);
+  const [aba, setAba] = useState<"roteiro" | "quadro-chave">("roteiro");
+  const carregar = useCallback(async () => {
+    const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
+    const nomes = data?.quadros ?? [];
+    setQuadros((antes) => {
+      if (nomes.length && !antes.length) setAba("quadro-chave");  // quadro novo: mostra na hora
+      return nomes;
+    });
+  }, [video.id]);
+  useEffect(() => { setAba("roteiro"); carregar(); }, [carregar]);
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
+
+  return (
+    <div className="video-monitor">
+      <nav className="abas-monitor" role="tablist">
+        <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
+        <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
+          Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
+        </button>
+      </nav>
+      {aba === "roteiro" ? <Roteiro video={video} /> : quadros.length ? (
+        <div className="area-corpo quadros">
+          {quadros.map((q) => (
+            <figure key={q}>
+              <img src={urlDeMidia(`/api/videos/${video.id}/quadros/${encodeURIComponent(q)}`)} alt={`Quadro ${q}`} loading="lazy" />
+              <figcaption>{segundosDoQuadro(q)}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div className="vazio">
+          <Film size={40} />
+          <span>Os quadros do começo, do meio e do fim aparecem aqui quando a etapa Quadro-chave terminar.</span>
+        </div>
+      )}
     </div>
   );
 }

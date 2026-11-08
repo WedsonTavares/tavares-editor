@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator
 
 from servidor import contexto
@@ -154,6 +154,30 @@ def rotas(ctx) -> APIRouter:
         if not arq or not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não tem roteiro.")
         return arq.read_text(encoding="utf-8")
+
+    class Quadros(BaseModel):
+        quadros: list[str]
+
+    def pasta_de_quadros(video_id: int) -> Path:
+        with ctx.banco.conexao() as con:
+            video = con.execute("SELECT pasta FROM video WHERE id = ?", (video_id,)).fetchone()
+        if not video:
+            raise HTTPException(404, "Vídeo não encontrado.")
+        return Path(video["pasta"]) / "quadro-chave"
+
+    @r.get("/videos/{video_id}/quadros", response_model=Quadros)
+    def listar_quadros(video_id: int):
+        pasta = pasta_de_quadros(video_id)
+        nomes = sorted(p.name for p in pasta.iterdir() if p.suffix.lower() in (".png", ".jpg")) if pasta.is_dir() else []
+        return Quadros(quadros=nomes)
+
+    @r.get("/videos/{video_id}/quadros/{nome}")
+    def ver_quadro(video_id: int, nome: str):
+        pasta = pasta_de_quadros(video_id)
+        arq = pasta / nome
+        if "/" in nome or "\\" in nome or arq.suffix.lower() not in (".png", ".jpg") or arq.parent != pasta or not arq.is_file():
+            raise HTTPException(404, "Quadro não encontrado.")
+        return FileResponse(arq)
 
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
     def rodar(etapa_id: int):

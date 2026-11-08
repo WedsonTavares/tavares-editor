@@ -60,11 +60,42 @@ PERGUNTAS = {"perguntas": [
 ]}
 
 
+PROJETO_MAPA = {"titulo": "Piratas", "cenas": [
+    {"id": "S01", "texto": "Roma tinha piratas no mar.", "fala": "Roma tinha piratas no mar.", "camera": [16.0, 37.8, 1.15],
+     "elementos": [{"tipo": "territorio", "camada": "roma_67ac", "fica": True}]},
+    {"id": "S02", "texto": "Em 3 meses acabou.", "fala": "Em três meses acabou.", "camera": [12.7, 41.3, 2.4],
+     "elementos": [{"tipo": "faixa", "texto": "3 MESES", "em": ":meses", "y": 520}]},
+]}
+
+
+@dataclass
+class MotorFalso:
+    """Faz o papel dos motores de vídeo: desenha os quadros pedidos (PNGs de mentira) ou falha."""
+    ok: bool = True
+    chamadas: list = field(default_factory=list)
+
+    def rodar(self, motor, pasta, args, ao_progresso):
+        from servidor.motores import ResultadoMotor
+        self.chamadas.append((motor, pasta, list(args)))
+        if not self.ok:
+            return ResultadoMotor(ok=False, mensagem="O motor parou: projeto com elemento desconhecido.")
+        destino = pasta / "quadro-chave"
+        destino.mkdir(exist_ok=True)
+        for i in range(3):
+            ao_progresso({"fase": "quadros", "feito": i + 1, "total": 3})
+            (destino / f"quadro_{i + 1:02d}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        return ResultadoMotor(ok=True)
+
+    def parar(self):
+        pass
+
+
 @dataclass
 class ClaudeFalso:
     """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
     "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha", "lento" (espera `liberar`),
-    "pergunta" (grava perguntas.json e para), "pergunta_invalida" ou "limite" (bate no limite de uso da conta)."""
+    "pergunta" (grava perguntas.json e para), "pergunta_invalida", "limite" (bate no limite de uso da conta),
+    "projeto" (projeto de cenas do mapa) ou "projeto_invalido"."""
     cenarios: list = field(default_factory=lambda: ["escreve"])
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
@@ -94,6 +125,12 @@ class ClaudeFalso:
         if cenario == "pergunta_invalida":
             (pedido.pasta / "perguntas.json").write_text('{"perguntas": "isso não é uma lista"}', encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario in ("projeto", "projeto_invalido"):
+            projeto = PROJETO_MAPA if cenario == "projeto" else {"titulo": "sem cenas"}
+            (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Projeto de cenas escrito.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-1")
         if cenario in ("escreve", "lento", "sem_contexto"):
             (pedido.pasta / "roteiro.md").write_text("# Roteiro\n\nTexto do roteiro.\n", encoding="utf-8")
         if cenario in ("escreve", "lento", "sem_roteiro"):
@@ -113,15 +150,17 @@ class Painel:
     raiz: Path
 
 
-def montar(tmp_path, claude=None, **config):
+def montar(tmp_path, claude=None, motores=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
     voicestudio = VoiceStudioFalso()
     claude = claude or ClaudeFalso()
-    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude)
+    motores = motores or MotorFalso()
+    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores)
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
+    app.state.motor_falso = motores
     return app, sistema, desligou
 
 
