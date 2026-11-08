@@ -262,7 +262,7 @@ class Painel:
     raiz: Path
 
 
-def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, **config):
+def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
@@ -271,7 +271,7 @@ def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None,
     motores = motores or MotorFalso()
     conferente = conferente or ConferenteFalso()
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente,
-                     programas=programas)
+                     programas=programas, atualizador=atualizador)
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores

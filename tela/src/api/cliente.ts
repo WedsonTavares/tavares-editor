@@ -20,6 +20,8 @@ export type SituacaoDoPrograma = Esquemas["SituacaoDoPrograma"];
 export type PacoteDePublicacao = Esquemas["PacoteDePublicacao"];
 export type SituacaoDaMigracao = Esquemas["SituacaoDaMigracao"];
 export type ResultadoDaMigracao = Esquemas["ResultadoDaMigracao"];
+export type NovidadesDoPainel = Esquemas["NovidadesDoPainel"];
+export type AtualizacaoAplicada = Esquemas["AtualizacaoAplicada"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 

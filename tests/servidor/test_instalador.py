@@ -240,3 +240,20 @@ def test_a_pergunta_do_claude_code_diz_que_pode_usar_o_instalador_oficial(tmp_pa
 
     pergunta = next(p for p in respostas.perguntas if "Claude Code" in p)
     assert "instalador oficial" in pergunta and "https://claude.ai/install.ps1" in pergunta
+
+
+def test_na_abertura_do_painel_prepara_so_o_que_mudou_sem_perguntar(tmp_path, raiz):
+    pasta = falsos.caminho(tmp_path, *TODOS)
+    instalador(tmp_path, raiz, pasta, Respostas(painel="s")).rodar()
+    (raiz / "pyproject.toml").write_text('[project]\nname = "tavares-editor"\ndependencies = ["rich"]\n', encoding="utf-8")
+
+    respostas = Respostas()
+    inst = instalador(tmp_path, raiz, pasta, respostas)
+    codigo = inst.preparar()
+    de_novo = instalador(tmp_path, raiz, pasta, respostas)
+    de_novo.preparar()
+
+    nomes = [" ".join(c) for c in inst.executor.comandos]
+    assert codigo == 0 and respostas.perguntas == []
+    assert any("-m pip install" in c for c in nomes) and not any(c.startswith("npx") for c in nomes)
+    assert de_novo.executor.comandos == [] and de_novo.saida == []  # nada mudou: abre direto, sem escrever nada

@@ -766,6 +766,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/atualizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Novidades */
+        get: operations["novidades_api_atualizacao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/atualizacao/aplicar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aplicar */
+        post: operations["aplicar_api_atualizacao_aplicar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -847,6 +881,17 @@ export interface components {
             /** Log */
             log: string[];
         };
+        /** AtualizacaoAplicada */
+        AtualizacaoAplicada: {
+            /** Commits */
+            commits: number;
+            /** Reabrir */
+            reabrir: boolean;
+            /** Dependencias */
+            dependencias: boolean;
+            /** Tela */
+            tela: boolean;
+        };
         /** Canal */
         Canal: {
             /** Id */
@@ -882,6 +927,15 @@ export interface components {
             /** Estilo */
             estilo: string;
             voz: components["schemas"]["Voz"];
+        };
+        /** CommitNovo */
+        CommitNovo: {
+            /** Hash */
+            hash: string;
+            /** Mensagem */
+            mensagem: string;
+            /** Data */
+            data: string;
         };
         /** ConferenciaDoVideo */
         ConferenciaDoVideo: {
@@ -1057,6 +1111,17 @@ export interface components {
             descricao?: string;
             /** Pasta Base */
             pasta_base?: string | null;
+        };
+        /** NovidadesDoPainel */
+        NovidadesDoPainel: {
+            /** Disponivel */
+            disponivel: boolean;
+            /** Commits */
+            commits: components["schemas"]["CommitNovo"][];
+            /** Mudancas Locais */
+            mudancas_locais: string[];
+            /** Erro */
+            erro: string | null;
         };
         /** OrdemDasContas */
         OrdemDasContas: {
@@ -2815,6 +2880,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    novidades_api_atualizacao_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NovidadesDoPainel"];
+                };
+            };
+        };
+    };
+    aplicar_api_atualizacao_aplicar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtualizacaoAplicada"];
                 };
             };
         };

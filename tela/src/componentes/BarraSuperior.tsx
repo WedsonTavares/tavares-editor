@@ -1,9 +1,10 @@
-import { AudioLines, Cpu, KeyRound, ListOrdered, MessageCircleQuestion, Package, Power, Users } from "lucide-react";
+import { AudioLines, CloudDownload, Cpu, KeyRound, ListOrdered, MessageCircleQuestion, Package, Power, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Perfil, type PerguntaPendente, type SituacaoDaFila } from "../api/cliente";
+import { api, type NovidadesDoPainel, type Perfil, type PerguntaPendente, type SituacaoDaFila } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Avatar, Marca } from "./Basicos";
 import { ContasDoClaude } from "./Contas";
+import { Atualizar } from "./Atualizar";
 import { Programas } from "./Programas";
 
 /** Situação do VoiceStudio, conferida a cada 30 s. */
@@ -42,6 +43,14 @@ export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props)
   const perguntas = usePerguntasPendentes(perfil.id);
   const [contas, setContas] = useState(false);
   const [programas, setProgramas] = useState(false);
+  const [atualizar, setAtualizar] = useState(false);
+  const [novidades, setNovidades] = useState<NovidadesDoPainel | null>(null);
+  const procurar = async () => {
+    setNovidades(null);
+    const { data } = await api.GET("/api/atualizacao");
+    setNovidades(data ?? null);
+  };
+  useEffect(() => { procurar(); }, []);  // uma vez ao abrir: o botão avisa quando há versão nova
   return (
     <header className="barra">
       <Marca />
@@ -67,12 +76,18 @@ export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props)
         <Avatar nome={perfil.nome} />
         {perfil.nome}
       </div>
+      <button className={novidades?.disponivel ? "botao principal" : "botao"} onClick={() => setAtualizar(true)}
+              title={novidades?.disponivel ? "Há versão nova do painel no GitHub" : "Procurar versão nova do painel"}>
+        <CloudDownload size={14} /> {novidades?.disponivel ? `Atualizar (${novidades.commits.length})` : "Atualizar"}
+      </button>
       <button className="botao" onClick={() => setProgramas(true)}><Package size={14} /> Programas</button>
       <button className="botao" onClick={() => setContas(true)}><KeyRound size={14} /> Contas do Claude</button>
       <button className="botao" onClick={aoTrocarPerfil}><Users size={14} /> Trocar perfil</button>
       <button className="botao perigo" onClick={aoFechar}><Power size={14} /> Fechar painel</button>
       {contas && <ContasDoClaude perfil={perfil} aoFechar={() => setContas(false)} />}
       {programas && <Programas aoFechar={() => setProgramas(false)} />}
+      {atualizar && <Atualizar novidades={novidades} aoProcurar={procurar} aoFechar={() => setAtualizar(false)}
+                               aoFecharPainel={() => { setAtualizar(false); aoFechar(); }} />}
     </header>
   );
 }

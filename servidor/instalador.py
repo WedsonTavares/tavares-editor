@@ -46,6 +46,40 @@ def skill_em_dia(origem: Path, destino: Path) -> bool:
     return True
 
 
+class EstadoDoPainel:
+    """O que o painel precisa preparar: o ambiente Python (quando o pyproject.toml muda) e a tela (quando os arquivos
+    dela mudam). O carimbo guarda o que já foi preparado; o instalador, a abertura do painel e o Atualizar usam isto."""
+
+    def __init__(self, raiz: Path):
+        self.raiz = raiz
+        self.python = raiz / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+        self.tela = raiz / "tela"
+        self._carimbo_deps = raiz / ".venv" / CARIMBO
+        self._carimbo_tela = self.tela / CARIMBO
+
+    def hash_das_dependencias(self) -> str:
+        return hashlib.sha256((self.raiz / "pyproject.toml").read_bytes()).hexdigest()
+
+    def hash_da_tela(self) -> str:
+        return hash_da_pasta(self.tela, ignorar=("node_modules", "dist", CARIMBO))
+
+    @staticmethod
+    def _ler(arquivo: Path) -> str | None:
+        return arquivo.read_text(encoding="utf-8").strip() if arquivo.exists() else None
+
+    def precisa_ambiente(self) -> bool:
+        return not self.python.exists() or self._ler(self._carimbo_deps) != self.hash_das_dependencias()
+
+    def precisa_tela(self) -> bool:
+        return not (self.tela / "dist" / "index.html").exists() or self._ler(self._carimbo_tela) != self.hash_da_tela()
+
+    def marcar_ambiente(self) -> None:
+        self._carimbo_deps.write_text(self.hash_das_dependencias(), encoding="utf-8")
+
+    def marcar_tela(self) -> None:
+        self._carimbo_tela.write_text(self.hash_da_tela(), encoding="utf-8")
+
+
 def executar_de_verdade(comando: list[str], pasta: Path) -> int:
     """A saída vai direto para a janela do instalador."""
     try:
@@ -175,25 +209,28 @@ class Instalador:
 
     # --- painel ---------------------------------------------------------------------------------------------
 
-    @property
-    def python_do_painel(self) -> Path:
-        return self.raiz / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    def _preparar_ambiente(self, estado: EstadoDoPainel) -> bool:
+        ok = estado.python.exists() or self.executar([self.python, "-m", "venv", ".venv"], self.raiz) == 0
+        ok = ok and self.executar([str(estado.python), "-m", "pip", "install", "--disable-pip-version-check", "-e", "."],
+                                  self.raiz) == 0
+        if ok:
+            estado.marcar_ambiente()
+        return ok
 
-    def _carimbo(self, arquivo: Path) -> str | None:
-        return arquivo.read_text(encoding="utf-8").strip() if arquivo.exists() else None
+    def _compilar_tela(self, estado: EstadoDoPainel, npx: str) -> bool:
+        ok = (self.executar([npx, "--yes", PNPM, "install", "--frozen-lockfile"], estado.tela) == 0
+              and self.executar([npx, "--yes", PNPM, "run", "build"], estado.tela) == 0)
+        if ok:
+            estado.marcar_tela()
+        return ok
 
     def etapa_painel(self) -> list[str]:
         """Devolve o que ficou por fazer."""
         self.escrever("")
         self.escrever("Painel")
         pendente: list[str] = []
-        hash_deps = hashlib.sha256((self.raiz / "pyproject.toml").read_bytes()).hexdigest()
-        carimbo_deps = self.raiz / ".venv" / CARIMBO
-        tela = self.raiz / "tela"
-        hash_tela = hash_da_pasta(tela, ignorar=("node_modules", "dist", CARIMBO))
-        carimbo_tela = tela / CARIMBO
-        precisa_ambiente = not self.python_do_painel.exists() or self._carimbo(carimbo_deps) != hash_deps
-        precisa_tela = not (tela / "dist" / "index.html").exists() or self._carimbo(carimbo_tela) != hash_tela
+        estado = EstadoDoPainel(self.raiz)
+        precisa_ambiente, precisa_tela = estado.precisa_ambiente(), estado.precisa_tela()
         npx = self.programas.executavel("npx")
         if precisa_tela and not npx:
             self.escrever("  A tela precisa do Node.js para ser compilada. Instale o Node.js e rode o instalador de novo.")
@@ -209,21 +246,13 @@ class Instalador:
             self.escrever("  ok     ambiente Python e tela em dia")
         elif self.sim(f"Preparar o painel: {' e '.join(oque)}?"):
             if precisa_ambiente:
-                ok = self.python_do_painel.exists() or self.executar([self.python, "-m", "venv", ".venv"], self.raiz) == 0
-                ok = ok and self.executar([str(self.python_do_painel), "-m", "pip", "install", "--disable-pip-version-check",
-                                           "-e", "."], self.raiz) == 0
-                if ok:
-                    carimbo_deps.write_text(hash_deps, encoding="utf-8")
+                if self._preparar_ambiente(estado):
                     self.escrever("  Ambiente Python pronto.")
                 else:
                     self.escrever("  O ambiente Python não ficou pronto. Veja a mensagem acima e rode o instalador de novo.")
                     pendente.append("o ambiente Python")
             if precisa_tela:
-                pnpm = PNPM
-                ok = (self.executar([npx, "--yes", pnpm, "install", "--frozen-lockfile"], tela) == 0
-                      and self.executar([npx, "--yes", pnpm, "run", "build"], tela) == 0)
-                if ok:
-                    carimbo_tela.write_text(hash_tela, encoding="utf-8")
+                if self._compilar_tela(estado, npx):
                     self.escrever("  Tela compilada.")
                 else:
                     self.escrever("  A tela não compilou. Veja a mensagem acima e rode o instalador de novo.")
@@ -235,6 +264,24 @@ class Instalador:
         self._trava_do_git()
         self._atalho()
         return pendente
+
+    def preparar(self) -> int:
+        """Na abertura do painel (ABRIR_PAINEL.bat): depois de um Atualizar, refaz só o que mudou, sem perguntar
+        (você já confirmou ao aplicar a atualização). Sem nada a fazer, não escreve nada."""
+        estado = EstadoDoPainel(self.raiz)
+        ok = True
+        if estado.python.exists() and estado.precisa_ambiente():
+            self.escrever("A versão nova do painel mudou as bibliotecas do Python. Atualizando, só desta vez...")
+            ok = self._preparar_ambiente(estado)
+        if estado.precisa_tela():
+            npx = self.programas.executavel("npx")
+            if npx:
+                self.escrever("A versão nova do painel mudou a tela. Compilando, só desta vez...")
+                ok = self._compilar_tela(estado, npx) and ok
+            elif not (estado.tela / "dist" / "index.html").exists():
+                self.escrever("A tela precisa do Node.js para ser compilada. Dê dois cliques no INSTALAR.bat.")
+                ok = False
+        return 0 if ok else 1
 
     def _trava_do_git(self) -> None:
         git = self.programas.executavel("git")
@@ -281,8 +328,13 @@ def main() -> int:
     for fluxo in (sys.stdout, sys.stderr):
         if hasattr(fluxo, "reconfigure"):
             fluxo.reconfigure(encoding="utf-8", errors="replace")
+    import argparse
+    ap = argparse.ArgumentParser(description="Instalador do painel Tavares Editor")
+    ap.add_argument("--preparar", action="store_true", help="só refaz o ambiente e a tela que mudaram, sem perguntar")
+    args = ap.parse_args()
     try:
-        return Instalador().rodar()
+        instalador = Instalador()
+        return instalador.preparar() if args.preparar else instalador.rodar()
     except KeyboardInterrupt:
         print("\nInstalador interrompido. Rode de novo: ele continua de onde parou.")
         return 1

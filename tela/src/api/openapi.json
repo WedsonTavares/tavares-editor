@@ -2015,6 +2015,48 @@
         }
       }
     },
+    "/api/atualizacao": {
+      "get": {
+        "tags": [
+          "atualizacao"
+        ],
+        "summary": "Novidades",
+        "operationId": "novidades_api_atualizacao_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NovidadesDoPainel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/atualizacao/aplicar": {
+      "post": {
+        "tags": [
+          "atualizacao"
+        ],
+        "summary": "Aplicar",
+        "operationId": "aplicar_api_atualizacao_aplicar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtualizacaoAplicada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -2175,6 +2217,34 @@
         ],
         "title": "AndamentoDaInstalacao"
       },
+      "AtualizacaoAplicada": {
+        "properties": {
+          "commits": {
+            "type": "integer",
+            "title": "Commits"
+          },
+          "reabrir": {
+            "type": "boolean",
+            "title": "Reabrir"
+          },
+          "dependencias": {
+            "type": "boolean",
+            "title": "Dependencias"
+          },
+          "tela": {
+            "type": "boolean",
+            "title": "Tela"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commits",
+          "reabrir",
+          "dependencias",
+          "tela"
+        ],
+        "title": "AtualizacaoAplicada"
+      },
       "Canal": {
         "properties": {
           "id": {
@@ -2261,6 +2331,29 @@
           "voz"
         ],
         "title": "CanalNovo"
+      },
+      "CommitNovo": {
+        "properties": {
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          },
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          },
+          "data": {
+            "type": "string",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hash",
+          "mensagem",
+          "data"
+        ],
+        "title": "CommitNovo"
       },
       "ConferenciaDoVideo": {
         "properties": {
@@ -2730,6 +2823,47 @@
           "nome"
         ],
         "title": "NichoNovo"
+      },
+      "NovidadesDoPainel": {
+        "properties": {
+          "disponivel": {
+            "type": "boolean",
+            "title": "Disponivel"
+          },
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/CommitNovo"
+            },
+            "type": "array",
+            "title": "Commits"
+          },
+          "mudancas_locais": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mudancas Locais"
+          },
+          "erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disponivel",
+          "commits",
+          "mudancas_locais",
+          "erro"
+        ],
+        "title": "NovidadesDoPainel"
       },
       "OrdemDasContas": {
         "properties": {

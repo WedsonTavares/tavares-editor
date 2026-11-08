@@ -80,6 +80,7 @@ class Contexto:
     fila: "object" = None    # servidor.fila.Fila
     etapas: "object" = None  # servidor.etapas.Etapas
     programas: "object" = None  # servidor.programas.Programas
+    atualizador: "object" = None  # servidor.atualizacao.Atualizador
 
 
 class CicloDeVida:
@@ -136,12 +137,13 @@ def _erro_em_portugues(erro: dict) -> str:
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
               voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None,
-              programas=None) -> FastAPI:
+              programas=None, atualizador=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
     from servidor.rotas import contas as rotas_contas
     from servidor.rotas import estudio, perfis, videos
+    from servidor.rotas import atualizacao as rotas_atualizacao
     from servidor.rotas import migracao as rotas_migracao
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
@@ -166,6 +168,10 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         from servidor.programas import Programas
         programas = Programas()
     ctx.programas = programas
+    if atualizador is None:
+        from servidor.atualizacao import Atualizador
+        atualizador = Atualizador()
+    ctx.atualizador = atualizador
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados, pasta_skills=cfg.pasta_skills)
     ctx.contas.ligar_pastas()  # contas cadastradas antes de as skills virem com o painel
     ctx.etapas = Etapas(ctx)
@@ -219,6 +225,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_contas.rotas(ctx))
     app.include_router(rotas_programas.rotas(ctx))
     app.include_router(rotas_migracao.rotas(ctx))
+    app.include_router(rotas_atualizacao.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():
