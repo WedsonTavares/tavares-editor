@@ -257,3 +257,16 @@ def test_na_abertura_do_painel_prepara_so_o_que_mudou_sem_perguntar(tmp_path, ra
     assert codigo == 0 and respostas.perguntas == []
     assert any("-m pip install" in c for c in nomes) and not any(c.startswith("npx") for c in nomes)
     assert de_novo.executor.comandos == [] and de_novo.saida == []  # nada mudou: abre direto, sem escrever nada
+
+
+def test_tela_nova_sem_node_na_abertura_para_e_explica(tmp_path, raiz):
+    pasta = falsos.caminho(tmp_path, *TODOS)
+    instalador(tmp_path, raiz, pasta, Respostas(painel="s")).rodar()
+    (raiz / "tela" / "src" / "App.tsx").write_text("export const nova = 1", encoding="utf-8")
+    (pasta / "npx").unlink()
+
+    inst = instalador(tmp_path, raiz, pasta, Respostas())
+    codigo = inst.preparar()
+
+    assert codigo == 1  # abrir com a tela velha sobre o servidor novo deixaria botões sem resposta
+    assert any("Node.js" in l for l in inst.saida)

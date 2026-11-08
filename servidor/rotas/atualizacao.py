@@ -37,14 +37,13 @@ def rotas(ctx) -> APIRouter:
 
     @r.post("/atualizacao/aplicar", response_model=AtualizacaoAplicada)
     async def aplicar():
-        with ctx.banco.conexao() as con:
-            rodando = con.execute("SELECT e.nome FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
-                                  " WHERE i.estado = 'rodando'").fetchone()
-        if rodando:
-            raise HTTPException(409, f"Espere a etapa {rodando['nome']} terminar (ou pause a fila) antes de atualizar.")
+        if (rodando := ctx.fila.etapa_rodando()):
+            raise HTTPException(409, f"Espere a etapa {rodando} terminar (ou pause a fila) antes de atualizar.")
         try:
-            return AtualizacaoAplicada(**await run_in_threadpool(ctx.atualizador.aplicar))
+            aplicada = await run_in_threadpool(ctx.atualizador.aplicar)
         except NaoAtualiza as e:
             raise HTTPException(409, e.mensagem) from e
+        ctx.fila.pausar()  # o código no disco já é o novo: nada roda até você fechar e abrir o painel
+        return AtualizacaoAplicada(**vars(aplicada))
 
     return r

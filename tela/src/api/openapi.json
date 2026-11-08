@@ -3315,6 +3315,10 @@
             "type": "boolean",
             "title": "Feita"
           },
+          "oferecer": {
+            "type": "boolean",
+            "title": "Oferecer"
+          },
           "trazido_em": {
             "anyOf": [
               {
@@ -3351,7 +3355,8 @@
         },
         "type": "object",
         "required": [
-          "feita"
+          "feita",
+          "oferecer"
         ],
         "title": "SituacaoDaMigracao"
       },

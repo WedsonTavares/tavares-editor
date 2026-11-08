@@ -1297,6 +1297,8 @@ export interface components {
         SituacaoDaMigracao: {
             /** Feita */
             feita: boolean;
+            /** Oferecer */
+            oferecer: boolean;
             /** Trazido Em */
             trazido_em?: string | null;
             /** Relatorio */

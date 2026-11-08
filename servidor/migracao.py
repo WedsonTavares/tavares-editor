@@ -13,18 +13,18 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from servidor import conferencia, contexto, pacote
-from servidor.rotas.estudio import CanalNovo, Voz, novo_canal, novo_nicho
-from servidor.rotas.videos import novo_video
+from servidor import conferencia, contexto, estudio, pacote
+from servidor.projeto_mapa import ProjetoInvalido, validar_e_completar
 
 RAIZ = Path(__file__).resolve().parents[1]
 REFERENCIA = RAIZ / "referencia" / "canal2-roma-em-mapas"
 NOME_DA_ORIGEM = "Canal 2 - Roma em Mapas"
 SHORT = "Short 01 - Piratas"
 NICHO, DESCRICAO_DO_NICHO = "História e impérios em mapas", "Shorts de história, guerras, impérios e geopolítica em mapa ilustrado."
-CANAL = CanalNovo(nome="Roma em Mapas", canal_modelo="https://www.youtube.com/@MapExtraa", formato="vertical", estilo="mapa",
-                  voz=Voz(id="7de80535", nome="IA", idioma="pt"))
-TITULO, PASTA_DO_VIDEO = "Como Roma acabou com os piratas em 3 meses?", "Piratas"
+CANAL = {"nome": "Roma em Mapas", "canal_modelo": "https://www.youtube.com/@MapExtraa", "formato": "vertical", "estilo": "mapa",
+         "voz": {"id": "7de80535", "nome": "IA", "idioma": "pt"}}
+TITULO, PASTA_DO_VIDEO, MP4 = "Como Roma acabou com os piratas em 3 meses?", "Piratas", "Short01_Piratas.mp4"
+DONO = "wedson"  # decisão Q27: o Canal 2 vai só para o perfil do Wedson; o da esposa começa vazio
 MANIFESTO, RELATORIO = "migracao.json", "migracao-relatorio.md"
 DO_SHORT = ("projeto.json", "roteiro.md", "legendas.srt")
 PASTAS_DO_SHORT = ("musica", "audio")
@@ -33,8 +33,22 @@ AUDIO = (".mp3", ".wav", ".m4a", ".ogg")
 
 
 class OrigemErrada(Exception):
-    mensagem = (f'Não achei a pasta "{NOME_DA_ORIGEM}" com o "{SHORT}" dentro. Escolha a pasta "Videos Dark Tavares" '
-                f'(ou a própria "{NOME_DA_ORIGEM}").')
+    """A pasta escolhida não tem o Roma em Mapas, ou o projeto do Short 01 não serve para o motor."""
+
+    def __init__(self, mensagem: str = (f'Não achei a pasta "{NOME_DA_ORIGEM}" com o "{SHORT}" dentro. Escolha a pasta '
+                                        f'"Videos Dark Tavares" (ou a própria "{NOME_DA_ORIGEM}").')):
+        super().__init__(mensagem)
+
+
+class NaoEDoPerfil(Exception):
+    def __init__(self):
+        super().__init__("O Roma em Mapas vai só para o perfil do Wedson (decisão de 07/11). Os outros perfis começam vazios.")
+
+
+class CanalFeitoAMao(Exception):
+    def __init__(self, pasta: str):
+        super().__init__(f"Já existe um canal Roma em Mapas neste perfil, criado à mão ({pasta}). Para não misturar com ele, "
+                         "a migração não foi feita. Peça ajuda ao Claude para juntar os dois.")
 
 
 class JaTrazido(Exception):
@@ -44,7 +58,11 @@ class JaTrazido(Exception):
 
 
 class FalhaNaCopia(Exception):
-    pass
+    """Um arquivo não pôde ser lido ou saiu diferente; nada fica pela metade."""
+
+
+def e_do_dono(perfil) -> bool:
+    return perfil["nome"].strip().casefold().startswith(DONO)
 
 
 def achar_origem(escolhida: Path) -> Path:
@@ -79,11 +97,15 @@ class Copia:
         self.linhas: list[tuple[str, str, int, str]] = []
 
     def arquivo(self, de: Path, para: Path) -> None:
-        para.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(de, para)
-        antes, depois = _hash(de), _hash(para)
+        try:
+            para.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(de, para)
+            antes, depois = _hash(de), _hash(para)
+        except OSError as e:
+            raise FalhaNaCopia(f"Não consegui copiar {de.name}: o arquivo está aberto em outro programa ou sem permissão. "
+                               "Nada ficou pela metade. Feche o que estiver usando o arquivo e tente de novo.") from e
         if antes != depois:
-            raise FalhaNaCopia(f"A cópia de {de.name} saiu diferente da origem. Rode de novo.")
+            raise FalhaNaCopia(f"A cópia de {de.name} saiu diferente da origem. Nada ficou pela metade; tente de novo.")
         self.linhas.append((de.relative_to(self.origem.parent).as_posix(), para.relative_to(self.destino).as_posix(),
                             de.stat().st_size, antes))
 
@@ -92,12 +114,17 @@ class Copia:
             self.arquivo(arq, para / arq.relative_to(de))
 
 
-def _video_publicado(origem: Path) -> Path | None:
-    """O MP4 sai na pasta do Short; se você o moveu, procura na pasta do canal e na principal."""
-    for pasta, molde in ((origem / SHORT, "*.mp4"), (origem, "Short01*.mp4"), (origem.parent, "Short01*.mp4")):
-        achados = sorted(p for p in pasta.glob(molde) if "_previa" not in p.name)
-        if achados:
-            return achados[0]
+def _nome_do_mp4(projeto: dict) -> str:
+    """O nome que o projeto dá ao vídeo, se for só um nome de arquivo .mp4; senão, o do Short 01."""
+    nome = str(projeto.get("arquivo_saida") or "")
+    return nome if nome.endswith(".mp4") and Path(nome).name == nome and ".." not in nome else MP4
+
+
+def _video_publicado(origem: Path, nome: str) -> Path | None:
+    """O MP4 sai na pasta do Short; se você o moveu, procura na pasta do canal e na principal. Sempre pelo nome."""
+    for pasta in (origem / SHORT, origem, origem.parent):
+        if (pasta / nome).is_file():
+            return pasta / nome
     return None
 
 
@@ -123,31 +150,50 @@ def ler_pautas(texto: str) -> list[dict]:
     return [pautas[n] for n in sorted(pautas)]
 
 
-def _achar_ou_criar_nicho(con, perfil) -> dict:
+def _nicho(con, perfil, criadas: list[Path]) -> tuple[int, Path]:
+    """O nicho é só um nome: se já existe, serve."""
     linha = con.execute("SELECT * FROM nicho WHERE perfil_id = ? AND nome = ? COLLATE NOCASE", (perfil["id"], NICHO)).fetchone()
     if linha:
-        return dict(linha)
-    novo = novo_nicho(con, perfil["id"], Path(perfil["pasta_estudio"]), NICHO, DESCRICAO_DO_NICHO)
-    return {"id": novo.id, "pasta": novo.pasta}
+        return linha["id"], Path(linha["pasta"])
+    nicho_id, pasta = estudio.novo_nicho(con, perfil["id"], Path(perfil["pasta_estudio"]), NICHO, DESCRICAO_DO_NICHO)
+    criadas.append(pasta)
+    return nicho_id, pasta
 
 
-def _achar_ou_criar_canal(con, nicho: dict) -> dict:
-    linha = con.execute("SELECT * FROM canal WHERE nicho_id = ? AND nome = ? COLLATE NOCASE", (nicho["id"], CANAL.nome)).fetchone()
-    if not linha:
-        novo_canal(con, nicho, CANAL)
-        linha = con.execute("SELECT * FROM canal WHERE nicho_id = ? AND nome = ?", (nicho["id"], CANAL.nome)).fetchone()
-    return dict(linha)
+def _canal(con, perfil, nicho_id: int, nicho_pasta: Path, criadas: list[Path]) -> tuple[int, Path]:
+    """O canal leva o estilo, o formato, o modelo e a voz combinados: um feito à mão pode estar diferente, então não serve."""
+    feito = con.execute("SELECT c.pasta FROM canal c JOIN nicho n ON n.id = c.nicho_id WHERE n.perfil_id = ? AND c.nome = ? "
+                        "COLLATE NOCASE", (perfil["id"], CANAL["nome"])).fetchone()
+    if feito:
+        raise CanalFeitoAMao(feito["pasta"])
+    canal_id, _numero, pasta = estudio.novo_canal(con, nicho_id, nicho_pasta, CANAL)
+    criadas.append(pasta)
+    return canal_id, pasta
 
 
 def trazer(con, etapas, perfil, escolhida: Path) -> dict:
+    """Tudo ou nada: se algo falhar, as pastas criadas aqui saem (o banco é desfeito por quem chama) e dá para tentar de novo."""
+    if not e_do_dono(perfil):
+        raise NaoEDoPerfil()
     origem = achar_origem(escolhida)
     if (feito := ja_trazido(con, perfil["id"])):
         raise JaTrazido(*feito)
+    criadas: list[Path] = []
+    try:
+        return _trazer(con, etapas, perfil, origem, criadas)
+    except BaseException:
+        for pasta in reversed(criadas):  # só o que esta migração criou, e só dentro do estúdio
+            if pasta.is_dir() and estudio.dentro_de(pasta, [Path(perfil["pasta_estudio"])]):
+                shutil.rmtree(pasta, ignore_errors=True)
+        raise
+
+
+def _trazer(con, etapas, perfil, origem: Path, criadas: list[Path]) -> dict:
     short = origem / SHORT
-    canal = _achar_ou_criar_canal(con, _achar_ou_criar_nicho(con, perfil))
-    pasta_canal = Path(canal["pasta"])
-    video = novo_video(con, etapas, canal, TITULO, nome_da_pasta=PASTA_DO_VIDEO)
-    pasta = Path(video.pasta)
+    nicho_id, nicho_pasta = _nicho(con, perfil, criadas)
+    canal_id, pasta_canal = _canal(con, perfil, nicho_id, nicho_pasta, criadas)
+    video_id, _numero, pasta = estudio.novo_video(con, canal_id, pasta_canal, TITULO, nome_da_pasta=PASTA_DO_VIDEO)
+    etapas.criar_do_video(con, video_id)
     copia = Copia(origem, pasta_canal)
 
     # o vídeo: projeto, roteiro, legendas, música, narração e o MP4 publicado
@@ -157,9 +203,14 @@ def trazer(con, etapas, perfil, escolhida: Path) -> dict:
     for nome in PASTAS_DO_SHORT:
         if (short / nome).is_dir():
             copia.pasta(short / nome, pasta / nome)
-    projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
-    if (mp4 := _video_publicado(origem)) is not None:
-        copia.arquivo(mp4, pasta / projeto["arquivo_saida"])
+    original = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+    nome_do_mp4 = _nome_do_mp4(original)
+    try:  # confere que o motor do painel desenha este projeto; a voz é a do projeto publicado, com os mesmos parâmetros
+        projeto = validar_e_completar(pasta / "projeto.json", original.get("voz") or CANAL["voz"], nome_do_mp4)
+    except ProjetoInvalido as e:
+        raise OrigemErrada(f"O projeto.json do Short 01 não serve para o motor do painel: {e}") from e
+    if (mp4 := _video_publicado(origem, nome_do_mp4)) is not None:
+        copia.arquivo(mp4, pasta / nome_do_mp4)
     conferencia.registrar_audio(pasta, projeto)  # a narração é deste projeto e desta voz: não é refeita num ajuste
 
     # a descrição publicada é a revisada no painel; a da origem fica ao lado, se for outra
@@ -185,10 +236,8 @@ def trazer(con, etapas, perfil, escolhida: Path) -> dict:
     pautas = ler_pautas((pasta_canal / "PAUTAS.md").read_text(encoding="utf-8"))
     (pasta_canal / "pautas.json").write_text(json.dumps(pautas, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # etapas: o Short 01 já foi feito, aprovado e publicado; falta a etapa 12 (métricas e decisão)
-    con.execute("UPDATE etapa SET estado = 'concluida' WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero BETWEEN 6 AND 11",
-                (video.id,))
-    con.execute("UPDATE etapa SET estado = 'pronta' WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero = 12", (video.id,))
+    # o Short 01 já foi feito, aprovado e publicado: etapas 6 a 11 concluídas; a 12 (métricas e decisão) fica pronta
+    etapas.dar_por_feitas(con, video_id, ate=11)
 
     _contexto(pasta_canal, pasta, origem, pautas, publicado)
     agora = datetime.now()
@@ -196,7 +245,7 @@ def trazer(con, etapas, perfil, escolhida: Path) -> dict:
     (pasta_canal / MANIFESTO).write_text(json.dumps({
         "origem": str(origem), "trazido_em": agora.isoformat(timespec="seconds"), "video": pasta.name,
         "arquivos": len(copia.linhas)}, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"canal_id": canal["id"], "video_id": video.id, "arquivos": len(copia.linhas), "pasta": str(pasta_canal),
+    return {"canal_id": canal_id, "video_id": video_id, "arquivos": len(copia.linhas), "pasta": str(pasta_canal),
             "relatorio": str(pasta_canal / RELATORIO)}
 
 

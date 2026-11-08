@@ -13,6 +13,7 @@ class PedidoDeMigracao(BaseModel):
 
 class SituacaoDaMigracao(BaseModel):
     feita: bool
+    oferecer: bool  # o cartão aparece só no perfil do Wedson e só enquanto não foi trazido
     trazido_em: str | None = None
     relatorio: str | None = None
     sugestao: str | None = None  # onde a janela de pastas abre: a Videos Dark Tavares da Área de Trabalho, se existir
@@ -38,13 +39,15 @@ def rotas(ctx) -> APIRouter:
     @r.get("/perfis/{perfil_id}/trazer-roma-em-mapas", response_model=SituacaoDaMigracao)
     def situacao(perfil_id: int):
         with ctx.banco.conexao() as con:
-            perfil_ou_404(con, perfil_id)
+            perfil = perfil_ou_404(con, perfil_id)
             feito = migracao.ja_trazido(con, perfil_id)
         if not feito:
             sugestao = ctx.sistema.area_de_trabalho() / "Videos Dark Tavares"
-            return SituacaoDaMigracao(feita=False, sugestao=str(sugestao) if sugestao.is_dir() else None)
+            return SituacaoDaMigracao(feita=False, oferecer=migracao.e_do_dono(perfil),
+                                      sugestao=str(sugestao) if sugestao.is_dir() else None)
         manifesto, pasta = feito
-        return SituacaoDaMigracao(feita=True, trazido_em=manifesto["trazido_em"], relatorio=str(pasta / migracao.RELATORIO))
+        return SituacaoDaMigracao(feita=True, oferecer=False, trazido_em=manifesto["trazido_em"],
+                                  relatorio=str(pasta / migracao.RELATORIO))
 
     @r.post("/perfis/{perfil_id}/trazer-roma-em-mapas", response_model=ResultadoDaMigracao, status_code=201)
     def trazer(perfil_id: int, pedido: PedidoDeMigracao):
@@ -55,12 +58,12 @@ def rotas(ctx) -> APIRouter:
             perfil = perfil_ou_404(con, perfil_id)
             try:
                 return migracao.trazer(con, ctx.etapas, perfil, origem)
+            except migracao.NaoEDoPerfil as e:
+                raise HTTPException(403, str(e)) from e
             except migracao.OrigemErrada as e:
-                raise HTTPException(400, e.mensagem) from e
-            except migracao.JaTrazido as e:
+                raise HTTPException(400, str(e)) from e
+            except (migracao.JaTrazido, migracao.CanalFeitoAMao, migracao.FalhaNaCopia) as e:
                 raise HTTPException(409, str(e)) from e
-            except migracao.FalhaNaCopia as e:
-                raise HTTPException(500, str(e)) from e
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
 

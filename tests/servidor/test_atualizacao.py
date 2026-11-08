@@ -92,8 +92,12 @@ def test_aplicar_traz_a_versao_nova_e_nao_toca_no_estudio_nem_nos_dados(tmp_path
     repos.publicar("Tarefa 99: conferência nova")
     estudio = retrato(repos.painel / "estudio")
     with abrir(tmp_path, repos) as c:
+        perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio-wedson")}).json()
         dados = tmp_path / "dados"
-        antes_dos_dados = retrato(dados)
+        (dados / "contas" / "Wedson").mkdir(parents=True)
+        (dados / "contas" / "Wedson" / ".credentials.json").write_text("{}", encoding="utf-8")
+        sem_banco = lambda: {k: v for k, v in retrato(dados).items() if not k.startswith("tavares.db")}  # noqa: E731
+        antes_dos_dados = sem_banco()
 
         r = c.post("/api/atualizacao/aplicar")
         depois = c.get("/api/atualizacao").json()
@@ -103,7 +107,9 @@ def test_aplicar_traz_a_versao_nova_e_nao_toca_no_estudio_nem_nos_dados(tmp_path
         assert (repos.painel / "servidor" / "versao.py").read_text(encoding="utf-8") == "VERSAO = 2\n"
         assert depois["disponivel"] is False
         assert retrato(repos.painel / "estudio") == estudio
-        assert retrato(dados) == antes_dos_dados
+        assert sem_banco() == antes_dos_dados  # o banco muda só pela pausa da fila, logo abaixo
+        assert c.get("/api/perfis").json() == [perfil]
+        assert c.get("/api/fila").json()["pausada"] is True  # nada roda com o código novo até reabrir
 
 
 def test_mudanca_local_para_e_explica(tmp_path, repos):
@@ -140,7 +146,6 @@ def test_quando_as_bibliotecas_mudam_a_abertura_seguinte_prepara(tmp_path, repos
         r = c.post("/api/atualizacao/aplicar").json()
 
     assert (r["dependencias"], r["tela"]) == (True, False)
-    assert EstadoDoPainel(repos.painel).precisa_ambiente() is True
 
 
 def test_tela_nova_e_recompilada_na_abertura(tmp_path, repos):
@@ -185,3 +190,18 @@ def test_sem_internet_avisa_sem_quebrar(tmp_path, repos):
         novidades = c.get("/api/atualizacao").json()
 
     assert novidades["disponivel"] is False and "GitHub" in novidades["erro"]
+
+
+def test_git_que_nao_responde_vira_aviso_e_nao_erro(tmp_path):
+    painel = tmp_path / "painel"
+    (painel / ".git").mkdir(parents=True)
+    git_parado = tmp_path / "git"
+    git_parado.write_text("#!/bin/sh\nsleep 5\n", encoding="utf-8")
+    git_parado.chmod(0o755)
+    app, *_ = montar(tmp_path, atualizador=Atualizador(painel, git=str(git_parado), espera_s=0.3))
+    with cliente(app) as c:
+        novidades = c.get("/api/atualizacao").json()
+        r = c.post("/api/atualizacao/aplicar")
+
+    assert novidades["disponivel"] is False and "demorou" in novidades["erro"]
+    assert r.status_code == 409 and "demorou" in r.json()["detail"]

@@ -7,8 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator
 
-from servidor import contexto
-from servidor.estudio import criar_com_manifesto, pasta_numerada_livre, uma_criacao_por_vez
+from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
 from servidor.perguntas import Perguntas
@@ -134,19 +133,6 @@ def _recusa(e: EtapaRecusada) -> HTTPException:
     return HTTPException(e.status, e.mensagem)
 
 
-def novo_video(con, etapas, canal, titulo: str, jeito: str = "pauta", nome_da_pasta: str | None = None) -> Video:
-    """Pasta numerada em videos/, manifesto, CONTEXTO.md e as etapas do vídeo. A pasta leva o título (ou um nome curto)."""
-    with uma_criacao_por_vez():
-        numero, pasta = pasta_numerada_livre(Path(canal["pasta"]) / "videos", nome_da_pasta or titulo)
-        cur = con.execute("INSERT INTO video (canal_id, numero, titulo, pasta, jeito) VALUES (?, ?, ?, ?, ?)",
-                          (canal["id"], numero, titulo, str(pasta), jeito))
-        criar_com_manifesto(pasta, "video.json", {"id": cur.lastrowid, "tipo": "video", "numero": numero,
-                                                  "titulo": titulo, "jeito": jeito},
-                            depois=lambda p: contexto.criar(p, "vídeo", f"{numero:02d} - {titulo}"))
-    etapas.criar_do_video(con, cur.lastrowid)
-    return Video(id=cur.lastrowid, numero=numero, titulo=titulo, pasta=str(pasta), jeito=jeito)
-
-
 def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api", tags=["videos"])
 
@@ -157,9 +143,11 @@ def rotas(ctx) -> APIRouter:
             if not canal:
                 raise HTTPException(404, "Canal não encontrado.")
             try:
-                return novo_video(con, ctx.etapas, canal, novo.titulo, novo.jeito)
+                video_id, numero, pasta = novo_video(con, canal["id"], Path(canal["pasta"]), novo.titulo, novo.jeito)
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
+            ctx.etapas.criar_do_video(con, video_id)
+            return Video(id=video_id, numero=numero, titulo=novo.titulo, pasta=str(pasta), jeito=novo.jeito)
 
     @r.get("/canais/{canal_id}/videos", response_model=list[Video])
     def listar_videos(canal_id: int):

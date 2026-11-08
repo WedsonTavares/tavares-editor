@@ -13,3 +13,5 @@
 - [ ] Quando um vídeo valida, o painel propõe uma atualização da skill do canal com o que funcionou. Ela só entra com aprovação.
 - [ ] Placar do canal: vídeos testados, os números de cada um e a regra de testar de 10 a 15 vídeos. Nos canais Vertical, também o lembrete da regra de monetização que vale a partir de 01/02/2027.
 - [ ] Contador da cota diária por perfil (busca = 100 unidades, leitura = 1, limite de 10.000), que zera à meia-noite do horário do Pacífico, como o Google.
+
+**Nota (tarefa 15):** o Short 01 já chega com `metricas.json` na pasta do vídeo: lista de `{data, visualizacoes, horas_de_exibicao, inscritos_ganhos, fonte}` (528, 6,2 h e +7 no primeiro dia). A etapa 12 deve ler e continuar esse arquivo.

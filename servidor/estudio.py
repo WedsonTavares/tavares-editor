@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from servidor import contexto
 from servidor.nomes import nome_de_pasta
 
 NUMERADA = re.compile(r"^(\d{2,3}) - ")  # "01 - nome" até "999 - nome"; "1914 - Notas" feita à mão não conta
@@ -92,3 +93,52 @@ def se_sobrepoem(a: Path, b: Path) -> bool:
     """Uma pasta é a outra ou fica dentro dela (dois perfis não podem dividir pasta)."""
     a, b = normalizar(a), normalizar(b)
     return a == b or a in b.parents or b in a.parents
+
+
+# ------------------------------------------------------------------ nicho, canal e vídeo (pasta, banco e CONTEXTO.md)
+
+def criar_pasta_de_musica(canal: Path) -> None:
+    (canal / "musica").mkdir(exist_ok=True)
+    (canal / "musica" / "LEIA.txt").write_text(
+        "Ponha aqui a música de fundo do canal (MP3, WAV, M4A ou OGG), por exemplo da Biblioteca de Áudio do YouTube,\n"
+        "que não gera reclamação de direitos. A montagem usa a primeira em ordem alfabética.\n", encoding="utf-8")
+
+
+def novo_nicho(con, perfil_id: int, base: Path, nome: str, descricao: str = "") -> tuple[int, Path]:
+    """Pasta com o nome do nicho. Erros de pasta saem como PastaJaExiste, CaminhoLongo ou FalhaNoDisco."""
+    with uma_criacao_por_vez():
+        pasta = pasta_livre(base, nome)
+        cur = con.execute("INSERT INTO nicho (perfil_id, nome, pasta) VALUES (?, ?, ?)", (perfil_id, nome, str(pasta)))
+        criar_com_manifesto(pasta, "nicho.json", {"id": cur.lastrowid, "tipo": "nicho", "nome": nome, "descricao": descricao},
+                            depois=lambda p: contexto.criar(p, "nicho", nome + (f". {descricao}" if descricao else "")))
+    return cur.lastrowid, pasta
+
+
+def novo_canal(con, nicho_id: int, nicho_pasta: Path, canal: dict) -> tuple[int, int, Path]:
+    """Pasta numerada dentro do nicho, com a pasta de música. `canal`: nome, canal_modelo, formato, estilo e voz."""
+    voz = {k: v for k, v in canal["voz"].items() if v is not None}
+    with uma_criacao_por_vez():
+        numero, pasta = pasta_numerada_livre(nicho_pasta, canal["nome"])
+        cur = con.execute(
+            "INSERT INTO canal (nicho_id, numero, nome, pasta, canal_modelo, formato, estilo, voz_id, voz_nome, voz_idioma)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (nicho_id, numero, canal["nome"], str(pasta), canal["canal_modelo"], canal["formato"], canal["estilo"],
+             voz["id"], voz["nome"], voz.get("idioma")))
+        criar_com_manifesto(pasta, "canal.json", {
+            "id": cur.lastrowid, "tipo": "canal", "numero": numero, "nome": canal["nome"],
+            "canal_modelo": canal["canal_modelo"], "formato": canal["formato"], "estilo": canal["estilo"], "voz": voz},
+            depois=lambda p: (contexto.criar(p, "canal", f"{numero:02d} - {canal['nome']}"), criar_pasta_de_musica(p)))
+    return cur.lastrowid, numero, pasta
+
+
+def novo_video(con, canal_id: int, canal_pasta: Path, titulo: str, jeito: str = "pauta",
+               nome_da_pasta: str | None = None) -> tuple[int, int, Path]:
+    """Pasta numerada em videos/. A pasta leva o título ou, se dado, um nome curto. As etapas são com quem chama."""
+    with uma_criacao_por_vez():
+        numero, pasta = pasta_numerada_livre(canal_pasta / "videos", nome_da_pasta or titulo)
+        cur = con.execute("INSERT INTO video (canal_id, numero, titulo, pasta, jeito) VALUES (?, ?, ?, ?, ?)",
+                          (canal_id, numero, titulo, str(pasta), jeito))
+        criar_com_manifesto(pasta, "video.json", {"id": cur.lastrowid, "tipo": "video", "numero": numero,
+                                                  "titulo": titulo, "jeito": jeito},
+                            depois=lambda p: contexto.criar(p, "vídeo", f"{numero:02d} - {titulo}"))
+    return cur.lastrowid, numero, pasta

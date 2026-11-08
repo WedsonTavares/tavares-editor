@@ -24,4 +24,10 @@
 - As métricas do primeiro dia ficam em `metricas.json` do vídeo, para a etapa 12 (tarefa 11) ler.
 - O canal recebe `PAUTAS.md`, `pautas.json` (02 a 06, aprovadas: o formato que a tarefa 13 lê), `CREDITOS.md`, `RESULTADOS.md` e a música do Short na pasta `musica`, para o Short 02 já sair com ela. O `CONTEXTO.md` do canal ganha as seções "Resultados e aprendizados" e "Pautas aprovadas", sem as notas de desenvolvimento.
 - Achado no caminho: o `projeto.json` real do Short 01 não passava na validação do painel. Corrigido para seguir o motor: cena sem `camera` continua a anterior (só a primeira precisa ter), zoom de 0,95 a 8 e seta com ponto da tela `{x, y}`.
-- Nicho e canal com o mesmo nome já criados à mão são reaproveitados; o vídeo pega o próximo número livre.
+- Só no perfil do Wedson (nome começando por "Wedson"), como diz a decisão Q27: o perfil da esposa começa vazio, e o cartão não aparece para ela.
+- Um nicho "História e impérios em mapas" já criado é reaproveitado (é só um nome). Um canal "Roma em Mapas" feito à mão não é: a migração para e explica, para não misturar estilo, formato e voz diferentes.
+- Tudo ou nada: se um arquivo não puder ser lido (aberto em outro programa, por exemplo), as pastas criadas na tentativa saem e o banco volta atrás. Dá para tentar de novo.
+- O MP4 trazido é o do nome do projeto (`Short01_Piratas.mp4`), nunca o primeiro `.mp4` da pasta. Um `arquivo_saida` estranho na origem não leva o vídeo para fora da pasta.
+- O projeto passa pela mesma validação do painel e mantém a voz do Short 01 (com o `num_step` 32), para um ajuste futuro narrar igual.
+- As etapas mudam pela máquina de estados (a tela recebe o aviso), e a criação das pastas fica no módulo Estúdio.
+- O que ainda não é lido por nenhuma etapa: `metricas.json` (tarefa 11) e `pautas.json` (tarefa 13). As duas tarefas têm uma nota sobre isso.

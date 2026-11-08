@@ -149,6 +149,15 @@ class Etapas:
         con.depois_de_gravar.append(lambda: self.ctx.eventos.publicar("etapa", aviso))
         return True
 
+    def dar_por_feitas(self, con, video_id: int, ate: int) -> None:
+        """Vídeo feito fora do painel (o Short 01): as etapas até `ate` ficam concluídas e a seguinte, pronta."""
+        for linha in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? ORDER BY numero", (video_id,)).fetchall():
+            etapa = dict(linha)
+            if etapa["numero"] <= ate:
+                self._mudar(con, etapa, "concluida")
+            elif etapa["numero"] == ate + 1:
+                self._mudar(con, etapa, "pronta")
+
     def criar_do_video(self, con, video_id: int) -> None:
         for d in ETAPAS_DO_VIDEO:
             con.execute("INSERT INTO etapa (alvo_tipo, alvo_id, numero, chave, nome, estado) VALUES ('video', ?, ?, ?, ?, ?)",

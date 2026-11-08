@@ -25,10 +25,9 @@ export function Atualizar({ novidades, aoProcurar, aoFecharPainel, aoFechar }: {
     const prepara = [aplicada.dependencias && "as bibliotecas do Python", aplicada.tela && "a tela"].filter(Boolean).join(" e ");
     return (
       <Janela titulo="Painel atualizado" aoFechar={aoFechar}>
-        <p>{aplicada.commits === 1 ? "1 novidade aplicada." : `${aplicada.commits} novidades aplicadas.`} Feche e abra o painel para usar a versão nova.</p>
+        <p>{aplicada.commits === 1 ? "1 novidade aplicada." : `${aplicada.commits} novidades aplicadas.`} Feche e abra o painel para usar a versão nova. Até lá, a fila fica pausada.</p>
         {prepara && <p className="dica">Na próxima abertura, a janela do ABRIR_PAINEL prepara {prepara}. Leva um ou dois minutos, só desta vez.</p>}
         <div className="acoes">
-          <button className="botao" onClick={aoFechar}>Depois</button>
           <button className="botao principal" onClick={aoFecharPainel}><Power size={14} /> Fechar o painel agora</button>
         </div>
       </Janela>

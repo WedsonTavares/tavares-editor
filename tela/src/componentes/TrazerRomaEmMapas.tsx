@@ -27,13 +27,14 @@ export function TrazerRomaEmMapas({ perfil, aoTrazer }: { perfil: Perfil; aoTraz
     if (error) { setErro(mensagemDeErro(error)); return; }
     setResultado(data);
     aoTrazer();
+    ver();  // feita: o cartão não volta quando a janela fechar
   };
 
-  if (!situacao || (situacao.feita && !resultado)) return null;
+  if (!situacao || (!situacao.oferecer && !resultado)) return null;
 
   return (
     <>
-      {!resultado && (
+      {!resultado && situacao.oferecer && (
         <div className="cartao-migracao">
           <strong>Trazer o Roma em Mapas</strong>
           <span className="dica">Copia o Short 01 publicado e as pautas 02 a 06 da pasta Videos Dark Tavares. A pasta de lá não muda.</span>

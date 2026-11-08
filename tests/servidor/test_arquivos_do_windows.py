@@ -29,3 +29,10 @@ def test_o_ps1_tem_bom_para_o_powershell_5_ler_os_acentos():
 def test_o_git_guarda_os_bat_sem_converter_as_linhas():
     atributos = (RAIZ / ".gitattributes").read_text(encoding="utf-8")
     assert "*.bat   -text" in atributos
+
+
+def test_o_servidor_nao_roda_a_partir_do_abrir_painel():
+    """O cmd lê o .bat pela posição: se o Atualizar trocar o arquivo com o servidor rodando dele, o cmd se perde."""
+    bat = (RAIZ / "ABRIR_PAINEL.bat").read_text(encoding="ascii")
+    assert "%~f0" not in bat and "goto" not in bat
+    assert 'cmd /c "".venv\\Scripts\\python.exe" -m servidor || pause"' in bat

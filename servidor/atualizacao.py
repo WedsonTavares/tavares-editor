@@ -18,6 +18,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 SEM_CLONE = ("Esta pasta do painel não veio do GitHub pelo Git, então o Atualizar não funciona nela. Baixe o INSTALAR.bat "
              "do GitHub e rode: ele baixa o painel de novo na Área de Trabalho.")
 SEM_GITHUB = "Não consegui falar com o GitHub (sem internet ou sem login). Tente de novo mais tarde."
+DEMOROU = "O Git demorou demais para responder. Tente de novo daqui a pouco."
 
 
 class NaoAtualiza(Exception):
@@ -34,6 +35,14 @@ class Commit:
 
 
 @dataclass
+class Aplicada:
+    commits: int
+    reabrir: bool
+    dependencias: bool  # a próxima abertura atualiza as bibliotecas do Python
+    tela: bool          # a próxima abertura recompila a tela
+
+
+@dataclass
 class Novidades:
     disponivel: bool
     commits: list[Commit] = field(default_factory=list)
@@ -42,28 +51,29 @@ class Novidades:
 
 
 class Atualizador:
-    def __init__(self, raiz: Path = RAIZ, git: str | None = None):
+    def __init__(self, raiz: Path = RAIZ, git: str | None = None, espera_s: float = 30):
         self.raiz = raiz
         self.git = git
+        self.espera_s = espera_s  # a busca no GitHub pode levar 4 vezes isso
 
-    def _git(self, *args: str, timeout: float = 30) -> subprocess.CompletedProcess:
+    def _git(self, *args: str, vezes: float = 1) -> subprocess.CompletedProcess:
         exe = self.git or shutil.which("git")
         if not exe:
             raise NaoAtualiza("O Git não está instalado. Abra a tela Programas e instale o Git.")
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}  # nunca fica esperando senha no terminal escondido
-        return subprocess.run([exe, "-c", "core.quotepath=off", *args], cwd=self.raiz, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout, env=env, **SEM_JANELA)
+        try:
+            return subprocess.run([exe, "-c", "core.quotepath=off", *args], cwd=self.raiz, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=self.espera_s * vezes, env=env, **SEM_JANELA)
+        except subprocess.TimeoutExpired as e:
+            raise NaoAtualiza(DEMOROU) from e
 
     def _exigir_clone(self) -> None:
         if not (self.raiz / ".git").exists():
             raise NaoAtualiza(SEM_CLONE)
 
     def _buscar(self) -> None:
-        try:
-            if self._git("fetch", "--quiet", timeout=120).returncode != 0:
-                raise NaoAtualiza(SEM_GITHUB)
-        except subprocess.TimeoutExpired as e:
-            raise NaoAtualiza(SEM_GITHUB) from e
+        if self._git("fetch", "--quiet", vezes=4).returncode != 0:
+            raise NaoAtualiza(SEM_GITHUB)
 
     def mudancas_locais(self) -> list[str]:
         r = self._git("status", "--porcelain", "--untracked-files=no")
@@ -83,13 +93,15 @@ class Atualizador:
         except OSError:
             return Novidades(False, erro=SEM_GITHUB)
 
-    def aplicar(self) -> dict:
+    def aplicar(self) -> Aplicada:
         """Só avança. Mudança local ou commit feito só no PC: para e explica, sem mexer em nada."""
         self._exigir_clone()
         try:
             self._buscar()
-        except NaoAtualiza:
-            pass  # sem internet agora: aplica o que já foi buscado ao abrir a janela
+        except NaoAtualiza as e:
+            if e.mensagem == DEMOROU:
+                raise
+            # sem internet agora: aplica o que já foi buscado ao abrir a janela
         if (mudadas := self.mudancas_locais()):
             raise NaoAtualiza(f"Há arquivo do painel mudado neste PC: {', '.join(mudadas[:5])}. A atualização não foi "
                               "aplicada, para não perder essa mudança. Peça ajuda ao Claude no Linux para levar a mudança "
@@ -105,4 +117,4 @@ class Atualizador:
             raise NaoAtualiza(f"A atualização não pôde avançar e nada foi mudado. {ultima}".strip())
         commits = int(self._git("rev-list", "--count", f"{antes}..HEAD").stdout.strip() or 0)
         estado = EstadoDoPainel(self.raiz)
-        return {"commits": commits, "reabrir": True, "dependencias": estado.precisa_ambiente(), "tela": estado.precisa_tela()}
+        return Aplicada(commits, True, estado.precisa_ambiente(), estado.precisa_tela())

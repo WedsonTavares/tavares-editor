@@ -7,23 +7,15 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, field_validator
 
-from servidor import contexto
 from servidor.estilos import ESTILOS, POR_ID, Estilo
 import sqlite3
 
-from servidor.estudio import (CaminhoLongo, FalhaNoDisco, PastaJaExiste, criar_com_manifesto, dentro_de, normalizar,
-                              pasta_livre, pasta_numerada_livre, se_sobrepoem, uma_criacao_por_vez)
+from servidor.estudio import (CaminhoLongo, FalhaNoDisco, PastaJaExiste, dentro_de, normalizar, novo_canal, novo_nicho,
+                              se_sobrepoem)
 from servidor.voicestudio import VoiceStudioFechado, VozNaoEncontrada
 
 Formato = Literal["vertical", "longo"]
 NOME_DO_FORMATO = {"vertical": "Vertical", "longo": "Longo"}
-
-
-def criar_pasta_de_musica(canal: Path) -> None:
-    (canal / "musica").mkdir(exist_ok=True)
-    (canal / "musica" / "LEIA.txt").write_text(
-        "Ponha aqui a música de fundo do canal (MP3, WAV, M4A ou OGG), por exemplo da Biblioteca de Áudio do YouTube,\n"
-        "que não gera reclamação de direitos. A montagem usa a primeira em ordem alfabética.\n", encoding="utf-8")
 
 
 def erro_de_pasta(e: Exception) -> HTTPException:
@@ -112,16 +104,6 @@ def _canal(linha) -> Canal:
                  formato=d["formato"], estilo=d["estilo"], voz=Voz(id=d["voz_id"], nome=d["voz_nome"], idioma=d["voz_idioma"]))
 
 
-def novo_nicho(con, perfil_id: int, base: Path, nome: str, descricao: str = "") -> Nicho:
-    """Pasta com o nome do nicho, manifesto e CONTEXTO.md. Erros de pasta saem como ERROS_DE_PASTA."""
-    with uma_criacao_por_vez():
-        pasta = pasta_livre(base, nome)
-        cur = con.execute("INSERT INTO nicho (perfil_id, nome, pasta) VALUES (?, ?, ?)", (perfil_id, nome, str(pasta)))
-        criar_com_manifesto(pasta, "nicho.json", {"id": cur.lastrowid, "tipo": "nicho", "nome": nome, "descricao": descricao},
-                            depois=lambda p: contexto.criar(p, "nicho", nome + (f". {descricao}" if descricao else "")))
-    return Nicho(id=cur.lastrowid, nome=nome, pasta=str(pasta))
-
-
 def conferir_estilo(novo: "CanalNovo") -> None:
     estilo = POR_ID.get(novo.estilo)
     if estilo is None:
@@ -131,24 +113,6 @@ def conferir_estilo(novo: "CanalNovo") -> None:
     if novo.formato not in estilo.formatos:
         aceitos = " ou ".join(NOME_DO_FORMATO[f] for f in estilo.formatos)
         raise HTTPException(400, f"O estilo {estilo.nome} só funciona no formato {aceitos}.")
-
-
-def novo_canal(con, nicho, novo: "CanalNovo") -> Canal:
-    """Pasta numerada dentro do nicho, manifesto, CONTEXTO.md e a pasta de música."""
-    with uma_criacao_por_vez():
-        numero, pasta = pasta_numerada_livre(Path(nicho["pasta"]), novo.nome)
-        cur = con.execute(
-            "INSERT INTO canal (nicho_id, numero, nome, pasta, canal_modelo, formato, estilo, voz_id, voz_nome, voz_idioma)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (nicho["id"], numero, novo.nome, str(pasta), novo.canal_modelo, novo.formato, novo.estilo,
-             novo.voz.id, novo.voz.nome, novo.voz.idioma))
-        criar_com_manifesto(pasta, "canal.json", {
-            "id": cur.lastrowid, "tipo": "canal", "numero": numero, "nome": novo.nome,
-            "canal_modelo": novo.canal_modelo, "formato": novo.formato, "estilo": novo.estilo,
-            "voz": novo.voz.model_dump(exclude_none=True)},
-            depois=lambda p: (contexto.criar(p, "canal", f"{numero:02d} - {novo.nome}"), criar_pasta_de_musica(p)))
-    return Canal(id=cur.lastrowid, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,
-                 formato=novo.formato, estilo=novo.estilo, voz=novo.voz)
 
 
 def rotas(ctx) -> APIRouter:
@@ -183,9 +147,10 @@ def rotas(ctx) -> APIRouter:
             if any(se_sobrepoem(base, Path(o["pasta_estudio"])) for o in outros):
                 raise HTTPException(403, "Essa pasta é do estúdio de outro perfil. Escolha outra.")
             try:
-                return novo_nicho(con, perfil_id, base, novo.nome, novo.descricao)
+                nicho_id, pasta = novo_nicho(con, perfil_id, base, novo.nome, novo.descricao)
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
+            return Nicho(id=nicho_id, nome=novo.nome, pasta=str(pasta))
 
     @r.post("/nichos/{nicho_id}/canais", response_model=Canal, status_code=201)
     def criar_canal(nicho_id: int, novo: CanalNovo):
@@ -195,9 +160,11 @@ def rotas(ctx) -> APIRouter:
             if not nicho:
                 raise HTTPException(404, "Nicho não encontrado.")
             try:
-                return novo_canal(con, nicho, novo)
+                canal_id, numero, pasta = novo_canal(con, nicho["id"], Path(nicho["pasta"]), novo.model_dump())
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
+            return Canal(id=canal_id, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,
+                         formato=novo.formato, estilo=novo.estilo, voz=novo.voz)
 
     @r.get("/estilos", response_model=list[Estilo])
     def listar_estilos():

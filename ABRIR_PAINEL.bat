@@ -3,8 +3,8 @@ chcp 65001 >nul
 rem Abre o painel Tavares Editor. O console do servidor fica minimizado na barra de tarefas.
 rem Para desligar, feche a janela do painel (ou use "Fechar painel").
 rem Depois de um Atualizar, esta janela prepara so o que mudou (bibliotecas e tela) antes de abrir o painel.
+rem O servidor nao roda a partir deste arquivo: uma atualizacao pode troca-lo com o painel aberto.
 cd /d "%~dp0"
-if "%~1"=="--minimizado" goto servidor
 if not exist ".venv\Scripts\python.exe" (
   echo O painel ainda nao foi instalado. De dois cliques no INSTALAR.bat desta pasta.
   pause
@@ -21,9 +21,5 @@ if not exist "tela\dist\index.html" (
   pause
   exit /b 1
 )
-start "Tavares Editor (servidor)" /min cmd /c ""%~f0" --minimizado"
+start "Tavares Editor (servidor)" /min cmd /c "".venv\Scripts\python.exe" -m servidor || pause"
 exit /b
-:servidor
-title Tavares Editor (servidor)
-".venv\Scripts\python.exe" -m servidor
-if errorlevel 1 pause

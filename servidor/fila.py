@@ -65,6 +65,12 @@ class Fila:
     def pausar(self) -> None:
         self._marcar_pausa(True)
 
+    def etapa_rodando(self) -> str | None:
+        """O nome da etapa que a fila está rodando agora, se houver."""
+        with self.banco.conexao() as con:
+            linha = con.execute("SELECT e.nome FROM item_fila i JOIN etapa e ON e.id = i.etapa_id WHERE i.estado = 'rodando'").fetchone()
+        return linha["nome"] if linha else None
+
     def retomar(self) -> None:
         self._marcar_pausa(False)
 

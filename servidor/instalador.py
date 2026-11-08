@@ -278,8 +278,8 @@ class Instalador:
             if npx:
                 self.escrever("A versão nova do painel mudou a tela. Compilando, só desta vez...")
                 ok = self._compilar_tela(estado, npx) and ok
-            elif not (estado.tela / "dist" / "index.html").exists():
-                self.escrever("A tela precisa do Node.js para ser compilada. Dê dois cliques no INSTALAR.bat.")
+            else:  # a tela velha com o servidor novo deixaria botões sem resposta
+                self.escrever("A tela nova precisa do Node.js para ser compilada. Dê dois cliques no INSTALAR.bat.")
                 ok = False
         return 0 if ok else 1
 

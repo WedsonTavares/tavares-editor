@@ -158,7 +158,7 @@ def test_antes_de_trazer_a_tela_sabe_que_falta_e_onde_a_pasta_costuma_estar(pain
 
     situacao = painel.cliente.get(f"/api/perfis/{perfil['id']}/trazer-roma-em-mapas").json()
 
-    assert situacao["feita"] is False and situacao["sugestao"] == str(origem)
+    assert (situacao["feita"], situacao["oferecer"], situacao["sugestao"]) == (False, True, str(origem))
 
 
 def test_a_propria_pasta_do_canal_tambem_serve(painel, origem):
@@ -183,9 +183,75 @@ def test_pasta_que_nao_veio_da_janela_e_recusada(painel, origem):
     assert r.status_code == 403
 
 
-def test_o_perfil_da_esposa_nao_ve_o_canal_trazido(painel, origem):
+def test_o_perfil_da_esposa_comeca_vazio_e_nao_recebe_o_canal(painel, origem):
     trazer(painel, criar_perfil(painel), origem)
     esposa = criar_perfil(painel, "Dini")
 
+    r = trazer(painel, esposa, origem)
+
+    assert r.status_code == 403
     assert painel.cliente.get(f"/api/perfis/{esposa['id']}/estudio").json()["nichos"] == []
-    assert painel.cliente.get(f"/api/perfis/{esposa['id']}/trazer-roma-em-mapas").json()["feita"] is False
+    assert painel.cliente.get(f"/api/perfis/{esposa['id']}/trazer-roma-em-mapas").json()["oferecer"] is False
+
+
+def test_canal_roma_em_mapas_feito_a_mao_nao_e_misturado(painel, origem):
+    from tests.servidor.test_estudio import CANAL, criar_nicho
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil).json()
+    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario"})
+
+    r = trazer(painel, perfil, origem)
+
+    assert r.status_code == 409 and "à mão" in r.json()["detail"]
+    canais = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"][0]["canais"]
+    assert [c["estilo"] for c in canais] == ["documentario"]
+
+
+def test_o_mp4_trazido_e_o_publicado_e_nao_o_primeiro_da_pasta(painel, origem):
+    short = origem / "Canal 2 - Roma em Mapas" / "Short 01 - Piratas"
+    (short / "A_teste.mp4").write_bytes(b"outro video qualquer")
+    perfil = criar_perfil(painel)
+
+    trazer(painel, perfil, origem)
+
+    video = next(Path(perfil["pasta_estudio"]).rglob("01 - Piratas"))
+    assert (video / "Short01_Piratas.mp4").read_bytes() == (short / "Short01_Piratas.mp4").read_bytes()
+
+
+def test_arquivo_travado_no_meio_nao_deixa_nada_pela_metade_e_da_para_tentar_de_novo(painel, origem):
+    perfil = criar_perfil(painel)
+    travado = origem / "Canal 2 - Roma em Mapas" / "Short 01 - Piratas" / "audio" / "S02.wav"
+    travado.chmod(0)  # como um arquivo aberto em outro programa no Windows
+    try:
+        r = trazer(painel, perfil, origem)
+    finally:
+        travado.chmod(0o644)
+
+    assert r.status_code == 409 and "S02.wav" in r.json()["detail"]
+    assert painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"] == []
+    assert not (Path(perfil["pasta_estudio"]) / "História e impérios em mapas").exists()
+    assert trazer(painel, perfil, origem).status_code == 201
+
+
+def test_o_mp4_fica_sempre_dentro_da_pasta_do_video(painel, origem):
+    projeto = origem / "Canal 2 - Roma em Mapas" / "Short 01 - Piratas" / "projeto.json"
+    dados = json.loads(projeto.read_text(encoding="utf-8"))
+    dados["arquivo_saida"] = "../../../fora.mp4"
+    projeto.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    perfil = criar_perfil(painel)
+
+    trazer(painel, perfil, origem)
+
+    video = next(Path(perfil["pasta_estudio"]).rglob("01 - Piratas"))
+    assert (video / "Short01_Piratas.mp4").is_file()
+    assert json.loads((video / "projeto.json").read_text(encoding="utf-8"))["arquivo_saida"] == "Short01_Piratas.mp4"
+    assert not list(painel.raiz.rglob("fora.mp4"))
+
+
+def test_a_voz_do_projeto_publicado_continua_a_mesma(painel, origem):
+    perfil = criar_perfil(painel)
+    trazer(painel, perfil, origem)
+
+    video = next(Path(perfil["pasta_estudio"]).rglob("01 - Piratas"))
+    voz = json.loads((video / "projeto.json").read_text(encoding="utf-8"))["voz"]
+    assert (voz["perfil"], voz.get("num_step")) == ("7de80535", 32)  # o ajuste futuro narra com os mesmos parâmetros
