@@ -35,6 +35,9 @@ class SistemaFalso:
     def manter_acordado(self, ligado: bool) -> None:
         self.pedidos.append(("manter_acordado", ligado))
 
+    def acompanhar(self, arquivo: Path, titulo: str) -> None:
+        self.pedidos.append(("acompanhar", arquivo, titulo))
+
     def mandar_para_lixeira(self, pasta: Path) -> None:
         """Como a Lixeira do Windows: a pasta sai do lugar, mas dá para recuperar."""
         import shutil

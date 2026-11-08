@@ -91,16 +91,21 @@ class ClaudeNaoInstalado(Exception):
     mensagem = "O Claude Code não está instalado. Rode o instalador do Tavares Editor."
 
 
+_ALVOS = ("file_path", "pattern", "query", "url", "skill", "path", "command")
+
+
 def _resumo(evento: dict) -> str | None:
-    """Uma linha legível para o log a partir de um evento do fluxo JSON."""
+    """O que o Claude disse e fez, legível, para o log (e para o Acompanhar ao vivo): o texto inteiro e, de cada
+    ferramenta, o alvo (arquivo, busca, página, skill)."""
     if evento.get("type") == "assistant":
         partes = []
         for bloco in evento.get("message", {}).get("content", []):
             if bloco.get("type") == "text" and bloco.get("text", "").strip():
-                partes.append(bloco["text"].strip().splitlines()[0][:200])
+                partes.append(bloco["text"].strip()[:1500])
             elif bloco.get("type") == "tool_use":
-                alvo = bloco.get("input", {}).get("file_path") or bloco.get("input", {}).get("pattern") or ""
-                partes.append(f"[{bloco.get('name')}] {alvo}".strip())
+                entrada = bloco.get("input", {})
+                alvo = next((str(entrada[k]) for k in _ALVOS if entrada.get(k)), "")
+                partes.append(f"[{bloco.get('name')}] {alvo[:300]}".strip())
         return " · ".join(partes) or None
     return None
 

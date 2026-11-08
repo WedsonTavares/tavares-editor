@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fila/{item_id}/acompanhar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acompanhar
+         * @description Abre um terminal que segue o log do bloco ao vivo (pedido do Wedson: ver a IA trabalhando, como no chat).
+         */
+        post: operations["acompanhar_api_fila__item_id__acompanhar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fila/{item_id}/log": {
         parameters: {
             query?: never;
@@ -3461,6 +3481,37 @@ export interface operations {
         };
     };
     tirar_da_fila_api_fila__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acompanhar_api_fila__item_id__acompanhar_post: {
         parameters: {
             query?: never;
             header?: never;

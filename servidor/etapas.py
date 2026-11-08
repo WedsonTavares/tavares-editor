@@ -472,8 +472,10 @@ class Etapas:
             item = con.execute("SELECT * FROM item_fila WHERE id = ?", (item_id,)).fetchone()
             if not item:
                 raise EtapaRecusada("Item não encontrado na fila.", 404)
+            if self.ctx.fila.tirar_da_linha(con, item_id):
+                return  # o bloco já tinha terminado: sai só da linha do tempo, a etapa fica como está
             if not self.ctx.fila.remover(con, item_id):
-                raise EtapaRecusada("Só dá para tirar da fila o que ainda não começou.")
+                raise EtapaRecusada("Esse bloco está rodando: espere terminar para tirar da Fila.")
             self._mudar(con, self._ler(con, item["etapa_id"]), "pronta", de=("na_fila",))
 
     # -------------------------------------------------------------- execução (na linha da fila)

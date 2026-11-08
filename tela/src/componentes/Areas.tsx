@@ -401,6 +401,8 @@ function EtapasDoVideo({ video, canal, aoConversar, emAcao }: {
   const [erro, setErro] = useState("");
   const [reprovando, setReprovando] = useState<Etapa | null>(null);
   const [narrando, setNarrando] = useState<Etapa | null>(null);
+  const fila = useFila();
+  const rodandoAqui = fila?.itens.find((i) => i.video_id === video.id && i.estado === "rodando");
   emAcao.current = !!(reprovando || narrando);
   useEffect(() => () => { emAcao.current = false; }, [emAcao]);
 
@@ -423,10 +425,17 @@ function EtapasDoVideo({ video, canal, aoConversar, emAcao }: {
       <h3>{doisDigitos(video.numero)} · {video.titulo}</h3>
       <div className="acoes-etapa">
         <button className="botao" onClick={async () => setErro((await abrirPasta(video.pasta)) ?? "")}><FolderOpen size={14} /> Abrir pasta</button>
-        <button className="botao" title="Abre o Claude Code nesta pasta, na conta livre da vez" onClick={async () => {
-          const { error } = await api.POST("/api/videos/{video_id}/terminal", { params: { path: { video_id: video.id } } });
-          setErro(error ? mensagemDeErro(error) : "");
-        }}><SquareTerminal size={14} /> Abrir no terminal</button>
+        {rodandoAqui ? (
+          <button className="botao principal" title="Abre um terminal com o que a IA está fazendo nesta etapa, ao vivo" onClick={async () => {
+            const { error } = await api.POST("/api/fila/{item_id}/acompanhar", { params: { path: { item_id: rodandoAqui.id } } });
+            setErro(error ? mensagemDeErro(error) : "");
+          }}><SquareTerminal size={14} /> Acompanhar ao vivo</button>
+        ) : (
+          <button className="botao" title="Abre uma conversa nova do Claude Code nesta pasta, na conta livre da vez (para ver uma etapa rodando, use Acompanhar ao vivo)" onClick={async () => {
+            const { error } = await api.POST("/api/videos/{video_id}/terminal", { params: { path: { video_id: video.id } } });
+            setErro(error ? mensagemDeErro(error) : "");
+          }}><SquareTerminal size={14} /> Abrir no terminal</button>
+        )}
       </div>
       <AvisoDeFilaPausada />
       {erro && <p className="erro-texto">{erro}</p>}
@@ -549,6 +558,15 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
     const { error } = await api.POST("/api/etapas/{etapa_id}/rodar", { params: { path: { etapa_id: i.etapa_id } } });
     setErroDoBloco((e) => ({ ...e, [i.id]: error ? mensagemDeErro(error) : "" }));
   };
+  const tirarDaLinha = async (i: ItemDaFila) => {
+    const { error } = await api.DELETE("/api/fila/{item_id}", { params: { path: { item_id: i.id } } });
+    if (error) setErroDoBloco((e) => ({ ...e, [i.id]: mensagemDeErro(error) }));
+    else if (escolhido === i.id) setEscolhido(null);
+  };
+  const acompanhar = async (i: ItemDaFila) => {
+    const { error } = await api.POST("/api/fila/{item_id}/acompanhar", { params: { path: { item_id: i.id } } });
+    setErroDoBloco((e) => ({ ...e, [i.id]: error ? mensagemDeErro(error) : "" }));
+  };
   const bloco = fila?.itens.find((i) => i.id === escolhido);
   const situacao = bloco ? situacaoDoBloco(bloco, ultimoDaEtapa.get(bloco.etapa_id) === bloco.id, !!fila?.pausada, andamento[bloco.id])
     : situacaoDaFila(fila, andamento);
@@ -599,10 +617,18 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
               <SeloDeEstado estado={estadoDoBloco(i, ehOUltimo)} />
               <span className="acoes-bloco">
                 <button className="botao icone mini" title="Ver o log" onClick={() => setLog(i)}><FileText size={13} /></button>
+                {i.estado === "rodando" && (
+                  <button className="botao icone mini" title="Acompanhar ao vivo: abre um terminal com o que a IA está fazendo"
+                          onClick={() => acompanhar(i)}><SquareTerminal size={13} /></button>
+                )}
                 {i.estado === "na_fila" && (
                   <button className="botao icone mini" title="Tirar da fila" onClick={() => api.DELETE("/api/fila/{item_id}", { params: { path: { item_id: i.id } } })}>
                     <Trash2 size={13} />
                   </button>
+                )}
+                {(i.estado === "falhou" || i.estado === "concluido") && (
+                  <button className="botao icone mini" title="Tirar da linha do tempo (a etapa fica como está; o log continua na pasta do vídeo)"
+                          onClick={() => tirarDaLinha(i)}><X size={13} /></button>
                 )}
                 {i.estado === "falhou" && ehOUltimo && (
                   <button className="botao mini-texto" title="Põe a etapa na fila de novo" onClick={() => tentarDeNovo(i)}>

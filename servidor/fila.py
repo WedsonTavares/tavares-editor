@@ -90,6 +90,14 @@ class Fila:
             con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item_id, "estado": "removido"}))
         return bool(cur.rowcount)
 
+    def tirar_da_linha(self, con, item_id: int) -> bool:
+        """Tira da linha do tempo um bloco que já terminou (concluído ou com falha); o que roda não sai."""
+        cur = con.execute("UPDATE item_fila SET estado = 'removido' WHERE id = ? AND estado IN ('concluido', 'falhou')",
+                          (item_id,))
+        if cur.rowcount:
+            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item_id, "estado": "removido"}))
+        return bool(cur.rowcount)
+
     # -------------------------------------------------------------- trabalho
     def _proximo(self) -> dict | None:
         with self.banco.conexao() as con:

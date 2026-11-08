@@ -157,3 +157,18 @@ def test_so_leitura_proibe_escrever_editar_e_rodar_comandos(tmp_path, claude):
     proibidas = opcao(argv, "--disallowedTools").split(",")
     assert {"Write", "Edit", "Bash"} <= set(proibidas)
     assert opcao(argv, "--permission-mode") != "acceptEdits"
+
+
+def test_o_log_mostra_o_texto_inteiro_e_as_buscas_para_acompanhar_ao_vivo():
+    from servidor.claude import _resumo
+    evento = {"type": "assistant", "message": {"content": [
+        {"type": "text", "text": "Vou conferir Suetônio.\nDepois escrevo o gancho."},
+        {"type": "tool_use", "name": "WebSearch", "input": {"query": "Suetônio Augusto 16 remadores"}},
+        {"type": "tool_use", "name": "WebFetch", "input": {"url": "https://penelope.uchicago.edu/suetonius"}},
+        {"type": "tool_use", "name": "Skill", "input": {"skill": "humanizer"}}]}}
+
+    linha = _resumo(evento)
+
+    assert "Vou conferir Suetônio.\nDepois escrevo o gancho." in linha
+    assert "[WebSearch] Suetônio Augusto 16 remadores" in linha
+    assert "[WebFetch] https://penelope.uchicago.edu/suetonius" in linha and "[Skill] humanizer" in linha

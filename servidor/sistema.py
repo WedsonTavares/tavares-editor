@@ -105,6 +105,22 @@ class SistemaDoComputador:
                 return
         print(f"Aviso: não achei um terminal para abrir. Rode em {pasta}: {' '.join(comando)}", flush=True)
 
+    def acompanhar(self, arquivo: Path, titulo: str) -> None:
+        """Abre um terminal que segue o log da etapa ao vivo: o que o Claude escreve e faz aparece enquanto acontece."""
+        if WINDOWS:
+            caminho = str(arquivo).replace("'", "''")
+            script = (f"$Host.UI.RawUI.WindowTitle = '{titulo.replace(chr(39), chr(39) * 2)}'; "
+                      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+                      f"Get-Content -LiteralPath '{caminho}' -Encoding UTF8 -Wait -Tail 400")
+            subprocess.Popen(["cmd", "/c", "start", "Acompanhar ao vivo", "powershell", "-NoExit", "-NoProfile", "-Command", script])
+            return
+        for terminal, args in (("x-terminal-emulator", ["-e"]), ("gnome-terminal", ["--"]), ("konsole", ["-e"])):
+            if shutil.which(terminal):
+                subprocess.Popen([terminal, *args, "tail", "-n", "400", "-f", str(arquivo)],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+        print(f"Aviso: não achei um terminal para abrir. Acompanhe com: tail -f {arquivo}", flush=True)
+
     def manter_acordado(self, ligado: bool) -> None:
         """Enquanto a fila trabalha, o Windows não suspende (a tela pode apagar). Vale para a linha que pediu."""
         if WINDOWS:

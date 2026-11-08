@@ -36,3 +36,21 @@ def test_o_servidor_nao_roda_a_partir_do_abrir_painel():
     bat = (RAIZ / "ABRIR_PAINEL.bat").read_text(encoding="ascii")
     assert "%~f0" not in bat and "goto" not in bat
     assert 'cmd /c "".venv\\Scripts\\python.exe" -m servidor || pause"' in bat
+
+
+def test_acompanhar_ao_vivo_no_windows_abre_o_powershell_seguindo_o_log(monkeypatch):
+    """O "start" do cmd só trata o primeiro argumento como título se ele vier entre aspas (com espaço, o Python põe)."""
+    import subprocess
+    from pathlib import PureWindowsPath
+    from servidor import sistema
+    chamadas = []
+    monkeypatch.setattr(sistema, "WINDOWS", True)
+    monkeypatch.setattr(sistema.subprocess, "Popen", lambda args, **kw: chamadas.append(args))
+
+    sistema.SistemaDoComputador().acompanhar(PureWindowsPath(r"C:\Videos Dark Tavares\02 - Lagos\logs\06-roteiro.log"), "Roteiro de 'Lagos'")
+
+    args = chamadas[0]
+    assert args[:4] == ["cmd", "/c", "start", "Acompanhar ao vivo"] and " " in args[3]
+    assert '"Acompanhar ao vivo"' in subprocess.list2cmdline(args)
+    assert r"Get-Content -LiteralPath 'C:\Videos Dark Tavares\02 - Lagos\logs\06-roteiro.log'" in args[-1] and "-Wait" in args[-1]
+    assert "'Roteiro de ''Lagos'''" in args[-1]

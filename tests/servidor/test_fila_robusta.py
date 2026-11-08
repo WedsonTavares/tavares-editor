@@ -130,3 +130,45 @@ def test_o_bloco_que_falhou_diz_por_que(tmp_path):
 
     assert (falhou["estado"], falhou["etapa_estado"]) == ("falhou", "falhou")
     assert "parou no meio" in falhou["mensagem"]
+
+
+def test_tirar_da_linha_do_tempo_o_bloco_que_terminou(tmp_path):
+    """Pedido do Wedson em 08/11: tirar da Fila os blocos que deram erro (e os que terminaram). O que roda não sai."""
+    claude = ClaudeFalso(cenarios=["falha", "lento"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "falhou")
+        falhou = bloco(c, video, 6)
+        c.post(f"/api/etapas/{etapa(c, video, 6)['id']}/rodar")
+        esperar(c, video, 6, "rodando")
+        rodando = bloco(c, video, 6)
+
+        tirou = c.delete(f"/api/fila/{falhou['id']}")
+        nao_tira = c.delete(f"/api/fila/{rodando['id']}")
+        ids = [i["id"] for i in c.get("/api/fila").json()["itens"]]
+        claude.liberar.set()
+
+    assert tirou.status_code == 200, tirou.text
+    assert falhou["id"] not in ids and rodando["id"] in ids
+    assert nao_tira.status_code == 409
+
+
+def test_acompanhar_ao_vivo_abre_o_terminal_no_log_da_etapa(tmp_path):
+    """Pedido do Wedson em 08/11: ver a IA trabalhando, como no chat. O terminal segue o log da etapa enquanto ela roda."""
+    claude = ClaudeFalso(cenarios=["lento"])
+    app, sistema, _ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "rodando")
+        item = bloco(c, video, 6)
+
+        r = c.post(f"/api/fila/{item['id']}/acompanhar")
+        claude.liberar.set()
+
+    assert r.status_code == 200, r.text
+    pedido = next(p for p in sistema.pedidos if p[0] == "acompanhar")
+    assert pedido[1].name.startswith("06-roteiro-") and pedido[1].exists()
+    assert "Roteiro" in pedido[2]

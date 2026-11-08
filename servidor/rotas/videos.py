@@ -511,6 +511,20 @@ def rotas(ctx) -> APIRouter:
             raise _recusa(e) from e
         return Ok()
 
+    @r.post("/fila/{item_id}/acompanhar", response_model=Ok)
+    async def acompanhar(item_id: int):
+        """Abre um terminal que segue o log do bloco ao vivo (pedido do Wedson: ver a IA trabalhando, como no chat)."""
+        with ctx.banco.conexao() as con:
+            item = con.execute("SELECT i.log, e.nome AS etapa, v.titulo AS video FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
+                               " JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video' WHERE i.id = ?", (item_id,)).fetchone()
+        if not item:
+            raise HTTPException(404, "Item não encontrado na fila.")
+        log = Path(item["log"]) if item["log"] else None
+        if not log or not log.exists():
+            raise HTTPException(409, "Essa etapa ainda não começou: o que ela faz aparece quando rodar.")
+        await run_in_threadpool(ctx.sistema.acompanhar, log, f"{item['etapa']} de {item['video']}")
+        return Ok()
+
     @r.get("/fila/{item_id}/log", response_class=PlainTextResponse)
     def ler_log(item_id: int):
         with ctx.banco.conexao() as con:

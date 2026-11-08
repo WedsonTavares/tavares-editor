@@ -1644,6 +1644,49 @@
         }
       }
     },
+    "/api/fila/{item_id}/acompanhar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Acompanhar",
+        "description": "Abre um terminal que segue o log do bloco ao vivo (pedido do Wedson: ver a IA trabalhando, como no chat).",
+        "operationId": "acompanhar_api_fila__item_id__acompanhar_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fila/{item_id}/log": {
       "get": {
         "tags": [
