@@ -1002,8 +1002,31 @@ export interface paths {
         /** Listar */
         get: operations["listar_api_perfis__perfil_id__pesquisas_get"];
         put?: never;
-        /** Pesquisar */
+        /**
+         * Pesquisar
+         * @description A pesquisa geral: fica na pasta _pesquisas do estúdio.
+         */
         post: operations["pesquisar_api_perfis__perfil_id__pesquisas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nichos/{nicho_id}/pesquisas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pesquisar No Nicho
+         * @description A pesquisa de um nicho que já existe: fica na pasta pesquisas do nicho.
+         */
+        post: operations["pesquisar_no_nicho_api_nichos__nicho_id__pesquisas_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1042,6 +1065,57 @@ export interface paths {
          */
         post: operations["escolher_api_pesquisas__pesquisa_id__escolher_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Apagar Video */
+        delete: operations["apagar_video_api_videos__video_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Apagar Canal */
+        delete: operations["apagar_canal_api_canais__canal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nichos/{nicho_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Apagar Nicho */
+        delete: operations["apagar_nicho_api_nichos__nicho_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1128,6 +1202,14 @@ export interface components {
             /** Log */
             log: string[];
         };
+        /** Apagado */
+        Apagado: {
+            removidos: components["schemas"]["Removidos"];
+            /** Pasta */
+            pasta: string;
+            /** Aviso */
+            aviso?: string | null;
+        };
         /** AtualizacaoAplicada */
         AtualizacaoAplicada: {
             /** Commits */
@@ -1191,6 +1273,11 @@ export interface components {
         Candidato: {
             /** Canal Id */
             canal_id: string;
+            /**
+             * Conferido
+             * @default true
+             */
+            conferido?: boolean;
             /** Nome */
             nome: string;
             /** Link */
@@ -1538,6 +1625,11 @@ export interface components {
             /** Pasta */
             pasta: string;
             /**
+             * Adotada
+             * @default false
+             */
+            adotada?: boolean;
+            /**
              * Canais
              * @default []
              */
@@ -1658,6 +1750,8 @@ export interface components {
              * @default 21
              */
             janela_dias?: number;
+            /** Idiomas */
+            idiomas?: ("en" | "es" | "de" | "fr")[] | null;
         };
         /** Perfil */
         Perfil: {
@@ -1720,8 +1814,15 @@ export interface components {
         Pesquisa: {
             /** Id */
             id: number;
+            /** Nicho Id */
+            nicho_id?: number | null;
             /** Tema */
             tema: string;
+            /**
+             * Janela Dias
+             * @default 21
+             */
+            janela_dias?: number;
             /**
              * Estado
              * @enum {string}
@@ -1794,6 +1895,24 @@ export interface components {
         Quadros: {
             /** Quadros */
             quadros: string[];
+        };
+        /** Removidos */
+        Removidos: {
+            /**
+             * Nichos
+             * @default 0
+             */
+            nichos?: number;
+            /**
+             * Canais
+             * @default 0
+             */
+            canais?: number;
+            /**
+             * Videos
+             * @default 0
+             */
+            videos?: number;
         };
         /** Reprovacao */
         Reprovacao: {
@@ -3912,6 +4031,7 @@ export interface operations {
         parameters: {
             query?: {
                 tema?: string;
+                idiomas?: string;
             };
             header?: never;
             path: {
@@ -4007,6 +4127,41 @@ export interface operations {
             };
         };
     };
+    pesquisar_no_nicho_api_nichos__nicho_id__pesquisas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nicho_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDePesquisa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pesquisa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ver_api_pesquisas__pesquisa_id__get: {
         parameters: {
             query?: never;
@@ -4060,6 +4215,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Escolhido"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apagar_video_api_videos__video_id__delete: {
+        parameters: {
+            query?: {
+                lixeira?: boolean;
+            };
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Apagado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apagar_canal_api_canais__canal_id__delete: {
+        parameters: {
+            query?: {
+                lixeira?: boolean;
+            };
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Apagado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apagar_nicho_api_nichos__nicho_id__delete: {
+        parameters: {
+            query?: {
+                lixeira?: boolean;
+            };
+            header?: never;
+            path: {
+                nicho_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Apagado"];
                 };
             };
             /** @description Validation Error */

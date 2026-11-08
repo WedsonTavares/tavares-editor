@@ -8,7 +8,7 @@ import { Janela } from "./Basicos";
 const dataCurta = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "data não conferida");
 
 /** Um canal achado: os números, os vídeos que estouraram e o que o Claude achou dele pelas regras da Fábrica. */
-function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher: (c: Candidato) => void }) {
+function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher?: (c: Candidato) => void }) {
   const f = c.filtro;
   return (
     <li className={f?.aprovado === false ? "candidato reprovado" : "candidato"}>
@@ -28,7 +28,10 @@ function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher: (c: Ca
           {f.aprovado && f.nome_brasileiro && <> Sugestão: <strong>{f.nome_brasileiro}</strong> ({f.nicho_sugerido}). {f.angulo}</>}
         </p>
       ) : <p className="dica">Sem o julgamento do Claude (veja os avisos).</p>}
-      <div className="linha"><button className="botao" onClick={() => aoEscolher(c)}>Escolher este como canal modelo</button></div>
+      {aoEscolher && (
+        <div className="linha"><button className="botao" onClick={() => aoEscolher(c)}>
+          {f?.aprovado === false ? "Escolher mesmo assim" : "Escolher este como canal modelo"}</button></div>
+      )}
     </li>
   );
 }
@@ -36,7 +39,7 @@ function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher: (c: Ca
 /** A pesquisa dos nichos aquecidos: o andamento ao vivo e, no fim, os candidatos para escolher o canal modelo. */
 export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, aoPesquisarDeNovo }: {
   pesquisaId: number; nichos: Nicho[]; aoFechar: () => void;
-  aoEscolhido: (nicho: Nicho, sugestao: SugestaoDeCanal) => void; aoPesquisarDeNovo: (tema: string) => void;
+  aoEscolhido: (nicho: Nicho, sugestao: SugestaoDeCanal) => void; aoPesquisarDeNovo: (p: Pesquisa) => void;
 }) {
   const [p, setP] = useState<Pesquisa | null>(null);
   const [escolhendo, setEscolhendo] = useState<Candidato | null>(null);
@@ -51,7 +54,7 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
   useEffect(() => { ver(); }, [ver]);
   useAoVivo(["pesquisa"], (e) => { if (e.dados.id === pesquisaId) ver(); });
 
-  const escolher = (c: Candidato) => { setEscolhendo(c); setNomeDoNicho(c.filtro?.nicho_sugerido ?? ""); setNichoId("novo"); };
+  const escolher = (c: Candidato) => { setEscolhendo(c); setNomeDoNicho(c.filtro?.nicho_sugerido ?? ""); setNichoId(p?.nicho_id ?? "novo"); };
   const confirmar = async () => {
     if (!escolhendo) return;
     const body = nichoId === "novo" ? { canal_id: escolhendo.canal_id, nome_do_nicho: nomeDoNicho } : { canal_id: escolhendo.canal_id, nicho_id: nichoId };
@@ -76,17 +79,18 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
       ) : (
         <>
           <p className="dica">
-            Canais gringos criados nos últimos 21 dias com 3 ou mais vídeos de 100 mil views, conferidos em {new Date(p.criada_em).toLocaleString("pt-BR")}.
+            Canais gringos criados nos últimos {p.janela_dias} dias com 3 ou mais vídeos de 100 mil views, conferidos em {new Date(p.criada_em).toLocaleString("pt-BR")}.
             {p.desatualizada && " Esta pesquisa tem mais de 7 dias: o que viraliza muda rápido."}
           </p>
-          {p.desatualizada && <div className="linha"><button className="botao" onClick={() => aoPesquisarDeNovo(p.tema)}><RefreshCw size={14} /> Pesquisar de novo</button></div>}
+          {p.desatualizada && <div className="linha"><button className="botao" onClick={() => aoPesquisarDeNovo(p)}><RefreshCw size={14} /> Pesquisar de novo</button></div>}
           {(p.avisos ?? []).map((a) => <p key={a} className="aviso-linha">{a}</p>)}
           {candidatos.length === 0 && <p>Nenhum canal passou nas regras desta vez. Tente um tema ou pesquise de novo em alguns dias.</p>}
           <ul className="candidatos">{candidatos.map((c) => <CartaoDoCandidato key={c.canal_id} c={c} aoEscolher={escolher} />)}</ul>
           {promissores.length > 0 && (
             <details>
               <summary>Promissores: {promissores.length} canais novos com 1 ou 2 vídeos estourados (acompanhar)</summary>
-              <ul className="candidatos">{promissores.map((c) => <CartaoDoCandidato key={c.canal_id} c={c} aoEscolher={escolher} />)}</ul>
+              <p className="dica">Um sucesso isolado pode ser sorte (regra da Fábrica): estes ficam para acompanhar, não para escolher.</p>
+              <ul className="candidatos">{promissores.map((c) => <CartaoDoCandidato key={c.canal_id} c={c} />)}</ul>
             </details>
           )}
           <p className="dica">Ficaram de fora: {Object.entries(p.descartados ?? {}).map(([motivo, n]) => `${n} ${motivo}`).join("; ")}.</p>

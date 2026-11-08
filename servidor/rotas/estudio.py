@@ -97,6 +97,7 @@ class Nicho(BaseModel):
     id: int
     nome: str
     pasta: str
+    adotada: bool = False  # a pasta já era sua antes do painel: apagar nunca a manda para a Lixeira
     canais: list[Canal] = []
 
 
@@ -134,7 +135,7 @@ def rotas(ctx) -> APIRouter:
     def ver_estudio(perfil_id: int):
         with ctx.banco.conexao() as con:
             perfil_ou_404(con, perfil_id)
-            nichos = con.execute("SELECT id, nome, pasta FROM nicho WHERE perfil_id = ? ORDER BY nome COLLATE NOCASE",
+            nichos = con.execute("SELECT id, nome, pasta, adotada FROM nicho WHERE perfil_id = ? ORDER BY nome COLLATE NOCASE",
                                  (perfil_id,)).fetchall()
             resultado = []
             for n in nichos:
@@ -164,19 +165,30 @@ def rotas(ctx) -> APIRouter:
         pasta = normalizar(pedido.pasta)
         if pasta not in ctx.pastas_escolhidas:
             raise HTTPException(403, "Escolha a pasta pela janela de pastas.")
-        nome = _preenchido(pedido.nome or pasta.name, "o nome do nicho", 80)
+        try:
+            nome = _preenchido(pedido.nome or pasta.name, "o nome do nicho", 80)
+        except ValueError as e:
+            raise HTTPException(422, f"{e} Escreva um nome mais curto para o nicho.") from e
         with ctx.banco.conexao() as con:
-            perfil_ou_404(con, perfil_id)
+            perfil = perfil_ou_404(con, perfil_id)
+            if pasta == normalizar(perfil["pasta_estudio"]):
+                raise HTTPException(409, "A pasta do estúdio inteira não vira nicho. Escolha uma pasta dentro dela.")
             outros = con.execute("SELECT pasta_estudio FROM perfil WHERE id != ?", (perfil_id,)).fetchall()
             if any(se_sobrepoem(pasta, Path(o["pasta_estudio"])) for o in outros):
                 raise HTTPException(403, "Essa pasta é do estúdio de outro perfil. Escolha outra.")
+            no_painel = [(l["tipo"], l["nome"], Path(l["pasta"])) for l in con.execute(
+                "SELECT 'o nicho' AS tipo, nome, pasta FROM nicho UNION ALL SELECT 'o canal', nome, pasta FROM canal")]
+            for tipo, outro, onde in no_painel:
+                if se_sobrepoem(pasta, onde):  # nicho dentro de canal, nicho que engole outro nicho ou coisa do outro perfil
+                    raise HTTPException(409, f"Essa pasta já está no painel: é {tipo} {outro} ou está junto dele ({onde}). "
+                                             "Para usar esse nicho, clique nele no Estúdio.")
             try:
                 nicho_id = adotar_nicho(con, perfil_id, pasta, nome, pedido.descricao)
             except JaENicho as e:
                 raise HTTPException(409, str(e)) from e
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
-        return Nicho(id=nicho_id, nome=nome, pasta=str(pasta))
+        return Nicho(id=nicho_id, nome=nome, pasta=str(pasta), adotada=True)
 
     @r.post("/nichos/{nicho_id}/canais", response_model=Canal, status_code=201)
     def criar_canal(nicho_id: int, novo: CanalNovo):

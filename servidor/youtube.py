@@ -179,6 +179,11 @@ class ContaDoYouTube:
     def __init__(self, pasta: Path, google):
         self.pasta, self.google = pasta, google
 
+    @classmethod
+    def do_perfil(cls, pasta_dados: Path, perfil_id: int, google) -> "ContaDoYouTube":
+        """A chave e a cota ficam em <dados>/perfis/<id>: um perfil não vê a chave do outro."""
+        return cls(pasta_dados / "perfis" / str(perfil_id), google)
+
     # --- chave ---------------------------------------------------------------------------------------------
     @property
     def _arquivo_da_chave(self) -> Path:

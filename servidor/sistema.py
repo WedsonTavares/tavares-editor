@@ -67,6 +67,28 @@ class SistemaDoComputador:
         else:
             subprocess.Popen(["xdg-open", str(pasta)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    def mandar_para_lixeira(self, pasta: Path) -> None:
+        """A pasta vai para a Lixeira (dá para recuperar). Só o painel pede, e só pastas que ele mesmo criou."""
+        if WINDOWS:
+            script = ("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory("
+                      "$env:TAVARES_PASTA, 'OnlyErrorDialogs', 'SendToRecycleBin')")
+            subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], check=True,
+                           capture_output=True, env={**os.environ, "TAVARES_PASTA": str(pasta)},
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+            return
+        if shutil.which("gio"):
+            subprocess.run(["gio", "trash", str(pasta)], check=True, capture_output=True)
+            return
+        lixeira = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "Trash"
+        (lixeira / "files").mkdir(parents=True, exist_ok=True)
+        (lixeira / "info").mkdir(parents=True, exist_ok=True)
+        destino, n = lixeira / "files" / pasta.name, 2
+        while destino.exists():
+            destino, n = lixeira / "files" / f"{pasta.name}.{n}", n + 1
+        (lixeira / "info" / f"{destino.name}.trashinfo").write_text(
+            f"[Trash Info]\nPath={pasta}\nDeletionDate={__import__('datetime').datetime.now():%Y-%m-%dT%H:%M:%S}\n", encoding="utf-8")
+        shutil.move(str(pasta), str(destino))
+
     def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None:
         """Abre um terminal na pasta rodando o comando (o Claude), na conta pedida (CLAUDE_CONFIG_DIR)."""
         env = dict(os.environ)

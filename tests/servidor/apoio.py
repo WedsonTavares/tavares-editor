@@ -35,6 +35,14 @@ class SistemaFalso:
     def manter_acordado(self, ligado: bool) -> None:
         self.pedidos.append(("manter_acordado", ligado))
 
+    def mandar_para_lixeira(self, pasta: Path) -> None:
+        """Como a Lixeira do Windows: a pasta sai do lugar, mas dá para recuperar."""
+        import shutil
+        destino = self.area_de_trabalho_.parent / "_lixeira" / pasta.name
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(pasta), str(destino))
+        self.pedidos.append(("lixeira", pasta))
+
 
 @dataclass
 class VoiceStudioFalso:
@@ -227,6 +235,9 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "nao_instalado":
+            from servidor.claude import ClaudeNaoInstalado
+            raise ClaudeNaoInstalado()
         if cenario == "filtro":  # o filtro da pesquisa de nichos: lê os candidatos e julga pelas regras da Fábrica
             candidatos = json.loads((pedido.pasta / "candidatos.json").read_text(encoding="utf-8"))["candidatos"]
             julgados = [{"canal_id": x["canal_id"], "aprovado": "Clips" not in x["nome"],
@@ -285,6 +296,7 @@ def _datas_relativas(texto: str) -> str:
 class GoogleFalso:
     """Faz o papel da YouTube Data API com respostas gravadas no formato do Google (tests/servidor/youtube_gravado)."""
     cota_esgotada: bool = False
+    cota_acaba_depois: int | None = None  # a cota do Google acaba depois de tantas chamadas (gasta fora do painel)
     pasta: Path = GRAVADO
     chamadas: list = field(default_factory=list)
 
@@ -293,7 +305,7 @@ class GoogleFalso:
         self.chamadas.append((caminho, {k: v for k, v in params.items() if k != "key"}))
         if params.get("key") != CHAVE_BOA:
             raise ErroDoGoogle(400, json.loads((GRAVADO / "erro_chave.json").read_text(encoding="utf-8")))
-        if self.cota_esgotada:
+        if self.cota_esgotada or (self.cota_acaba_depois is not None and len(self.chamadas) > self.cota_acaba_depois):
             raise ErroDoGoogle(403, json.loads((GRAVADO / "erro_cota.json").read_text(encoding="utf-8")))
         dados = json.loads(_datas_relativas((self.pasta / f"{caminho}.json").read_text(encoding="utf-8")))
         if caminho == "videos":
@@ -315,6 +327,9 @@ class YtdlpFalso:
     pasta: Path = GRAVADO / "mineracao"
     falha: bool = False
     chamadas: list = field(default_factory=list)
+
+    def parar(self) -> None:
+        pass
 
     def json(self, url: str, limite: int) -> dict:
         from servidor.ytdlp import YtdlpFalhou

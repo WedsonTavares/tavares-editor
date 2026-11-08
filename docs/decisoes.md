@@ -39,6 +39,14 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - A fila produz um vídeo por vez, fica visível e tem pausar e retomar. (Q11)
 - Decisão técnica de 07/11 (tarefa 04): os eventos ao vivo usam espera longa (a tela pergunta "o que aconteceu depois do evento N?" e a resposta espera até 25 s), em vez de Server-Sent Events. O resultado para a tela é o mesmo. É mais simples de testar, continua funcionando com a janela minimizada e é acordado na hora quando o painel fecha.
 
+## Pedidos do Wedson no primeiro uso (08/11)
+
+- Nicho em dois caminhos: escolher uma pasta que já existe (vira o nicho sem mudar nada dentro) ou criar um nicho novo. No novo, o painel pergunta se você já tem a referência ou se quer a pesquisa dos nichos aquecidos das últimas 3 semanas; sem nome nem tema, é a pesquisa geral.
+- Apagar nicho, canal e vídeo criados errado, com confirmação. A pasta vai para a Lixeira do Windows (dá para recuperar) ou fica onde está; a pasta que já era sua antes do painel nunca vai para a Lixeira.
+- Tela sob medida no monitor 2K: divisórias arrastáveis, barra enxuta e Configurações com Atualizar, Programas, Contas do Claude, Chave do YouTube, Tamanho da tela e Trocar perfil.
+- Conversa no Inspetor (proposta aceita pelo Wedson, tarefa 26): pedir correções e melhorias e conversar com o Claude de criação ali, junto com as perguntas que o próprio Claude faz.
+- Decisão técnica (tarefa 12): a pesquisa de nichos roda ao lado da fila, com um processo do Claude só dela e o mesmo rodízio de contas. A fila é de vídeos e da placa de vídeo; a pesquisa não usa a placa.
+
 ## Contexto, regras do canal e frescor (rodada 5)
 
 - Cada pasta (nicho, canal, vídeo) tem um `CONTEXTO.md` no formato do `handoff`: decisões, aprovações, estado e próximo passo. Toda etapa do Claude lê esse contexto antes e atualiza depois, então trocar de conta, sessão ou PC não perde nada. (Q35, e a exigência da Q32)

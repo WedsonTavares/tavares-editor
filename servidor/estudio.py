@@ -61,6 +61,20 @@ def pasta_livre(base: Path, nome: str) -> Path:
     return pasta
 
 
+def nova_pasta_de_pesquisa(base: Path, rotulo: str) -> Path:
+    """A pasta de uma pesquisa de nichos: data e hora no nome; duas no mesmo minuto ganham (2), (3)..."""
+    from datetime import datetime
+    nome = nome_de_pasta(f"{datetime.now():%Y-%m-%d %Hh%M} - {rotulo}")
+    pasta, n = base / nome, 2
+    while pasta.exists():
+        pasta, n = base / f"{nome} ({n})", n + 1
+    try:
+        pasta.mkdir(parents=True)
+    except OSError as e:
+        raise FalhaNoDisco(e.strerror or str(e)) from e
+    return pasta
+
+
 def pasta_numerada_livre(base: Path, nome: str) -> tuple[int, Path]:
     numero = proximo_numero(base)
     return numero, pasta_livre(base, f"{numero:02d} - {nome_de_pasta(nome)}")
@@ -125,7 +139,7 @@ def adotar_nicho(con, perfil_id: int, pasta: Path, nome: str, descricao: str = "
         raise FalhaNoDisco("a pasta não existe mais")
     if con.execute("SELECT 1 FROM nicho WHERE pasta = ?", (str(pasta),)).fetchone():
         raise JaENicho(pasta)
-    cur = con.execute("INSERT INTO nicho (perfil_id, nome, pasta) VALUES (?, ?, ?)", (perfil_id, nome, str(pasta)))
+    cur = con.execute("INSERT INTO nicho (perfil_id, nome, pasta, adotada) VALUES (?, ?, ?, 1)", (perfil_id, nome, str(pasta)))
     try:
         if not (pasta / "nicho.json").exists():
             (pasta / "nicho.json").write_text(json.dumps({"id": cur.lastrowid, "tipo": "nicho", "nome": nome, "descricao": descricao,

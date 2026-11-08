@@ -38,6 +38,8 @@ class Sistema(Protocol):
 
     def manter_acordado(self, ligado: bool) -> None: ...
 
+    def mandar_para_lixeira(self, pasta: Path) -> None: ...
+
 
 class VoiceStudio(Protocol):
     def vozes(self) -> list[dict]: ...
@@ -149,6 +151,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.rotas import atualizacao as rotas_atualizacao
     from servidor.rotas import metricas as rotas_metricas
     from servidor.rotas import migracao as rotas_migracao
+    from servidor.rotas import apagar as rotas_apagar
     from servidor.rotas import pesquisas as rotas_pesquisas
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
@@ -247,6 +250,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_atualizacao.rotas(ctx))
     app.include_router(rotas_metricas.rotas(ctx))
     app.include_router(rotas_pesquisas.rotas(ctx))
+    app.include_router(rotas_apagar.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

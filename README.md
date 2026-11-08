@@ -13,7 +13,7 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 | Já funciona | Próximo |
 | --- | --- |
 | Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Conferência no Windows e o Short 02 feito pelo painel (19) |
-| | Mineração e filtro (12), micropúblico, formato e pautas (13), estilo documentário (14) |
+| | Micropúblico, formato e pautas (13), estilo documentário (14) |
 | Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | |
 | Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | |
 | Perguntas do Claude na tela; as três contas do Claude em rodízio (05, 06) | Mineração, pautas, métricas e o estilo documentário (11 a 14) |
@@ -22,6 +22,7 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 | Instalador do Windows e a tela Programas (16) | |
 | Trazer o Roma em Mapas para o painel (15) e o botão Atualizar pelo GitHub (17) | |
 | Chave do YouTube por perfil, métricas de cada vídeo, decisão, skill do canal e placar (11) | |
+| Nicho em dois caminhos, pesquisa dos nichos aquecidos (12) e apagar do painel | Conversa no Inspetor (26) |
 
 ## Instalar no Windows
 
@@ -50,6 +51,8 @@ Se o Windows disser que não conhece o `winget`, instale o Instalador de Aplicat
 - **Arrumar a tela:** arraste as divisórias entre o Estúdio, o Monitor, o Inspetor e a Fila para mudar o tamanho de cada um (dois cliques numa divisória voltam ao padrão). O painel guarda o seu jeito.
 - **Configurações** (botão na barra de cima): Atualizar o painel, Programas, Contas do Claude, Chave e cota do YouTube, Tamanho da tela (de 90% a 150%) e Trocar perfil. Programas mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
+- **Nicho:** o botão de nicho no Estúdio pergunta se é uma pasta que já existe ou um nicho novo; no novo, com a sua referência ou pela **pesquisa dos nichos aquecidos** (canais gringos de até 3 semanas com 3 ou mais vídeos de 100 mil views, julgados pelo Claude pelas regras da Fábrica). A lupa na linha de um nicho pesquisa canais modelo dentro dele; o relógio no topo do Estúdio lista as pesquisas guardadas.
+- **Apagar:** nicho, canal e vídeo têm a lixeira na linha (passe o mouse). A pasta vai para a Lixeira do Windows ou fica onde está; a pasta que já era sua nunca vai para a Lixeira.
 - **Trazer o Roma em Mapas** (uma vez só): no Estúdio, o cartão "Trazer o Roma em Mapas" pede a pasta `Videos Dark Tavares` e copia o Short 01 publicado e as pautas 02 a 06. A pasta de lá não muda.
 - **Métricas:** na aba Métricas de cada vídeo ficam os números lidos do YouTube, a retenção e a taxa de cliques (copiadas do Studio) e a sua decisão. No canal, o placar lê todos os vídeos de uma vez pelo botão "Atualizar números". A chave do YouTube é grátis; o guia na tela mostra como criar, com o link de cada passo.
 - **Atualizar:** quando há versão nova no GitHub, o botão **Atualizar** da barra de cima fica destacado. Ele mostra o que mudou e, se você aplicar, pede para fechar e abrir o painel. Na abertura seguinte, a janela do atalho prepara só o que mudou (pode levar um ou dois minutos).

@@ -1,7 +1,8 @@
-import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, History, Plus, RefreshCw, Search, Volume2 } from "lucide-react";
+import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, History, Plus, RefreshCw, Search, Trash2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Estimativa, type Nicho, type Perfil,
          type SugestaoDeCanal, type Voz } from "../api/cliente";
+import { ApagarDoPainel, type OQueApagar } from "./Apagar";
 import { ListaDePesquisas, PesquisaDeNichos } from "./PesquisaDeNichos";
 import { Area, IconeDoFormato, Janela, NOME_DO_FORMATO, type Formato } from "./Basicos";
 import { TrazerRomaEmMapas } from "./TrazerRomaEmMapas";
@@ -16,6 +17,8 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
   const [sugestao, setSugestao] = useState<SugestaoDeCanal | null>(null);
   const [pesquisa, setPesquisa] = useState<number | null>(null);
   const [pesquisas, setPesquisas] = useState(false);
+  const [apagando, setApagando] = useState<OQueApagar | null>(null);
+  const [pesquisaNoNicho, setPesquisaNoNicho] = useState<Nicho | null>(null);
   const [fechados, setFechados] = useState<Set<number>>(new Set());
 
   const carregar = useCallback(async () => {
@@ -55,16 +58,24 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
               </button>
               <span className="acoes-linha">
                 <button className="botao icone mini" title="Novo canal" onClick={() => setNovoCanalEm(n)}><Plus size={13} /></button>
+                <button className="botao icone mini" title="Pesquisar canais modelo neste nicho" onClick={() => setPesquisaNoNicho(n)}><Search size={13} /></button>
                 <button className="botao icone mini" title="Abrir pasta" onClick={() => abrirPasta(n.pasta)}><FolderOpen size={13} /></button>
+                <button className="botao icone mini" title="Apagar o nicho" onClick={() => setApagando({ tipo: "nicho", id: n.id, nome: n.nome, sua: !!n.adotada, canais: n.canais?.length ?? 0 })}>
+                  <Trash2 size={13} /></button>
               </span>
             </div>
             {!fechados.has(n.id) && n.canais?.map((c) => (
-              <button key={c.id} className={selecionado?.id === c.id ? "linha-arvore canal ativo" : "linha-arvore canal"}
-                      onClick={() => aoSelecionar(c)}>
-                <span className="numero numeros">{doisDigitos(c.numero)}</span>
-                <span className="texto-cortado">{c.nome}</span>
+              <div key={c.id} className={selecionado?.id === c.id ? "linha-arvore canal ativo" : "linha-arvore canal"}>
+                <button className="sem-borda canal-botao" onClick={() => aoSelecionar(c)}>
+                  <span className="numero numeros">{doisDigitos(c.numero)}</span>
+                  <span className="texto-cortado">{c.nome}</span>
+                </button>
                 <span className="selo"><IconeDoFormato formato={c.formato} tamanho={11} />{NOME_DO_FORMATO[c.formato]}</span>
-              </button>
+                <span className="acoes-linha">
+                  <button className="botao icone mini" title="Apagar o canal" onClick={() => setApagando({ tipo: "canal", id: c.id, nome: c.nome })}>
+                    <Trash2 size={13} /></button>
+                </span>
+              </div>
             ))}
             {!fechados.has(n.id) && n.canais?.length === 0 && (
               <button className="linha-arvore canal vazio-canal" onClick={() => setNovoCanalEm(n)}><Plus size={13} /> Criar o primeiro canal</button>
@@ -75,12 +86,19 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
       </div>
       {novoNicho && <JanelaDoNicho perfil={perfil} aoFechar={() => setNovoNicho(false)} aoCriar={() => { setNovoNicho(false); carregar(); }}
                                    aoPesquisar={(id) => { setNovoNicho(false); setPesquisa(id); }} />}
+      {apagando && <ApagarDoPainel alvo={apagando} aoFechar={() => setApagando(null)}
+                                   aoApagado={() => { setApagando(null); if (apagando.tipo !== "video") aoSelecionar(null); carregar(); }} />}
+      {pesquisaNoNicho && <PesquisarNoNicho nicho={pesquisaNoNicho} perfil={perfil} aoFechar={() => setPesquisaNoNicho(null)}
+                                            aoPesquisar={(id) => { setPesquisaNoNicho(null); setPesquisa(id); }} />}
       {pesquisas && <ListaDePesquisas perfil={perfil} aoFechar={() => setPesquisas(false)} aoAbrir={(id) => { setPesquisas(false); setPesquisa(id); }} />}
       {pesquisa !== null && (
         <PesquisaDeNichos pesquisaId={pesquisa} nichos={nichos ?? []} aoFechar={() => setPesquisa(null)}
                           aoEscolhido={(nicho, s) => { setPesquisa(null); carregar(); setSugestao(s); setNovoCanalEm(nicho); }}
-                          aoPesquisarDeNovo={async (tema) => {
-                            const { data } = await api.POST("/api/perfis/{perfil_id}/pesquisas", { params: { path: { perfil_id: perfil.id } }, body: { tema } });
+                          aoPesquisarDeNovo={async (antiga) => {
+                            const body = { tema: antiga.tema, janela_dias: antiga.janela_dias };
+                            const { data } = antiga.nicho_id
+                              ? await api.POST("/api/nichos/{nicho_id}/pesquisas", { params: { path: { nicho_id: antiga.nicho_id } }, body })
+                              : await api.POST("/api/perfis/{perfil_id}/pesquisas", { params: { path: { perfil_id: perfil.id } }, body });
                             if (data) setPesquisa(data.id);
                           }} />
       )}
@@ -89,6 +107,77 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
                    aoCriar={(c) => { setNovoCanalEm(null); setSugestao(null); carregar(); aoSelecionar(c); }} />
       )}
     </Area>
+  );
+}
+
+const IDIOMAS = [["en", "Inglês"], ["es", "Espanhol"], ["de", "Alemão"], ["fr", "Francês"]] as const;
+
+/** Tema, idiomas e janela da pesquisa, com a estimativa de cota antes de começar. */
+function FormularioDaPesquisa({ perfil, nicho, aoVoltar, aoPesquisar }: {
+  perfil: Perfil; nicho?: Nicho; aoVoltar: () => void; aoPesquisar: (pesquisaId: number) => void;
+}) {
+  const [tema, setTema] = useState("");
+  const [idiomas, setIdiomas] = useState<string[]>([]);
+  const [janela, setJanela] = useState(21);
+  const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(async () => {
+      const { data } = await api.GET("/api/perfis/{perfil_id}/pesquisas/estimativa",
+        { params: { path: { perfil_id: perfil.id }, query: { tema, idiomas: idiomas.join(",") } } });
+      setEstimativa(data ?? null);
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, [tema, idiomas, perfil.id]);
+  const pesquisar = async () => {
+    setEnviando(true);
+    const body = { tema, janela_dias: janela, idiomas: idiomas.length ? (idiomas as ("en" | "es" | "de" | "fr")[]) : null };
+    const { data, error } = nicho
+      ? await api.POST("/api/nichos/{nicho_id}/pesquisas", { params: { path: { nicho_id: nicho.id } }, body })
+      : await api.POST("/api/perfis/{perfil_id}/pesquisas", { params: { path: { perfil_id: perfil.id } }, body });
+    setEnviando(false);
+    if (error || !data) { setErro(mensagemDeErro(error)); return; }
+    aoPesquisar(data.id);
+  };
+  return (
+    <div className="formulario-janela">
+      <label className="campo"><span>Tema {nicho ? "" : "(opcional)"}</span>
+        <input className="entrada" value={tema} onChange={(e) => setTema(e.target.value)} autoFocus maxLength={300}
+               placeholder={nicho ? "Em inglês ou espanhol: roman empire, ancient rome" : "Em branco: pesquisa geral. Com tema, em inglês ou espanhol: roman empire, bible stories"} /></label>
+      <div className="campo">
+        <span>Idiomas dos canais gringos (nenhum marcado: {tema.trim() ? "inglês e espanhol" : "os quatro"})</span>
+        <div className="linha">
+          {IDIOMAS.map(([codigo, nome]) => (
+            <label key={codigo} className="marcador">
+              <input type="checkbox" checked={idiomas.includes(codigo)}
+                     onChange={(e) => setIdiomas((l) => (e.target.checked ? [...l, codigo] : l.filter((x) => x !== codigo)))} /> {nome}
+            </label>
+          ))}
+        </div>
+      </div>
+      <label className="campo"><span>Canais criados nos últimos (dias)</span>
+        <input className="entrada curta" type="number" min={7} max={60} value={janela} onChange={(e) => setJanela(Number(e.target.value) || 21)} /></label>
+      {estimativa && (
+        <p className="dica">{estimativa.so_ytdlp
+          ? "Sem a chave do YouTube (ou sem cota hoje): a pesquisa vai só pelo yt-dlp e não confere a data de criação dos canais."
+          : `Vai usar cerca de ${estimativa.unidades.toLocaleString("pt-BR")} unidades da cota do YouTube (livres hoje: ${estimativa.cota_livre.toLocaleString("pt-BR")}). O Claude julga os canais no fim.`}</p>
+      )}
+      {erro && <p className="erro-texto">{erro}</p>}
+      <div className="acoes">
+        <button className="botao" onClick={aoVoltar}>Voltar</button>
+        <button className="botao principal" disabled={enviando || (!!nicho && !tema.trim())} onClick={pesquisar}><Search size={14} /> Pesquisar</button>
+      </div>
+    </div>
+  );
+}
+
+/** A pesquisa de canais modelo dentro de um nicho que já existe: fica guardada na pasta dele. */
+function PesquisarNoNicho({ nicho, perfil, aoFechar, aoPesquisar }: { nicho: Nicho; perfil: Perfil; aoFechar: () => void; aoPesquisar: (id: number) => void }) {
+  return (
+    <Janela titulo={`Pesquisar canais modelo em ${nicho.nome}`} aoFechar={aoFechar} larga>
+      <FormularioDaPesquisa perfil={perfil} nicho={nicho} aoVoltar={aoFechar} aoPesquisar={aoPesquisar} />
+    </Janela>
   );
 }
 
@@ -102,19 +191,8 @@ function JanelaDoNicho({ perfil, aoFechar, aoCriar, aoPesquisar }: {
   const [nome, setNome] = useState("");
   const [pastaBase, setPastaBase] = useState<string | null>(null);
   const [existente, setExistente] = useState<string | null>(null);
-  const [tema, setTema] = useState("");
-  const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
-
-  useEffect(() => {
-    if (caminho !== "pesquisa") return;
-    const id = window.setTimeout(async () => {
-      const { data } = await api.GET("/api/perfis/{perfil_id}/pesquisas/estimativa", { params: { path: { perfil_id: perfil.id }, query: { tema } } });
-      setEstimativa(data ?? null);
-    }, 300);
-    return () => window.clearTimeout(id);
-  }, [caminho, tema, perfil.id]);
 
   const escolherPasta = async (sugestao: string | null) => {
     const { data } = await api.POST("/api/sistema/escolher-pasta", { body: { sugestao } });
@@ -133,12 +211,6 @@ function JanelaDoNicho({ perfil, aoFechar, aoCriar, aoPesquisar }: {
     e.preventDefault();
     const { error } = await api.POST("/api/perfis/{perfil_id}/nichos", { params: { path: { perfil_id: perfil.id } }, body: { nome, pasta_base: pastaBase } });
     if (resultado(error)) aoCriar();
-  };
-  const pesquisar = async () => {
-    setEnviando(true);
-    const { data, error } = await api.POST("/api/perfis/{perfil_id}/pesquisas", { params: { path: { perfil_id: perfil.id } }, body: { tema } });
-    setEnviando(false);
-    if (resultado(error) && data) aoPesquisar(data.id);
   };
   const voltar = (para: Caminho) => () => { setErro(""); setCaminho(para); };
 
@@ -207,23 +279,7 @@ function JanelaDoNicho({ perfil, aoFechar, aoCriar, aoPesquisar }: {
           </div>
         </form>
       )}
-      {caminho === "pesquisa" && (
-        <div className="formulario-janela">
-          <label className="campo"><span>Tema (opcional)</span>
-            <input className="entrada" value={tema} onChange={(e) => setTema(e.target.value)} autoFocus maxLength={300}
-                   placeholder="Em branco: pesquisa geral. Com tema, em inglês ou espanhol: roman empire, bible stories" /></label>
-          {estimativa && (
-            <p className="dica">{estimativa.so_ytdlp
-              ? "Sem a chave do YouTube (ou sem cota hoje): a pesquisa vai só pelo yt-dlp e não confere a data de criação dos canais."
-              : `Vai usar cerca de ${estimativa.unidades.toLocaleString("pt-BR")} unidades da cota do YouTube (livres hoje: ${estimativa.cota_livre.toLocaleString("pt-BR")}). O Claude julga os canais no fim.`}</p>
-          )}
-          {erro && <p className="erro-texto">{erro}</p>}
-          <div className="acoes">
-            <button className="botao" onClick={voltar("novo")}>Voltar</button>
-            <button className="botao principal" disabled={enviando} onClick={pesquisar}><Search size={14} /> Pesquisar</button>
-          </div>
-        </div>
-      )}
+      {caminho === "pesquisa" && <FormularioDaPesquisa perfil={perfil} aoVoltar={voltar("novo")} aoPesquisar={aoPesquisar} />}
     </Janela>
   );
 }

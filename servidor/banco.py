@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS nicho (
     perfil_id INTEGER NOT NULL REFERENCES perfil(id),
     nome      TEXT NOT NULL,
     pasta     TEXT NOT NULL UNIQUE,
+    adotada   INTEGER NOT NULL DEFAULT 0,  -- 1: a pasta já era sua antes do painel (nunca vai para a Lixeira)
     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS canal (
@@ -63,6 +64,7 @@ CREATE TABLE IF NOT EXISTS etapa (
 CREATE TABLE IF NOT EXISTS pesquisa (       -- a pesquisa dos nichos aquecidos (tarefa 12)
     id           INTEGER PRIMARY KEY,
     perfil_id    INTEGER NOT NULL REFERENCES perfil(id),
+    nicho_id     INTEGER REFERENCES nicho(id),  -- a pesquisa de um nicho; vazio: a pesquisa geral do estúdio
     tema         TEXT NOT NULL DEFAULT '',  -- vazio: pesquisa geral
     pasta        TEXT NOT NULL,
     estado       TEXT NOT NULL,              -- rodando, concluida ou falhou
@@ -119,7 +121,8 @@ class Banco:
     def _migrar(con) -> None:
         """Colunas que entraram depois: acrescenta no banco que já existia, sem perder nada."""
         novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT")],
-                 "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")]}
+                 "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
+                 "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")]}
         for tabela, colunas in novas.items():
             existentes = {linha["name"] for linha in con.execute(f"PRAGMA table_info({tabela})")}
             for nome, tipo in colunas:

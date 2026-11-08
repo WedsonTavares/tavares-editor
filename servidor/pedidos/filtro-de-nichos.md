@@ -1,4 +1,4 @@
-Você está na pasta de uma pesquisa de nichos do painel Tavares Editor (Fábrica de Vídeos Dark). O painel já achou, com números conferidos na YouTube Data API, canais gringos novos que estão estourando. Tema da pesquisa: {tema}.
+Você está na pasta de uma pesquisa de nichos do painel Tavares Editor (Fábrica de Vídeos Dark). O painel já achou canais gringos novos que estão estourando, com números {conferencia}. Tema da pesquisa: {tema}.
 
 Os canais (candidatos têm 3 ou mais vídeos com 100 mil views; promissores, 1 ou 2):
 {candidatos}

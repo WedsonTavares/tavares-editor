@@ -2634,6 +2634,16 @@
               "default": "",
               "title": "Tema"
             }
+          },
+          {
+            "name": "idiomas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Idiomas"
+            }
           }
         ],
         "responses": {
@@ -2666,6 +2676,7 @@
           "pesquisas"
         ],
         "summary": "Pesquisar",
+        "description": "A pesquisa geral: fica na pasta _pesquisas do estúdio.",
         "operationId": "pesquisar_api_perfis__perfil_id__pesquisas_post",
         "parameters": [
           {
@@ -2739,6 +2750,59 @@
                     "$ref": "#/components/schemas/Pesquisa"
                   },
                   "title": "Response Listar Api Perfis  Perfil Id  Pesquisas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nichos/{nicho_id}/pesquisas": {
+      "post": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Pesquisar No Nicho",
+        "description": "A pesquisa de um nicho que já existe: fica na pasta pesquisas do nicho.",
+        "operationId": "pesquisar_no_nicho_api_nichos__nicho_id__pesquisas_post",
+        "parameters": [
+          {
+            "name": "nicho_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nicho Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDePesquisa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesquisa"
                 }
               }
             }
@@ -2834,6 +2898,162 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Escolhido"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}": {
+      "delete": {
+        "tags": [
+          "apagar"
+        ],
+        "summary": "Apagar Video",
+        "operationId": "apagar_video_api_videos__video_id__delete",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "lixeira",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Lixeira"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apagado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}": {
+      "delete": {
+        "tags": [
+          "apagar"
+        ],
+        "summary": "Apagar Canal",
+        "operationId": "apagar_canal_api_canais__canal_id__delete",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          },
+          {
+            "name": "lixeira",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Lixeira"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apagado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nichos/{nicho_id}": {
+      "delete": {
+        "tags": [
+          "apagar"
+        ],
+        "summary": "Apagar Nicho",
+        "operationId": "apagar_nicho_api_nichos__nicho_id__delete",
+        "parameters": [
+          {
+            "name": "nicho_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Nicho Id"
+            }
+          },
+          {
+            "name": "lixeira",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Lixeira"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apagado"
                 }
               }
             }
@@ -3011,6 +3231,34 @@
         ],
         "title": "AndamentoDaInstalacao"
       },
+      "Apagado": {
+        "properties": {
+          "removidos": {
+            "$ref": "#/components/schemas/Removidos"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "removidos",
+          "pasta"
+        ],
+        "title": "Apagado"
+      },
       "AtualizacaoAplicada": {
         "properties": {
           "commits": {
@@ -3162,6 +3410,11 @@
           "canal_id": {
             "type": "string",
             "title": "Canal Id"
+          },
+          "conferido": {
+            "type": "boolean",
+            "title": "Conferido",
+            "default": true
           },
           "nome": {
             "type": "string",
@@ -4328,6 +4581,11 @@
             "type": "string",
             "title": "Pasta"
           },
+          "adotada": {
+            "type": "boolean",
+            "title": "Adotada",
+            "default": false
+          },
           "canais": {
             "items": {
               "$ref": "#/components/schemas/Canal"
@@ -4664,6 +4922,26 @@
             "minimum": 7.0,
             "title": "Janela Dias",
             "default": 21
+          },
+          "idiomas": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "es",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idiomas"
           }
         },
         "type": "object",
@@ -4811,9 +5089,25 @@
             "type": "integer",
             "title": "Id"
           },
+          "nicho_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nicho Id"
+          },
           "tema": {
             "type": "string",
             "title": "Tema"
+          },
+          "janela_dias": {
+            "type": "integer",
+            "title": "Janela Dias",
+            "default": 21
           },
           "estado": {
             "type": "string",
@@ -5036,6 +5330,27 @@
           "quadros"
         ],
         "title": "Quadros"
+      },
+      "Removidos": {
+        "properties": {
+          "nichos": {
+            "type": "integer",
+            "title": "Nichos",
+            "default": 0
+          },
+          "canais": {
+            "type": "integer",
+            "title": "Canais",
+            "default": 0
+          },
+          "videos": {
+            "type": "integer",
+            "title": "Videos",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Removidos"
       },
       "Reprovacao": {
         "properties": {

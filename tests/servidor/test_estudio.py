@@ -1,5 +1,7 @@
 """Estúdio: nichos com o nome e canais numerados, cada pasta com o seu manifesto."""
 import json
+
+import pytest
 from pathlib import Path
 
 CANAL = {"nome": "Roma em Mapas", "canal_modelo": "https://www.youtube.com/@MapExtraa", "formato": "vertical",
@@ -249,7 +251,7 @@ def test_a_mesma_pasta_nao_vira_dois_nichos(painel):
 
     r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente)})
 
-    assert r.status_code == 409 and "já é o nicho" in r.json()["detail"]
+    assert r.status_code == 409 and "já está no painel" in r.json()["detail"]
 
 
 def test_pasta_existente_so_pela_janela_e_nunca_a_do_outro_perfil(painel):
@@ -275,3 +277,34 @@ def test_canal_novo_dentro_da_pasta_existente_segue_a_numeracao_dela(painel):
     canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
 
     assert Path(canal["pasta"]).name == "02 - Roma em Mapas"
+
+
+@pytest.mark.parametrize("qual", ["estudio", "canal", "dentro_do_nicho_do_outro"])
+def test_pasta_existente_nao_pode_ser_o_estudio_um_canal_nem_coisa_de_outro_perfil(painel, qual):
+    perfil = criar_perfil(painel)
+    esposa = criar_perfil(painel, "Dini")
+    nicho = criar_nicho(painel, perfil).json()
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+    longe = painel.raiz / "Outro disco" / "Nicho da Dini"
+    longe.mkdir(parents=True)
+    escolher(painel, longe)
+    nicho_dela = painel.cliente.post(f"/api/perfis/{esposa['id']}/nichos/existente", json={"pasta": str(longe)}).json()
+    pasta = {"estudio": Path(perfil["pasta_estudio"]), "canal": Path(canal["pasta"]),
+             "dentro_do_nicho_do_outro": Path(nicho_dela["pasta"]) / "subpasta"}[qual]
+    pasta.mkdir(parents=True, exist_ok=True)
+    escolher(painel, pasta)
+
+    r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(pasta)})
+
+    assert r.status_code in (403, 409), r.text
+
+
+def test_pasta_existente_com_nome_comprido_pede_um_nome(painel):
+    perfil = criar_perfil(painel)
+    comprida = painel.raiz / ("x" * 90)
+    comprida.mkdir()
+    escolher(painel, comprida)
+
+    r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(comprida)})
+
+    assert r.status_code == 422

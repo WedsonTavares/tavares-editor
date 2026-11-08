@@ -173,3 +173,106 @@ def test_uma_pesquisa_por_vez(pc):
     claude.liberar.set()
 
     assert (primeira.status_code, segunda.status_code) == (202, 409)
+
+
+def test_cota_do_google_que_acaba_no_meio_segue_pelo_ytdlp_e_guarda_o_que_achou(tmp_path):
+    google = GoogleFalso(pasta=GRAVADO / "mineracao", cota_acaba_depois=4)  # a conferência da chave e 3 buscas
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["filtro"]), google=google, ytdlp=YtdlpFalso())
+    with cliente(app) as c:
+        perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio")}).json()
+        com_chave(c, perfil)
+
+        p = pesquisar(c, perfil)
+
+    assert p["estado"] == "concluida", p
+    assert any("cota" in a for a in p["avisos"])
+    assert MAP_EXTRA in [x["canal_id"] for x in p["candidatos"]]
+
+
+def test_duas_pesquisas_no_mesmo_minuto_ficam_em_pastas_separadas(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+
+    a, b = pesquisar(c, perfil, tema="rome"), pesquisar(c, perfil, tema="rome, maps")
+
+    assert a["pasta"] != b["pasta"]
+    assert json.loads((Path(a["pasta"]) / "pedido.json").read_text(encoding="utf-8"))["tema"] == "rome"
+
+
+def test_a_janela_e_os_idiomas_escolhidos_valem_na_busca_e_no_relatorio(pc):
+    c, perfil, google, _, _ = pc
+    com_chave(c, perfil)
+
+    p = pesquisar(c, perfil, tema="rome", janela_dias=30, idiomas=["en", "de"])
+
+    buscas = [params for caminho, params in google.chamadas if caminho == "search"]
+    assert {b["relevanceLanguage"] for b in buscas} == {"en", "de"}
+    assert "30 dias" in (Path(p["pasta"]) / "relatorio.md").read_text(encoding="utf-8")
+    assert p["janela_dias"] == 30
+
+
+def test_pesquisa_dentro_de_um_nicho_fica_na_pasta_dele(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+    nicho = c.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": "História em mapas"}).json()
+
+    r = c.post(f"/api/nichos/{nicho['id']}/pesquisas", json={"tema": "roman empire"})
+    p = pesquisar_pronta(c, r.json()["id"])
+    escolha = c.post(f"/api/pesquisas/{p['id']}/escolher", json={"canal_id": MAP_EXTRA}).json()
+
+    assert Path(p["pasta"]).is_relative_to(Path(nicho["pasta"]))
+    assert p["nicho_id"] == nicho["id"]
+    assert escolha["nicho"]["id"] == nicho["id"]  # sem dizer o nicho, é o da pesquisa
+
+
+def pesquisar_pronta(c, pesquisa_id):
+    fim = time.monotonic() + 15
+    while time.monotonic() < fim:
+        p = c.get(f"/api/pesquisas/{pesquisa_id}").json()
+        if p["estado"] != "rodando":
+            return p
+        time.sleep(0.05)
+    raise AssertionError("a pesquisa não terminou")
+
+
+def test_promissor_nao_vira_canal_modelo(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+    p = pesquisar(c, perfil)
+
+    r = c.post(f"/api/pesquisas/{p['id']}/escolher", json={"canal_id": UM_SUCESSO, "nome_do_nicho": "X"})
+
+    assert r.status_code == 409 and "sucesso" in r.json()["detail"]
+
+
+def test_pesquisa_vencida_pede_para_pesquisar_de_novo_antes_de_escolher(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+    p = pesquisar(c, perfil)
+    pedido = Path(p["pasta"]) / "pedido.json"
+    pedido.write_text(json.dumps({**json.loads(pedido.read_text(encoding="utf-8")), "criada_em": "2020-01-01T10:00:00"}), encoding="utf-8")
+
+    r = c.post(f"/api/pesquisas/{p['id']}/escolher", json={"canal_id": MAP_EXTRA, "nome_do_nicho": "X"})
+
+    assert r.status_code == 409 and "de novo" in r.json()["detail"]
+
+
+def test_sem_o_claude_instalado_os_numeros_ficam(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["nao_instalado"]), google=GoogleFalso(pasta=GRAVADO / "mineracao"),
+                     ytdlp=YtdlpFalso())
+    with cliente(app) as c:
+        perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio")}).json()
+        com_chave(c, perfil)
+
+        p = pesquisar(c, perfil)
+
+    assert p["estado"] == "concluida" and p["candidatos"]
+    assert any("Claude" in a for a in p["avisos"])
+
+
+def test_sem_chave_a_regra_das_3_semanas_fica_como_aviso_para_o_claude(pc):
+    c, perfil, _, _, claude = pc
+
+    pesquisar(c, perfil)
+
+    assert "não foi conferida" in claude.chamadas[0].texto

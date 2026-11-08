@@ -10,6 +10,7 @@ import { ConfirmarVoz, PartesDaNarracao } from "./Narracao";
 import { MetricasDoVideoPublicado } from "./Metricas";
 import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
+import { ApagarDoPainel } from "./Apagar";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -36,6 +37,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   const [titulo, setTitulo] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [apagando, setApagando] = useState<Video | null>(null);
 
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } } });
@@ -65,13 +67,18 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
       {videos?.length === 0 && <p className="dica">Nenhum vídeo ainda. O vídeo nasce de um título; a pauta automática chega com as etapas do canal.</p>}
       <div className="cartoes-video">
         {videos?.map((v) => (
-          <button key={v.id} className="cartao-video" onClick={() => aoEscolher(v)}>
-            <Film size={18} />
-            <span className="numero numeros">{doisDigitos(v.numero)}</span>
-            <span className="texto-cortado">{v.titulo}</span>
-          </button>
+          <div key={v.id} className="cartao-video-linha">
+            <button className="cartao-video" onClick={() => aoEscolher(v)}>
+              <Film size={18} />
+              <span className="numero numeros">{doisDigitos(v.numero)}</span>
+              <span className="texto-cortado">{v.titulo}</span>
+            </button>
+            <button className="botao icone mini" title="Apagar o vídeo" onClick={() => setApagando(v)}><Trash2 size={13} /></button>
+          </div>
         ))}
       </div>
+      {apagando && <ApagarDoPainel alvo={{ tipo: "video", id: apagando.id, nome: apagando.titulo }} aoFechar={() => setApagando(null)}
+                                   aoApagado={() => { setApagando(null); carregar(); }} />}
       {!!videos?.length && <PlacarDoCanal canal={canal} />}
     </div>
   );

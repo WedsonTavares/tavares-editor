@@ -137,7 +137,7 @@ def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api", tags=["metricas"])
 
     def conta(perfil_id: int) -> ContaDoYouTube:
-        return ContaDoYouTube(ctx.cfg.pasta_dados / "perfis" / str(perfil_id), ctx.google)
+        return ContaDoYouTube.do_perfil(ctx.cfg.pasta_dados, perfil_id, ctx.google)
 
     def erro(e: Exception) -> HTTPException:
         if isinstance(e, ErroDoYouTube):

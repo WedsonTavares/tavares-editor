@@ -379,3 +379,12 @@ a.botao { text-decoration: none; justify-self: start; }
 details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; padding: 4px 0; }
 @media (max-width: 720px) { .opcoes-grandes { grid-template-columns: 1fr; } }
 .acoes-topo { display: flex; gap: 4px; }
+.marcador { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto); cursor: pointer; }
+.linha-arvore.canal .canal-botao { flex: 1; font-weight: 400; color: inherit; }
+.linha-arvore.canal .selo { margin-left: auto; }
+.cartao-video-linha { display: flex; align-items: center; gap: 6px; }
+.cartao-video-linha .cartao-video { flex: 1; min-width: 0; }
+.cartao-video-linha > .botao { opacity: 0; }
+.cartao-video-linha:hover > .botao, .cartao-video-linha > .botao:focus-visible { opacity: 1; }
+.dialogo { grid-template-columns: minmax(0, 1fr); }
+.dialogo .acoes { flex-wrap: wrap; justify-content: flex-end; }
