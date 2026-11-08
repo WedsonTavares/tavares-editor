@@ -53,6 +53,8 @@ def pendentes(pasta: Path, guardar_invalido: bool = True) -> Perguntas | None:
         if arq.stat().st_size > LIMITE_BYTES:
             raise ValueError(f"o arquivo passa de {LIMITE_BYTES // 1000} KB")
         return Perguntas.model_validate_json(arq.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None  # outro clique já respondeu e tirou o arquivo da pasta entre a conferência e a leitura
     except (ValidationError, ValueError) as e:
         if isinstance(e, ValidationError):
             erro = e.errors()[0]

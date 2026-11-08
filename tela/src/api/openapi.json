@@ -258,6 +258,59 @@
         }
       }
     },
+    "/api/canais/{canal_id}/tipo-imagem": {
+      "put": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Mudar Tipo De Imagem",
+        "description": "Tarefa 14: o tipo único das imagens do documentário (para o canal criado antes de o painel pedir).",
+        "operationId": "mudar_tipo_de_imagem_api_canais__canal_id__tipo_imagem_put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipoDoCanal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/nichos/{nicho_id}/canais": {
       "post": {
         "tags": [
@@ -3789,6 +3842,22 @@
           },
           "voz": {
             "$ref": "#/components/schemas/Voz"
+          },
+          "tipo_imagem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pintura",
+                  "gravura",
+                  "foto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Imagem"
           }
         },
         "type": "object",
@@ -3864,6 +3933,22 @@
             "type": "boolean",
             "title": "Estudar",
             "default": false
+          },
+          "tipo_imagem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pintura",
+                  "gravura",
+                  "foto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Imagem"
           }
         },
         "type": "object",
@@ -6499,6 +6584,24 @@
           "formato"
         ],
         "title": "SugestaoDeCanal"
+      },
+      "TipoDoCanal": {
+        "properties": {
+          "tipo_imagem": {
+            "type": "string",
+            "enum": [
+              "pintura",
+              "gravura",
+              "foto"
+            ],
+            "title": "Tipo Imagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo_imagem"
+        ],
+        "title": "TipoDoCanal"
       },
       "ValidationError": {
         "properties": {

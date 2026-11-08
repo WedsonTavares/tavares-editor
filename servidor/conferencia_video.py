@@ -101,6 +101,6 @@ class ConferenteDeVideo:
         trechos = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", preto)
         itens.append(Item("Quadros pretos", not trechos,
                           "nenhum" if not trechos else "; ".join(f"{float(a):.1f}–{float(b):.1f} s" for a, b in trechos[:5])))
-        caiu = "CPU" in log_da_montagem
+        caiu = "CPU" in log_da_montagem or "processador (libx264)" in log_da_montagem  # mapa e documentário
         itens.append(Item("Codificação", not caiu, "NVENC (placa)" if not caiu else "caiu para a CPU: confira a placa e o driver"))
         return Relatorio(all(i.ok for i in itens), itens)

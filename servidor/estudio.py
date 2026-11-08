@@ -163,13 +163,14 @@ def novo_canal(con, nicho_id: int, nicho_pasta: Path, canal: dict) -> tuple[int,
     with uma_criacao_por_vez():
         numero, pasta = pasta_numerada_livre(nicho_pasta, canal["nome"])
         cur = con.execute(
-            "INSERT INTO canal (nicho_id, numero, nome, pasta, canal_modelo, formato, estilo, voz_id, voz_nome, voz_idioma)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO canal (nicho_id, numero, nome, pasta, canal_modelo, formato, estilo, voz_id, voz_nome, voz_idioma,"
+            " tipo_imagem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (nicho_id, numero, canal["nome"], str(pasta), canal["canal_modelo"], canal["formato"], canal["estilo"],
-             voz["id"], voz["nome"], voz.get("idioma")))
+             voz["id"], voz["nome"], voz.get("idioma"), canal.get("tipo_imagem")))
         criar_com_manifesto(pasta, "canal.json", {
             "id": cur.lastrowid, "tipo": "canal", "numero": numero, "nome": canal["nome"],
-            "canal_modelo": canal["canal_modelo"], "formato": canal["formato"], "estilo": canal["estilo"], "voz": voz},
+            "canal_modelo": canal["canal_modelo"], "formato": canal["formato"], "estilo": canal["estilo"], "voz": voz,
+            **({"tipo_imagem": canal["tipo_imagem"]} if canal.get("tipo_imagem") else {})},
             depois=lambda p: (contexto.criar(p, "canal", f"{numero:02d} - {canal['nome']}"), criar_pasta_de_musica(p)))
     return cur.lastrowid, numero, pasta
 

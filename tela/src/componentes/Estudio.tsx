@@ -312,6 +312,7 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
   const [voz, setVoz] = useState("");
   const [erro, setErro] = useState("");
   const [estudar, setEstudar] = useState(true);
+  const [tipoImagem, setTipoImagem] = useState<"" | "pintura" | "gravura" | "foto">("");
   const audio = useRef<HTMLAudioElement>(null);
 
   const carregarVozes = useCallback(async () => {
@@ -348,7 +349,7 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
     if (!v) return;
     const { data, error } = await api.POST("/api/nichos/{nicho_id}/canais", {
       params: { path: { nicho_id: nicho.id } },
-      body: { nome, canal_modelo: modelo, formato, estilo, voz: v, estudar },
+      body: { nome, canal_modelo: modelo, formato, estilo, voz: v, estudar, ...(estilo === "documentario" && tipoImagem ? { tipo_imagem: tipoImagem } : {}) },
     });
     if (error || !data) setErro(mensagemDeErro(error));
     else aoCriar(data);
@@ -407,6 +408,17 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
             </details>
           )}
         </div>
+        {estilo === "documentario" && (
+          <label className="campo">
+            <span>Tipo de imagem (um só: misturar tipos foi o que reprovou o Vídeo 01)</span>
+            <select className="entrada" value={tipoImagem} onChange={(e) => setTipoImagem(e.target.value as typeof tipoImagem)}>
+              <option value="">Escolha</option>
+              <option value="pintura">Pintura</option>
+              <option value="gravura">Gravura</option>
+              <option value="foto">Foto</option>
+            </select>
+          </label>
+        )}
         <div className="campo">
           <span>Voz do canal</span>
           {vozes ? (
@@ -438,7 +450,8 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
         {erro && <p className="erro-texto">{erro}</p>}
         <div className="acoes">
           <button type="button" className="botao" onClick={aoFechar}>Cancelar</button>
-          <button type="submit" className="botao principal" disabled={!nome.trim() || !modelo.trim() || !estilo || !voz}>Criar canal</button>
+          <button type="submit" className="botao principal"
+                  disabled={!nome.trim() || !modelo.trim() || !estilo || !voz || (estilo === "documentario" && !tipoImagem)}>Criar canal</button>
         </div>
       </form>
     </Janela>

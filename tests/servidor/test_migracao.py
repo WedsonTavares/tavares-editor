@@ -198,7 +198,7 @@ def test_canal_roma_em_mapas_feito_a_mao_e_com_videos_nao_e_misturado(painel, or
     from tests.servidor.test_estudio import CANAL, criar_nicho
     perfil = criar_perfil(painel)
     nicho = criar_nicho(painel, perfil).json()
-    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario"}).json()
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario", "tipo_imagem": "pintura"}).json()
     painel.cliente.post(f"/api/canais/{canal['id']}/videos", json={"titulo": "Um vídeo meu"})
 
     r = trazer(painel, perfil, origem)
@@ -262,7 +262,7 @@ def test_canal_roma_em_mapas_feito_a_mao_e_vazio_recebe_o_short_01(painel, orige
     from tests.servidor.test_estudio import CANAL, criar_nicho
     perfil = criar_perfil(painel)
     nicho = criar_nicho(painel, perfil, nome="Mapas").json()
-    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario",
+    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario", "tipo_imagem": "pintura",
                                                                   "voz": {"id": "outra", "nome": "Outra"}})
 
     r = trazer(painel, perfil, origem)

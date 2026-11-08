@@ -340,6 +340,6 @@ def test_canal_longo_nao_tem_o_lembrete_dos_shorts(c, tmp_path):
     perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio")}).json()
     nicho = c.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": "Bíblia"}).json()
     canal = c.post(f"/api/nichos/{nicho['id']}/canais", json={"nome": "Escrituras", "canal_modelo": "@x", "formato": "longo",
-                                                              "estilo": "documentario", "voz": {"id": "7de80535", "nome": "IA"}}).json()
+                                                              "estilo": "documentario", "voz": {"id": "7de80535", "nome": "IA"}, "tipo_imagem": "pintura"}).json()
 
     assert c.get(f"/api/canais/{canal['id']}/placar").json()["monetizacao"] is None

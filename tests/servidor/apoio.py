@@ -138,6 +138,8 @@ class MotorFalso:
     flutuante: bool = False  # grava os WAVs em ponto flutuante de 32 bits
     pico: float = 0.18       # 1.0 = normalizado em 0 dBFS
     chamadas: list = field(default_factory=list)
+    faltando: list = field(default_factory=list)  # documentário: imagens que "não baixaram" do Wikimedia
+    narradas: list = field(default_factory=list)  # documentário: seções narradas, na ordem
 
     def rodar(self, motor, pasta, args, ao_progresso):
         from servidor.motores import ResultadoMotor
@@ -145,6 +147,8 @@ class MotorFalso:
         if not self.ok:
             return ResultadoMotor(ok=False, mensagem="O motor parou: projeto com elemento desconhecido.")
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")) if (pasta / "projeto.json").exists() else {}
+        if motor == "documentario":
+            return self._documentario(pasta, projeto, args, ao_progresso)
         if "--narracao" in args:
             for cena in projeto.get("cenas", []):
                 if not (pasta / "audio" / f"{cena['id']}.wav").exists():
@@ -170,6 +174,28 @@ class MotorFalso:
             ao_progresso({"fase": "quadros", "feito": i + 1, "total": 3})
             (destino / f"quadro_{i + 1:02d}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         return ResultadoMotor(ok=True)
+
+    def _documentario(self, pasta, projeto, args, ao_progresso):
+        """O motor do documentário: capa e grade no quadro-chave, uma narração por seção e o vídeo com a descrição."""
+        from servidor.motores import ResultadoMotor
+        if "--quadro-chave" in args:
+            destino = pasta / "quadro-chave"
+            destino.mkdir(exist_ok=True)
+            for nome in ("capa.jpg", "grade.jpg"):
+                (destino / nome).write_bytes(b"\xff\xd8\xff\xe0")
+            return ResultadoMotor(ok=True, final={"fase": "pronto", "faltando": list(self.faltando)})
+        for secao in projeto.get("secoes", []):
+            if not (pasta / "audio" / f"{secao['id']}.wav").exists():
+                texto = (pasta / secao["texto"]).read_text(encoding="utf-8")
+                narrar_de_mentira(pasta, {"id": secao["id"], "texto": texto})
+                self.narradas.append(secao["id"])
+                ao_progresso({"fase": "narracao", "mensagem": f"parte {secao['id']}"})
+        if "--narracao" in args:
+            return ResultadoMotor(ok=True, final={"fase": "pronto"})
+        ao_progresso({"fase": "cenas", "feito": 1, "total": 1})
+        (pasta / projeto.get("arquivo_saida", "video.mp4")).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+        (pasta / "descricao_final.txt").write_text("00:00 Abertura\n02:10 A virada\n", encoding="utf-8")
+        return ResultadoMotor(ok=True, final={"fase": "pronto"})
 
     def parar(self):
         pass
@@ -289,6 +315,25 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Ajuste feito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-2")
+        if cenario.startswith("projeto_doc") or cenario == "ajuste_doc":  # tarefa 14: o documentário
+            narracao = pedido.pasta / "narracao"
+            narracao.mkdir(exist_ok=True)
+            if cenario == "ajuste_doc":
+                (narracao / "02-virada.txt").write_text("A virada, contada de outro jeito.", encoding="utf-8")
+            else:
+                (narracao / "01-abertura.txt").write_text("Em 67 antes de Cristo, Roma passava fome." if cenario != "projeto_doc_longo"
+                                                          else "palavra " * 900, encoding="utf-8")
+                (narracao / "02-virada.txt").write_text("Pompeu limpou o mar em três meses.", encoding="utf-8")
+                tipos = {"Pompeu.jpg": "pintura", "Galera.jpg": "pintura", "Porto.jpg": "foto" if cenario == "projeto_doc_misturado" else "pintura"}
+                (pedido.pasta / "projeto.json").write_text(json.dumps({
+                    "titulo": "Piratas", "capa": {"imagem": "Pompeu.jpg", "linha1": "PIRATAS", "linha2": "EM 3 MESES"},
+                    "secoes": [{"id": "01", "titulo": "Abertura", "texto": "narracao/01-abertura.txt", "imagens": ["Pompeu.jpg", "Galera.jpg"]},
+                               {"id": "02", "titulo": "A virada", "texto": "narracao/02-virada.txt", "imagens": ["Porto.jpg"]}],
+                    "tipos_das_imagens": tipos, "descricao": ["Como Roma acabou com os piratas."], "tags": ["roma"]},
+                    ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Projeto do documentário escrito.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-doc")
         if cenario in ("projeto", "projeto_invalido"):
             projeto = (self.projeto or PROJETO_MAPA) if cenario == "projeto" else {"titulo": "sem cenas"}
             (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")

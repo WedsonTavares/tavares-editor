@@ -101,12 +101,13 @@ def test_o_pedido_traz_o_roteiro_e_a_referencia_do_motor(tmp_path):
         assert "Texto do roteiro." in pedido and "Projeto do motor do mapa ilustrado" in pedido
 
 
-def test_quadro_chave_do_documentario_ainda_nao_esta_disponivel(painel):
+def test_quadro_chave_do_documentario_ja_esta_disponivel(painel):
+    """Tarefa 14: o documentário roda pelo motor dele (o fluxo inteiro está em test_documentario.py)."""
     c = painel.cliente
     perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(painel.raiz / "estudio")}).json()
     nicho = c.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": "Bíblia"}).json()
     canal = c.post(f"/api/nichos/{nicho['id']}/canais",
-                   json={**CANAL, "nome": "Doc", "formato": "longo", "estilo": "documentario"}).json()
+                   json={**CANAL, "nome": "Doc", "formato": "longo", "estilo": "documentario", "tipo_imagem": "foto"}).json()
     video = criar_video(c, canal)
 
-    assert etapa(c, video, 7)["disponivel"] is False
+    assert all(etapa(c, video, n)["disponivel"] for n in (7, 8, 9, 10))

@@ -138,7 +138,7 @@ export default function App() {
       <Divisoria area="div-inspetor" orientacao="vertical" rotulo="Largura do Inspetor"
                  aoArrastar={(e) => layout.arrastar("inspetor", e)} aoTeclar={(e) => layout.teclado("inspetor", e)}
                  aoRestaurar={() => layout.restaurar("inspetor")} />
-      <Inspetor canal={canal} video={video} estilos={estilos} />
+      <Inspetor canal={canal} video={video} estilos={estilos} aoMudarCanal={setCanal} />
       <Divisoria area="div-fila" orientacao="horizontal" rotulo="Altura da Fila"
                  aoArrastar={(e) => layout.arrastar("fila", e)} aoTeclar={(e) => layout.teclado("fila", e)}
                  aoRestaurar={() => layout.restaurar("fila")} />

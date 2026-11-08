@@ -637,7 +637,7 @@ def mixar(cfg, args, sem_audio, narracao, total):
     saida = SAIDA / cfg.get("arquivo_saida", "video_final.mp4")
     if args.rapido:
         saida = saida.with_name(saida.stem + "_rapido.mp4")
-    voz = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
+    voz = "loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000"  # como o mapa: o vídeo final fica perto dos -14 LUFS do YouTube
     cmd = ["ffmpeg", "-y", "-i", sem_audio, "-i", narracao]
     if musicas:
         vol = float(cfg.get("volume_musica", 0.12))

@@ -123,7 +123,8 @@ class Banco:
     @staticmethod
     def _migrar(con) -> None:
         """Colunas que entraram depois: acrescenta no banco que já existia, sem perder nada."""
-        novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT")],
+        novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT"),
+                           ("tipo_imagem", "TEXT")],  # tarefa 14: pintura, gravura ou foto (a trava do documentário)
                  "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
                  "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")]}
         for tabela, colunas in novas.items():

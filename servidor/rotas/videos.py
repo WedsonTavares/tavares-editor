@@ -359,7 +359,11 @@ def rotas(ctx) -> APIRouter:
         from servidor import conferencia
         conferidas = conferencia.ler(pasta)
         partes = []
-        for cena in json.loads(arq.read_text(encoding="utf-8")).get("cenas", []):
+        projeto = json.loads(arq.read_text(encoding="utf-8"))
+        cenas = projeto.get("cenas") or [  # o documentário (tarefa 14) narra por seção, com o texto em narracao/
+            {"id": s["id"], "texto": (pasta / s["texto"]).read_text(encoding="utf-8").strip() if (pasta / s["texto"]).is_file() else ""}
+            for s in projeto.get("secoes", [])]
+        for cena in cenas:
             audio = pasta / "audio" / f"{cena['id']}.wav"
             duracao = None
             if audio.exists():

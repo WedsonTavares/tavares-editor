@@ -93,6 +93,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/tipo-imagem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mudar Tipo De Imagem
+         * @description Tarefa 14: o tipo único das imagens do documentário (para o canal criado antes de o painel pedir).
+         */
+        put: operations["mudar_tipo_de_imagem_api_canais__canal_id__tipo_imagem_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nichos/{nicho_id}/canais": {
         parameters: {
             query?: never;
@@ -1388,6 +1408,8 @@ export interface components {
             /** Estilo */
             estilo: string;
             voz: components["schemas"]["Voz"];
+            /** Tipo Imagem */
+            tipo_imagem?: ("pintura" | "gravura" | "foto") | null;
         };
         /** CanalAchado */
         CanalAchado: {
@@ -1420,6 +1442,8 @@ export interface components {
              * @default false
              */
             estudar?: boolean;
+            /** Tipo Imagem */
+            tipo_imagem?: ("pintura" | "gravura" | "foto") | null;
         };
         /** Candidato */
         Candidato: {
@@ -2279,6 +2303,14 @@ export interface components {
              */
             formato: "vertical" | "longo";
         };
+        /** TipoDoCanal */
+        TipoDoCanal: {
+            /**
+             * Tipo Imagem
+             * @enum {string}
+             */
+            tipo_imagem: "pintura" | "gravura" | "foto";
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2591,6 +2623,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Nicho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_tipo_de_imagem_api_canais__canal_id__tipo_imagem_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipoDoCanal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
                 };
             };
             /** @description Validation Error */

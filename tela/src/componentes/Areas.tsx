@@ -399,7 +399,7 @@ function PlayerDoVideo({ video }: { video: Video }) {
   if (!qual) return <div className="vazio"><Film size={40} /><span>A prévia aparece aqui durante a montagem, e o vídeo final quando ela terminar.</span></div>;
   return (
     <div className="area-corpo player">
-      <p className="dica">{qual === "previa" ? "Prévia rápida (540x960) para conferir o ritmo. O final em 1080p ainda está montando." : "Vídeo final em 1080x1920."}</p>
+      <p className="dica">{qual === "previa" ? "Prévia rápida para conferir o ritmo. O final em 1080p ainda está montando." : "Vídeo final em 1080p."}</p>
       <div className="player-e-conferencia">
         <div className="player-com-tempo">
           <video key={`${qual}-${versao}`} ref={elemento} controls preload="metadata"
@@ -467,7 +467,7 @@ function link(modelo: string) {
   return null;
 }
 
-type PropsInspetor = { canal: Canal | null; video: Video | null; estilos: Estilo[]; semTopo?: boolean };
+type PropsInspetor = { canal: Canal | null; video: Video | null; estilos: Estilo[]; semTopo?: boolean; aoMudarCanal?: (c: Canal) => void };
 
 /** Na etapa 10, a parada para ouvir uma parte da narração vem antes do vídeo: aprovar ali é seguir para a montagem. */
 function rotuloDeAprovar(e: Etapa): string {
@@ -498,7 +498,7 @@ function usePerguntaNoAlvo(alvo: { tipo: "video" | "canal"; id: number } | null,
   return tem;
 }
 
-export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspetor) {
+export function Inspetor({ canal, video, estilos, semTopo = false, aoMudarCanal }: PropsInspetor) {
   const [aba, setAba] = useState<"detalhes" | "etapas" | "conversa">("detalhes");
   const emAcao = useRef(false);  // uma janela aberta nas Etapas (reprovar, confirmar a voz): a aba não troca sozinha
   const alvo: AlvoDasEtapas | null = video ? { tipo: "video", id: video.id, numero: video.numero, titulo: video.titulo, pasta: video.pasta }
@@ -521,7 +521,7 @@ export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspet
           </nav>
           {aba === "conversa" ? <ConversaDoItem item={item.tipo} id={item.id} />
             : alvo && (video || aba === "etapas") ? <EtapasDoItem alvo={alvo} canal={canal} aoConversar={() => setAba("conversa")} emAcao={emAcao} />
-            : canal && <DetalhesDoCanal canal={canal} estilos={estilos} />}
+            : canal && <DetalhesDoCanal canal={canal} estilos={estilos} aoMudar={aoMudarCanal} />}
         </div>
       ) : (
         <div className="vazio">
@@ -533,8 +533,10 @@ export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspet
   );
 }
 
-function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }) {
+function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: Estilo[]; aoMudar?: (c: Canal) => void }) {
   const [erro, setErro] = useState("");
+  const [tipo, setTipo] = useState(canal.tipo_imagem ?? "");
+  useEffect(() => { setTipo(canal.tipo_imagem ?? ""); }, [canal.id, canal.tipo_imagem]);
   const url = link(canal.canal_modelo);
   return (
     <div className="area-corpo detalhes">
@@ -545,6 +547,23 @@ function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }
         <dt>Formato</dt><dd>{NOME_DO_FORMATO[canal.formato]}</dd>
         <dt>Estilo</dt><dd>{estilos.find((e) => e.id === canal.estilo)?.nome ?? canal.estilo}</dd>
         <dt>Voz</dt><dd>{canal.voz.nome}</dd>
+        {canal.estilo === "documentario" && (
+          <>
+            <dt>Imagens</dt>
+            <dd>
+              <select className="entrada" value={tipo} aria-label="Tipo de imagem do canal" onChange={async (e) => {
+                const novo = e.target.value as "pintura" | "gravura" | "foto";
+                const { data, error } = await api.PUT("/api/canais/{canal_id}/tipo-imagem", { params: { path: { canal_id: canal.id } }, body: { tipo_imagem: novo } });
+                if (error || !data) setErro(mensagemDeErro(error)); else { setTipo(novo); aoMudar?.(data); }
+              }}>
+                {!tipo && <option value="">Escolha o tipo (o quadro-chave precisa)</option>}
+                <option value="pintura">Pintura</option>
+                <option value="gravura">Gravura</option>
+                <option value="foto">Foto</option>
+              </select>
+            </dd>
+          </>
+        )}
         <dt>Pasta</dt><dd>{canal.pasta}</dd>
       </dl>
       <div className="acoes-etapa">

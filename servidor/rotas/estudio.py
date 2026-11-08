@@ -1,4 +1,5 @@
 """Estúdio: nichos (pasta com o nome) e canais (pastas numeradas), estilos e vozes."""
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -15,6 +16,7 @@ from servidor.estudio import (CaminhoLongo, FalhaNoDisco, JaENicho, PastaJaExist
 from servidor.voicestudio import VoiceStudioFechado, VozNaoEncontrada
 
 Formato = Literal["vertical", "longo"]
+TipoDeImagem = Literal["pintura", "gravura", "foto"]
 NOME_DO_FORMATO = {"vertical": "Vertical", "longo": "Longo"}
 
 
@@ -71,6 +73,7 @@ class CanalNovo(BaseModel):
     estilo: str
     voz: Voz
     estudar: bool = False  # tarefa 13: o micropúblico e o formato do canal modelo (etapas 3 e 4) já entram na fila
+    tipo_imagem: TipoDeImagem | None = None  # tarefa 14: no documentário, o tipo único das imagens
 
     @field_validator("nome")
     @classmethod
@@ -83,6 +86,10 @@ class CanalNovo(BaseModel):
         return _preenchido(v, "o canal modelo (link ou @nome)", 300)
 
 
+class TipoDoCanal(BaseModel):
+    tipo_imagem: TipoDeImagem
+
+
 class Canal(BaseModel):
     id: int
     numero: int
@@ -92,6 +99,7 @@ class Canal(BaseModel):
     formato: Formato
     estilo: str
     voz: Voz
+    tipo_imagem: TipoDeImagem | None = None  # só no documentário: o tipo único das imagens
 
 
 class Nicho(BaseModel):
@@ -109,7 +117,8 @@ class Estudio(BaseModel):
 def _canal(linha) -> Canal:
     d = dict(linha)
     return Canal(id=d["id"], numero=d["numero"], nome=d["nome"], pasta=d["pasta"], canal_modelo=d["canal_modelo"],
-                 formato=d["formato"], estilo=d["estilo"], voz=Voz(id=d["voz_id"], nome=d["voz_nome"], idioma=d["voz_idioma"]))
+                 formato=d["formato"], estilo=d["estilo"], voz=Voz(id=d["voz_id"], nome=d["voz_nome"], idioma=d["voz_idioma"]),
+                 tipo_imagem=d.get("tipo_imagem"))
 
 
 def conferir_estilo(novo: "CanalNovo") -> None:
@@ -121,6 +130,9 @@ def conferir_estilo(novo: "CanalNovo") -> None:
     if novo.formato not in estilo.formatos:
         aceitos = " ou ".join(NOME_DO_FORMATO[f] for f in estilo.formatos)
         raise HTTPException(400, f"O estilo {estilo.nome} só funciona no formato {aceitos}.")
+    if novo.estilo == "documentario" and not novo.tipo_imagem:  # tarefa 14: a trava do tipo único precisa saber qual
+        raise HTTPException(400, "Escolha o tipo de imagem do canal (pintura, gravura ou foto): o documentário usa um tipo só, "
+                                 "e misturar foi o que reprovou o Vídeo 01.")
 
 
 def rotas(ctx) -> APIRouter:
@@ -191,6 +203,26 @@ def rotas(ctx) -> APIRouter:
                 raise erro_de_pasta(e) from e
         return Nicho(id=nicho_id, nome=nome, pasta=str(pasta), adotada=True)
 
+    @r.put("/canais/{canal_id}/tipo-imagem", response_model=Canal)
+    def mudar_tipo_de_imagem(canal_id: int, pedido: TipoDoCanal):
+        """Tarefa 14: o tipo único das imagens do documentário (para o canal criado antes de o painel pedir)."""
+        with ctx.banco.conexao() as con:
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+            if not linha:
+                raise HTTPException(404, "Canal não encontrado.")
+            if linha["estilo"] != "documentario":
+                raise HTTPException(400, "O tipo de imagem é só do estilo documentário.")
+            con.execute("UPDATE canal SET tipo_imagem = ? WHERE id = ?", (pedido.tipo_imagem, canal_id))
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+        manifesto = Path(linha["pasta"]) / "canal.json"
+        try:
+            dados = json.loads(manifesto.read_text(encoding="utf-8"))
+            manifesto.write_text(json.dumps({**dados, "tipo_imagem": pedido.tipo_imagem}, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+        except (OSError, ValueError):
+            pass  # o manifesto só descreve a pasta: o banco é que vale
+        return _canal(linha)
+
     @r.post("/nichos/{nicho_id}/canais", response_model=Canal, status_code=201)
     def criar_canal(nicho_id: int, novo: CanalNovo):
         conferir_estilo(novo)
@@ -206,7 +238,7 @@ def rotas(ctx) -> APIRouter:
         if novo.estudar:  # a 4 entra sozinha quando a 3 terminar
             ctx.etapas.rodar(next(e["id"] for e in ctx.etapas.do_canal(canal_id) if e["numero"] == 3))
         return Canal(id=canal_id, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,
-                     formato=novo.formato, estilo=novo.estilo, voz=novo.voz)
+                     formato=novo.formato, estilo=novo.estilo, voz=novo.voz, tipo_imagem=novo.tipo_imagem)
 
     @r.get("/estilos", response_model=list[Estilo])
     def listar_estilos():
