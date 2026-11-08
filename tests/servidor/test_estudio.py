@@ -203,3 +203,75 @@ def test_abrir_pasta_nunca_abre_arquivo(painel):
 
     assert r.status_code == 404
     assert not any(p[0] == "abrir_pasta" for p in painel.sistema.pedidos)
+
+
+def escolher(painel, pasta):
+    painel.sistema.pasta_para_escolher = pasta
+    painel.cliente.post("/api/sistema/escolher-pasta", json={})
+
+
+def test_usar_uma_pasta_que_ja_existe_como_nicho_sem_mexer_no_que_tem_nela(painel):
+    perfil = criar_perfil(painel)
+    existente = painel.raiz / "Videos Dark Tavares" / "Nicho 2 - Roma em Mapas (Shorts)"
+    (existente / "Vídeos").mkdir(parents=True)
+    (existente / "anotacoes.md").write_text("minhas notas", encoding="utf-8")
+    escolher(painel, existente)
+
+    r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente)})
+
+    assert r.status_code == 201, r.text
+    assert (r.json()["nome"], Path(r.json()["pasta"])) == ("Nicho 2 - Roma em Mapas (Shorts)", existente)
+    assert (existente / "anotacoes.md").read_text(encoding="utf-8") == "minhas notas"
+    assert (existente / "nicho.json").is_file() and (existente / "CONTEXTO.md").is_file()
+    nichos = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"]
+    assert [n["nome"] for n in nichos] == ["Nicho 2 - Roma em Mapas (Shorts)"]
+
+
+def test_pasta_existente_com_nome_proprio_e_contexto_que_ja_tinha(painel):
+    perfil = criar_perfil(painel)
+    existente = painel.raiz / "Mapas"
+    existente.mkdir()
+    (existente / "CONTEXTO.md").write_text("# meu contexto", encoding="utf-8")
+    escolher(painel, existente)
+
+    r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente), "nome": "História em mapas"})
+
+    assert r.json()["nome"] == "História em mapas"
+    assert (existente / "CONTEXTO.md").read_text(encoding="utf-8") == "# meu contexto"  # nunca sobrescreve
+
+
+def test_a_mesma_pasta_nao_vira_dois_nichos(painel):
+    perfil = criar_perfil(painel)
+    existente = painel.raiz / "Mapas"
+    existente.mkdir()
+    escolher(painel, existente)
+    painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente)})
+
+    r = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente)})
+
+    assert r.status_code == 409 and "já é o nicho" in r.json()["detail"]
+
+
+def test_pasta_existente_so_pela_janela_e_nunca_a_do_outro_perfil(painel):
+    perfil = criar_perfil(painel)
+    esposa = criar_perfil(painel, "Dini")
+    solta = painel.raiz / "Solta"
+    solta.mkdir()
+
+    sem_janela = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(solta)})
+    escolher(painel, Path(esposa["pasta_estudio"]))
+    da_esposa = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": esposa["pasta_estudio"]})
+
+    assert (sem_janela.status_code, da_esposa.status_code) == (403, 403)
+
+
+def test_canal_novo_dentro_da_pasta_existente_segue_a_numeracao_dela(painel):
+    perfil = criar_perfil(painel)
+    existente = painel.raiz / "Mapas"
+    (existente / "01 - Canal antigo").mkdir(parents=True)
+    escolher(painel, existente)
+    nicho = painel.cliente.post(f"/api/perfis/{perfil['id']}/nichos/existente", json={"pasta": str(existente)}).json()
+
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+
+    assert Path(canal["pasta"]).name == "02 - Roma em Mapas"

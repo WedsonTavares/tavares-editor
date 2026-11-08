@@ -357,3 +357,25 @@ a.botao { text-decoration: none; justify-self: start; }
 .passos small { color: var(--texto-2); }
 .botao.mini-texto { font-size: 12px; padding: 2px 8px; }
 .botao.escala { min-width: 56px; justify-content: center; }
+/* nicho: os dois caminhos e a pesquisa de nichos */
+.opcoes-grandes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opcao-grande { display: grid; gap: 6px; justify-items: start; text-align: left; padding: 16px; border: 1px solid var(--borda-forte);
+  border-radius: 8px; background: var(--painel); color: var(--texto); font: inherit; cursor: pointer; }
+.opcao-grande:hover, .opcao-grande:focus-visible { border-color: var(--acento); background: var(--acento-suave); outline: none; }
+.opcao-grande svg { color: var(--acento); }
+.opcao-grande span { color: var(--texto-2); font-size: 12px; }
+.candidatos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.candidato { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
+.candidato.reprovado { opacity: .65; }
+.candidato-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.candidato-topo a { color: var(--texto); text-decoration: none; }
+.selo-sucessos { margin-left: auto; font-size: 11px; color: var(--acento-texto); background: var(--acento); border-radius: 9px; padding: 1px 8px; }
+.tops { margin: 0; padding-left: 18px; font-size: 12px; color: var(--texto-2); }
+.tops a { color: var(--texto); }
+.veredito { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: var(--texto-2); }
+.veredito.ok svg { color: var(--sucesso); }
+.veredito:not(.ok) svg { color: var(--erro); }
+.escolha { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--acento); border-radius: var(--raio); background: var(--painel); }
+details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; padding: 4px 0; }
+@media (max-width: 720px) { .opcoes-grandes { grid-template-columns: 1fr; } }
+.acoes-topo { display: flex; gap: 4px; }

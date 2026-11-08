@@ -60,6 +60,15 @@ CREATE TABLE IF NOT EXISTS etapa (
     atualizada_em TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (alvo_tipo, alvo_id, numero)
 );
+CREATE TABLE IF NOT EXISTS pesquisa (       -- a pesquisa dos nichos aquecidos (tarefa 12)
+    id           INTEGER PRIMARY KEY,
+    perfil_id    INTEGER NOT NULL REFERENCES perfil(id),
+    tema         TEXT NOT NULL DEFAULT '',  -- vazio: pesquisa geral
+    pasta        TEXT NOT NULL,
+    estado       TEXT NOT NULL,              -- rodando, concluida ou falhou
+    mensagem     TEXT,
+    criada_em    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
 CREATE TABLE IF NOT EXISTS item_fila (
     id           INTEGER PRIMARY KEY,
     perfil_id    INTEGER NOT NULL REFERENCES perfil(id),

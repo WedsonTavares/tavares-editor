@@ -25,6 +25,10 @@ export type AtualizacaoAplicada = Esquemas["AtualizacaoAplicada"];
 export type SituacaoDoYouTube = Esquemas["SituacaoDoYouTube"];
 export type MetricasDoVideo = Esquemas["MetricasDoVideo"];
 export type Placar = Esquemas["Placar"];
+export type Pesquisa = Esquemas["Pesquisa"];
+export type Candidato = Esquemas["Candidato"];
+export type SugestaoDeCanal = Esquemas["SugestaoDeCanal"];
+export type Estimativa = Esquemas["Estimativa"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 

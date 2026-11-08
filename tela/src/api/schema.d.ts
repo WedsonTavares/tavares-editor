@@ -73,6 +73,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/nichos/existente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Usar Pasta Existente
+         * @description Uma pasta sua que já existe vira nicho, sem mudar nada do que está dentro.
+         */
+        post: operations["usar_pasta_existente_api_perfis__perfil_id__nichos_existente_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nichos/{nicho_id}/canais": {
         parameters: {
             query?: never;
@@ -955,6 +975,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/pesquisas/estimativa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estimar */
+        get: operations["estimar_api_perfis__perfil_id__pesquisas_estimativa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perfis/{perfil_id}/pesquisas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar */
+        get: operations["listar_api_perfis__perfil_id__pesquisas_get"];
+        put?: never;
+        /** Pesquisar */
+        post: operations["pesquisar_api_perfis__perfil_id__pesquisas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pesquisas/{pesquisa_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver */
+        get: operations["ver_api_pesquisas__pesquisa_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pesquisas/{pesquisa_id}/escolher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escolher
+         * @description O candidato escolhido vira nicho (novo ou um que já existe), com o canal modelo anotado no contexto.
+         */
+        post: operations["escolher_api_pesquisas__pesquisa_id__escolher_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -1095,6 +1187,35 @@ export interface components {
             estilo: string;
             voz: components["schemas"]["Voz"];
         };
+        /** Candidato */
+        Candidato: {
+            /** Canal Id */
+            canal_id: string;
+            /** Nome */
+            nome: string;
+            /** Link */
+            link: string;
+            /** Criado Em */
+            criado_em: string | null;
+            /** Inscritos */
+            inscritos: number | null;
+            /** Views */
+            views: number | null;
+            /** Videos */
+            videos: number | null;
+            /** Sucessos */
+            sucessos: number;
+            /**
+             * Formato
+             * @enum {string}
+             */
+            formato: "vertical" | "longo";
+            /** Termo */
+            termo: string;
+            /** Top */
+            top: components["schemas"]["VideoDeSucesso"][];
+            filtro?: components["schemas"]["Filtro"] | null;
+        };
         /** ChaveNova */
         ChaveNova: {
             /** Chave */
@@ -1164,6 +1285,20 @@ export interface components {
             /** Ctr */
             ctr: number | null;
         };
+        /** Escolha */
+        Escolha: {
+            /** Canal Id */
+            canal_id: string;
+            /** Nome Do Nicho */
+            nome_do_nicho?: string | null;
+            /** Nicho Id */
+            nicho_id?: number | null;
+        };
+        /** Escolhido */
+        Escolhido: {
+            nicho: components["schemas"]["Nicho"];
+            canal: components["schemas"]["SugestaoDeCanal"];
+        };
         /** Estilo */
         Estilo: {
             /** Id */
@@ -1181,6 +1316,15 @@ export interface components {
              * @default
              */
             motivo?: string;
+        };
+        /** Estimativa */
+        Estimativa: {
+            /** Unidades */
+            unidades: number;
+            /** Cota Livre */
+            cota_livre: number;
+            /** So Ytdlp */
+            so_ytdlp: boolean;
         };
         /** Estudio */
         Estudio: {
@@ -1234,6 +1378,19 @@ export interface components {
             eventos: components["schemas"]["Evento"][];
             /** Ultimo */
             ultimo: number;
+        };
+        /** Filtro */
+        Filtro: {
+            /** Aprovado */
+            aprovado?: boolean | null;
+            /** Motivo */
+            motivo?: string | null;
+            /** Nicho Sugerido */
+            nicho_sugerido?: string | null;
+            /** Nome Brasileiro */
+            nome_brasileiro?: string | null;
+            /** Angulo */
+            angulo?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1386,6 +1543,18 @@ export interface components {
              */
             canais?: components["schemas"]["Canal"][];
         };
+        /** NichoExistente */
+        NichoExistente: {
+            /** Pasta */
+            pasta: string;
+            /** Nome */
+            nome?: string | null;
+            /**
+             * Descricao
+             * @default
+             */
+            descricao?: string;
+        };
         /** NichoNovo */
         NichoNovo: {
             /** Nome */
@@ -1477,6 +1646,19 @@ export interface components {
             /** Sugestao */
             sugestao?: string | null;
         };
+        /** PedidoDePesquisa */
+        PedidoDePesquisa: {
+            /**
+             * Tema
+             * @default
+             */
+            tema?: string;
+            /**
+             * Janela Dias
+             * @default 21
+             */
+            janela_dias?: number;
+        };
         /** Perfil */
         Perfil: {
             /** Id */
@@ -1533,6 +1715,50 @@ export interface components {
         Perguntas: {
             /** Perguntas */
             perguntas: components["schemas"]["Pergunta"][];
+        };
+        /** Pesquisa */
+        Pesquisa: {
+            /** Id */
+            id: number;
+            /** Tema */
+            tema: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "rodando" | "concluida" | "falhou";
+            /** Criada Em */
+            criada_em: string;
+            /** Desatualizada */
+            desatualizada: boolean;
+            /** Pasta */
+            pasta: string;
+            /** Mensagem */
+            mensagem?: string | null;
+            /** Andamento */
+            andamento?: string | null;
+            /**
+             * Avisos
+             * @default []
+             */
+            avisos?: string[];
+            /**
+             * Candidatos
+             * @default []
+             */
+            candidatos?: components["schemas"]["Candidato"][];
+            /**
+             * Promissores
+             * @default []
+             */
+            promissores?: components["schemas"]["Candidato"][];
+            /**
+             * Descartados
+             * @default {}
+             */
+            descartados?: {
+                [key: string]: number;
+            };
         };
         /** Placar */
         Placar: {
@@ -1665,6 +1891,18 @@ export interface components {
             /** Publicado Em */
             publicado_em?: string | null;
         };
+        /** SugestaoDeCanal */
+        SugestaoDeCanal: {
+            /** Nome */
+            nome: string;
+            /** Canal Modelo */
+            canal_modelo: string;
+            /**
+             * Formato
+             * @enum {string}
+             */
+            formato: "vertical" | "longo";
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1690,6 +1928,15 @@ export interface components {
             pasta: string;
             /** Jeito */
             jeito: string;
+        };
+        /** VideoDeSucesso */
+        VideoDeSucesso: {
+            /** Titulo */
+            titulo: string;
+            /** Views */
+            views: number | null;
+            /** Link */
+            link: string;
         };
         /** VideoNovo */
         VideoNovo: {
@@ -1896,6 +2143,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NichoNovo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Nicho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usar_pasta_existente_api_perfis__perfil_id__nichos_existente_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NichoExistente"];
             };
         };
         responses: {
@@ -3613,6 +3895,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Placar"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimar_api_perfis__perfil_id__pesquisas_estimativa_get: {
+        parameters: {
+            query?: {
+                tema?: string;
+            };
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimativa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_perfis__perfil_id__pesquisas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pesquisa"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pesquisar_api_perfis__perfil_id__pesquisas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDePesquisa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pesquisa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_api_pesquisas__pesquisa_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pesquisa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pesquisa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_api_pesquisas__pesquisa_id__escolher_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pesquisa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Escolha"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Escolhido"];
                 };
             };
             /** @description Validation Error */

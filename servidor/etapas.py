@@ -507,8 +507,10 @@ class Etapas:
         return True
 
     # -------------------------------------------------------------- Claude: pedido novo ou retomada
-    def _rodar_no_rodizio(self, pedido: PedidoClaude, perfil_id: int, registrar):
-        """Roda na primeira conta livre do perfil. No limite, bloqueia a conta e continua a mesma sessão na próxima."""
+    def rodar_no_rodizio(self, pedido: PedidoClaude, perfil_id: int, registrar, claude=None):
+        """Roda na primeira conta livre do perfil. No limite, bloqueia a conta e continua a mesma sessão na próxima.
+        `claude`: outro executor (a pesquisa de nichos roda ao lado da fila, num processo próprio)."""
+        claude = claude or self.ctx.claude
         while True:
             try:
                 conta = self.ctx.contas.escolher(perfil_id)
@@ -519,7 +521,7 @@ class Etapas:
             tentativa = replace(pedido, config_dir=conta.pasta if conta else None)  # um pedido por conta, sem mexer no anterior
             if conta:
                 registrar(f"Usando a conta {conta.nome} do Claude.")
-            resultado = self.ctx.claude.rodar(tentativa, registrar)
+            resultado = claude.rodar(tentativa, registrar)
             if not (resultado.limite and conta):
                 return resultado
             ate = self.ctx.contas.bloquear(conta.id, resultado.renova_em, resultado.mensagem)
@@ -565,7 +567,7 @@ class Etapas:
             sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DO_LIMITE
             registrar("Uma conta liberou: continuando a mesma sessão.")
         pedido = PedidoClaude(pasta=pasta, texto=texto + PROTOCOLO_DE_PERGUNTAS, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao)
-        resultado = self._rodar_no_rodizio(pedido, video["perfil_id"], registrar)
+        resultado = self.rodar_no_rodizio(pedido, video["perfil_id"], registrar)
         if not resultado.ok:
             raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")
         try:

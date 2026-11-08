@@ -205,6 +205,59 @@
         }
       }
     },
+    "/api/perfis/{perfil_id}/nichos/existente": {
+      "post": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Usar Pasta Existente",
+        "description": "Uma pasta sua que já existe vira nicho, sem mudar nada do que está dentro.",
+        "operationId": "usar_pasta_existente_api_perfis__perfil_id__nichos_existente_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NichoExistente"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nicho"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/nichos/{nicho_id}/canais": {
       "post": {
         "tags": [
@@ -2555,6 +2608,249 @@
         }
       }
     },
+    "/api/perfis/{perfil_id}/pesquisas/estimativa": {
+      "get": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Estimar",
+        "operationId": "estimar_api_perfis__perfil_id__pesquisas_estimativa_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          },
+          {
+            "name": "tema",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Tema"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimativa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/pesquisas": {
+      "post": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Pesquisar",
+        "operationId": "pesquisar_api_perfis__perfil_id__pesquisas_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDePesquisa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesquisa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_api_perfis__perfil_id__pesquisas_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pesquisa"
+                  },
+                  "title": "Response Listar Api Perfis  Perfil Id  Pesquisas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pesquisas/{pesquisa_id}": {
+      "get": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Ver",
+        "operationId": "ver_api_pesquisas__pesquisa_id__get",
+        "parameters": [
+          {
+            "name": "pesquisa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pesquisa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesquisa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pesquisas/{pesquisa_id}/escolher": {
+      "post": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Escolher",
+        "description": "O candidato escolhido vira nicho (novo ou um que já existe), com o canal modelo anotado no contexto.",
+        "operationId": "escolher_api_pesquisas__pesquisa_id__escolher_post",
+        "parameters": [
+          {
+            "name": "pesquisa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pesquisa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Escolha"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Escolhido"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -2861,6 +3157,114 @@
         ],
         "title": "CanalNovo"
       },
+      "Candidato": {
+        "properties": {
+          "canal_id": {
+            "type": "string",
+            "title": "Canal Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "criado_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criado Em"
+          },
+          "inscritos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inscritos"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          },
+          "videos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Videos"
+          },
+          "sucessos": {
+            "type": "integer",
+            "title": "Sucessos"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "vertical",
+              "longo"
+            ],
+            "title": "Formato"
+          },
+          "termo": {
+            "type": "string",
+            "title": "Termo"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/VideoDeSucesso"
+            },
+            "type": "array",
+            "title": "Top"
+          },
+          "filtro": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Filtro"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "canal_id",
+          "nome",
+          "link",
+          "criado_em",
+          "inscritos",
+          "views",
+          "videos",
+          "sucessos",
+          "formato",
+          "termo",
+          "top"
+        ],
+        "title": "Candidato"
+      },
       "ChaveNova": {
         "properties": {
           "chave": {
@@ -3063,6 +3467,57 @@
         ],
         "title": "DoStudio"
       },
+      "Escolha": {
+        "properties": {
+          "canal_id": {
+            "type": "string",
+            "title": "Canal Id"
+          },
+          "nome_do_nicho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome Do Nicho"
+          },
+          "nicho_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nicho Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canal_id"
+        ],
+        "title": "Escolha"
+      },
+      "Escolhido": {
+        "properties": {
+          "nicho": {
+            "$ref": "#/components/schemas/Nicho"
+          },
+          "canal": {
+            "$ref": "#/components/schemas/SugestaoDeCanal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nicho",
+          "canal"
+        ],
+        "title": "Escolhido"
+      },
       "Estilo": {
         "properties": {
           "id": {
@@ -3107,6 +3562,29 @@
           "disponivel"
         ],
         "title": "Estilo"
+      },
+      "Estimativa": {
+        "properties": {
+          "unidades": {
+            "type": "integer",
+            "title": "Unidades"
+          },
+          "cota_livre": {
+            "type": "integer",
+            "title": "Cota Livre"
+          },
+          "so_ytdlp": {
+            "type": "boolean",
+            "title": "So Ytdlp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unidades",
+          "cota_livre",
+          "so_ytdlp"
+        ],
+        "title": "Estimativa"
       },
       "Estudio": {
         "properties": {
@@ -3254,6 +3732,67 @@
           "ultimo"
         ],
         "title": "Eventos"
+      },
+      "Filtro": {
+        "properties": {
+          "aprovado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovado"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "nicho_sugerido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nicho Sugerido"
+          },
+          "nome_brasileiro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome Brasileiro"
+          },
+          "angulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angulo"
+          }
+        },
+        "type": "object",
+        "title": "Filtro"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3806,6 +4345,35 @@
         ],
         "title": "Nicho"
       },
+      "NichoExistente": {
+        "properties": {
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta"
+        ],
+        "title": "NichoExistente"
+      },
       "NichoNovo": {
         "properties": {
           "nome": {
@@ -4082,6 +4650,25 @@
         "type": "object",
         "title": "PedidoDePasta"
       },
+      "PedidoDePesquisa": {
+        "properties": {
+          "tema": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Tema",
+            "default": ""
+          },
+          "janela_dias": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 7.0,
+            "title": "Janela Dias",
+            "default": 21
+          }
+        },
+        "type": "object",
+        "title": "PedidoDePesquisa"
+      },
       "Perfil": {
         "properties": {
           "id": {
@@ -4217,6 +4804,103 @@
           "perguntas"
         ],
         "title": "Perguntas"
+      },
+      "Pesquisa": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tema": {
+            "type": "string",
+            "title": "Tema"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "rodando",
+              "concluida",
+              "falhou"
+            ],
+            "title": "Estado"
+          },
+          "criada_em": {
+            "type": "string",
+            "title": "Criada Em"
+          },
+          "desatualizada": {
+            "type": "boolean",
+            "title": "Desatualizada"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensagem"
+          },
+          "andamento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Andamento"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos",
+            "default": []
+          },
+          "candidatos": {
+            "items": {
+              "$ref": "#/components/schemas/Candidato"
+            },
+            "type": "array",
+            "title": "Candidatos",
+            "default": []
+          },
+          "promissores": {
+            "items": {
+              "$ref": "#/components/schemas/Candidato"
+            },
+            "type": "array",
+            "title": "Promissores",
+            "default": []
+          },
+          "descartados": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Descartados",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tema",
+          "estado",
+          "criada_em",
+          "desatualizada",
+          "pasta"
+        ],
+        "title": "Pesquisa"
       },
       "Placar": {
         "properties": {
@@ -4631,6 +5315,33 @@
         ],
         "title": "SoNoYouTube"
       },
+      "SugestaoDeCanal": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "canal_modelo": {
+            "type": "string",
+            "title": "Canal Modelo"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "vertical",
+              "longo"
+            ],
+            "title": "Formato"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "canal_modelo",
+          "formato"
+        ],
+        "title": "SugestaoDeCanal"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -4703,6 +5414,36 @@
           "jeito"
         ],
         "title": "Video"
+      },
+      "VideoDeSucesso": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo",
+          "views",
+          "link"
+        ],
+        "title": "VideoDeSucesso"
       },
       "VideoNovo": {
         "properties": {

@@ -227,6 +227,14 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "filtro":  # o filtro da pesquisa de nichos: lê os candidatos e julga pelas regras da Fábrica
+            candidatos = json.loads((pedido.pasta / "candidatos.json").read_text(encoding="utf-8"))["candidatos"]
+            julgados = [{"canal_id": x["canal_id"], "aprovado": "Clips" not in x["nome"],
+                         "motivo": "compilação de clipes de terceiros" if "Clips" in x["nome"] else "tema universal, dá para adaptar",
+                         "nicho_sugerido": "História em mapas", "nome_brasileiro": "Roma em Mapas" if x["nome"] == "Map Extra" else x["nome"],
+                         "angulo": "comparar com distâncias do Brasil"} for x in candidatos]
+            (pedido.pasta / "filtro.json").write_text(json.dumps({"canais": julgados}, ensure_ascii=False), encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao="sessao-filtro")
         if cenario == "skill":
             numero = len(self.chamadas)
             (pedido.pasta / "skill-proposta.md").write_text(
@@ -265,10 +273,19 @@ CHAVE_BOA = "AIza" + "T3st3" * 7  # montada aqui: a trava de segredos barra chav
 CANAL_NO_YOUTUBE = "UCr0m4Em4p4sTavares00001"
 
 
+def _datas_relativas(texto: str) -> str:
+    """"@-15d@" vira a data de 15 dias atrás: as respostas gravadas valem em qualquer dia em que o teste rodar."""
+    import re
+    from datetime import datetime, timedelta, timezone
+    agora = datetime.now(timezone.utc)
+    return re.sub(r"@-(\d+)d@", lambda m: (agora - timedelta(days=int(m.group(1)))).strftime("%Y-%m-%dT%H:%M:%SZ"), texto)
+
+
 @dataclass
 class GoogleFalso:
     """Faz o papel da YouTube Data API com respostas gravadas no formato do Google (tests/servidor/youtube_gravado)."""
     cota_esgotada: bool = False
+    pasta: Path = GRAVADO
     chamadas: list = field(default_factory=list)
 
     def get_json(self, caminho: str, params: dict) -> dict:
@@ -278,13 +295,39 @@ class GoogleFalso:
             raise ErroDoGoogle(400, json.loads((GRAVADO / "erro_chave.json").read_text(encoding="utf-8")))
         if self.cota_esgotada:
             raise ErroDoGoogle(403, json.loads((GRAVADO / "erro_cota.json").read_text(encoding="utf-8")))
-        dados = json.loads((GRAVADO / f"{caminho}.json").read_text(encoding="utf-8"))
+        dados = json.loads(_datas_relativas((self.pasta / f"{caminho}.json").read_text(encoding="utf-8")))
         if caminho == "videos":
             dados["items"] = [i for i in dados["items"] if i["id"] in params["id"].split(",")]
-        if caminho == "channels" and params.get("forHandle", "").lstrip("@").lower() != "romaemmapas" \
-                and params.get("id") != CANAL_NO_YOUTUBE:
-            dados["items"] = []
+        if caminho == "playlistItems":
+            dados["items"] = [i for i in dados["items"] if i["snippet"].get("playlistId", params["playlistId"]) == params["playlistId"]]
+        if caminho == "channels":
+            if "forHandle" in params:
+                dados["items"] = [i for i in dados["items"]
+                                  if params["forHandle"].lstrip("@").lower() == i["snippet"].get("customUrl", "").lstrip("@").lower()]
+            else:
+                dados["items"] = [i for i in dados["items"] if i["id"] in params["id"].split(",")]
         return dados
+
+
+@dataclass
+class YtdlpFalso:
+    """Faz o papel do yt-dlp: devolve a saída bruta do -J gravada (a busca) ou montada dos vídeos gravados (a aba do canal)."""
+    pasta: Path = GRAVADO / "mineracao"
+    falha: bool = False
+    chamadas: list = field(default_factory=list)
+
+    def json(self, url: str, limite: int) -> dict:
+        from servidor.ytdlp import YtdlpFalhou
+        self.chamadas.append(url)
+        if self.falha:
+            raise YtdlpFalhou("O yt-dlp não conseguiu ler o YouTube (atualize o yt-dlp na tela Programas).")
+        if "/results?" in url:
+            return json.loads((self.pasta / "ytdlp_busca.json").read_text(encoding="utf-8"))
+        canal = url.split("/channel/")[1].split("/")[0]
+        videos = json.loads((self.pasta / "videos.json").read_text(encoding="utf-8"))["items"]
+        return {"_type": "playlist", "id": canal, "entries": [
+            {"_type": "url", "id": v["id"], "title": v["snippet"]["title"], "view_count": int(v["statistics"]["viewCount"])}
+            for v in videos if v["snippet"]["channelId"] == canal][:limite]}
 
 
 @dataclass
@@ -298,7 +341,8 @@ class Painel:
     raiz: Path
 
 
-def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, google=None, **config):
+def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, google=None, ytdlp=None,
+           **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
@@ -307,7 +351,7 @@ def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None,
     motores = motores or MotorFalso()
     conferente = conferente or ConferenteFalso()
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente,
-                     programas=programas, atualizador=atualizador, google=google or GoogleFalso())
+                     programas=programas, atualizador=atualizador, google=google or GoogleFalso(), ytdlp=ytdlp or YtdlpFalso())
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores

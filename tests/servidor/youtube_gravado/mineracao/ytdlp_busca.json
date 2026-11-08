@@ -1,0 +1,25 @@
+{
+ "_type": "playlist",
+ "id": "busca",
+ "title": "busca",
+ "entries": [
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "v0000000015",
+   "url": "https://www.youtube.com/shorts/v0000000015",
+   "title": "Atlas Shorts vídeo 1",
+   "view_count": 400000
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "v0000000001",
+   "url": "https://www.youtube.com/shorts/v0000000001",
+   "title": "Map Extra vídeo 1",
+   "channel_id": "UCmapExtraNovoValidado01",
+   "channel": "Map Extra",
+   "view_count": 2700000
+  }
+ ]
+}

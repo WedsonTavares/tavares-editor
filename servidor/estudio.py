@@ -114,6 +114,30 @@ def novo_nicho(con, perfil_id: int, base: Path, nome: str, descricao: str = "") 
     return cur.lastrowid, pasta
 
 
+class JaENicho(Exception):
+    def __init__(self, pasta: Path):
+        super().__init__(f"Essa pasta já é o nicho de um perfil do painel: {pasta}")
+
+
+def adotar_nicho(con, perfil_id: int, pasta: Path, nome: str, descricao: str = "") -> int:
+    """Uma pasta que já existe vira o nicho. Nada que está nela muda: o manifesto e o CONTEXTO.md só entram se faltarem."""
+    if not pasta.is_dir():
+        raise FalhaNoDisco("a pasta não existe mais")
+    if con.execute("SELECT 1 FROM nicho WHERE pasta = ?", (str(pasta),)).fetchone():
+        raise JaENicho(pasta)
+    cur = con.execute("INSERT INTO nicho (perfil_id, nome, pasta) VALUES (?, ?, ?)", (perfil_id, nome, str(pasta)))
+    try:
+        if not (pasta / "nicho.json").exists():
+            (pasta / "nicho.json").write_text(json.dumps({"id": cur.lastrowid, "tipo": "nicho", "nome": nome, "descricao": descricao,
+                                                          "criado_em": datetime.now().isoformat(timespec="seconds")},
+                                                         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if not (pasta / contexto.ARQUIVO).exists():
+            contexto.criar(pasta, "nicho", nome + (f". {descricao}" if descricao else ""))
+    except OSError as e:
+        raise FalhaNoDisco(e.strerror or str(e)) from e
+    return cur.lastrowid
+
+
 def novo_canal(con, nicho_id: int, nicho_pasta: Path, canal: dict) -> tuple[int, int, Path]:
     """Pasta numerada dentro do nicho, com a pasta de música. `canal`: nome, canal_modelo, formato, estilo e voz."""
     voz = {k: v for k, v in canal["voz"].items() if v is not None}

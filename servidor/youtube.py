@@ -10,7 +10,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -152,6 +152,22 @@ def canal_do_link(link: str) -> dict | None:
     return None
 
 
+def _rfc3339(momento: datetime) -> str:
+    """O formato de data que a API pede, sempre em UTC."""
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=timezone.utc)
+    return momento.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def segundos(duracao_iso: str | None) -> int | None:
+    """PT1M3S vira 63; PT12M vira 720."""
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", duracao_iso or "")
+    if not m:
+        return None
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + se
+
+
 def _numero(estatisticas: dict, campo: str) -> int | None:
     valor = estatisticas.get(campo)
     return int(valor) if valor is not None else None  # curtidas ocultas ou comentários desligados: sem número
@@ -241,16 +257,49 @@ class ContaDoYouTube:
         raise ErroDoYouTube(f"O YouTube respondeu com erro ({status}). Tente de novo daqui a pouco.")
 
     def numeros(self, ids: list[str]) -> dict[str, dict]:
-        """Views, curtidas e comentários de até 50 vídeos por unidade de cota."""
+        """Views, curtidas, comentários, canal e duração de até 50 vídeos por unidade de cota."""
         resultado = {}
         for i in range(0, len(ids), 50):
-            dados = self._chamar("videos", {"part": "statistics,snippet", "id": ",".join(ids[i:i + 50]), "maxResults": 50})
+            dados = self._chamar("videos", {"part": "statistics,snippet,contentDetails", "id": ",".join(ids[i:i + 50]),
+                                            "maxResults": 50})
+            for item in dados.get("items", []):
+                est, snippet = item.get("statistics", {}), item.get("snippet", {})
+                resultado[item["id"]] = {
+                    "titulo": snippet.get("title", ""), "publicado_em": snippet.get("publishedAt"),
+                    "canal_id": snippet.get("channelId"), "canal": snippet.get("channelTitle"),
+                    "duracao_s": segundos(item.get("contentDetails", {}).get("duration")),
+                    "visualizacoes": _numero(est, "viewCount"), "curtidas": _numero(est, "likeCount"),
+                    "comentarios": _numero(est, "commentCount")}
+        return resultado
+
+    def buscar(self, termo: str, desde: datetime, duracao: str | None = None, idioma: str | None = None,
+               regiao: str | None = None) -> list[dict]:
+        """Os vídeos mais vistos publicados desde a data (100 unidades de cota por busca)."""
+        params = {"part": "snippet", "q": termo, "type": "video", "order": "viewCount", "maxResults": 50,
+                  "publishedAfter": _rfc3339(desde)}
+        if duracao:
+            params["videoDuration"] = duracao
+        if idioma:
+            params["relevanceLanguage"] = idioma
+        if regiao:
+            params["regionCode"] = regiao
+        dados = self._chamar("search", params)
+        return [{"id": i["id"]["videoId"], "canal_id": i["snippet"]["channelId"], "canal": i["snippet"].get("channelTitle"),
+                 "titulo": i["snippet"].get("title", "")} for i in dados.get("items", []) if i.get("id", {}).get("videoId")]
+
+    def canais(self, ids: list[str]) -> dict[str, dict]:
+        """Data de criação, inscritos, views e a lista de envios de até 50 canais por unidade de cota."""
+        resultado = {}
+        for i in range(0, len(ids), 50):
+            dados = self._chamar("channels", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[i:i + 50]),
+                                              "maxResults": 50})
             for item in dados.get("items", []):
                 est = item.get("statistics", {})
                 resultado[item["id"]] = {
-                    "titulo": item.get("snippet", {}).get("title", ""), "publicado_em": item.get("snippet", {}).get("publishedAt"),
-                    "visualizacoes": _numero(est, "viewCount"), "curtidas": _numero(est, "likeCount"),
-                    "comentarios": _numero(est, "commentCount")}
+                    "nome": item.get("snippet", {}).get("title", ""), "criado_em": item.get("snippet", {}).get("publishedAt"),
+                    "pais": item.get("snippet", {}).get("country"), "inscritos": _numero(est, "subscriberCount"),
+                    "views": _numero(est, "viewCount"), "videos": _numero(est, "videoCount"),
+                    "uploads": item.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")}
         return resultado
 
     def canal(self, link: str) -> dict:
@@ -264,10 +313,10 @@ class ContaDoYouTube:
         return {"id": item["id"], "titulo": item["snippet"]["title"],
                 "uploads": item["contentDetails"]["relatedPlaylists"]["uploads"]}
 
-    def envios(self, uploads: str) -> list[dict]:
+    def envios(self, uploads: str, paginas: int = PAGINAS_DE_ENVIOS) -> list[dict]:
         """Os vídeos publicados no canal, do mais novo para o mais antigo (1 unidade a cada 50)."""
         videos, pagina = [], None
-        for _ in range(PAGINAS_DE_ENVIOS):
+        for _ in range(paginas):
             params = {"part": "snippet,contentDetails", "playlistId": uploads, "maxResults": 50}
             if pagina:
                 params["pageToken"] = pagina

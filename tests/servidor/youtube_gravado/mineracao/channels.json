@@ -1,0 +1,105 @@
+{
+ "kind": "youtube#channelListResponse",
+ "items": [
+  {
+   "kind": "youtube#channel",
+   "id": "UCmapExtraNovoValidado01",
+   "snippet": {
+    "title": "Map Extra",
+    "customUrl": "@mapextra",
+    "publishedAt": "@-15d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "18300",
+    "viewCount": "3600000",
+    "videoCount": "5"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUmapExtraNovoValidado01"
+    }
+   }
+  },
+  {
+   "kind": "youtube#channel",
+   "id": "UColdHistoryVelho000001",
+   "snippet": {
+    "title": "Old History",
+    "customUrl": "@oldhistory",
+    "publishedAt": "@-400d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "900000",
+    "viewCount": "50000000",
+    "videoCount": "3"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUoldHistoryVelho000001"
+    }
+   }
+  },
+  {
+   "kind": "youtube#channel",
+   "id": "UCnewTinyUmSucesso00001",
+   "snippet": {
+    "title": "New Tiny",
+    "customUrl": "@newtiny",
+    "publishedAt": "@-10d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "1200",
+    "viewCount": "170000",
+    "videoCount": "2"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUnewTinyUmSucesso00001"
+    }
+   }
+  },
+  {
+   "kind": "youtube#channel",
+   "id": "UCclipsCompilacao000001",
+   "snippet": {
+    "title": "Best War Clips",
+    "customUrl": "@bestwarclips",
+    "publishedAt": "@-5d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "30000",
+    "viewCount": "2000000",
+    "videoCount": "4"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUclipsCompilacao000001"
+    }
+   }
+  },
+  {
+   "kind": "youtube#channel",
+   "id": "UCatlasShortsSoYtdlp001",
+   "snippet": {
+    "title": "Atlas Shorts",
+    "customUrl": "@atlasshorts",
+    "publishedAt": "@-12d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "9000",
+    "viewCount": "900000",
+    "videoCount": "3"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUatlasShortsSoYtdlp001"
+    }
+   }
+  }
+ ]
+}

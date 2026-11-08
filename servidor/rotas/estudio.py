@@ -10,8 +10,8 @@ from pydantic import BaseModel, field_validator
 from servidor.estilos import ESTILOS, POR_ID, Estilo
 import sqlite3
 
-from servidor.estudio import (CaminhoLongo, FalhaNoDisco, PastaJaExiste, dentro_de, normalizar, novo_canal, novo_nicho,
-                              se_sobrepoem)
+from servidor.estudio import (CaminhoLongo, FalhaNoDisco, JaENicho, PastaJaExiste, adotar_nicho, dentro_de, normalizar,
+                              novo_canal, novo_nicho, se_sobrepoem)
 from servidor.voicestudio import VoiceStudioFechado, VozNaoEncontrada
 
 Formato = Literal["vertical", "longo"]
@@ -56,6 +56,12 @@ class NichoNovo(BaseModel):
     @classmethod
     def nome_ok(cls, v: str) -> str:
         return _preenchido(v, "o nome do nicho", 80)
+
+
+class NichoExistente(BaseModel):
+    pasta: str                     # escolhida pela janela de pastas
+    nome: str | None = None        # sem nome, vale o da pasta
+    descricao: str = ""
 
 
 class CanalNovo(BaseModel):
@@ -151,6 +157,26 @@ def rotas(ctx) -> APIRouter:
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
             return Nicho(id=nicho_id, nome=novo.nome, pasta=str(pasta))
+
+    @r.post("/perfis/{perfil_id}/nichos/existente", response_model=Nicho, status_code=201)
+    def usar_pasta_existente(perfil_id: int, pedido: NichoExistente):
+        """Uma pasta sua que já existe vira nicho, sem mudar nada do que está dentro."""
+        pasta = normalizar(pedido.pasta)
+        if pasta not in ctx.pastas_escolhidas:
+            raise HTTPException(403, "Escolha a pasta pela janela de pastas.")
+        nome = _preenchido(pedido.nome or pasta.name, "o nome do nicho", 80)
+        with ctx.banco.conexao() as con:
+            perfil_ou_404(con, perfil_id)
+            outros = con.execute("SELECT pasta_estudio FROM perfil WHERE id != ?", (perfil_id,)).fetchall()
+            if any(se_sobrepoem(pasta, Path(o["pasta_estudio"])) for o in outros):
+                raise HTTPException(403, "Essa pasta é do estúdio de outro perfil. Escolha outra.")
+            try:
+                nicho_id = adotar_nicho(con, perfil_id, pasta, nome, pedido.descricao)
+            except JaENicho as e:
+                raise HTTPException(409, str(e)) from e
+            except ERROS_DE_PASTA as e:
+                raise erro_de_pasta(e) from e
+        return Nicho(id=nicho_id, nome=nome, pasta=str(pasta))
 
     @r.post("/nichos/{nicho_id}/canais", response_model=Canal, status_code=201)
     def criar_canal(nicho_id: int, novo: CanalNovo):

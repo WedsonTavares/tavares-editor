@@ -82,6 +82,8 @@ class Contexto:
     programas: "object" = None  # servidor.programas.Programas
     atualizador: "object" = None  # servidor.atualizacao.Atualizador
     google: "object" = None  # servidor.youtube.GoogleHTTP (a YouTube Data API)
+    ytdlp: "object" = None   # servidor.ytdlp.YtdlpDeVerdade (a busca interna do YouTube)
+    mineradora: "object" = None  # servidor.mineracao.Mineradora (a pesquisa de nichos, ao lado da fila)
 
 
 class CicloDeVida:
@@ -138,7 +140,7 @@ def _erro_em_portugues(erro: dict) -> str:
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
               voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None,
-              programas=None, atualizador=None, google=None) -> FastAPI:
+              programas=None, atualizador=None, google=None, ytdlp=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
@@ -147,6 +149,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.rotas import atualizacao as rotas_atualizacao
     from servidor.rotas import metricas as rotas_metricas
     from servidor.rotas import migracao as rotas_migracao
+    from servidor.rotas import pesquisas as rotas_pesquisas
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
 
@@ -178,9 +181,18 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         from servidor.youtube import GoogleHTTP
         google = GoogleHTTP()
     ctx.google = google
+    if ytdlp is None:
+        from servidor.ytdlp import YtdlpDeVerdade
+        ytdlp = YtdlpDeVerdade()
+    ctx.ytdlp = ytdlp
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados, pasta_skills=cfg.pasta_skills)
     ctx.contas.ligar_pastas()  # contas cadastradas antes de as skills virem com o painel
     ctx.etapas = Etapas(ctx)
+    from servidor.claude import ExecutorClaude
+    from servidor.mineracao import Mineradora
+    # a pesquisa roda ao lado da fila: no Claude de verdade, um processo próprio; o falso dos testes é o mesmo objeto
+    ctx.mineradora = Mineradora(ctx, ExecutorClaude() if isinstance(claude, ExecutorClaude) else claude)
+    ctx.mineradora.ao_abrir()
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
                     ao_ocioso=ctx.etapas.retomar_esperando_conta, manter_acordado=sistema.manter_acordado)
 
@@ -188,6 +200,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         ctx.fila.fechar()
         ctx.motores.parar()
         ctx.programas.parar()
+        ctx.mineradora.parar()
         ctx.eventos.encerrar()
 
     ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)
@@ -233,6 +246,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_migracao.rotas(ctx))
     app.include_router(rotas_atualizacao.rotas(ctx))
     app.include_router(rotas_metricas.rotas(ctx))
+    app.include_router(rotas_pesquisas.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

@@ -1,0 +1,311 @@
+{
+ "kind": "youtube#videoListResponse",
+ "items": [
+  {
+   "kind": "youtube#video",
+   "id": "v0000000001",
+   "snippet": {
+    "title": "Map Extra vídeo 1",
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "publishedAt": "@-15d@"
+   },
+   "statistics": {
+    "viewCount": "2700000",
+    "likeCount": "90000",
+    "commentCount": "3000"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000002",
+   "snippet": {
+    "title": "Map Extra vídeo 2",
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "publishedAt": "@-15d@"
+   },
+   "statistics": {
+    "viewCount": "457000",
+    "likeCount": "15233",
+    "commentCount": "507"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000003",
+   "snippet": {
+    "title": "Map Extra vídeo 3",
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "publishedAt": "@-15d@"
+   },
+   "statistics": {
+    "viewCount": "233000",
+    "likeCount": "7766",
+    "commentCount": "258"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000004",
+   "snippet": {
+    "title": "Map Extra vídeo 4",
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "publishedAt": "@-15d@"
+   },
+   "statistics": {
+    "viewCount": "88000",
+    "likeCount": "2933",
+    "commentCount": "97"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000005",
+   "snippet": {
+    "title": "Map Extra vídeo 5",
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "publishedAt": "@-15d@"
+   },
+   "statistics": {
+    "viewCount": "83000",
+    "likeCount": "2766",
+    "commentCount": "92"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000006",
+   "snippet": {
+    "title": "Old History vídeo 1",
+    "channelId": "UColdHistoryVelho000001",
+    "channelTitle": "Old History",
+    "publishedAt": "@-400d@"
+   },
+   "statistics": {
+    "viewCount": "500000",
+    "likeCount": "16666",
+    "commentCount": "555"
+   },
+   "contentDetails": {
+    "duration": "PT12M3S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000007",
+   "snippet": {
+    "title": "Old History vídeo 2",
+    "channelId": "UColdHistoryVelho000001",
+    "channelTitle": "Old History",
+    "publishedAt": "@-400d@"
+   },
+   "statistics": {
+    "viewCount": "300000",
+    "likeCount": "10000",
+    "commentCount": "333"
+   },
+   "contentDetails": {
+    "duration": "PT12M3S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000008",
+   "snippet": {
+    "title": "Old History vídeo 3",
+    "channelId": "UColdHistoryVelho000001",
+    "channelTitle": "Old History",
+    "publishedAt": "@-400d@"
+   },
+   "statistics": {
+    "viewCount": "200000",
+    "likeCount": "6666",
+    "commentCount": "222"
+   },
+   "contentDetails": {
+    "duration": "PT12M3S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000009",
+   "snippet": {
+    "title": "New Tiny vídeo 1",
+    "channelId": "UCnewTinyUmSucesso00001",
+    "channelTitle": "New Tiny",
+    "publishedAt": "@-10d@"
+   },
+   "statistics": {
+    "viewCount": "150000",
+    "likeCount": "5000",
+    "commentCount": "166"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000010",
+   "snippet": {
+    "title": "New Tiny vídeo 2",
+    "channelId": "UCnewTinyUmSucesso00001",
+    "channelTitle": "New Tiny",
+    "publishedAt": "@-10d@"
+   },
+   "statistics": {
+    "viewCount": "20000",
+    "likeCount": "666",
+    "commentCount": "22"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000011",
+   "snippet": {
+    "title": "Best War Clips vídeo 1",
+    "channelId": "UCclipsCompilacao000001",
+    "channelTitle": "Best War Clips",
+    "publishedAt": "@-5d@"
+   },
+   "statistics": {
+    "viewCount": "600000",
+    "likeCount": "20000",
+    "commentCount": "666"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000012",
+   "snippet": {
+    "title": "Best War Clips vídeo 2",
+    "channelId": "UCclipsCompilacao000001",
+    "channelTitle": "Best War Clips",
+    "publishedAt": "@-5d@"
+   },
+   "statistics": {
+    "viewCount": "400000",
+    "likeCount": "13333",
+    "commentCount": "444"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000013",
+   "snippet": {
+    "title": "Best War Clips vídeo 3",
+    "channelId": "UCclipsCompilacao000001",
+    "channelTitle": "Best War Clips",
+    "publishedAt": "@-5d@"
+   },
+   "statistics": {
+    "viewCount": "300000",
+    "likeCount": "10000",
+    "commentCount": "333"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000014",
+   "snippet": {
+    "title": "Best War Clips vídeo 4",
+    "channelId": "UCclipsCompilacao000001",
+    "channelTitle": "Best War Clips",
+    "publishedAt": "@-5d@"
+   },
+   "statistics": {
+    "viewCount": "150000",
+    "likeCount": "5000",
+    "commentCount": "166"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000015",
+   "snippet": {
+    "title": "Atlas Shorts vídeo 1",
+    "channelId": "UCatlasShortsSoYtdlp001",
+    "channelTitle": "Atlas Shorts",
+    "publishedAt": "@-12d@"
+   },
+   "statistics": {
+    "viewCount": "400000",
+    "likeCount": "13333",
+    "commentCount": "444"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000016",
+   "snippet": {
+    "title": "Atlas Shorts vídeo 2",
+    "channelId": "UCatlasShortsSoYtdlp001",
+    "channelTitle": "Atlas Shorts",
+    "publishedAt": "@-12d@"
+   },
+   "statistics": {
+    "viewCount": "250000",
+    "likeCount": "8333",
+    "commentCount": "277"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  },
+  {
+   "kind": "youtube#video",
+   "id": "v0000000017",
+   "snippet": {
+    "title": "Atlas Shorts vídeo 3",
+    "channelId": "UCatlasShortsSoYtdlp001",
+    "channelTitle": "Atlas Shorts",
+    "publishedAt": "@-12d@"
+   },
+   "statistics": {
+    "viewCount": "120000",
+    "likeCount": "4000",
+    "commentCount": "133"
+   },
+   "contentDetails": {
+    "duration": "PT58S"
+   }
+  }
+ ]
+}

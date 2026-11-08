@@ -1,0 +1,62 @@
+{
+ "kind": "youtube#searchListResponse",
+ "regionCode": "US",
+ "pageInfo": {
+  "totalResults": 4,
+  "resultsPerPage": 50
+ },
+ "items": [
+  {
+   "kind": "youtube#searchResult",
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "v0000000001"
+   },
+   "snippet": {
+    "channelId": "UCmapExtraNovoValidado01",
+    "channelTitle": "Map Extra",
+    "title": "Map Extra vídeo 1",
+    "publishedAt": "@-15d@"
+   }
+  },
+  {
+   "kind": "youtube#searchResult",
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "v0000000006"
+   },
+   "snippet": {
+    "channelId": "UColdHistoryVelho000001",
+    "channelTitle": "Old History",
+    "title": "Old History vídeo 1",
+    "publishedAt": "@-400d@"
+   }
+  },
+  {
+   "kind": "youtube#searchResult",
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "v0000000009"
+   },
+   "snippet": {
+    "channelId": "UCnewTinyUmSucesso00001",
+    "channelTitle": "New Tiny",
+    "title": "New Tiny vídeo 1",
+    "publishedAt": "@-10d@"
+   }
+  },
+  {
+   "kind": "youtube#searchResult",
+   "id": {
+    "kind": "youtube#video",
+    "videoId": "v0000000011"
+   },
+   "snippet": {
+    "channelId": "UCclipsCompilacao000001",
+    "channelTitle": "Best War Clips",
+    "title": "Best War Clips vídeo 1",
+    "publishedAt": "@-5d@"
+   }
+  }
+ ]
+}
