@@ -904,6 +904,48 @@
         }
       }
     },
+    "/api/videos/{video_id}/pacote": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Pacote",
+        "operationId": "ver_pacote_api_videos__video_id__pacote_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacoteDePublicacao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/etapas/{etapa_id}/rodar": {
       "post": {
         "tags": [
@@ -2469,6 +2511,45 @@
           "contas"
         ],
         "title": "OrdemDasContas"
+      },
+      "PacoteDePublicacao": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "lembretes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lembretes"
+          },
+          "enviar_em": {
+            "type": "string",
+            "title": "Enviar Em",
+            "default": "https://www.youtube.com/upload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo",
+          "descricao",
+          "tags",
+          "lembretes"
+        ],
+        "title": "PacoteDePublicacao"
       },
       "ParteDaNarracao": {
         "properties": {

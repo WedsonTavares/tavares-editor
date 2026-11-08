@@ -7,6 +7,7 @@ import {
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
 import { ConfirmarVoz, PartesDaNarracao } from "./Narracao";
+import { PacoteDePublicacao } from "./Pacote";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -82,7 +83,7 @@ function segundosDoQuadro(nome: string) {
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
-  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video">("roteiro");
+  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video" | "pacote">("roteiro");
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -103,9 +104,10 @@ function VideoNoMonitor({ video }: { video: Video }) {
         </button>
         <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>
         <button role="tab" aria-selected={aba === "video"} onClick={() => setAba("video")}>Vídeo</button>
+        <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
       </nav>
       {aba === "roteiro" ? <Roteiro video={video} /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
-       aba === "video" ? <PlayerDoVideo video={video} /> : quadros.length ? (
+       aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
           {quadros.map((q) => (
             <figure key={q}>

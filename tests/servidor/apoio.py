@@ -197,6 +197,14 @@ class ClaudeFalso:
         if cenario == "pergunta_invalida":
             (pedido.pasta / "perguntas.json").write_text('{"perguntas": "isso não é uma lista"}', encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario in ("pacote", "pacote_invalido"):
+            titulo = "Como Roma acabou com os piratas em 3 meses?" if cenario == "pacote" else "x" * 130
+            (pedido.pasta / "pacote.json").write_text(json.dumps({
+                "titulo": titulo, "descricao": "Em 67 a.C., Roma passava fome por causa dos piratas.\n\n#shorts #historia",
+                "tags": ["roma antiga", "piratas", "pompeu", "história"]}, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Pacote de publicação escrito.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-3")
         if cenario in ("ajuste", "ajuste_visual"):
             projeto = json.loads((pedido.pasta / "projeto.json").read_text(encoding="utf-8"))
             if cenario == "ajuste":  # muda a fala da S02: só ela precisa de narração nova

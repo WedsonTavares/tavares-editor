@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import conferencia, contexto, perguntas
+from servidor import conferencia, contexto, pacote, perguntas
 from servidor.projeto_mapa import ProjetoInvalido, validar_e_completar
 import json
 
@@ -58,7 +58,7 @@ ETAPAS_DO_VIDEO = [
     Definicao(8, "narracao", "Narração", False, "voz", ("audio",), confirma_voz=True, guardar_ao_rodar=False),
     Definicao(9, "montagem", "Montagem", False, "render"),
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude", guardar_ao_rodar=False, refaz_ao_reprovar=True),
-    Definicao(11, "pacote", "Pacote de publicação", False, "claude"),
+    Definicao(11, "pacote", "Pacote de publicação", False, "claude", (pacote.ARQUIVO,)),
     Definicao(12, "metricas", "Métricas e decisão", False, "claude"),
 ]
 POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO}
@@ -99,7 +99,7 @@ class Etapas:
         self.ctx = ctx
         self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave,
                                                 "narracao": self._executar_narracao, "montagem": self._executar_montagem,
-                                                "ajustes": self._executar_ajustes}
+                                                "ajustes": self._executar_ajustes, "pacote": self._executar_pacote}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
@@ -563,6 +563,27 @@ class Etapas:
         if not saida.exists():
             raise FalhaDaEtapa(f"O motor terminou, mas o {saida.name} não apareceu. Veja o log.")
         registrar(f"Vídeo pronto: {saida.name}")
+
+    # -------------------------------------------------------------- etapa 11: pacote de publicação
+    def _executar_pacote(self, etapa: dict, video: dict, registrar) -> str | None:
+        pasta = Path(video["pasta"])
+        roteiro = pasta / "roteiro.md"
+        extra = ("\n- Formato Vertical: termine a descrição com #shorts e duas hashtags do tema." if video["formato"] == "vertical"
+                 else "\n- Formato Longo: inclua os capítulos (00:00 Título) a partir das seções do roteiro.")
+        texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
+            canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
+            contexto_canal=self._contexto_do_canal(video), extra_formato=extra,
+            roteiro=roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)")
+        marca = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, video, texto, registrar)
+        if contexto.marca(pasta) == marca:
+            raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
+        try:
+            pronto = pacote.ler(pasta)
+        except pacote.PacoteInvalido as e:
+            raise FalhaDaEtapa(str(e)) from e
+        registrar(f"Pacote pronto: {pronto.titulo}")
+        return resultado.sessao
 
     # -------------------------------------------------------------- etapa 10: ajustes e vídeo final
     def _executar_ajustes(self, etapa: dict, video: dict, registrar) -> str | None:

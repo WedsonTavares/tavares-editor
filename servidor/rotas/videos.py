@@ -288,6 +288,22 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "O vídeo final ainda não foi conferido.")
         return ConferenciaDoVideo(**json.loads(arq.read_text(encoding="utf-8")))
 
+    class PacoteDePublicacao(BaseModel):
+        titulo: str
+        descricao: str
+        tags: list[str]
+        lembretes: list[str]
+        enviar_em: str = "https://www.youtube.com/upload"  # abre o YouTube Studio na página de envio
+
+    @r.get("/videos/{video_id}/pacote", response_model=PacoteDePublicacao)
+    def ver_pacote(video_id: int):
+        from servidor import pacote
+        try:
+            p = pacote.ler(video_ou_404(video_id))
+        except pacote.PacoteInvalido as e:
+            raise HTTPException(404, "O pacote de publicação ainda não está pronto.") from e
+        return PacoteDePublicacao(titulo=p.titulo, descricao=p.descricao, tags=p.tags, lembretes=pacote.LEMBRETES)
+
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
     def rodar(etapa_id: int):
         try:

@@ -332,6 +332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/pacote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Pacote */
+        get: operations["ver_pacote_api_videos__video_id__pacote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/etapas/{etapa_id}/rodar": {
         parameters: {
             query?: never;
@@ -958,6 +975,22 @@ export interface components {
         OrdemDasContas: {
             /** Contas */
             contas: number[];
+        };
+        /** PacoteDePublicacao */
+        PacoteDePublicacao: {
+            /** Titulo */
+            titulo: string;
+            /** Descricao */
+            descricao: string;
+            /** Tags */
+            tags: string[];
+            /** Lembretes */
+            lembretes: string[];
+            /**
+             * Enviar Em
+             * @default https://www.youtube.com/upload
+             */
+            enviar_em?: string;
         };
         /** ParteDaNarracao */
         ParteDaNarracao: {
@@ -1804,6 +1837,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConferenciaDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_pacote_api_videos__video_id__pacote_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PacoteDePublicacao"];
                 };
             };
             /** @description Validation Error */
