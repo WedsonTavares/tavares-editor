@@ -168,10 +168,15 @@ class ClaudeFalso:
             self.liberar.wait(10)
         if cenario == "falha":
             return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude parou no meio.")
-        if cenario == "limite":
+        if cenario.startswith("limite"):
             from datetime import datetime, timedelta
-            return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="5-hour limit reached ∙ resets 3pm",
-                                   limite=True, renova_em=datetime.now() + timedelta(hours=2))
+            renova = {"limite": datetime.now() + timedelta(hours=2), "limite_sem_hora": None,
+                      "limite_no_passado": datetime.now() - timedelta(hours=1),
+                      "limite_curto": datetime.now() + timedelta(seconds=1)}[cenario]
+            return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="5-hour limit reached",
+                                   limite=True, renova_em=renova)
+        if cenario == "pergunta_invalida_depois":
+            cenario = "pergunta"
         if cenario == "pergunta":
             (pedido.pasta / "perguntas.json").write_text(json.dumps(PERGUNTAS, ensure_ascii=False), encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")

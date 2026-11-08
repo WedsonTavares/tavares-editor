@@ -92,7 +92,7 @@ def test_resposta_tem_de_cobrir_todas_as_perguntas(tmp_path):
         assert etapa(c, video, 6)["estado"] == "esperando_resposta"
 
 
-def test_respostas_entram_no_contexto_do_video(tmp_path):
+def test_respostas_entram_no_contexto_do_video(tmp_path):  # noqa: D103
     app, _ = pausar_na_pergunta(tmp_path)
     with cliente(app) as c:
         video = criar_video(c, criar_canal(c, tmp_path))
@@ -110,3 +110,65 @@ def test_o_pedido_explica_ao_claude_como_perguntar(painel):
     esperar(painel.cliente, video, 6, "esperando_aprovacao")
 
     assert "perguntas.json" in painel.claude.chamadas[0].texto
+
+
+def test_dois_cliques_em_responder_nao_quebram_nada(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    app, _ = pausar_na_pergunta(tmp_path)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        parada = esperar(c, video, 6, "esperando_resposta")
+        url = f"/api/etapas/{parada['id']}/responder"
+
+        with ThreadPoolExecutor(4) as ex:
+            codigos = sorted(ex.map(lambda _: c.post(url, json={"aceitar_recomendacoes": True}).status_code, range(4)))
+
+        assert codigos[0] == 200 and all(x in (200, 409) for x in codigos) and codigos.count(200) == 1
+
+
+def test_sem_o_arquivo_de_perguntas_da_para_rodar_de_novo(tmp_path):
+    app, _ = pausar_na_pergunta(tmp_path, ("pergunta", "escreve"))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        parada = esperar(c, video, 6, "esperando_resposta")
+        (Path(video["pasta"]) / "perguntas.json").unlink()
+
+        assert c.post(f"/api/etapas/{parada['id']}/rodar").status_code == 200
+        esperar(c, video, 6, "esperando_aprovacao")
+
+
+def test_ver_as_perguntas_nao_mexe_no_arquivo(tmp_path):
+    app, _ = pausar_na_pergunta(tmp_path, ("pergunta_invalida_depois",))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        parada = esperar(c, video, 6, "esperando_resposta")
+        (Path(video["pasta"]) / "perguntas.json").write_text("{quebrado", encoding="utf-8")
+
+        assert c.get(f"/api/etapas/{parada['id']}/perguntas").status_code == 400
+        assert (Path(video["pasta"]) / "perguntas.json").exists()
+
+
+def test_respostas_registram_quem_respondeu(tmp_path):
+    app, _ = pausar_na_pergunta(tmp_path)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        parada = esperar(c, video, 6, "esperando_resposta")
+
+        c.post(f"/api/etapas/{parada['id']}/responder", json={"aceitar_recomendacoes": True})
+
+        assert "Respostas de Wedson" in (Path(video["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
+
+
+def test_perguntas_pendentes_filtram_pelo_perfil(tmp_path):
+    app, _ = pausar_na_pergunta(tmp_path)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_resposta")
+        outro = c.post("/api/perfis", json={"nome": "Dini", "pasta_estudio": str(tmp_path / "dini")}).json()
+
+        assert c.get("/api/perguntas-pendentes", params={"perfil_id": outro["id"]}).json() == []

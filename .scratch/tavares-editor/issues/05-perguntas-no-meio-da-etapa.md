@@ -23,3 +23,13 @@
   - as respostas guardadas em `perguntas/rodada-NN-*.json` e no `CONTEXTO.md`.
 - O protocolo vai no fim de todo pedido ao Claude (`servidor/pedidos/_perguntas.md`). Um `perguntas.json` inválido fica guardado em `perguntas/` e a etapa falha, sem travar a fila.
 - O banco ganhou uma migração simples: colunas novas entram num banco que já existia, sem perder nada.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia:
+  - dois cliques em Responder davam 500. Agora o estado é travado antes de mexer no arquivo;
+  - etapa presa em "esperando resposta" quando o arquivo sumia ou vinha inválido. Agora dá para Rodar e Refazer dali;
+  - só olhar as perguntas não move mais o arquivo;
+  - o arquivo tem limite de 100 KB e o erro vem numa mensagem clara;
+  - o registro e a retomada usam o nome do perfil (não mais "Wedson" fixo);
+  - as perguntas pendentes são filtradas pelo perfil no servidor;
+  - quando a etapa falha, a sessão velha deixa de ser retomada;
+  - a opção "varias" ficou funcionando (escolher mais de uma).
+- Mantido de propósito: as perguntas e as respostas ficam em arquivos na pasta do vídeo (`perguntas/rodada-NN-*.json`), e não numa tabela do banco. A pasta é a fonte, e o banco guarda só o estado da etapa.

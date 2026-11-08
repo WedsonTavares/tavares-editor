@@ -1182,7 +1182,6 @@
           "videos"
         ],
         "summary": "Abrir No Terminal",
-        "description": "Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade.",
         "operationId": "abrir_no_terminal_api_videos__video_id__terminal_post",
         "parameters": [
           {
@@ -1219,6 +1218,48 @@
         }
       }
     },
+    "/api/canais/{canal_id}/terminal": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Abrir Canal No Terminal",
+        "operationId": "abrir_canal_no_terminal_api_canais__canal_id__terminal_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/perguntas-pendentes": {
       "get": {
         "tags": [
@@ -1226,17 +1267,45 @@
         ],
         "summary": "Perguntas Pendentes",
         "operationId": "perguntas_pendentes_api_perguntas_pendentes_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Perfil Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PerguntaPendente"
                   },
-                  "type": "array",
                   "title": "Response Perguntas Pendentes Api Perguntas Pendentes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }

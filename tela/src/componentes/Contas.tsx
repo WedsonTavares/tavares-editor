@@ -5,7 +5,12 @@ import { useAoVivo } from "../aoVivo";
 import { Janela } from "./Basicos";
 
 function situacao(c: ContaClaude) {
-  if (c.bloqueada_ate) return { texto: `No limite até ${new Date(c.bloqueada_ate).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`, classe: "estado-esperando_conta" };
+  if (c.bloqueada_ate) {
+    const ate = new Date(c.bloqueada_ate);
+    const hora = ate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const hoje = ate.toDateString() === new Date().toDateString();
+    return { texto: hoje ? `No limite até ${hora}` : `No limite até ${ate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${hora}`, classe: "estado-esperando_conta" };
+  }
   if (!c.com_login) return { texto: "Sem login", classe: "estado-falhou" };
   return { texto: "Livre", classe: "estado-concluida" };
 }

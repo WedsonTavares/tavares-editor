@@ -272,7 +272,7 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 
 ### Contrato da API (recursos)
 
-Perfis; nichos do perfil; canais do nicho; vídeos do canal; etapas de um alvo, com as ações rodar, refazer, aprovar e reprovar; perguntas, com a ação responder; fila, com as ações listar, pausar, retomar e tirar item; vozes do VoiceStudio e amostra; estilos; programas, com as ações verificar e instalar item; atualizar, com as ações ver novidades e aplicar; sistema, com as ações escolher pasta, abrir pasta, abrir terminal, abrir link e fechar painel; eventos ao vivo; sinal de vida; contas do Claude, com as ações entrar (abre o terminal de login) e ver situação; material do vídeo, com as ações enviar arquivo por tipo e listar; banco de assets, com as ações buscar e etiquetar. Os tipos TypeScript da tela são gerados a partir do OpenAPI do servidor.
+Perfis; nichos do perfil; canais do nicho; vídeos do canal; etapas de um alvo, com as ações rodar, refazer, aprovar e reprovar; perguntas, com a ação responder; fila, com as ações listar, pausar, retomar e tirar item; vozes do VoiceStudio e amostra; estilos; programas, com as ações verificar e instalar item; atualizar, com as ações ver novidades e aplicar; sistema, com as ações escolher pasta, abrir pasta, abrir terminal, abrir link e fechar painel; eventos ao vivo; sinal de vida; contas do Claude, com as ações entrar (abre o terminal de login numa pasta neutra), liberar (quando você sabe que o limite renovou) e ver situação; terminal do canal e do vídeo; material do vídeo, com as ações enviar arquivo por tipo e listar; banco de assets, com as ações buscar e etiquetar. Os tipos TypeScript da tela são gerados a partir do OpenAPI do servidor.
 
 ## Decisões de teste
 

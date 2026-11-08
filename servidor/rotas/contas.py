@@ -67,7 +67,9 @@ def rotas(ctx) -> APIRouter:
     async def entrar(conta_id: int):
         """Abre o terminal com o Claude nesta conta: lá você digita /login e entra com o e-mail dela."""
         conta = conta_ou_404(conta_id)
-        await run_in_threadpool(ctx.sistema.abrir_terminal, conta.pasta, conta.pasta, ["claude"])
+        neutra = ctx.contas.raiz / "_login"  # nunca a pasta da conta: o .credentials.json ficaria ao alcance das ferramentas
+        neutra.mkdir(parents=True, exist_ok=True)
+        await run_in_threadpool(ctx.sistema.abrir_terminal, neutra, conta.pasta, ["claude"])
         return Ok()
 
     @r.post("/contas/{conta_id}/liberar", response_model=Ok)

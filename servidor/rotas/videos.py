@@ -322,31 +322,43 @@ def rotas(ctx) -> APIRouter:
         except EtapaRecusada as e:
             raise _recusa(e) from e
 
+    async def abrir_terminal_em(pasta: str, perfil_id: int) -> Ok:
+        """Abre o Claude Code na pasta, na conta livre da vez do perfil, para conversar à vontade."""
+        from servidor.contas import SemContaComLogin, SemContaLivre
+        try:
+            conta = ctx.contas.escolher(perfil_id)
+        except (SemContaLivre, SemContaComLogin) as e:
+            raise HTTPException(409, e.mensagem) from e
+        await run_in_threadpool(ctx.sistema.abrir_terminal, Path(pasta), conta.pasta if conta else None, ["claude"])
+        return Ok()
+
     @r.post("/videos/{video_id}/terminal", response_model=Ok)
     async def abrir_no_terminal(video_id: int):
-        """Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade."""
-        from servidor.contas import SemContaLivre
         with ctx.banco.conexao() as con:
             video = con.execute("SELECT v.pasta, n.perfil_id FROM video v JOIN canal c ON c.id = v.canal_id"
                                 " JOIN nicho n ON n.id = c.nicho_id WHERE v.id = ?", (video_id,)).fetchone()
         if not video:
             raise HTTPException(404, "Vídeo não encontrado.")
-        try:
-            conta = ctx.contas.escolher(video["perfil_id"])
-        except SemContaLivre as e:
-            raise HTTPException(409, e.mensagem) from e
-        await run_in_threadpool(ctx.sistema.abrir_terminal, Path(video["pasta"]), conta.pasta if conta else None, ["claude"])
-        return Ok()
+        return await abrir_terminal_em(video["pasta"], video["perfil_id"])
+
+    @r.post("/canais/{canal_id}/terminal", response_model=Ok)
+    async def abrir_canal_no_terminal(canal_id: int):
+        with ctx.banco.conexao() as con:
+            canal = con.execute("SELECT c.pasta, n.perfil_id FROM canal c JOIN nicho n ON n.id = c.nicho_id WHERE c.id = ?",
+                                (canal_id,)).fetchone()
+        if not canal:
+            raise HTTPException(404, "Canal não encontrado.")
+        return await abrir_terminal_em(canal["pasta"], canal["perfil_id"])
 
     @r.get("/perguntas-pendentes", response_model=list[PerguntaPendente])
-    def perguntas_pendentes():
+    def perguntas_pendentes(perfil_id: int | None = None):
         with ctx.banco.conexao() as con:
             linhas = con.execute(
                 "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, v.titulo AS video, c.nome AS canal, n.perfil_id"
                 " FROM etapa e JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
                 " JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
                 " WHERE e.estado = 'esperando_resposta' ORDER BY e.atualizada_em").fetchall()
-        return [PerguntaPendente(**dict(l)) for l in linhas]
+        return [PerguntaPendente(**dict(l)) for l in linhas if perfil_id is None or l["perfil_id"] == perfil_id]
 
     # -------------------------------------------------------------- fila
     @r.get("/fila", response_model=SituacaoDaFila)

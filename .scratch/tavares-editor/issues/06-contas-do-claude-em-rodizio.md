@@ -25,3 +25,12 @@
   - Com todas as contas no limite, a etapa fica "esperando conta". A fila confere quando está parada e devolve a etapa quando uma conta libera. O botão "Liberar" serve para quando você sabe que o limite já renovou.
   - Sem nenhuma conta cadastrada, o painel usa o login padrão do Claude Code do PC.
 - Conferido só no Linux, com o Claude falso. O login de verdade em cada conta (terminal com `/login`) e a junção de pastas no Windows ficam na lista da tarefa 19.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia, com testes novos:
+  - uma execução que deu certo, mas citava "rate limit" no resumo, bloqueava a conta. Agora só conta o erro;
+  - um horário de renovação no passado travava o rodízio. Agora vale a janela de 5 h;
+  - o bloqueio era gravado em minutos e a conta voltava até 59 s antes de renovar. Agora é gravado em segundos;
+  - conta sem login contava como livre. Agora é pulada, e, sem nenhuma com login, a etapa avisa;
+  - responder sem conta livre perdia as respostas na retomada;
+  - "Entrar" abria o Claude dentro da pasta do login. Agora abre numa pasta neutra;
+  - o limite semanal agora mostra o dia;
+  - "Abrir no terminal" também no canal.

@@ -20,7 +20,7 @@ function useVoiceStudio() {
 /** Perguntas do Claude esperando resposta neste perfil. */
 function usePerguntasPendentes(perfilId: number) {
   const [pendentes, setPendentes] = useState<PerguntaPendente[]>([]);
-  const carregar = () => api.GET("/api/perguntas-pendentes").then(({ data }) => setPendentes((data ?? []).filter((p) => p.perfil_id === perfilId)));
+  const carregar = () => api.GET("/api/perguntas-pendentes", { params: { query: { perfil_id: perfilId } } }).then(({ data }) => setPendentes(data ?? []));
   useEffect(() => { carregar(); }, [perfilId]); // eslint-disable-line react-hooks/exhaustive-deps
   useAoVivo(["pergunta", "etapa"], () => { carregar(); });
   return pendentes;

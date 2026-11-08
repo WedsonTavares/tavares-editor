@@ -206,7 +206,13 @@ function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }
         <dt>Voz</dt><dd>{canal.voz.nome}</dd>
         <dt>Pasta</dt><dd>{canal.pasta}</dd>
       </dl>
-      <button className="botao" onClick={async () => setErro((await abrirPasta(canal.pasta)) ?? "")}><FolderOpen size={14} /> Abrir pasta</button>
+      <div className="acoes-etapa">
+        <button className="botao" onClick={async () => setErro((await abrirPasta(canal.pasta)) ?? "")}><FolderOpen size={14} /> Abrir pasta</button>
+        <button className="botao" title="Abre o Claude Code na pasta do canal, na conta livre da vez" onClick={async () => {
+          const { error } = await api.POST("/api/canais/{canal_id}/terminal", { params: { path: { canal_id: canal.id } } });
+          setErro(error ? mensagemDeErro(error) : "");
+        }}><SquareTerminal size={14} /> Abrir no terminal</button>
+      </div>
       {erro && <p className="erro-texto">{erro}</p>}
     </div>
   );
@@ -324,6 +330,12 @@ function Reprovar({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
   );
 }
 
+/** Com "varias", cada clique liga ou desliga a opção; a resposta vai como "A; B". */
+function alternarOpcao(atual: string, opcao: string) {
+  const escolhidas = atual ? atual.split("; ") : [];
+  return (escolhidas.includes(opcao) ? escolhidas.filter((x) => x !== opcao) : [...escolhidas, opcao]).join("; ");
+}
+
 /** As perguntas do Claude no formato das rodadas: pergunta, opções e a recomendação já marcada. */
 function ResponderPerguntas({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
   const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
@@ -358,7 +370,9 @@ function ResponderPerguntas({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () =>
             {p.opcoes?.length ? (
               <div className="opcoes" role="radiogroup">
                 {p.opcoes.map((o) => (
-                  <button key={o} type="button" role="radio" aria-checked={respostas[p.id] === o} className="voz" onClick={() => responder(p.id, o)}>
+                  <button key={o} type="button" role={p.varias ? "checkbox" : "radio"} className="voz"
+                          aria-checked={p.varias ? (respostas[p.id] ?? "").split("; ").includes(o) : respostas[p.id] === o}
+                          onClick={() => responder(p.id, p.varias ? alternarOpcao(respostas[p.id] ?? "", o) : o)}>
                     {o}{o === p.recomendacao && <small className="recomendado"> recomendado</small>}
                   </button>
                 ))}

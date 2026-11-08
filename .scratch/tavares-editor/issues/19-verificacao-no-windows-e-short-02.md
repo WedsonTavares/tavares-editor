@@ -16,3 +16,6 @@
 - [ ] Short 01 trazido pela migração e aparecendo como vídeo pronto.
 - [ ] Short 02 feito pelo painel do roteiro ao pacote: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova.
 - [ ] Perfil da esposa criado, sem enxergar nada do perfil do Wedson.
+- [ ] Contas do Claude: "Entrar" em cada conta (Wedson, Wedson 81, Dini), `/login` no terminal, a conta aparece "Livre" com o e-mail. A pasta `projects` de cada conta é uma junção para a pasta de conversas compartilhada (`dir` mostra `<JUNCTION>`).
+- [ ] Rodízio de verdade: quando uma conta bate no limite numa etapa, a etapa continua na próxima, com a mesma sessão.
+- [ ] O PC não suspende durante a narração e a montagem, e volta a suspender depois (Opções de energia, ou `powercfg /requests` mostra o pedido do painel).

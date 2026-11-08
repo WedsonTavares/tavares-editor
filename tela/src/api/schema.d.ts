@@ -443,11 +443,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Abrir No Terminal
-         * @description Abre o Claude Code na pasta do vídeo, na conta livre da vez, para conversar à vontade.
-         */
+        /** Abrir No Terminal */
         post: operations["abrir_no_terminal_api_videos__video_id__terminal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abrir Canal No Terminal */
+        post: operations["abrir_canal_no_terminal_api_canais__canal_id__terminal_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1995,9 +2009,42 @@ export interface operations {
             };
         };
     };
-    perguntas_pendentes_api_perguntas_pendentes_get: {
+    abrir_canal_no_terminal_api_canais__canal_id__terminal_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    perguntas_pendentes_api_perguntas_pendentes_get: {
+        parameters: {
+            query?: {
+                perfil_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2011,6 +2058,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PerguntaPendente"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

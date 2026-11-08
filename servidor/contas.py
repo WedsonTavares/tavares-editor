@@ -24,6 +24,15 @@ class Conta:
     bloqueada_ate: datetime | None
 
 
+def quando(momento: datetime) -> str:
+    """"às 15:00" hoje; "em 09/11 às 07:00" em outro dia (o limite semanal renova dias depois)."""
+    return f"às {momento:%H:%M}" if momento.date() == datetime.now().date() else f"em {momento:%d/%m} às {momento:%H:%M}"
+
+
+class SemContaComLogin(Exception):
+    mensagem = 'Nenhuma conta do Claude tem login. Abra "Contas do Claude" e clique em Entrar.'
+
+
 class SemContaLivre(Exception):
     def __init__(self, libera_em: datetime | None, nome: str | None):
         super().__init__("todas as contas no limite")
@@ -32,7 +41,7 @@ class SemContaLivre(Exception):
     @property
     def mensagem(self) -> str:
         if self.libera_em:
-            return f"Todas as contas do Claude estão no limite. A primeira libera às {self.libera_em:%H:%M} (conta {self.nome})."
+            return f"Todas as contas do Claude estão no limite. A primeira libera {quando(self.libera_em)} (conta {self.nome})."
         return "Todas as contas do Claude estão no limite."
 
 
@@ -103,9 +112,12 @@ class Contas:
     def escolher(self, perfil_id: int, agora: datetime | None = None) -> Conta | None:
         """A primeira conta livre da ordem do perfil. Sem conta cadastrada, None (usa o login padrão do Claude)."""
         agora = agora or datetime.now()
-        contas = self.ordem(perfil_id)
-        if not contas:
+        cadastradas = self.ordem(perfil_id)
+        if not cadastradas:
             return None
+        contas = [c for c in cadastradas if situacao_do_login(c.pasta)[0]]  # conta sem login só faria a etapa falhar
+        if not contas:
+            raise SemContaComLogin()
         for c in contas:
             if c.bloqueada_ate is None or c.bloqueada_ate <= agora:
                 return c
@@ -113,10 +125,11 @@ class Contas:
         raise SemContaLivre(primeira.bloqueada_ate, primeira.nome)
 
     def bloquear(self, conta_id: int, ate: datetime | None, mensagem: str) -> datetime:
-        ate = ate or datetime.now() + JANELA_PADRAO
+        if ate is None or ate <= datetime.now():  # sem horário, ou um horário que já passou: a janela padrão
+            ate = datetime.now() + JANELA_PADRAO
         with self.banco.conexao() as con:
             con.execute("UPDATE conta_claude SET bloqueada_ate = ?, ultimo_aviso = ? WHERE id = ?",
-                        (ate.isoformat(timespec="minutes"), mensagem[:300], conta_id))
+                        (ate.isoformat(timespec="seconds"), mensagem[:300], conta_id))
         return ate
 
     def liberar(self, conta_id: int) -> None:
@@ -125,4 +138,5 @@ class Contas:
 
     def alguma_livre(self, agora: datetime | None = None) -> bool:
         agora = agora or datetime.now()
-        return any(c.bloqueada_ate is None or c.bloqueada_ate <= agora for c in self.todas())
+        return any((c.bloqueada_ate is None or c.bloqueada_ate <= agora) and situacao_do_login(c.pasta)[0]
+                   for c in self.todas())

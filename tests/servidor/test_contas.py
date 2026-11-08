@@ -5,8 +5,15 @@ from tests.servidor.apoio import ClaudeFalso, cliente, montar
 from tests.servidor.test_fila_e_roteiro import criar_canal, criar_video, esperar, etapa, rodar_roteiro
 
 
-def cadastrar(c, *nomes):
-    return [c.post("/api/contas", json={"nome": n}).json() for n in nomes]
+SEGREDO = "token-de-mentira-que-nunca-pode-aparecer-0123"
+
+
+def cadastrar(c, *nomes, com_login=True):
+    """Cadastra as contas e, como no PC depois do /login, deixa o arquivo de credenciais (de mentira) na pasta."""
+    contas = [c.post("/api/contas", json={"nome": n}).json() for n in nomes]
+    for conta in contas if com_login else []:
+        (Path(conta["pasta"]) / ".credentials.json").write_text('{"token": "%s"}' % SEGREDO, encoding="utf-8")
+    return contas
 
 
 def test_cadastrar_conta_cria_a_pasta_de_login_com_as_conversas_compartilhadas(painel):
@@ -18,7 +25,7 @@ def test_cadastrar_conta_cria_a_pasta_de_login_com_as_conversas_compartilhadas(p
 
 
 def test_conta_aparece_livre_e_sem_login_ate_entrar(painel):
-    cadastrar(painel.cliente, "Wedson")
+    cadastrar(painel.cliente, "Wedson", com_login=False)
 
     conta = painel.cliente.get("/api/contas").json()[0]
 
@@ -81,14 +88,18 @@ def test_sem_conta_cadastrada_usa_o_login_padrao_do_claude(painel):
     assert painel.claude.chamadas[0].config_dir is None
 
 
-def test_abrir_no_terminal_usa_a_conta_livre_da_vez(painel):
-    cadastrar(painel.cliente, "Wedson")
-    video = criar_video(painel.cliente, criar_canal(painel.cliente, painel.raiz))
+def test_abrir_no_terminal_usa_a_conta_livre_da_vez(tmp_path):
+    app, sistema, _ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite", "escreve"]))
+    with cliente(app) as c:
+        _, segunda = cadastrar(c, "Wedson", "Wedson 81")
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_aprovacao")  # a primeira conta bateu no limite no caminho
 
-    painel.cliente.post(f"/api/videos/{video['id']}/terminal")
+        c.post(f"/api/videos/{video['id']}/terminal")
 
-    pedido = next(p for p in painel.sistema.pedidos if p[0] == "abrir_terminal")
-    assert pedido[1] == Path(video["pasta"]) and pedido[2] is not None and pedido[3][0] == "claude"
+        pedido = next(p for p in sistema.pedidos if p[0] == "abrir_terminal")
+        assert pedido[1] == Path(video["pasta"]) and pedido[2] == Path(segunda["pasta"]) and pedido[3][0] == "claude"
 
 
 def test_copiar_pedido_devolve_o_pedido_da_etapa(painel):
@@ -97,3 +108,80 @@ def test_copiar_pedido_devolve_o_pedido_da_etapa(painel):
     texto = painel.cliente.get(f"/api/etapas/{etapa(painel.cliente, video, 6)['id']}/pedido").text
 
     assert video["titulo"] in texto and "perguntas.json" in texto
+
+
+def test_conta_sem_login_e_pulada_no_rodizio(tmp_path):
+    claude = ClaudeFalso(cenarios=["escreve"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        cadastrar(c, "Sem login", com_login=False)
+        com_login = cadastrar(c, "Wedson 81")[0]
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+
+        esperar(c, video, 6, "esperando_aprovacao")
+        assert claude.chamadas[0].config_dir == Path(com_login["pasta"])
+
+
+def test_limite_sem_horario_bloqueia_por_cinco_horas(tmp_path):
+    from datetime import datetime, timedelta
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite_sem_hora", "escreve"]))
+    with cliente(app) as c:
+        primeira, _ = cadastrar(c, "Wedson", "Wedson 81")
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_aprovacao")
+
+        ate = datetime.fromisoformat(next(x for x in c.get("/api/contas").json() if x["id"] == primeira["id"])["bloqueada_ate"])
+        assert timedelta(hours=4, minutes=50) < ate - datetime.now() <= timedelta(hours=5)
+
+
+def test_horario_de_renovacao_no_passado_nao_trava_o_rodizio(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite_no_passado", "limite_no_passado", "escreve"]))
+    with cliente(app) as c:
+        cadastrar(c, "Wedson", "Wedson 81")
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+
+        assert "libera" in esperar(c, video, 6, "esperando_conta")["mensagem"]
+
+
+def test_conta_que_libera_sozinha_devolve_a_etapa_para_a_fila(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite_curto", "limite_curto", "escreve"]))
+    with cliente(app) as c:
+        cadastrar(c, "Wedson", "Wedson 81")
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_conta")
+
+        esperar(c, video, 6, "esperando_aprovacao", limite=10)  # sem clicar em nada: a fila nota que liberou
+
+
+def test_token_do_login_nunca_aparece_na_api_nem_no_log(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite", "escreve"]))
+    with cliente(app) as c:
+        cadastrar(c, "Wedson", "Wedson 81")
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_aprovacao")
+
+        item = c.get("/api/fila").json()["itens"][0]
+        assert SEGREDO not in c.get("/api/contas").text
+        assert SEGREDO not in c.get(f"/api/fila/{item['id']}/log").text
+
+
+def test_entrar_nao_abre_o_claude_dentro_da_pasta_do_login(painel):
+    conta = cadastrar(painel.cliente, "Dini", com_login=False)[0]
+
+    painel.cliente.post(f"/api/contas/{conta['id']}/entrar")
+
+    _, pasta_de_trabalho, config, _ = next(p for p in painel.sistema.pedidos if p[0] == "abrir_terminal")
+    assert config == Path(conta["pasta"]) and pasta_de_trabalho != Path(conta["pasta"])
+    assert Path(conta["pasta"]) not in pasta_de_trabalho.parents
+
+
+def test_abrir_no_terminal_tambem_no_canal(painel):
+    canal = criar_canal(painel.cliente, painel.raiz)
+
+    assert painel.cliente.post(f"/api/canais/{canal['id']}/terminal").status_code == 200
+    assert next(p for p in painel.sistema.pedidos if p[0] == "abrir_terminal")[1] == Path(canal["pasta"])

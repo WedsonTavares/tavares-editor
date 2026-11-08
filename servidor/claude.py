@@ -146,7 +146,9 @@ class ExecutorClaude:
                 ao_evento(texto)
         proc.wait()
         texto_final = str((resultado or {}).get("result") or "")
-        limite, renova = ler_limite(aviso_de_limite or texto_final)
+        deu_erro = resultado is None or bool(resultado.get("is_error"))
+        # um resumo que só cita "rate limit" numa execução que deu certo não bloqueia a conta
+        limite, renova = ler_limite(aviso_de_limite) if aviso_de_limite else (ler_limite(texto_final) if deu_erro else (False, None))
         if limite:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
                                    limite=True, renova_em=renova)

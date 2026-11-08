@@ -39,19 +39,33 @@ class PerguntasInvalidas(Exception):
     pass
 
 
-def pendentes(pasta: Path) -> Perguntas | None:
-    """As perguntas que o Claude deixou e ainda não foram respondidas. Arquivo inválido é guardado de lado."""
+LIMITE_BYTES = 100_000
+
+
+def pendentes(pasta: Path, guardar_invalido: bool = True) -> Perguntas | None:
+    """As perguntas que o Claude deixou e ainda não foram respondidas.
+
+    Arquivo inválido vai para perguntas/ quando a etapa termina (guardar_invalido); só olhar não mexe nele."""
     arq = pasta / ARQUIVO
     if not arq.exists():
         return None
     try:
+        if arq.stat().st_size > LIMITE_BYTES:
+            raise ValueError(f"o arquivo passa de {LIMITE_BYTES // 1000} KB")
         return Perguntas.model_validate_json(arq.read_text(encoding="utf-8"))
     except (ValidationError, ValueError) as e:
-        destino = pasta / PASTA / f"invalido-{datetime.now():%Y%m%d-%H%M%S}.json"
-        destino.parent.mkdir(exist_ok=True)
-        arq.replace(destino)
-        primeira = str(e).splitlines()[0][:200]
-        raise PerguntasInvalidas(f"O Claude deixou um {ARQUIVO} inválido ({primeira}). Ele ficou guardado em {PASTA}/.") from e
+        if isinstance(e, ValidationError):
+            erro = e.errors()[0]
+            detalhe = f"{'.'.join(str(p) for p in erro['loc']) or 'arquivo'}: {erro['msg'].removeprefix('Value error, ')}"
+        else:
+            detalhe = str(e).splitlines()[0]
+        aviso = f"O Claude deixou um {ARQUIVO} fora do formato combinado ({detalhe[:160]})."
+        if guardar_invalido:
+            destino = pasta / PASTA / f"invalido-{datetime.now():%Y%m%d-%H%M%S}.json"
+            destino.parent.mkdir(exist_ok=True)
+            arq.replace(destino)
+            aviso += f" Ele ficou guardado em {PASTA}/."
+        raise PerguntasInvalidas(aviso) from e
 
 
 def guardar_respostas(pasta: Path, perguntas: Perguntas, respostas: dict[str, str]) -> Path:
