@@ -19,6 +19,8 @@ from servidor.programas import SEM_WINGET, JaInstalando, Programas, SemComoInsta
 
 RAIZ = Path(__file__).resolve().parents[1]
 CARIMBO = "carimbo-tavares.txt"  # o que já foi preparado: refaz só quando a origem mudar
+# 2: o atalho abre pelo cmd.exe (o Windows não deixa fixar .bat na barra de tarefas; atalho para o cmd.exe, sim)
+VERSAO_DO_ATALHO = "2"
 # a mesma versão que gerou o tela/pnpm-lock.yaml; pelo npx, sem depender do corepack
 PNPM = "pnpm@12.18.0"
 
@@ -90,12 +92,14 @@ def executar_de_verdade(comando: list[str], pasta: Path) -> int:
 
 
 def criar_atalho_no_windows(lnk: Path, alvo: Path, pasta: Path, icone: Path) -> None:
-    """Atalho na Área de Trabalho. Os caminhos vão por variáveis de ambiente: acentos e espaços não quebram nada."""
+    """Atalho na Área de Trabalho, que dá para fixar na barra de tarefas: aponta para o cmd.exe, que abre o .bat.
+    Os caminhos vão por variáveis de ambiente: acentos e espaços não quebram nada."""
     script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TAVARES_LNK); "
-              "$s.TargetPath = $env:TAVARES_ALVO; $s.WorkingDirectory = $env:TAVARES_PASTA; "
+              "$s.TargetPath = $env:TAVARES_CMD; $s.Arguments = $env:TAVARES_ARGS; $s.WorkingDirectory = $env:TAVARES_PASTA; "
               "$s.Description = 'Abre o painel Tavares Editor'; "
               "if ($env:TAVARES_ICONE) { $s.IconLocation = $env:TAVARES_ICONE }; $s.Save()")
-    env = {**os.environ, "TAVARES_LNK": str(lnk), "TAVARES_ALVO": str(alvo), "TAVARES_PASTA": str(pasta),
+    env = {**os.environ, "TAVARES_LNK": str(lnk), "TAVARES_CMD": os.environ.get("ComSpec", r"C:\Windows\System32\cmd.exe"),
+           "TAVARES_ARGS": f'/c "{alvo}"', "TAVARES_PASTA": str(pasta),
            "TAVARES_ICONE": str(icone) if icone.exists() else ""}
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
                    env=env, check=True, capture_output=True)
@@ -281,6 +285,7 @@ class Instalador:
             else:  # a tela velha com o servidor novo deixaria botões sem resposta
                 self.escrever("A tela nova precisa do Node.js para ser compilada. Dê dois cliques no INSTALAR.bat.")
                 ok = False
+        self._atalho()  # o atalho de uma versão anterior é refeito
         return 0 if ok else 1
 
     def _trava_do_git(self) -> None:
@@ -294,14 +299,22 @@ class Instalador:
             self.escrever("  Trava de segurança do Git ligada (procura chaves antes de cada commit).")
 
     def _atalho(self) -> None:
+        """Cria o atalho, ou refaz o de uma versão anterior (o carimbo na .venv diz qual versão ele é)."""
         lnk = self.area_de_trabalho / "Tavares Editor.lnk"
-        if lnk.exists() or self.criar_atalho is None:
+        carimbo = self.raiz / ".venv" / "atalho-tavares.txt"
+        em_dia = lnk.exists() and carimbo.is_file() and carimbo.read_text(encoding="utf-8").strip() == VERSAO_DO_ATALHO
+        if em_dia or self.criar_atalho is None:
             return
+        antigo = lnk.exists()
         try:
             self.criar_atalho(lnk, self.raiz / "ABRIR_PAINEL.bat", self.raiz, self.raiz / "instalador" / "tavares.ico")
-            self.escrever(f"  Atalho criado: {lnk}")
         except (OSError, subprocess.CalledProcessError) as e:
             self.escrever(f"  Não consegui criar o atalho ({e}). Abra pelo ABRIR_PAINEL.bat da pasta do painel.")
+            return
+        if carimbo.parent.is_dir():
+            carimbo.write_text(VERSAO_DO_ATALHO, encoding="utf-8")
+        self.escrever(f"  Atalho {'atualizado' if antigo else 'criado'}: {lnk}. Para fixar na barra de tarefas: clique com o botão "
+                      "direito nele, depois em Mostrar mais opções e em Fixar na barra de tarefas.")
 
     # --- tudo -----------------------------------------------------------------------------------------------
 

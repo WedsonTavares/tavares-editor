@@ -328,7 +328,7 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                     </button>
                   </>
                 )}
-                {e.trabalho === "claude" && (
+                {e.chave === "roteiro" && (
                   <button className="botao" title="Copia o pedido desta etapa para colar numa conversa com o Claude" onClick={async () => {
                     const { data } = await api.GET("/api/etapas/{etapa_id}/pedido", { params: { path: { etapa_id: e.id } }, parseAs: "text" });
                     if (data) await navigator.clipboard.writeText(data as unknown as string).catch(() => setErro("Não consegui copiar."));

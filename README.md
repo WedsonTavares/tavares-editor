@@ -45,9 +45,10 @@ Se o Windows disser que não conhece o `winget`, instale o Instalador de Aplicat
 
 **Usar o painel:**
 
-- Para abrir: dois cliques no atalho **Tavares Editor** da Área de Trabalho. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Chrome sem barra de endereço (sem Chrome, no Edge).
+- Para abrir: dois cliques no atalho **Tavares Editor** da Área de Trabalho. Para fixar na barra de tarefas: clique com o botão direito no atalho, depois em **Mostrar mais opções** e em **Fixar na barra de tarefas**. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Chrome sem barra de endereço (sem Chrome, no Edge).
 - Para desligar: botão "Fechar painel" ou fechar a janela. O servidor desliga sozinho uns 20 segundos depois.
-- O botão **Programas**, na barra de cima do painel, mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
+- **Arrumar a tela:** arraste as divisórias entre o Estúdio, o Monitor, o Inspetor e a Fila para mudar o tamanho de cada um (dois cliques numa divisória voltam ao padrão). O painel guarda o seu jeito.
+- **Configurações** (botão na barra de cima): Atualizar o painel, Programas, Contas do Claude, Chave e cota do YouTube, Tamanho da tela (de 90% a 150%) e Trocar perfil. Programas mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
 - **Trazer o Roma em Mapas** (uma vez só): no Estúdio, o cartão "Trazer o Roma em Mapas" pede a pasta `Videos Dark Tavares` e copia o Short 01 publicado e as pautas 02 a 06. A pasta de lá não muda.
 - **Métricas:** na aba Métricas de cada vídeo ficam os números lidos do YouTube, a retenção e a taxa de cliques (copiadas do Studio) e a sua decisão. No canal, o placar lê todos os vídeos de uma vez pelo botão "Atualizar números". A chave do YouTube é grátis; o guia na tela mostra como criar, com o link de cada passo.

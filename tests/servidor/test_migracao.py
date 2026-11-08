@@ -172,7 +172,7 @@ def test_pasta_sem_o_roma_em_mapas_explica(painel, tmp_path):
 
     r = trazer(painel, criar_perfil(painel), tmp_path / "Outra")
 
-    assert r.status_code == 400 and "Canal 2 - Roma em Mapas" in r.json()["detail"]
+    assert r.status_code == 400 and "Short 01 - Piratas" in r.json()["detail"]
 
 
 def test_pasta_que_nao_veio_da_janela_e_recusada(painel, origem):
@@ -194,11 +194,12 @@ def test_o_perfil_da_esposa_comeca_vazio_e_nao_recebe_o_canal(painel, origem):
     assert painel.cliente.get(f"/api/perfis/{esposa['id']}/trazer-roma-em-mapas").json()["oferecer"] is False
 
 
-def test_canal_roma_em_mapas_feito_a_mao_nao_e_misturado(painel, origem):
+def test_canal_roma_em_mapas_feito_a_mao_e_com_videos_nao_e_misturado(painel, origem):
     from tests.servidor.test_estudio import CANAL, criar_nicho
     perfil = criar_perfil(painel)
     nicho = criar_nicho(painel, perfil).json()
-    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario"})
+    canal = painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario"}).json()
+    painel.cliente.post(f"/api/canais/{canal['id']}/videos", json={"titulo": "Um vídeo meu"})
 
     r = trazer(painel, perfil, origem)
 
@@ -255,3 +256,53 @@ def test_a_voz_do_projeto_publicado_continua_a_mesma(painel, origem):
     video = next(Path(perfil["pasta_estudio"]).rglob("01 - Piratas"))
     voz = json.loads((video / "projeto.json").read_text(encoding="utf-8"))["voz"]
     assert (voz["perfil"], voz.get("num_step")) == ("7de80535", 32)  # o ajuste futuro narra com os mesmos parâmetros
+
+
+def test_canal_roma_em_mapas_feito_a_mao_e_vazio_recebe_o_short_01(painel, origem):
+    from tests.servidor.test_estudio import CANAL, criar_nicho
+    perfil = criar_perfil(painel)
+    nicho = criar_nicho(painel, perfil, nome="Mapas").json()
+    painel.cliente.post(f"/api/nichos/{nicho['id']}/canais", json={**CANAL, "formato": "longo", "estilo": "documentario",
+                                                                  "voz": {"id": "outra", "nome": "Outra"}})
+
+    r = trazer(painel, perfil, origem)
+
+    assert r.status_code == 201, r.text
+    nichos = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"]
+    assert [n["nome"] for n in nichos] == ["Mapas"]  # o canal ficou onde você criou
+    canal = nichos[0]["canais"][0]
+    assert (canal["estilo"], canal["formato"], canal["voz"]["id"]) == ("mapa", "vertical", "7de80535")
+    assert len(painel.cliente.get(f"/api/canais/{canal['id']}/videos").json()) == 1
+    assert "estava vazio" in r.json()["aviso"]
+
+
+def test_acha_o_short_01_em_qualquer_organizacao_de_pastas(painel, tmp_path):
+    """No pcprincipal: Videos Dark Tavares\\Nicho 2 - Roma em Mapas (Shorts)\\Vídeos\\Short 01 - Piratas."""
+    raiz = tmp_path / "Desktop" / "Videos Dark Tavares"
+    nicho = raiz / "Nicho 2 - Roma em Mapas (Shorts)"
+    short = nicho / "Vídeos" / "Short 01 - Piratas"
+    short.mkdir(parents=True)
+    for nome in ("projeto.json", "roteiro.md"):
+        shutil.copy2(REFERENCIA / "Short 01 - Piratas" / nome, short / nome)
+    (short / "Short01_Piratas.mp4").write_bytes(b"video publicado")
+    shutil.copy2(REFERENCIA / "PAUTAS.md", nicho / "PAUTAS.md")
+    (raiz / "Canal 1 — Bíblia").mkdir()
+    perfil = criar_perfil(painel)
+
+    r = trazer(painel, perfil, raiz)
+
+    assert r.status_code == 201, r.text
+    video = next(Path(perfil["pasta_estudio"]).rglob("01 - Piratas"))
+    assert (video / "Short01_Piratas.mp4").read_bytes() == b"video publicado"
+    relatorio = Path(r.json()["relatorio"]).read_text(encoding="utf-8")
+    assert "Nicho 2 - Roma em Mapas (Shorts)/PAUTAS.md" in relatorio
+
+
+def test_o_roma_em_mapas_ja_chega_ligado_ao_canal_no_youtube(painel, origem):
+    perfil = criar_perfil(painel)
+    trazer(painel, perfil, origem)
+
+    canal = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"][0]["canais"][0]
+
+    assert painel.cliente.get(f"/api/canais/{canal['id']}/placar").json()["canal_youtube"] == \
+        "https://www.youtube.com/channel/UCWposIAGHtUgYGr7cTgX3vg"

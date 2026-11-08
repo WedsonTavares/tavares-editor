@@ -4406,6 +4406,17 @@
           "relatorio": {
             "type": "string",
             "title": "Relatorio"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
           }
         },
         "type": "object",

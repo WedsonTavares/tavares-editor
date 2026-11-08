@@ -270,3 +270,18 @@ def test_tela_nova_sem_node_na_abertura_para_e_explica(tmp_path, raiz):
 
     assert codigo == 1  # abrir com a tela velha sobre o servidor novo deixaria botões sem resposta
     assert any("Node.js" in l for l in inst.saida)
+
+
+def test_atalho_antigo_e_refeito_na_abertura_para_poder_fixar_na_barra(tmp_path, raiz):
+    pasta = falsos.caminho(tmp_path, *TODOS)
+    instalador(tmp_path, raiz, pasta, Respostas(painel="s")).rodar()
+    (raiz / ".venv" / "atalho-tavares.txt").unlink()  # um atalho da versão anterior, que apontava direto para o .bat
+
+    abertura = instalador(tmp_path, raiz, pasta, Respostas())
+    abertura.preparar()
+    outra = instalador(tmp_path, raiz, pasta, Respostas())
+    outra.preparar()
+
+    assert abertura.atalhos == [(tmp_path / "Desktop" / "Tavares Editor.lnk", raiz / "ABRIR_PAINEL.bat")]
+    assert any("barra de tarefas" in l for l in abertura.saida)
+    assert outra.atalhos == [] and outra.saida == []

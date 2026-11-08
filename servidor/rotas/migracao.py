@@ -25,6 +25,7 @@ class ResultadoDaMigracao(BaseModel):
     arquivos: int
     pasta: str      # a pasta do canal
     relatorio: str
+    aviso: str | None = None  # o que você precisa saber (o canal vazio que recebeu o Short 01, por exemplo)
 
 
 def rotas(ctx) -> APIRouter:

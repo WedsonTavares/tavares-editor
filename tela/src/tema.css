@@ -64,30 +64,32 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .dica { color: var(--texto-2); font-size: 12px; }
 
 /* ------------------------------------------------------------ layout de editor */
+/* Estúdio | Monitor | Inspetor, com a Fila embaixo. As divisórias são arrastáveis (as medidas vêm do App). */
 .app {
-  display: grid; height: 100vh; gap: 1px; background: var(--borda);
-  grid-template-columns: 264px minmax(0, 1fr) 320px;
-  grid-template-rows: 40px minmax(0, 1fr) 206px;
-  grid-template-areas: "barra barra barra" "estudio monitor inspetor" "fila fila fila";
+  display: grid; height: 100%; overflow: hidden; background: var(--borda);
+  grid-template-areas:
+    "barra barra barra barra barra"
+    "estudio div-estudio monitor div-inspetor inspetor"
+    "div-fila div-fila div-fila div-fila div-fila"
+    "fila fila fila fila fila";
 }
-.app > * { background: var(--painel); min-height: 0; }
-.barra { grid-area: barra; }
+.app > * { background: var(--painel); min-height: 0; min-width: 0; }
+.barra { grid-area: barra; border-bottom: 1px solid var(--borda); }
 .estudio { grid-area: estudio; }
 .monitor { grid-area: monitor; }
 .app > .monitor { background: var(--fundo); }
 .inspetor { grid-area: inspetor; }
 .fila { grid-area: fila; }
 
-/* janela menor: Inspetor e Fila viram abas embaixo */
-.app.estreita {
-  grid-template-columns: 232px minmax(0, 1fr);
-  grid-template-areas: "barra barra" "estudio monitor" "abas abas";
-  grid-template-rows: 40px minmax(0, 1fr) 236px;
-}
-.abas-baixo { grid-area: abas; display: grid; grid-template-rows: 32px minmax(0, 1fr); }
-.abas-baixo > nav { display: flex; border-bottom: 1px solid var(--borda); }
-.abas-baixo > nav button { border: 0; background: none; padding: 0 14px; color: var(--texto-2); cursor: pointer; }
-.abas-baixo > nav button[aria-selected="true"] { color: var(--texto); box-shadow: inset 0 -2px 0 var(--acento); }
+.divisoria { background: var(--borda); position: relative; z-index: 1; touch-action: none; outline: none; }
+.divisoria.vertical { cursor: col-resize; }
+.divisoria.horizontal { cursor: row-resize; }
+.divisoria::after { content: ""; position: absolute; inset: 0; background: transparent; transition: background .12s; }
+.divisoria.vertical::after { inset: 0 1px; }
+.divisoria.horizontal::after { inset: 1px 0; }
+.divisoria:hover::after, .divisoria:focus-visible::after { background: var(--acento); }
+body.arrastando-coluna, body.arrastando-coluna * { cursor: col-resize !important; user-select: none; }
+body.arrastando-linha, body.arrastando-linha * { cursor: row-resize !important; user-select: none; }
 
 .area { display: grid; grid-template-rows: 32px minmax(0, 1fr); }
 .area-topo {
@@ -104,7 +106,28 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .vazio strong { color: var(--texto); font-weight: 600; }
 
 /* barra superior */
-.barra { display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; }
+.barra { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; white-space: nowrap; container-type: inline-size; overflow: visible; }
+.barra > * { flex: none; }
+.situacoes { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; flex: 0 1 auto; }
+.perfil-chip { max-width: 220px; }
+@container (max-width: 1080px) { .situacoes .situacao .texto { display: none; } }
+@container (max-width: 760px) { .marca span:last-child, .perfil-chip .texto-cortado { display: none; } }
+.menu-caixa { position: relative; }
+.menu-caixa .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--acento); margin-left: 2px; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 280px; padding: 6px;
+  display: grid; gap: 2px; background: var(--elevado); border: 1px solid var(--borda-forte); border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+}
+.menu > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--texto); font: inherit; text-align: left; cursor: pointer;
+}
+.menu > button:hover, .menu > button:focus-visible { background: var(--elevado-hover); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--borda); margin: 4px 0; }
+.menu-linha { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.menu-linha span { flex: 1; color: var(--texto); }
+.selo-novo { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--acento-texto); background: var(--acento); border-radius: 9px; padding: 1px 7px; }
 .marca { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .01em; }
 .marca-icone {
   width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center;
@@ -144,13 +167,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------ diálogo */
 .fundo-dialogo { position: fixed; inset: 0; background: var(--veu); display: grid; place-items: center; padding: 16px; z-index: 10; }
-.dialogo { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 12px; padding: 20px; border-radius: 10px; background: var(--elevado); border: 1px solid var(--borda-forte); }
+.dialogo { width: min(440px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 12px; padding: 20px; border-radius: 10px; background: var(--elevado); border: 1px solid var(--borda-forte); }
 .dialogo.larga { width: min(760px, 100%); }
 .dialogo h2 { margin: 0; font-size: 15px; }
 .dialogo p { margin: 0; color: var(--texto-2); }
 
 /* ------------------------------------------------------------ barra: situação dos programas */
-.situacao { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px;
+.situacao { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px;
   font-size: 12px; border: 1px solid var(--borda); color: var(--texto-2); }
 .situacao.ok svg { color: var(--sucesso); }
 .situacao.aviso { color: var(--aviso); border-color: var(--aviso); }
@@ -333,3 +356,4 @@ a.botao { text-decoration: none; justify-self: start; }
 .passos li { display: grid; gap: 2px; }
 .passos small { color: var(--texto-2); }
 .botao.mini-texto { font-size: 12px; padding: 2px 8px; }
+.botao.escala { min-width: 56px; justify-content: center; }

@@ -37,7 +37,7 @@ export function TrazerRomaEmMapas({ perfil, aoTrazer }: { perfil: Perfil; aoTraz
       {!resultado && situacao.oferecer && (
         <div className="cartao-migracao">
           <strong>Trazer o Roma em Mapas</strong>
-          <span className="dica">Copia o Short 01 publicado e as pautas 02 a 06 da pasta Videos Dark Tavares. A pasta de lá não muda.</span>
+          <span className="dica">Escolha a pasta Videos Dark Tavares: o painel acha o Short 01 em qualquer pasta dentro dela e copia o Short publicado e as pautas 02 a 06. A pasta de lá não muda.</span>
           <button className="botao" onClick={trazer} disabled={trazendo}>
             <FolderInput size={14} /> {trazendo ? "Copiando e conferindo…" : "Escolher a pasta e trazer"}
           </button>
@@ -48,6 +48,7 @@ export function TrazerRomaEmMapas({ perfil, aoTrazer }: { perfil: Perfil; aoTraz
         <Janela titulo="Roma em Mapas no painel" aoFechar={() => setResultado(null)}>
           <p>O canal 01 - Roma em Mapas está no nicho História e impérios em mapas, com o Short 01 pronto e as pautas 02 a 06 aprovadas.</p>
           <p className="dica">{resultado.arquivos} arquivos copiados e conferidos um a um. O relatório ficou na pasta do canal.</p>
+          {resultado.aviso && <p className="aviso-linha">{resultado.aviso}</p>}
           <div className="acoes">
             <button className="botao" onClick={() => abrirPasta(resultado.pasta)}><FolderOpen size={14} /> Abrir a pasta do canal</button>
             <button className="botao principal" onClick={() => setResultado(null)}>Fechar</button>

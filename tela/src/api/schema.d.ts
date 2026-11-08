@@ -1601,6 +1601,8 @@ export interface components {
             pasta: string;
             /** Relatorio */
             relatorio: string;
+            /** Aviso */
+            aviso?: string | null;
         };
         /** SituacaoDaFila */
         SituacaoDaFila: {

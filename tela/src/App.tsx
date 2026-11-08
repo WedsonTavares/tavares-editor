@@ -6,6 +6,7 @@ import { Fila, Inspetor, Monitor, useFila } from "./componentes/Areas";
 import { Estudio } from "./componentes/Estudio";
 import { PainelDesligado } from "./componentes/PainelDesligado";
 import { QuemEstaUsando } from "./componentes/QuemEstaUsando";
+import { type Medidas, useEscala, useMedidas } from "./layout";
 
 const CHAVE_PERFIL = "tavares-perfil";
 const SINAL_MS = 5000;
@@ -27,16 +28,40 @@ function useSinalDeVida(aoPerder: () => void) {
   }, [aoPerder]);
 }
 
-function useJanelaEstreita() {
-  const consulta = "(max-width: 1180px)";
-  const [estreita, setEstreita] = useState(() => window.matchMedia(consulta).matches);
+/** O tamanho útil da janela, em pixels da tela já com o zoom do painel. */
+function useTamanhoDaJanela(escala: number) {
+  const medir = () => ({ largura: window.innerWidth / escala, altura: window.innerHeight / escala });
+  const [tamanho, setTamanho] = useState(medir);
   useEffect(() => {
-    const m = window.matchMedia(consulta);
-    const aoMudar = () => setEstreita(m.matches);
-    m.addEventListener("change", aoMudar);
-    return () => m.removeEventListener("change", aoMudar);
-  }, []);
-  return estreita;
+    const aoMudar = () => setTamanho(medir());
+    aoMudar();
+    window.addEventListener("resize", aoMudar);
+    return () => window.removeEventListener("resize", aoMudar);
+  }, [escala]); // eslint-disable-line react-hooks/exhaustive-deps
+  return tamanho;
+}
+
+const MONITOR_MINIMO = 420;
+const AREA_MINIMA = 200;
+
+/** As medidas que cabem: se a janela encolher, Estúdio, Inspetor e Fila encolhem na proporção, e o Monitor nunca some. */
+function medidasQueCabem(m: Medidas, largura: number, altura: number): Medidas {
+  const lados = m.estudio + m.inspetor;
+  const sobra = largura - MONITOR_MINIMO - 10;
+  const fator = lados > sobra ? Math.max(sobra, 380) / lados : 1;
+  return { estudio: Math.round(m.estudio * fator), inspetor: Math.round(m.inspetor * fator),
+           fila: Math.round(Math.min(m.fila, Math.max(110, altura - 44 - AREA_MINIMA - 5))) };
+}
+
+function Divisoria({ area, orientacao, rotulo, aoArrastar, aoTeclar, aoRestaurar }: {
+  area: string; orientacao: "vertical" | "horizontal"; rotulo: string;
+  aoArrastar: (e: React.PointerEvent<HTMLElement>) => void; aoTeclar: (e: React.KeyboardEvent) => void; aoRestaurar: () => void;
+}) {
+  return (
+    <div role="separator" aria-orientation={orientacao} aria-label={rotulo} tabIndex={0} className={`divisoria ${orientacao}`}
+         style={{ gridArea: area }} onPointerDown={aoArrastar} onKeyDown={aoTeclar} onDoubleClick={aoRestaurar}
+         title="Arraste para mudar o tamanho. Dois cliques voltam ao tamanho padrão." />
+  );
 }
 
 function lerPerfilDaSessao(): Perfil | null {
@@ -53,14 +78,16 @@ export default function App() {
   const [perfil, setPerfil] = useState<Perfil | null>(lerPerfilDaSessao);
   const [desligado, setDesligado] = useState(false);
   const [confirmarFechar, setConfirmarFechar] = useState(false);
-  const [aba, setAba] = useState<"inspetor" | "fila">("inspetor");
   const [canal, setCanal] = useState<Canal | null>(null);
   const [video, setVideo] = useState<Video | null>(null);
   const fila = useFila();
   const ativos = fila?.itens.filter((i) => i.estado === "na_fila" || i.estado === "rodando").length ?? 0;
   const [estilos, setEstilos] = useState<Estilo[]>([]);
   const [aoPerder] = useState(() => aoPerderOServidor(setDesligado));
-  const estreita = useJanelaEstreita();
+  const [escala, setEscala] = useEscala();
+  const layout = useMedidas(escala);
+  const { largura, altura } = useTamanhoDaJanela(escala);
+  const m = medidasQueCabem(layout.medidas, largura, altura);
   useSinalDeVida(aoPerder);
 
   useEffect(() => { api.GET("/api/estilos").then(({ data }) => setEstilos(data ?? [])); }, []);
@@ -85,24 +112,25 @@ export default function App() {
   if (!perfil) return <QuemEstaUsando aoEscolher={escolher} />;
 
   return (
-    <div className={estreita ? "app estreita" : "app"}>
-      <BarraSuperior perfil={perfil} fila={fila} aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} />
+    <div className="app" style={{
+      gridTemplateColumns: `${m.estudio}px 5px minmax(0, 1fr) 5px ${m.inspetor}px`,
+      gridTemplateRows: `44px minmax(0, 1fr) 5px ${m.fila}px`,
+    }}>
+      <BarraSuperior perfil={perfil} fila={fila} escala={escala} aoMudarEscala={setEscala}
+                     aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} />
       <Estudio perfil={perfil} estilos={estilos} selecionado={canal} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
+      <Divisoria area="div-estudio" orientacao="vertical" rotulo="Largura do Estúdio"
+                 aoArrastar={(e) => layout.arrastar("estudio", e)} aoTeclar={(e) => layout.teclado("estudio", e)}
+                 aoRestaurar={() => layout.restaurar("estudio")} />
       <Monitor canal={canal} video={video} aoEscolherVideo={setVideo} />
-      {estreita ? (
-        <section className="abas-baixo" aria-label="Inspetor e fila">
-          <nav role="tablist">
-            <button role="tab" aria-selected={aba === "inspetor"} onClick={() => setAba("inspetor")}>Inspetor</button>
-            <button role="tab" aria-selected={aba === "fila"} onClick={() => setAba("fila")}>Fila</button>
-          </nav>
-          {aba === "inspetor" ? <Inspetor canal={canal} video={video} estilos={estilos} semTopo /> : <Fila fila={fila} semTopo />}
-        </section>
-      ) : (
-        <>
-          <Inspetor canal={canal} video={video} estilos={estilos} />
-          <Fila fila={fila} />
-        </>
-      )}
+      <Divisoria area="div-inspetor" orientacao="vertical" rotulo="Largura do Inspetor"
+                 aoArrastar={(e) => layout.arrastar("inspetor", e)} aoTeclar={(e) => layout.teclado("inspetor", e)}
+                 aoRestaurar={() => layout.restaurar("inspetor")} />
+      <Inspetor canal={canal} video={video} estilos={estilos} />
+      <Divisoria area="div-fila" orientacao="horizontal" rotulo="Altura da Fila"
+                 aoArrastar={(e) => layout.arrastar("fila", e)} aoTeclar={(e) => layout.teclado("fila", e)}
+                 aoRestaurar={() => layout.restaurar("fila")} />
+      <Fila fila={fila} />
       {confirmarFechar && (
         <Dialogo
           titulo={ativos ? `Tem ${ativos} ${ativos === 1 ? "item" : "itens"} na fila. Pausar e fechar?` : "Fechar o painel?"}
