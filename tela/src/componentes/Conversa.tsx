@@ -168,7 +168,7 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
             <>
               <select className="entrada" aria-label="Etapa da correção" value={escolhida?.id ?? ""}
                       onChange={(e) => setEtapaDoPedido(Number(e.target.value))}>
-                {corrigiveis.map((e) => <option key={e.id} value={e.id}>{e.numero}. {e.nome}</option>)}
+                {corrigiveis.map((e) => <option key={e.id} value={e.id}>{e.rotulo || e.numero}. {e.nome}</option>)}
               </select>
               <button type="button" className="botao" disabled={!texto.trim() || enviando || !escolhida}
                       onClick={() => mandar(true)} title="A etapa escolhida roda de novo, já com o seu pedido">

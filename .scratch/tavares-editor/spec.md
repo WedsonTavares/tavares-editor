@@ -267,7 +267,7 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 - métrica (em arquivos na pasta do vídeo, como os demais resultados das etapas; tarefa 11): `publicacao.json` com o link, o código do vídeo no YouTube, retenção e taxa de cliques com o histórico de cada vez que foram digitadas, e a decisão; `metricas.json` com as leituras, cada uma com a data e o código do vídeo lido.
 - cota do YouTube (em arquivo na pasta de dados do perfil, `perfis/<id>/cota.json`): dia no horário do Pacífico e unidades gastas.
 - conta do Claude: id, nome, e-mail, pasta de configuração, bloqueada até, último aviso de limite; ordem das contas por perfil.
-- material: vídeo, tipo, arquivo, duração, transcrição.
+- material: os arquivos em `material/` do vídeo (não no banco). O que a etapa 6M mediu (tipo, arquivo, duração, resolução, se tem fala) fica em `material/inventario.json`, e as falas com o tempo de cada palavra em `material/transcricoes/`.
 - asset: id, perfil, arquivo, tipo, etiquetas, origem, licença; uso: asset, vídeo.
 
 ### Contrato da API (recursos)

@@ -76,6 +76,14 @@ class VoiceStudioFalso:
         lido = arquivo.with_suffix(".lido.txt")
         return lido.read_text(encoding="utf-8") if lido.exists() else ""
 
+    def transcrever_palavras(self, arquivo: Path) -> dict:
+        """Tarefa 20: as falas do meu material, com o tempo de cada palavra (sempre a mesma frase de mentira)."""
+        from servidor.voicestudio import VoiceStudioFechado
+        if not self.ligado:
+            raise VoiceStudioFechado()
+        palavras = [("Cheguei", 0.2, 0.6), ("em", 0.6, 0.7), ("Roma", 0.7, 1.1), ("hoje.", 1.1, 1.5)]
+        return {"texto": "Cheguei em Roma hoje.", "palavras": [{"palavra": p, "inicio": i, "fim": f} for p, i, f in palavras]}
+
 
 PERGUNTAS = {"perguntas": [
     {"id": "Q1", "titulo": "Gancho", "texto": "Qual começo?", "opcoes": ["Pergunta do título", "Número que surpreende"],

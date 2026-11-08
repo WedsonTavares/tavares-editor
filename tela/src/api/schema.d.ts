@@ -450,6 +450,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/material": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Material */
+        get: operations["ver_material_api_videos__video_id__material_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/material/{tipo}/{nome}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Arquivo Do Material */
+        get: operations["ver_arquivo_do_material_api_videos__video_id__material__tipo___nome__get"];
+        /**
+         * Enviar Material
+         * @description O corpo é o arquivo, em streaming (sem formulário): um vídeo de vários GB não passa pela memória.
+         */
+        put: operations["enviar_material_api_videos__video_id__material__tipo___nome__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/conferencia-video": {
         parameters: {
             query?: never;
@@ -1691,6 +1729,11 @@ export interface components {
             id: number;
             /** Numero */
             numero: number;
+            /**
+             * Rotulo
+             * @default
+             */
+            rotulo?: string;
             /** Nome */
             nome: string;
             /** Estado */
@@ -1774,6 +1817,29 @@ export interface components {
             /** Mensagem */
             mensagem?: string | null;
         };
+        /** ItemDoMaterial */
+        ItemDoMaterial: {
+            /** Tipo */
+            tipo: string;
+            /** Nome */
+            nome: string;
+            /** Tamanho */
+            tamanho: number;
+            /** Medido */
+            medido: boolean;
+            /** Duracao */
+            duracao?: number | null;
+            /** Largura */
+            largura?: number | null;
+            /** Altura */
+            altura?: number | null;
+            /** Tem Som */
+            tem_som?: boolean | null;
+            /** Fala */
+            fala?: boolean | null;
+            /** Palavras */
+            palavras?: number | null;
+        };
         /** Leitura */
         Leitura: {
             /** Data */
@@ -1839,6 +1905,24 @@ export interface components {
             link_do_winget: string;
             /** Programas */
             programas: components["schemas"]["SituacaoDoPrograma"][];
+        };
+        /** MaterialDoVideo */
+        MaterialDoVideo: {
+            /** Pasta */
+            pasta: string;
+            /** Itens */
+            itens: components["schemas"]["ItemDoMaterial"][];
+            /** Aceita */
+            aceita: {
+                [key: string]: string[];
+            };
+        };
+        /** MaterialEnviado */
+        MaterialEnviado: {
+            /** Tipo */
+            tipo: string;
+            /** Nome */
+            nome: string;
         };
         /** Mensagem */
         Mensagem: {
@@ -3373,6 +3457,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_material_api_videos__video_id__material_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_arquivo_do_material_api_videos__video_id__material__tipo___nome__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                tipo: "gravacoes" | "audios" | "fotos" | "musicas" | "outros";
+                nome: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enviar_material_api_videos__video_id__material__tipo___nome__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                tipo: "gravacoes" | "audios" | "fotos" | "musicas" | "outros";
+                nome: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialEnviado"];
                 };
             };
             /** @description Validation Error */

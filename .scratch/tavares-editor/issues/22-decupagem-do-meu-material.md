@@ -2,7 +2,7 @@
 
 **O que construir:** O Claude lê a transcrição e a skill do canal e propõe o roteiro de edição: o que fica, o que sai (erros, repetições, silêncios) e por quê, a ordem e as cenas de apoio. Você aprova ou reprova com comentário. Decisão Q38.
 
-**Bloqueado por:** 20, 05.
+**Bloqueado por:** 20, 21 (o esquema do roteiro de edição), 05.
 
 **Status:** ready-for-agent
 

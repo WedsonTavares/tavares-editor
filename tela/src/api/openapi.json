@@ -1248,6 +1248,179 @@
         }
       }
     },
+    "/api/videos/{video_id}/material": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Material",
+        "operationId": "ver_material_api_videos__video_id__material_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDoVideo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/material/{tipo}/{nome}": {
+      "put": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Enviar Material",
+        "description": "O corpo é o arquivo, em streaming (sem formulário): um vídeo de vários GB não passa pela memória.",
+        "operationId": "enviar_material_api_videos__video_id__material__tipo___nome__put",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gravacoes",
+                "audios",
+                "fotos",
+                "musicas",
+                "outros"
+              ],
+              "type": "string",
+              "title": "Tipo"
+            }
+          },
+          {
+            "name": "nome",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nome"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialEnviado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Arquivo Do Material",
+        "operationId": "ver_arquivo_do_material_api_videos__video_id__material__tipo___nome__get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gravacoes",
+                "audios",
+                "fotos",
+                "musicas",
+                "outros"
+              ],
+              "type": "string",
+              "title": "Tipo"
+            }
+          },
+          {
+            "name": "nome",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nome"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/conferencia-video": {
       "get": {
         "tags": [
@@ -4750,6 +4923,11 @@
             "type": "integer",
             "title": "Numero"
           },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo",
+            "default": ""
+          },
           "nome": {
             "type": "string",
             "title": "Nome"
@@ -5011,6 +5189,100 @@
           "etapa_estado"
         ],
         "title": "ItemDaFila"
+      },
+      "ItemDoMaterial": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "tamanho": {
+            "type": "integer",
+            "title": "Tamanho"
+          },
+          "medido": {
+            "type": "boolean",
+            "title": "Medido"
+          },
+          "duracao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao"
+          },
+          "largura": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largura"
+          },
+          "altura": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura"
+          },
+          "tem_som": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tem Som"
+          },
+          "fala": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fala"
+          },
+          "palavras": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palavras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "nome",
+          "tamanho",
+          "medido"
+        ],
+        "title": "ItemDoMaterial"
       },
       "Leitura": {
         "properties": {
@@ -5289,6 +5561,56 @@
           "programas"
         ],
         "title": "ListaDeProgramas"
+      },
+      "MaterialDoVideo": {
+        "properties": {
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemDoMaterial"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "aceita": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Aceita"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta",
+          "itens",
+          "aceita"
+        ],
+        "title": "MaterialDoVideo"
+      },
+      "MaterialEnviado": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "nome"
+        ],
+        "title": "MaterialEnviado"
       },
       "Mensagem": {
         "properties": {

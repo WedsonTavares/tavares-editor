@@ -1,4 +1,4 @@
-import { Bookmark, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, FolderUp, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, token, urlDeMidia,
@@ -12,6 +12,7 @@ import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { ConversaDoItem } from "./Conversa";
+import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
 
 /* ------------------------------------------------------------------ Monitor */
@@ -97,7 +98,8 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   const [lista, setLista] = useState<Pauta[]>([]);
   const [titulo, setTitulo] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState<number | "titulo" | null>(null);
+  const [enviando, setEnviando] = useState<number | "titulo" | "material" | null>(null);
+  const [jeito, setJeito] = useState<"pauta" | "material">("pauta");  // decisão Q37: o vídeo novo pergunta o jeito
   const [apagando, setApagando] = useState<Video | null>(null);
   const [aviso, setAviso] = useState("");
 
@@ -119,7 +121,8 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         || (e.dados.alvo_tipo === "canal" && e.dados.alvo_id === canal.id)) carregar();
   });
 
-  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean }, qual: number | "titulo") => {
+  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material" },
+                       qual: number | "titulo" | "material") => {
     setEnviando(qual); setErro("");
     const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body });
     setEnviando(null);
@@ -236,11 +239,24 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
       <SkillDoCanal canal={canal} />
 
       <section className="secao-canal">
-        <h4>Vídeo com outro título</h4>
-        <form className="linha" onSubmit={(e) => { e.preventDefault(); criar({ titulo }, "titulo"); }}>
+        <h4>Vídeo novo</h4>
+        <div className="escolha-jeito" role="radiogroup" aria-label="Como fazer o vídeo novo">
+          <label>
+            <input type="radio" name={`jeito-${canal.id}`} checked={jeito === "pauta"} onChange={() => setJeito("pauta")} />
+            <span><strong>Com um título</strong> o painel escreve o roteiro a partir do canal modelo</span>
+          </label>
+          <label>
+            <input type="radio" name={`jeito-${canal.id}`} checked={jeito === "material"} onChange={() => setJeito("material")} />
+            <span><strong>Com o meu material</strong> você manda as gravações, áudios e fotos, e o painel monta (etapas 6M a 9M)</span>
+          </label>
+        </div>
+        <form className="linha" onSubmit={(e) => { e.preventDefault(); criar({ titulo, jeito }, jeito === "material" ? "material" : "titulo"); }}>
           <input className="entrada" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120}
-                 placeholder="Título do vídeo novo (ex.: Como Roma acabou com os piratas?)" />
-          <button className="botao" disabled={enviando !== null || !titulo.trim()}><Plus size={14} /> Novo vídeo</button>
+                 placeholder={jeito === "material" ? "Título do vídeo (ex.: Minha viagem a Roma)"
+                   : "Título do vídeo novo (ex.: Como Roma acabou com os piratas?)"} />
+          <button className="botao" disabled={enviando !== null || !titulo.trim()}>
+            {jeito === "material" ? <FolderUp size={14} /> : <Plus size={14} />} Novo vídeo
+          </button>
         </form>
       </section>
       {apagando && <ApagarDoPainel alvo={{ tipo: "video", id: apagando.id, nome: apagando.titulo }} aoFechar={() => setApagando(null)}
@@ -259,7 +275,9 @@ function segundosDoQuadro(nome: string) {
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
-  const [aba, setAba] = useState<"roteiro" | "original" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">("roteiro");
+  const doMaterial = video.jeito === "material";
+  const abaInicial = doMaterial ? "material" : "roteiro";  // tarefa 20: o vídeo feito com o meu material começa pela aba Material
+  const [aba, setAba] = useState<"material" | "roteiro" | "original" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">(abaInicial);
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -268,24 +286,30 @@ function VideoNoMonitor({ video }: { video: Video }) {
       return nomes;
     });
   }, [video.id]);
-  useEffect(() => { setAba("roteiro"); carregar(); }, [carregar]);
+  useEffect(() => { setAba(abaInicial); carregar(); }, [carregar, abaInicial]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
 
   return (
     <div className="video-monitor">
       <nav className="abas-monitor" role="tablist">
         {/* na ordem do trabalho: o original do canal modelo vem antes, e o roteiro é escrito a partir dele */}
-        <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, que o roteiro segue">Original</button>
-        <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
+        {doMaterial ? (
+          <button role="tab" aria-selected={aba === "material"} onClick={() => setAba("material")} title="As suas gravações, áudios e fotos">Material</button>
+        ) : (
+          <>
+            <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, que o roteiro segue">Original</button>
+            <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
+          </>
+        )}
         <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
           Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
         </button>
-        <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>
+        {!doMaterial && <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>}
         <button role="tab" aria-selected={aba === "video"} onClick={() => setAba("video")}>Vídeo</button>
         <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
         <button role="tab" aria-selected={aba === "metricas"} onClick={() => setAba("metricas")}>Métricas</button>
       </nav>
-      {aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
+      {aba === "material" ? <MaterialDoVideo video={video} /> : aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
        aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> :
        aba === "metricas" ? <MetricasDoVideoPublicado video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
@@ -675,7 +699,7 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
         {etapas.map((e) => (
           <li key={e.id} className={`etapa trabalho-${e.trabalho}`}>
             <div className="etapa-topo">
-              <span className="numero numeros">{e.numero}</span>
+              <span className="numero numeros">{e.rotulo || e.numero}</span>
               <strong className="texto-cortado">{e.nome}</strong>
               <SeloDeEstado estado={e.estado} />
             </div>

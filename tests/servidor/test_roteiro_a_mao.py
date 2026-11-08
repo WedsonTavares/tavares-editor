@@ -69,8 +69,14 @@ def test_video_com_o_meu_material_nasce_com_as_pastas_e_as_etapas_6m_a_9m(tmp_pa
         ("6M", "Material"), ("7M", "Decupagem"), ("8M", "Quadro-chave"), ("9M", "Montagem"),
         ("10", "Ajustes e vídeo final"), ("11", "Pacote de publicação"), ("12", "Métricas e decisão")]
     # o nome repetido ganha número e nada é sobrescrito; o que veio pelo Explorer aparece na lista
-    material.guardar(pasta, "audios", "fala.wav", [b"um"])
-    material.guardar(pasta, "audios", "fala.wav", [b"dois"])
+    import asyncio
+
+    async def pedacos(*partes):
+        for parte in partes:
+            yield parte
+
+    asyncio.run(material.receber(pasta, "audios", "fala.wav", pedacos(b"um")))
+    asyncio.run(material.receber(pasta, "audios", "fala.wav", pedacos(b"do", b"is")))
     (pasta / "material" / "fotos" / "mapa.jpg").write_bytes(b"\xff\xd8")
     nomes = [(m["tipo"], m["nome"]) for m in material.listar(pasta)]
     assert nomes == [("audios", "fala (2).wav"), ("audios", "fala.wav"), ("fotos", "mapa.jpg")]

@@ -14,8 +14,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import (conferencia, contexto, mensagens, metricas, original, pacote, pautas, perguntas, projeto_documentario,
-                      regras_da_fabrica, repeticao, skill_do_canal)
+from servidor import (conferencia, contexto, material, mensagens, metricas, original, pacote, pautas, perguntas,
+                      projeto_documentario, regras_da_fabrica, repeticao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -142,7 +142,8 @@ class Etapas:
                                                 "narracao": self._executar_narracao, "montagem": self._executar_montagem,
                                                 "ajustes": self._executar_ajustes, "pacote": self._executar_pacote,
                            "metricas": self._executar_metricas, "micropublico": self._executar_micropublico,
-                           "formato": self._executar_formato, "pautas": self._executar_pautas}
+                           "formato": self._executar_formato, "pautas": self._executar_pautas,
+                           "material": self._executar_material}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
@@ -977,6 +978,25 @@ class Etapas:
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return resultado.sessao
+
+    # -------------------------------------------------------------- etapa 6M: o meu material (tarefa 20)
+    def _executar_material(self, etapa: dict, video: dict, registrar) -> str | None:
+        """Mede cada mídia de material/ (duração, resolução, se tem som) e transcreve as falas das gravações e dos áudios,
+        com o tempo de cada palavra, para a decupagem. Rodar de novo só mede o que é novo ou mudou."""
+        pasta = Path(video["pasta"])
+        try:
+            medido = material.medir_e_transcrever(pasta, self.ctx.voicestudio.transcrever_palavras, registrar)
+        except material.MaterialRecusado as e:
+            raise FalhaDaEtapa(str(e)) from e
+        except VoiceStudioFechado as e:  # fechado, ou aberto e demorando demais (VoiceStudioDemorou)
+            raise FalhaDaEtapa(f"{e.mensagem} É ele que transcreve as falas. Depois rode de novo; o que já foi medido fica.") from e
+        arquivos_com_fala = sum(1 for i in medido.values() if i.get("fala"))
+        minutos = sum(i.get("duracao") or 0 for i in medido.values()) / 60
+        resumo = (f"Material medido: {len(medido)} arquivo(s), {arquivos_com_fala} com fala, {minutos:.1f} min de gravação. "
+                  "A lista está em material/inventario.json e as falas em material/transcricoes/.")
+        registrar(resumo)
+        contexto.anexar(pasta, resumo)
+        return None
 
     # -------------------------------------------------------------- etapa 10: ajustes e vídeo final
     def _executar_ajustes(self, etapa: dict, video: dict, registrar) -> str | None:

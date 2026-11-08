@@ -347,12 +347,15 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "Quadro não encontrado.")
         return FileResponse(arq)
 
-    def video_ou_404(video_id: int) -> Path:
+    def linha_do_video(video_id: int):
         with ctx.banco.conexao() as con:
-            video = con.execute("SELECT pasta FROM video WHERE id = ?", (video_id,)).fetchone()
+            video = con.execute("SELECT pasta, jeito FROM video WHERE id = ?", (video_id,)).fetchone()
         if not video:
             raise HTTPException(404, "Vídeo não encontrado.")
-        return Path(video["pasta"])
+        return video
+
+    def video_ou_404(video_id: int) -> Path:
+        return Path(linha_do_video(video_id)["pasta"])
 
     @r.post("/etapas/{etapa_id}/confirmar-voz", response_model=Ok)
     def confirmar_voz(etapa_id: int, pedido: VozConfirmada):
@@ -422,6 +425,60 @@ def rotas(ctx) -> APIRouter:
         if not nome or not video.is_file():
             raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
         return FileResponse(video, media_type="video/mp4")
+
+    # ------------------------------------------------------------------ tarefa 20: o meu material
+    class ItemDoMaterial(BaseModel):
+        tipo: str
+        nome: str
+        tamanho: int
+        medido: bool                 # a etapa 6M já mediu este arquivo como ele está
+        duracao: float | None = None
+        largura: int | None = None
+        altura: int | None = None
+        tem_som: bool | None = None
+        fala: bool | None = None     # a transcrição achou fala
+        palavras: int | None = None
+
+    class MaterialDoVideo(BaseModel):
+        pasta: str                   # material/, para o "Abrir pasta"
+        itens: list[ItemDoMaterial]
+        aceita: dict[str, list[str]]  # as extensões de cada campo de arrastar ("outros" aceita tudo)
+
+    class MaterialEnviado(BaseModel):
+        tipo: str
+        nome: str                    # o nome com que ficou (nome repetido ganha número)
+
+    TipoDeMaterial = Literal[material.TIPOS]
+
+    def material_ou_erro(video_id: int) -> Path:
+        video = linha_do_video(video_id)
+        if video["jeito"] != "material":
+            raise HTTPException(409, "Este vídeo é de pauta: o material só entra no vídeo criado com \"Com o meu material\".")
+        return Path(video["pasta"])
+
+    @r.get("/videos/{video_id}/material", response_model=MaterialDoVideo)
+    def ver_material(video_id: int):
+        pasta = material_ou_erro(video_id)
+        return MaterialDoVideo(pasta=str(pasta / material.PASTA), itens=[ItemDoMaterial(**i) for i in material.listar(pasta)],
+                               aceita={tipo: list(material.EXTENSOES.get(tipo, ())) for tipo in material.TIPOS})
+
+    @r.put("/videos/{video_id}/material/{tipo}/{nome}", response_model=MaterialEnviado, status_code=201)
+    async def enviar_material(video_id: int, tipo: TipoDeMaterial, nome: str, request: Request):
+        """O corpo é o arquivo, em streaming (sem formulário): um vídeo de vários GB não passa pela memória."""
+        pasta = await run_in_threadpool(material_ou_erro, video_id)
+        try:
+            gravado = await material.receber(pasta, tipo, nome, request.stream())
+        except material.MaterialRecusado as e:
+            raise HTTPException(400, str(e)) from e
+        return MaterialEnviado(tipo=tipo, nome=gravado.name)
+
+    @r.get("/videos/{video_id}/material/{tipo}/{nome}")
+    def ver_arquivo_do_material(video_id: int, tipo: TipoDeMaterial, nome: str):
+        pasta = material_ou_erro(video_id) / material.PASTA / tipo
+        arquivo = pasta / Path(nome).name
+        if Path(nome).name != nome or not arquivo.is_file():
+            raise HTTPException(404, "Esse arquivo não está no material.")
+        return FileResponse(arquivo)
 
     class ItemDaConferencia(BaseModel):
         nome: str

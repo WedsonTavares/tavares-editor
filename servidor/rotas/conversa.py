@@ -31,6 +31,7 @@ class Mensagem(BaseModel):
 class EtapaDaConversa(BaseModel):
     id: int
     numero: int
+    rotulo: str = ""  # como aparece na tela (6M a 9M no vídeo de material)
     nome: str
     estado: str
 
@@ -95,7 +96,8 @@ def rotas(ctx) -> APIRouter:
         # primeiro o "respondendo", depois as mensagens: a resposta é gravada antes de ele virar falso
         respondendo, ocupada = ctx.conversas.respondendo(alvo), ctx.conversas.ocupada()
         etapas = ctx.etapas.do_video(alvo.id) if alvo.tipo == "videos" else ctx.etapas.do_canal(alvo.id)
-        resumo = lambda e: EtapaDaConversa(id=e["id"], numero=e["numero"], nome=e["nome"], estado=e["estado"])  # noqa: E731
+        resumo = lambda e: EtapaDaConversa(id=e["id"], numero=e["numero"], rotulo=e.get("rotulo", ""), nome=e["nome"],  # noqa: E731
+                                           estado=e["estado"])
         primeira = lambda estado: next((resumo(e) for e in etapas if e["estado"] == estado), None)  # noqa: E731
         return Conversa(mensagens=[Mensagem(**m) for m in mensagens.ler(alvo.pasta)], respondendo=respondendo,
                         ocupada=ocupada, etapa_esperando=primeira("esperando_aprovacao"),

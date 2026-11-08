@@ -13,6 +13,12 @@ class VoiceStudioFechado(Exception):
     mensagem = 'Abra o VoiceStudio e espere aparecer "Motor pronto".'
 
 
+class VoiceStudioDemorou(VoiceStudioFechado):
+    """O VoiceStudio está aberto, mas a transcrição passou do tempo (um áudio muito longo, por exemplo)."""
+
+    mensagem = "O VoiceStudio passou de uma hora transcrevendo e não terminou. Divida a gravação em partes menores."
+
+
 class VozNaoEncontrada(LookupError):
     pass
 
@@ -59,6 +65,8 @@ class VoiceStudioLocal:
         try:
             with self._abridor.open(pedido, timeout=3600) as r:
                 bruto = json.loads(r.read().decode("utf-8"))
+        except TimeoutError as e:
+            raise VoiceStudioDemorou() from e
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise VoiceStudioFechado() from e
         palavras = [{"palavra": (w.get("word") or "").strip(), "inicio": float(w.get("start", 0)), "fim": float(w.get("end", 0))}
