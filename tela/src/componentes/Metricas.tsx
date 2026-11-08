@@ -1,10 +1,9 @@
 import { Check, KeyRound, RefreshCw, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, mensagemDeErro, type Etapa, type MetricasDoVideo, type Video } from "../api/cliente";
+import { api, formatarNumero as numero, mensagemDeErro, type Etapa, type MetricasDoVideo, type Video } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { ChaveDoYouTube } from "./ChaveDoYouTube";
 
-const numero = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("pt-BR"));
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Etapa 12: os números do vídeo publicado, os dois do Studio, a sua decisão e a proposta para a skill do canal. */
@@ -54,15 +53,17 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
 
   if (!m) return <div className="area-corpo"><p className="dica">Carregando as métricas…</p></div>;
   const proposta = etapa12?.estado === "esperando_aprovacao" ? m.proposta : null;
-  const podeDecidir = etapa12 && ["pronta", "concluida", "falhou"].includes(etapa12.estado);
+  const podeDecidir = m.pode_decidir;
 
   return (
     <div className="area-corpo metricas">
-      {!m.tem_chave && (
+      {!m.tem_chave ? (
         <p className="aviso-linha">
           Para ler os números, o perfil precisa da chave do YouTube (grátis).
           <button className="botao" onClick={() => setChave(true)}><KeyRound size={14} /> Cadastrar a chave</button>
         </p>
+      ) : (
+        <div className="linha"><button className="botao mini-texto" onClick={() => setChave(true)}><KeyRound size={13} /> Chave e cota do YouTube</button></div>
       )}
 
       <section>
@@ -100,6 +101,9 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
           <label>Taxa de cliques (%) <input className="entrada curta" inputMode="decimal" value={ctr} onChange={(e) => setCtr(e.target.value)} /></label>
           <button className="botao" onClick={guardarStudio}>Guardar</button>
         </div>
+        {m.do_studio.length > 1 && (
+          <p className="dica">Antes: {m.do_studio.slice(0, -1).reverse().map((s) => `${quando(s.data)}: retenção ${s.retencao ?? "–"}%, cliques ${s.ctr ?? "–"}%`).join(" · ")}</p>
+        )}
       </section>
 
       <section>

@@ -3026,6 +3026,43 @@
         ],
         "title": "Decisao"
       },
+      "DoStudio": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "title": "Data"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retencao"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "retencao",
+          "ctr"
+        ],
+        "title": "DoStudio"
+      },
       "Estilo": {
         "properties": {
           "id": {
@@ -3125,6 +3162,17 @@
             "type": "boolean",
             "title": "Confirma Voz",
             "default": false
+          },
+          "pela_aba": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pela Aba"
           },
           "comentario": {
             "anyOf": [
@@ -3312,6 +3360,17 @@
             "type": "string",
             "title": "Data"
           },
+          "youtube_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Id"
+          },
           "visualizacoes": {
             "anyOf": [
               {
@@ -3398,13 +3457,29 @@
           "fora_do_painel": {
             "type": "integer",
             "title": "Fora Do Painel"
+          },
+          "ligados_agora": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ligados Agora"
+          },
+          "sem_ligacao": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sem Ligacao"
           }
         },
         "type": "object",
         "required": [
           "lidos",
           "unidades",
-          "fora_do_painel"
+          "fora_do_painel",
+          "ligados_agora",
+          "sem_ligacao"
         ],
         "title": "LeituraDoCanal"
       },
@@ -3502,7 +3577,11 @@
           "decisao": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "validou",
+                  "nao_validou"
+                ]
               },
               {
                 "type": "null"
@@ -3614,10 +3693,21 @@
             ],
             "title": "Ctr"
           },
+          "do_studio": {
+            "items": {
+              "$ref": "#/components/schemas/DoStudio"
+            },
+            "type": "array",
+            "title": "Do Studio"
+          },
           "decisao": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "validou",
+                  "nao_validou"
+                ]
               },
               {
                 "type": "null"
@@ -3635,6 +3725,10 @@
               }
             ],
             "title": "Porque"
+          },
+          "pode_decidir": {
+            "type": "boolean",
+            "title": "Pode Decidir"
           },
           "proposta": {
             "anyOf": [
@@ -3657,8 +3751,10 @@
           "leituras",
           "retencao",
           "ctr",
+          "do_studio",
           "decisao",
           "porque",
+          "pode_decidir",
           "proposta"
         ],
         "title": "MetricasDoVideo"

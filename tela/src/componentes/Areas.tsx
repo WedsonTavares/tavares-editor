@@ -305,10 +305,10 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
               e.estado !== "bloqueada" && <p className="dica">Chega numa próxima versão do painel.</p>
             ) : (
               <div className="acoes-etapa">
-                {e.chave === "metricas" && ["pronta", "falhou", "concluida"].includes(e.estado) && (
-                  <p className="dica">Na aba Métricas do vídeo: os números, a sua decisão e, se validou, a proposta para a skill do canal.</p>
+                {e.pela_aba && ["pronta", "falhou", "concluida"].includes(e.estado) && (
+                  <p className="dica">Começa pela sua decisão, na aba {e.pela_aba} do vídeo.</p>
                 )}
-                {e.chave !== "metricas" && ["pronta", "falhou", "desatualizada"].includes(e.estado) && (e.confirma_voz ? (
+                {!e.pela_aba && ["pronta", "falhou", "desatualizada"].includes(e.estado) && (e.confirma_voz ? (
                   <button className="botao principal" onClick={() => setNarrando(e)}><Play size={14} /> Confirmar voz e narrar</button>
                 ) : (
                   <button className="botao principal" onClick={() => acao(e, "rodar")}><Play size={14} /> Rodar</button>
@@ -334,7 +334,7 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                     if (data) await navigator.clipboard.writeText(data as unknown as string).catch(() => setErro("Não consegui copiar."));
                   }}><ClipboardCopy size={14} /> Copiar pedido</button>
                 )}
-                {e.chave !== "metricas" && ["concluida", "esperando_aprovacao"].includes(e.estado) && (
+                {!e.pela_aba && ["concluida", "esperando_aprovacao"].includes(e.estado) && (
                   <button className="botao" onClick={() => acao(e, "refazer")} title="Guarda a versão atual em versoes/ e roda de novo">
                     <RotateCcw size={14} /> Refazer
                   </button>

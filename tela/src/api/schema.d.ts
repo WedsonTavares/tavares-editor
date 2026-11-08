@@ -1155,6 +1155,15 @@ export interface components {
              */
             porque?: string;
         };
+        /** DoStudio */
+        DoStudio: {
+            /** Data */
+            data: string;
+            /** Retencao */
+            retencao: number | null;
+            /** Ctr */
+            ctr: number | null;
+        };
         /** Estilo */
         Estilo: {
             /** Id */
@@ -1201,6 +1210,8 @@ export interface components {
              * @default false
              */
             confirma_voz?: boolean;
+            /** Pela Aba */
+            pela_aba?: string | null;
             /** Comentario */
             comentario?: string | null;
             /** Mensagem */
@@ -1267,6 +1278,8 @@ export interface components {
         Leitura: {
             /** Data */
             data: string;
+            /** Youtube Id */
+            youtube_id?: string | null;
             /** Visualizacoes */
             visualizacoes?: number | null;
             /** Curtidas */
@@ -1288,6 +1301,10 @@ export interface components {
             unidades: number;
             /** Fora Do Painel */
             fora_do_painel: number;
+            /** Ligados Agora */
+            ligados_agora: string[];
+            /** Sem Ligacao */
+            sem_ligacao: string[];
         };
         /** LinhaDoPlacar */
         LinhaDoPlacar: {
@@ -1312,7 +1329,7 @@ export interface components {
             /** Ctr */
             ctr: number | null;
             /** Decisao */
-            decisao: string | null;
+            decisao: ("validou" | "nao_validou") | null;
         };
         /** ListaDeProgramas */
         ListaDeProgramas: {
@@ -1339,10 +1356,14 @@ export interface components {
             retencao: number | null;
             /** Ctr */
             ctr: number | null;
+            /** Do Studio */
+            do_studio: components["schemas"]["DoStudio"][];
             /** Decisao */
-            decisao: string | null;
+            decisao: ("validou" | "nao_validou") | null;
             /** Porque */
             porque: string | null;
+            /** Pode Decidir */
+            pode_decidir: boolean;
             /** Proposta */
             proposta: string | null;
         };

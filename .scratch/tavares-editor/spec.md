@@ -256,16 +256,16 @@ Pedido do Wedson em 07/11/2026: tema parecido com o do CapCut ou do Premiere, s�
 
 ### Modelo de dados (banco)
 
-- perfil: id, nome, pasta do estúdio, voz padrão, referência da chave do YouTube, pasta de configuração do Claude, criado em.
+- perfil: id, nome, pasta do estúdio, voz padrão, pasta de configuração do Claude, criado em. A chave do YouTube não vai para o banco: fica em `perfis/<id>/youtube.json` na pasta de dados (tarefa 11).
 - nicho: id, perfil, nome, pasta.
-- canal: id, nicho, número, nome, canal modelo (link e dados), formato, estilo, voz, pasta.
+- canal: id, nicho, número, nome, canal modelo (link e dados), formato, estilo, voz, pasta, o canal no YouTube (link, id e a lista de envios, tarefa 11).
 - vídeo: id, canal, número, título, pauta de origem, pasta.
 - etapa: id, alvo (nicho, canal ou vídeo) e id do alvo, número, estado, versão, início, fim, mensagem de erro.
 - aprovação: etapa, decisão, comentário, data.
 - pergunta: id, etapa, conteúdo, respostas, estado.
 - item da fila: id, perfil, etapa, posição, estado, criado em, caminho do log.
-- métrica: vídeo, link, views, curtidas, comentários, retenção, taxa de cliques, lido em.
-- cota do YouTube: perfil, dia, unidades gastas.
+- métrica (em arquivos na pasta do vídeo, como os demais resultados das etapas; tarefa 11): `publicacao.json` com o link, o código do vídeo no YouTube, retenção e taxa de cliques com o histórico de cada vez que foram digitadas, e a decisão; `metricas.json` com as leituras, cada uma com a data e o código do vídeo lido.
+- cota do YouTube (em arquivo na pasta de dados do perfil, `perfis/<id>/cota.json`): dia no horário do Pacífico e unidades gastas.
 - conta do Claude: id, nome, e-mail, pasta de configuração, bloqueada até, último aviso de limite; ordem das contas por perfil.
 - material: vídeo, tipo, arquivo, duração, transcrição.
 - asset: id, perfil, arquivo, tipo, etiquetas, origem, licença; uso: asset, vídeo.

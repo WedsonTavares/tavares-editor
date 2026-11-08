@@ -1,11 +1,10 @@
 import { KeyRound, RefreshCw, Trophy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, doisDigitos, mensagemDeErro, type Canal, type Placar } from "../api/cliente";
+import { api, doisDigitos, formatarNumero as numero, mensagemDeErro, type Canal, type Placar } from "../api/cliente";
 import { ChaveDoYouTube } from "./ChaveDoYouTube";
 
-const numero = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("pt-BR"));
 const porcento = (n: number | null | undefined) => (n == null ? "–" : `${n.toLocaleString("pt-BR")}%`);
-const DECISAO: Record<string, string> = { validou: "Validou", nao_validou: "Não validou" };
+const DECISAO: Record<NonNullable<Placar["videos"][number]["decisao"]>, string> = { validou: "Validou", nao_validou: "Não validou" };
 
 /** O placar do canal: os números de cada vídeo testado, lidos do YouTube de uma vez, e a regra da Fábrica. */
 export function PlacarDoCanal({ canal }: { canal: Canal }) {
@@ -34,7 +33,10 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
     const { data, error } = await api.POST("/api/canais/{canal_id}/metricas/ler", caminho);
     setLendo(false);
     setErro(error ? mensagemDeErro(error) : "");
-    if (data) setAchado(`${data.lidos} vídeo(s) atualizados, gastando ${data.unidades} unidade(s) da cota.`);
+    if (data) setAchado([`${data.lidos} vídeo(s) atualizados, gastando ${data.unidades} unidade(s) da cota.`,
+                         data.ligados_agora.length ? `Liguei pelo título publicado: ${data.ligados_agora.join(", ")}. Confira o link na aba Métricas de cada um.` : "",
+                         data.sem_ligacao.length ? `Sem como ligar (título repetido ou não achado no canal): ${data.sem_ligacao.join(", ")}. Cole o link na aba Métricas.` : ""]
+                        .filter(Boolean).join(" "));
     carregar();
   };
 
@@ -43,11 +45,13 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
   return (
     <section className="placar">
       <h4><Trophy size={15} /> Placar do canal · {placar.testados} de {minimo} a {maximo} vídeos testados</h4>
-      {!placar.tem_chave && (
+      {!placar.tem_chave ? (
         <p className="aviso-linha">
           Para ler os números do YouTube, o perfil precisa da chave (grátis).
           <button className="botao" onClick={() => setChave(true)}><KeyRound size={14} /> Cadastrar a chave</button>
         </p>
+      ) : (
+        <div className="linha"><button className="botao mini-texto" onClick={() => setChave(true)}><KeyRound size={13} /> Chave e cota do YouTube</button></div>
       )}
       <div className="linha">
         <input className="entrada" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Canal no YouTube (ex.: youtube.com/@romaemmapas)" />

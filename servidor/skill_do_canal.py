@@ -62,4 +62,7 @@ def descartar(pasta_do_video: Path) -> None:
     if proposta.is_file():
         destino = pasta_do_video / "versoes"
         destino.mkdir(exist_ok=True)
-        proposta.rename(destino / f"skill-proposta-descartada-{datetime.now():%Y%m%d-%H%M%S}.md")
+        base, n = f"skill-proposta-descartada-{datetime.now():%Y%m%d-%H%M%S}", 1
+        while (destino / f"{base}{'' if n == 1 else f'-{n}'}.md").exists():  # duas no mesmo segundo não se apagam
+            n += 1
+        proposta.rename(destino / f"{base}{'' if n == 1 else f'-{n}'}.md")

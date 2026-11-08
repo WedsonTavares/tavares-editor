@@ -45,6 +45,7 @@ class Etapa(BaseModel):
     trabalho: str
     disponivel: bool
     confirma_voz: bool = False
+    pela_aba: str | None = None  # a etapa começa pela sua decisão nessa aba do vídeo (a 12, na aba Métricas)
     comentario: str | None = None
     mensagem: str | None = None
 

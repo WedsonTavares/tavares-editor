@@ -64,3 +64,5 @@ export async function abrirPasta(pasta: string): Promise<string | null> {
 
 /** 1 -> "01": o número como aparece no nome da pasta. */
 export const doisDigitos = (n: number) => String(n).padStart(2, "0");
+/** 1234 vira "1.234"; sem número, um traço. */
+export const formatarNumero = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("pt-BR"));

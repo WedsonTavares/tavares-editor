@@ -6,6 +6,7 @@ Views, curtidas e comentários são públicos: uma chave lê qualquer canal. Ret
 """
 import json
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +22,7 @@ FORMATO_DA_CHAVE = re.compile(r"^AIza[0-9A-Za-z_-]{35}$")
 ID_DE_VIDEO = re.compile(r"^[A-Za-z0-9_-]{11}$")
 ID_DE_CANAL = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 PAGINAS_DE_ENVIOS = 4  # até 200 vídeos por canal numa atualização
+_TRAVA_DA_COTA = threading.Lock()  # dois cliques ao mesmo tempo não perdem unidade no contador
 
 
 class ErroDoYouTube(Exception):
@@ -85,6 +87,7 @@ class GoogleHTTP:
 
     def get_json(self, caminho: str, params: dict) -> dict:
         url = API + caminho + "?" + urllib.parse.urlencode(params)
+        erro: Exception
         try:
             with urllib.request.urlopen(url, timeout=20) as r:
                 return json.loads(r.read().decode("utf-8"))
@@ -93,9 +96,10 @@ class GoogleHTTP:
                 corpo = json.loads(e.read().decode("utf-8"))
             except ValueError:
                 corpo = {}
-            raise ErroDoGoogle(e.code, corpo) from None
+            erro = ErroDoGoogle(e.code, corpo)
         except (urllib.error.URLError, OSError, ValueError):
-            raise SemConexao() from None
+            erro = SemConexao()
+        raise erro  # fora do except: a exceção não leva junto a original, cuja URL tem a chave
 
 
 def _quando(momento: datetime) -> str:
@@ -175,8 +179,12 @@ class ContaDoYouTube:
         return f"{chave[:4]}…{chave[-4:]}" if chave else None
 
     def guardar(self, chave: str) -> None:
-        """Confere com o Google (1 unidade) antes de guardar: chave errada nem entra."""
-        self._chamar("videos", {"part": "id", "id": "jNQXAC9IVRw"}, chave=chave)
+        """Confere com o Google (1 unidade) antes de guardar: chave errada nem entra. Trocar a chave vale mesmo com a
+        cota do dia no fim, e "cota do Google esgotada" também prova que a chave é boa."""
+        try:
+            self._chamar("videos", {"part": "id", "id": "jNQXAC9IVRw"}, chave=chave, respeitar_cota=False)
+        except CotaDoGoogle:
+            pass
         self.pasta.mkdir(parents=True, exist_ok=True)
         self._arquivo_da_chave.write_text(json.dumps({"chave": chave}), encoding="utf-8")
 
@@ -207,27 +215,30 @@ class ContaDoYouTube:
     def cota(self) -> dict:
         return {"usado": self.usado(), "limite": LIMITE_DO_DIA, "zera_em": self.zera_em().astimezone().isoformat(timespec="minutes")}
 
-    def _gastar(self, unidades: int) -> None:
-        usado = self.usado()
-        if usado + unidades > LIMITE_DO_DIA:
-            raise CotaDoDia(self.zera_em())
-        self.pasta.mkdir(parents=True, exist_ok=True)
-        self._arquivo_da_cota.write_text(json.dumps({"dia": self._hoje_no_pacifico(), "usado": usado + unidades}), encoding="utf-8")
+    def _gastar(self, unidades: int, respeitar_cota: bool = True) -> None:
+        with _TRAVA_DA_COTA:
+            usado = self.usado()
+            if respeitar_cota and usado + unidades > LIMITE_DO_DIA:
+                raise CotaDoDia(self.zera_em())
+            self.pasta.mkdir(parents=True, exist_ok=True)
+            self._arquivo_da_cota.write_text(json.dumps({"dia": self._hoje_no_pacifico(), "usado": usado + unidades}),
+                                             encoding="utf-8")
 
     # --- chamadas ------------------------------------------------------------------------------------------
-    def _chamar(self, caminho: str, params: dict, chave: str | None = None) -> dict:
+    def _chamar(self, caminho: str, params: dict, chave: str | None = None, respeitar_cota: bool = True) -> dict:
         chave = chave or self.chave()
         if not chave:
             raise SemChave()
-        self._gastar(CUSTO[caminho])  # o Google conta a chamada mesmo quando ela dá erro
+        self._gastar(CUSTO[caminho], respeitar_cota)  # o Google conta a chamada mesmo quando ela dá erro
         try:
             return self.google.get_json(caminho, {**params, "key": chave})
         except ErroDoGoogle as e:
-            if e.motivos & {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}:
-                raise CotaDoGoogle() from None
-            if e.status == 400 or e.motivos & {"keyInvalid", "API_KEY_INVALID", "accessNotConfigured", "SERVICE_DISABLED"}:
-                raise ChaveRecusada() from None
-            raise ErroDoYouTube(f"O YouTube respondeu com erro ({e.status}). Tente de novo daqui a pouco.") from None
+            status, motivos = e.status, e.motivos
+        if motivos & {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"}:
+            raise CotaDoGoogle()
+        if status == 400 or motivos & {"keyInvalid", "API_KEY_INVALID", "accessNotConfigured", "SERVICE_DISABLED"}:
+            raise ChaveRecusada()
+        raise ErroDoYouTube(f"O YouTube respondeu com erro ({status}). Tente de novo daqui a pouco.")
 
     def numeros(self, ids: list[str]) -> dict[str, dict]:
         """Views, curtidas e comentários de até 50 vídeos por unidade de cota."""

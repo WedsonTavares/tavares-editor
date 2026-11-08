@@ -39,6 +39,10 @@ def nome_de_arquivo(titulo: str) -> str:
     return "_".join(p for p in "".join(ch if ch.isalnum() else " " for ch in simples).split())[:50] or "video"
 
 
+SEM_DECISAO = "A etapa 12 começa pela sua decisão: na aba Métricas, marque se o vídeo validou."
+ESTADOS_DE_DECIDIR = ("pronta", "concluida", "falhou")  # a decisão pode mudar depois, menos com proposta em andamento
+
+
 @dataclass(frozen=True)
 class Definicao:
     numero: int
@@ -50,6 +54,7 @@ class Definicao:
     confirma_voz: bool = False      # antes de rodar, você confirma a voz com um clique (Q15)
     guardar_ao_rodar: bool = True   # rodar de novo guarda a saída anterior (a narração guarda só ao refazer)
     refaz_ao_reprovar: bool = False  # reprovar com comentário já põe o ajuste na fila (vídeo final)
+    pela_aba: str | None = None      # começa pela sua decisão nessa aba do vídeo: nunca roda sozinha
 
 
 ETAPAS_DO_VIDEO = [
@@ -60,7 +65,8 @@ ETAPAS_DO_VIDEO = [
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude", guardar_ao_rodar=False, refaz_ao_reprovar=True),
     Definicao(11, "pacote", "Pacote de publicação", False, "claude", (pacote.ARQUIVO,)),
     # roda só quando você marca o vídeo como validado: o Claude propõe a skill do canal, que só entra com aprovação
-    Definicao(12, "metricas", "Métricas e decisão", True, "claude", (skill_do_canal.PROPOSTA,), refaz_ao_reprovar=True),
+    Definicao(12, "metricas", "Métricas e decisão", True, "claude", (skill_do_canal.PROPOSTA,), refaz_ao_reprovar=True,
+              pela_aba="Métricas"),
 ]
 POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO}
 
@@ -122,7 +128,7 @@ class Etapas:
 
     def _para_a_tela(self, e: dict, estilo: str) -> dict:
         d = POR_NUMERO[e["numero"]]
-        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho, "confirma_voz": d.confirma_voz,
+        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho, "confirma_voz": d.confirma_voz, "pela_aba": d.pela_aba,
                 "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo)}
 
     def _ler(self, con, etapa_id: int) -> dict:
@@ -176,7 +182,7 @@ class Etapas:
             if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
                 raise EtapaRecusada("Essa etapa chega numa próxima versão do painel.", 400)
             if etapa["chave"] == "metricas" and metricas.ler_publicacao(Path(video_da_etapa["pasta"])).get("decisao") != "validou":
-                raise EtapaRecusada("A etapa 12 começa pela sua decisão: na aba Métricas, marque se o vídeo validou.", 400)
+                raise EtapaRecusada(SEM_DECISAO, 400)
             if etapa["estado"] not in ("pronta", "falhou", "desatualizada", "esperando_resposta"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
             video = self._video(con, etapa["alvo_id"])
@@ -213,19 +219,25 @@ class Etapas:
             self._rodar_a_seguinte(proxima, video)
 
     def _aprovar_skill(self, video: dict, pasta: Path) -> None:
-        canal = Path(video["canal_pasta"])
-        versao = skill_do_canal.aplicar(canal, video["canal_nome"], pasta, f"{video['numero']:02d} - {video['titulo']}")
-        contexto.anexar(canal, f"Skill do canal versão {versao} aprovada por {video['perfil_nome']}, "
-                               f"a partir do vídeo {video['numero']:02d} - {video['titulo']}.")
+        canal, rotulo = Path(video["canal_pasta"]), f"{video['numero']:02d} - {video['titulo']}"
+        versao = skill_do_canal.aplicar(canal, video["canal_nome"], pasta, rotulo)
+        contexto.anexar(canal, f"Skill do canal versão {versao} aprovada por {video['perfil_nome']}, a partir do vídeo {rotulo}.")
+
+    def _etapa_do_video(self, con, video_id: int, chave: str) -> dict:
+        linha = con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = ?", (video_id, chave)).fetchone()
+        if not linha:
+            raise EtapaRecusada("Vídeo não encontrado.", 404)
+        return dict(linha)
+
+    def pode_decidir(self, video_id: int) -> bool:
+        with self.ctx.banco.conexao() as con:
+            return self._etapa_do_video(con, video_id, "metricas")["estado"] in ESTADOS_DE_DECIDIR
 
     def decidir(self, video_id: int, validou: bool, porque: str) -> None:
         """A decisão da etapa 12. Validou: o Claude propõe a skill do canal (entra na fila). Não validou: a etapa conclui."""
         with self.ctx.banco.conexao() as con:
-            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'metricas'",
-                                     (video_id,)).fetchone() or {})
-            if not etapa:
-                raise EtapaRecusada("Vídeo não encontrado.", 404)
-            if etapa["estado"] not in ("pronta", "concluida", "falhou"):
+            etapa = self._etapa_do_video(con, video_id, "metricas")
+            if etapa["estado"] not in ESTADOS_DE_DECIDIR:
                 raise EtapaRecusada("A etapa 12 ainda não está pronta ou já está trabalhando numa proposta.")
             video = self._video(con, video_id)
             pasta = Path(video["pasta"])
@@ -241,9 +253,8 @@ class Etapas:
 
     def descartar_proposta(self, video_id: int) -> None:
         with self.ctx.banco.conexao() as con:
-            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'metricas'",
-                                     (video_id,)).fetchone() or {})
-            if not etapa or etapa["estado"] != "esperando_aprovacao":
+            etapa = self._etapa_do_video(con, video_id, "metricas")
+            if etapa["estado"] != "esperando_aprovacao":
                 raise EtapaRecusada("Não há proposta de skill esperando a sua aprovação.")
             pasta = Path(self._video(con, video_id)["pasta"])
             if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), mensagem="Proposta descartada; a skill ficou como estava."):
@@ -258,8 +269,9 @@ class Etapas:
 
     def _rodar_a_seguinte(self, proxima: dict | None, video: dict) -> None:
         """A etapa seguinte entra na fila sozinha, se já roda no painel e não pede a confirmação da voz."""
+        definicao = POR_NUMERO[proxima["numero"]] if proxima else None
         if (proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"])
-                and not POR_NUMERO[proxima["numero"]].confirma_voz):
+                and not definicao.confirma_voz and not definicao.pela_aba):
             self.rodar(proxima["id"])
 
     def reprovar(self, etapa_id: int, comentario: str) -> None:
@@ -784,7 +796,7 @@ class Etapas:
         pasta, canal = Path(video["pasta"]), Path(video["canal_pasta"])
         publicacao = metricas.ler_publicacao(pasta)
         if publicacao.get("decisao") != "validou":
-            raise FalhaDaEtapa("A etapa 12 começa pela sua decisão: na aba Métricas, marque se o vídeo validou.")
+            raise FalhaDaEtapa(SEM_DECISAO)
         numeros = "\n".join(f"- {json.dumps(l, ensure_ascii=False)}" for l in metricas.leituras(pasta)) or "- (nenhuma leitura ainda)"
         numeros += f"\n- Retenção: {publicacao.get('retencao', 'não informada')}%; taxa de cliques: {publicacao.get('ctr', 'não informada')}%"
         skill = skill_do_canal.atual(canal)
@@ -793,7 +805,7 @@ class Etapas:
         texto = (PEDIDOS / "skill-do-canal.md").read_text(encoding="utf-8").format(
             quem=video["perfil_nome"], canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], numero=f"{video['numero']:02d}", porque=publicacao.get("porque") or "(sem motivo escrito)",
-            metricas=numeros, contexto_canal=self._contexto_do_canal(video), versao=skill[0] if skill else 0,
+            metricas=numeros, contexto_canal=self._contexto_do_canal(video, com_skill=False), versao=skill[0] if skill else 0,
             skill=skill[1] if skill else "(o canal ainda não tem skill: esta proposta é a primeira versão)",
             hoje=f"{datetime.now():%d/%m/%Y}", comentario=comentario)
         marca = contexto.marca(pasta)
@@ -848,11 +860,11 @@ class Etapas:
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario)
 
     @staticmethod
-    def _contexto_do_canal(video: dict) -> str:
+    def _contexto_do_canal(video: dict, com_skill: bool = True) -> str:
         """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal."""
         arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
         texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
-        if (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill dele
+        if com_skill and (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill
             texto += f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue:\n\n{skill[1].strip()}"
         return "\n".join("    " + linha for linha in texto.splitlines())
 
