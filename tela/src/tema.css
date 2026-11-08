@@ -416,6 +416,11 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .mensagem.de-painel { justify-self: center; max-width: 100%; border: 0; background: none; padding: 2px 6px; }
 .mensagem.de-painel p { font-size: 12px; color: var(--texto-2); text-align: center; }
 .mensagem.pensando { display: flex; align-items: center; gap: 6px; color: var(--texto-2); }
+.proposta-regra { display: grid; gap: 6px; margin-top: 4px; padding: 8px 10px; border-radius: var(--raio);
+  border: 1px dashed var(--borda-forte); background: var(--fundo); }
+.proposta-regra blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--acento); white-space: pre-wrap;
+  overflow-wrap: anywhere; line-height: 1.5; }
+.proposta-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .conversa-escrever { display: grid; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--borda); }
 .conversa-escrever .dica { margin: 0; }
 .conversa-escrever textarea { resize: vertical; min-height: 56px; max-height: 40vh; }

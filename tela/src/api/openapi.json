@@ -3631,6 +3631,134 @@
         }
       }
     },
+    "/api/videos/{video_id}/conversa/propostas/{proposta_id}/{decisao}": {
+      "post": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Decidir Regra No Video",
+        "operationId": "decidir_regra_no_video_api_videos__video_id__conversa_propostas__proposta_id___decisao__post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "proposta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposta Id"
+            }
+          },
+          {
+            "name": "decisao",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aprovar",
+                "descartar"
+              ],
+              "type": "string",
+              "title": "Decisao"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__conversa__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/conversa/propostas/{proposta_id}/{decisao}": {
+      "post": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Decidir Regra No Canal",
+        "operationId": "decidir_regra_no_canal_api_canais__canal_id__conversa_propostas__proposta_id___decisao__post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          },
+          {
+            "name": "proposta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposta Id"
+            }
+          },
+          {
+            "name": "decisao",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aprovar",
+                "descartar"
+              ],
+              "type": "string",
+              "title": "Decisao"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__conversa__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -5209,6 +5337,16 @@
               }
             ],
             "title": "Etapa"
+          },
+          "proposta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposta"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6205,6 +6343,49 @@
           "fora_do_painel"
         ],
         "title": "Placar"
+      },
+      "Proposta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "onde": {
+            "type": "string",
+            "enum": [
+              "canal",
+              "fabrica"
+            ],
+            "title": "Onde"
+          },
+          "o_que_muda": {
+            "type": "string",
+            "title": "O Que Muda"
+          },
+          "regra": {
+            "type": "string",
+            "title": "Regra"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendente",
+              "aprovada",
+              "descartada"
+            ],
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "onde",
+          "o_que_muda",
+          "regra",
+          "estado"
+        ],
+        "title": "Proposta",
+        "description": "Tarefa 32: a regra que o Claude da Conversa propõe. Só entra com Aprovar."
       },
       "Publicacao": {
         "properties": {

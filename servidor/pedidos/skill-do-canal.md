@@ -19,6 +19,7 @@ Antes de começar, leia o CONTEXTO.md deste vídeo, o roteiro.md e, se houver, o
 Tarefa: escreva o arquivo skill-proposta.md nesta pasta com a skill do canal inteira, já atualizada com o que este vídeo mostrou que funciona.
 - Comece pela seção "## O que muda", com 2 a 6 itens: o que entra, o que sai e o que muda, cada um com o porquê tirado dos números acima.
 - Depois, a skill completa, nestas seções: "## Roteiro" (estrutura e ritmo), "## Ganchos", "## Título e capa", "## Visual" (fundo, assets, legenda, cortes, cores e movimento) e "## Voz e música".
+- A seção "## Regras pedidas na Conversa" é de {quem}, aprovada pela Conversa do painel: não precisa copiar, o painel mantém.
 - Mantenha as regras atuais que este vídeo não contradiz. Marque cada regra nova ou mudada com "(desde {hoje}, vídeo {numero})".
 - Um vídeo só não prova muita coisa: proponha pouco e com cuidado, e diga o que ainda precisa ser confirmado em outros vídeos.
 - Não invente números: use só os que estão acima.{comentario}

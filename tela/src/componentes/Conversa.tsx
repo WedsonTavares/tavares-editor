@@ -1,4 +1,4 @@
-import { LoaderCircle, SendHorizontal, Wrench } from "lucide-react";
+import { Check, LoaderCircle, SendHorizontal, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, mensagemDeErro, type Conversa } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -30,6 +30,47 @@ async function mandarNaConversa(item: ItemDaConversa, id: number, texto: string,
   return item === "videos"
     ? api.POST("/api/videos/{video_id}/conversa", { params: { path: { video_id: id } }, body })
     : api.POST("/api/canais/{canal_id}/conversa", { params: { path: { canal_id: id } }, body });
+}
+
+type Proposta = NonNullable<Conversa["mensagens"][number]["proposta"]>;
+
+async function decidirProposta(item: ItemDaConversa, id: number, propostaId: string, aprovar: boolean) {
+  const decisao = aprovar ? "aprovar" : "descartar";
+  return item === "videos"
+    ? api.POST("/api/videos/{video_id}/conversa/propostas/{proposta_id}/{decisao}",
+               { params: { path: { video_id: id, proposta_id: propostaId, decisao } } })
+    : api.POST("/api/canais/{canal_id}/conversa/propostas/{proposta_id}/{decisao}",
+               { params: { path: { canal_id: id, proposta_id: propostaId, decisao } } });
+}
+
+/** Tarefa 32: a regra que o Claude propôs. Só entra com Aprovar; quem grava é o painel. */
+function PropostaDeRegra({ item, id, proposta, aoDecidir }:
+  { item: ItemDaConversa; id: number; proposta: Proposta; aoDecidir: () => void }) {
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const decidir = async (aprovar: boolean) => {
+    setEnviando(true); setErro("");
+    const { error } = await decidirProposta(item, id, proposta.id, aprovar);
+    setEnviando(false);
+    if (error) setErro(mensagemDeErro(error));
+    aoDecidir();
+  };
+  return (
+    <div className="proposta-regra">
+      <span className="mensagem-quem">
+        Proposta de regra · {proposta.onde === "canal" ? "entra na skill do canal" : "entra nas regras da Fábrica (todos os canais)"}
+      </span>
+      <p>{proposta.o_que_muda}</p>
+      <blockquote>{proposta.regra}</blockquote>
+      {proposta.estado === "pendente" ? (
+        <div className="proposta-acoes">
+          <button type="button" className="botao" disabled={enviando} onClick={() => decidir(false)}><X size={14} /> Descartar</button>
+          <button type="button" className="botao principal" disabled={enviando} onClick={() => decidir(true)}><Check size={14} /> Aprovar</button>
+        </div>
+      ) : <span className="mensagem-quem">{proposta.estado === "aprovada" ? "Aprovada: a regra já vale." : "Descartada: nada mudou."}</span>}
+      {erro && <p className="erro-texto">{erro}</p>}
+    </div>
+  );
 }
 
 /** A Conversa do vídeo ou do canal (tarefa 26): perguntar ao Claude, pedir correção numa etapa e ver as perguntas
@@ -91,14 +132,15 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
         {quantas === 0 && !perguntando && (
           <p className="dica conversa-vazia">
             {item === "videos"
-              ? "Pergunte qualquer coisa sobre este vídeo: por que o gancho, de onde veio um número, o que melhorar. O Claude lê os arquivos do vídeo e do canal e responde, sem mudar nada. Para mudar, use Pedir correção: a etapa escolhida roda de novo, já com o seu pedido."
-              : "Pergunte sobre o canal: pautas, a skill do canal, o que deu certo nos vídeos. O Claude lê os arquivos da pasta do canal e responde, sem mudar nada."}
+              ? "Pergunte qualquer coisa sobre este vídeo: por que o gancho, de onde veio um número, o que melhorar. O Claude lê os arquivos do vídeo e do canal e responde, sem mudar nada. Para mudar, use Pedir correção: a etapa escolhida roda de novo, já com o seu pedido. Para uma regra que vale daqui em diante (\"toda vez faça…\"), peça aqui: o Claude propõe e ela só entra com o seu Aprovar."
+              : "Pergunte sobre o canal: pautas, a skill do canal, o que deu certo nos vídeos. O Claude lê os arquivos da pasta do canal e responde, sem mudar nada. Para uma regra que vale daqui em diante (\"toda vez faça…\"), peça aqui: o Claude propõe e ela só entra com o seu Aprovar."}
           </p>
         )}
         {conversa?.mensagens.map((m, i) => i === balaoDasPerguntas ? <div key={i}>{formulario}</div> : (
           <div key={i} className={`mensagem de-${m.quem}`}>
             {m.quem !== "painel" && <span className="mensagem-quem">{rotulo(m)} · {hora(m.em)}</span>}
             <p>{m.texto}</p>
+            {m.proposta && <PropostaDeRegra item={item} id={id} proposta={m.proposta} aoDecidir={carregar} />}
           </div>
         ))}
         {balaoDasPerguntas < 0 && formulario}

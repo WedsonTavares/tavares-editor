@@ -1292,6 +1292,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/conversa/propostas/{proposta_id}/{decisao}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decidir Regra No Video */
+        post: operations["decidir_regra_no_video_api_videos__video_id__conversa_propostas__proposta_id___decisao__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/conversa/propostas/{proposta_id}/{decisao}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decidir Regra No Canal */
+        post: operations["decidir_regra_no_canal_api_canais__canal_id__conversa_propostas__proposta_id___decisao__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -1825,6 +1859,7 @@ export interface components {
             em?: string | null;
             /** Etapa */
             etapa?: string | null;
+            proposta?: components["schemas"]["Proposta"] | null;
         };
         /** MensagemNova */
         MensagemNova: {
@@ -2158,6 +2193,28 @@ export interface components {
             videos: components["schemas"]["LinhaDoPlacar"][];
             /** Fora Do Painel */
             fora_do_painel: components["schemas"]["SoNoYouTube"][];
+        };
+        /**
+         * Proposta
+         * @description Tarefa 32: a regra que o Claude da Conversa propõe. Só entra com Aprovar.
+         */
+        Proposta: {
+            /** Id */
+            id: string;
+            /**
+             * Onde
+             * @enum {string}
+             */
+            onde: "canal" | "fabrica";
+            /** O Que Muda */
+            o_que_muda: string;
+            /** Regra */
+            regra: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "pendente" | "aprovada" | "descartada";
         };
         /** Publicacao */
         Publicacao: {
@@ -5023,6 +5080,72 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__conversa__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decidir_regra_no_video_api_videos__video_id__conversa_propostas__proposta_id___decisao__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                proposta_id: string;
+                decisao: "aprovar" | "descartar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__conversa__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decidir_regra_no_canal_api_canais__canal_id__conversa_propostas__proposta_id___decisao__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+                proposta_id: string;
+                decisao: "aprovar" | "descartar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6,8 +6,17 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, field_validator
 
 from servidor import mensagens
-from servidor.conversa import Alvo, ConversaOcupada
+from servidor.conversa import Alvo, CanalDoAlvo, ConversaOcupada, PropostaRecusada
 from servidor.etapas import EtapaRecusada
+
+
+class Proposta(BaseModel):
+    """Tarefa 32: a regra que o Claude da Conversa propõe. Só entra com Aprovar."""
+    id: str
+    onde: Literal["canal", "fabrica"]  # a skill do canal ou as regras da Fábrica (todos os canais)
+    o_que_muda: str
+    regra: str                         # o texto exato que entra
+    estado: Literal["pendente", "aprovada", "descartada"]
 
 
 class Mensagem(BaseModel):
@@ -16,6 +25,7 @@ class Mensagem(BaseModel):
     texto: str
     em: str | None = None
     etapa: str | None = None  # o pedido de correção, as perguntas e as respostas são de uma etapa
+    proposta: Proposta | None = None
 
 
 class EtapaDaConversa(BaseModel):
@@ -49,6 +59,9 @@ class MensagemNova(BaseModel):
         return v
 
 
+Decisao = Literal["aprovar", "descartar"]  # tarefa 32: o que você fez com a proposta de regra
+
+
 class Ok(BaseModel):
     ok: bool = True
 
@@ -58,14 +71,15 @@ def rotas(ctx) -> APIRouter:
 
     def alvo_do_video(video_id: int) -> Alvo:
         with ctx.banco.conexao() as con:
-            v = con.execute("SELECT v.id, v.titulo, v.pasta, c.nome AS canal, c.pasta AS canal_pasta, n.perfil_id,"
+            v = con.execute("SELECT v.id, v.titulo, v.pasta, c.id AS canal_id, c.nome AS canal, c.pasta AS canal_pasta, n.perfil_id,"
                             " p.nome AS perfil_nome"
                             " FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
                             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?", (video_id,)).fetchone()
         if not v:
             raise HTTPException(404, "Vídeo não encontrado.")
         return Alvo("videos", v["id"], Path(v["pasta"]), v["perfil_id"], v["perfil_nome"],
-                    f'o vídeo "{v["titulo"]}" do canal {v["canal"]}', extras=[Path(v["canal_pasta"])])
+                    f'o vídeo "{v["titulo"]}" do canal {v["canal"]}',
+                    CanalDoAlvo(v["canal_id"], Path(v["canal_pasta"]), v["canal"]), extras=[Path(v["canal_pasta"])])
 
     def alvo_do_canal(canal_id: int) -> Alvo:
         with ctx.banco.conexao() as con:
@@ -74,7 +88,8 @@ def rotas(ctx) -> APIRouter:
                             (canal_id,)).fetchone()
         if not c:
             raise HTTPException(404, "Canal não encontrado.")
-        return Alvo("canais", c["id"], Path(c["pasta"]), c["perfil_id"], c["perfil_nome"], f"o canal {c['nome']}")
+        return Alvo("canais", c["id"], Path(c["pasta"]), c["perfil_id"], c["perfil_nome"], f"o canal {c['nome']}",
+                    CanalDoAlvo(c["id"], Path(c["pasta"]), c["nome"]))
 
     def ver(alvo: Alvo) -> Conversa:
         # primeiro o "respondendo", depois as mensagens: a resposta é gravada antes de ele virar falso
@@ -104,6 +119,13 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(e.status, e.mensagem) from e
         return Ok()
 
+    def decidir(alvo: Alvo, proposta_id: str, decisao: str) -> Ok:
+        try:
+            ctx.conversas.decidir(alvo, proposta_id, aprovar=decisao == "aprovar")
+        except PropostaRecusada as e:
+            raise HTTPException(409, e.mensagem) from e
+        return Ok()
+
     @r.get("/videos/{video_id}/conversa", response_model=Conversa)
     def conversa_do_video(video_id: int):
         return ver(alvo_do_video(video_id))
@@ -119,5 +141,13 @@ def rotas(ctx) -> APIRouter:
     @r.post("/canais/{canal_id}/conversa", response_model=Ok, status_code=202)
     def mandar_no_canal(canal_id: int, nova: MensagemNova):
         return mandar(alvo_do_canal(canal_id), nova)
+
+    @r.post("/videos/{video_id}/conversa/propostas/{proposta_id}/{decisao}", response_model=Ok)
+    def decidir_regra_no_video(video_id: int, proposta_id: str, decisao: Decisao):
+        return decidir(alvo_do_video(video_id), proposta_id, decisao)
+
+    @r.post("/canais/{canal_id}/conversa/propostas/{proposta_id}/{decisao}", response_model=Ok)
+    def decidir_regra_no_canal(canal_id: int, proposta_id: str, decisao: Decisao):
+        return decidir(alvo_do_canal(canal_id), proposta_id, decisao)
 
     return r

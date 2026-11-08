@@ -223,6 +223,7 @@ class ClaudeFalso:
     "projeto" (projeto de cenas do mapa) ou "projeto_invalido"."""
     cenarios: list = field(default_factory=lambda: ["escreve"])
     projeto: dict | None = None  # o projeto que o cenário "projeto" escreve (padrão: PROJETO_MAPA)
+    resposta: str | None = None  # o que o cenário "responde" diz na Conversa (tarefa 32: a proposta de regra)
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
     parado: threading.Event = field(default_factory=threading.Event)
@@ -284,7 +285,8 @@ class ClaudeFalso:
                 f.write("\n- 15 pautas propostas.\n")
             return ResultadoClaude(ok=True, sessao="sessao-pautas")
         if cenario == "responde":  # a Conversa: responde lendo os arquivos, sem mudar nada
-            return ResultadoClaude(ok=True, sessao="sessao-conversa", texto="O gancho usa o número 1.000 navios no primeiro segundo.")
+            return ResultadoClaude(ok=True, sessao="sessao-conversa",
+                                   texto=self.resposta or "O gancho usa o número 1.000 navios no primeiro segundo.")
         if cenario == "nao_instalado":
             from servidor.claude import ClaudeNaoInstalado
             raise ClaudeNaoInstalado()

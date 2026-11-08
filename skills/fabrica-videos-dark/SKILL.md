@@ -22,6 +22,7 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 - Não instalar agentes, serviços ou programas que rodem sozinhos ou liguem com o Windows. O caminho combinado é o painel local que o Wedson abre quando quer (ver `ANOTACOES.md`).
 - Qualidade acima de velocidade: 1080p, codificação NVIDIA na qualidade alta, imagens de boa resolução.
 - Sempre atualizar `ANOTACOES.md` ao fim de cada etapa importante.
+- As regras que o Wedson aprova pela Conversa do painel ficam em `regras-aprovadas.md`, nesta pasta (fora do Git). Se o arquivo existir, leia e siga as regras dele junto com estas.
 
 ## Mineração de nichos
 

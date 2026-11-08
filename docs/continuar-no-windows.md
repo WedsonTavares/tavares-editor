@@ -79,7 +79,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
     - Tempo exato no player, com marcas.
     - Roteiro editado na tela.
     - Regra do pedido de like na skill.
-    - Tarefa 30 na parte do Linux (repetição na fala avisada em quatro lugares) e o botão de like no mapa (tarefa 31).
+    - Tarefa 30 na parte do Linux (repetição na fala avisada em quatro lugares), o botão de like no mapa (tarefa 31) e a regra proposta pela Conversa (tarefa 32).
 - **A 19:** é a conferência no pcprincipal, com o Wedson. A lista está em `.scratch/tavares-editor/issues/19-*.md`.
 - **A 20 (vídeo com o meu material) está começada.** Já existe:
     - o jeito `material` na API, que cria `material/` com as cinco subpastas;
@@ -99,12 +99,12 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 ## Pendências e problemas que o Wedson relatou
 
 1. **Narração com erros e duplicações (Short 02, 08/11).** Tarefa 30. A parte que dá para fazer sem o áudio de verdade foi feita: a conferência acusa palavra repetida, o quadro-chave e os ajustes avisam a fala repetida entre cenas ou seções, e o roteiro com linha, parágrafo ou trecho repetido chega com o aviso de onde está. Falta ouvir no pcprincipal e confirmar a causa.
-2. **A IA está engessada e a Conversa não muda regra.** A Conversa só lê, por decisão da tarefa 26: ela não grava arquivo nenhum. O comportamento do Claude das etapas vem de três lugares:
+2. **A IA está engessada e a Conversa não mudava regra.** Resolvido pela tarefa 32: peça na Conversa ("toda vez faça X"). O Claude propõe a regra e ela entra só com o seu Aprovar: a do canal numa versão nova da skill do canal, a da Fábrica em `skills/fabrica-videos-dark/regras-aprovadas.md` (fora do Git). O comportamento do Claude das etapas continua vindo de:
     - `servidor/pedidos/*.md`, o pedido de cada etapa;
-    - `skills/fabrica-videos-dark/SKILL.md`, a skill que as contas enxergam pela junção;
+    - `skills/fabrica-videos-dark/SKILL.md` e as regras aprovadas ao lado dela;
     - a skill do canal, em `<canal>/skill/SKILL.md`.
 
-   Para mudar uma regra hoje, edite um desses arquivos e faça o commit. A tarefa 32 é a Conversa propor a mudança de regra, que entra com a sua aprovação.
+   Mudar um pedido de etapa ainda é editar o arquivo e fazer o commit. Ainda não há tela para ver e tirar regras: a do canal volta pela versão anterior em `<canal>/skill/versoes/`, e a geral sai apagando a linha em `regras-aprovadas.md`.
 3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. No mapa, o botão na tela é o elemento `curtir` do motor (tarefa 31, em `motores/mapa/PROJETO.md`). No documentário o botão ainda falta, e lá vale só a transição falada.
 4. **O link do canal Roma em Mapas no Placar.** O `UCWposIAGHtUgYGr7cTgX3vg` que estava na migração é do Map Extra, o canal modelo. A abertura do painel desfaz essa ligação. Cole o endereço do seu canal no Placar do canal.
 5. **Short 02.** Fazer do começo ao fim pelo painel e marcar a lista da tarefa 19.

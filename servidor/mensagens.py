@@ -40,8 +40,18 @@ def _ler_arquivo(arq: Path) -> list[dict]:
         raise _Quebrado() from e
     if not isinstance(dados, dict) or not isinstance(dados.get("mensagens"), list):
         raise _Quebrado()
-    return [m for m in dados["mensagens"] if isinstance(m, dict) and isinstance(m.get("texto"), str) and m["texto"]
-            and m.get("quem") in QUEM and m.get("tipo", "mensagem") in TIPOS]
+    validas = [m for m in dados["mensagens"] if isinstance(m, dict) and isinstance(m.get("texto"), str) and m["texto"]
+               and m.get("quem") in QUEM and m.get("tipo", "mensagem") in TIPOS]
+    # uma proposta de regra estragada (o arquivo mexido à mão) sai da mensagem; a mensagem fica
+    return [m if _proposta_valida(m.get("proposta", {})) else {k: v for k, v in m.items() if k != "proposta"} for m in validas]
+
+
+def _proposta_valida(p) -> bool:
+    """Sem proposta (o {} do padrão) também vale."""
+    if p == {}:
+        return True
+    return (isinstance(p, dict) and all(isinstance(p.get(k), str) and p[k] for k in ("id", "onde", "o_que_muda", "regra", "estado"))
+            and p["onde"] in ("canal", "fabrica") and p["estado"] in ("pendente", "aprovada", "descartada"))
 
 
 def ler(pasta: Path) -> list[dict]:
@@ -74,13 +84,16 @@ def _mensagens_para_gravar(arq: Path) -> list[dict]:
 
 
 def acrescentar(pasta: Path, quem: str, texto: str, tipo: str = "mensagem", etapa: str | None = None,
-                nota: str | None = None) -> bool:
-    """Acrescenta a mensagem. Devolve False se não deu para gravar (a pasta sumiu, o disco falhou)."""
+                nota: str | None = None, proposta: dict | None = None) -> bool:
+    """Acrescenta a mensagem. Devolve False se não deu para gravar (a pasta sumiu, o disco falhou).
+    `proposta`: a proposta de regra que o Claude da Conversa fez nessa resposta (tarefa 32)."""
     nova = {"quem": quem, "tipo": tipo, "texto": texto[:TAMANHO_MAXIMO], "em": datetime.now().isoformat(timespec="seconds")}
     if etapa:
         nova["etapa"] = etapa
     if nota:
         nova["nota"] = nota
+    if proposta:
+        nova["proposta"] = proposta
     with _TRAVA:
         try:
             if not pasta.is_dir():
@@ -106,3 +119,26 @@ def anotar_pendentes(pasta: Path) -> None:
             _gravar(arq, mensagens)
         except (_Quebrado, OSError):
             return
+
+
+def proposta(pasta: Path, proposta_id: str) -> dict | None:
+    """A proposta de regra com esse id (tarefa 32), ou None."""
+    return next((dict(m["proposta"]) for m in ler(pasta) if isinstance(m.get("proposta"), dict)
+                 and m["proposta"].get("id") == proposta_id), None)
+
+
+def marcar_proposta(pasta: Path, proposta_id: str, estado: str) -> bool:
+    """Grava a decisão (aprovada ou descartada) na mensagem da proposta. Como o resto da conversa, nunca derruba quem
+    chamou: devolve False se não achou a proposta ou não deu para gravar."""
+    with _TRAVA:
+        try:
+            arq = pasta / ARQUIVO
+            mensagens = _ler_arquivo(arq)
+            achou = [m for m in mensagens if isinstance(m.get("proposta"), dict) and m["proposta"].get("id") == proposta_id]
+            for m in achou:
+                m["proposta"]["estado"] = estado
+            if achou:
+                _gravar(arq, mensagens)
+            return bool(achou)
+        except (_Quebrado, OSError):
+            return False

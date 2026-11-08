@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from servidor import (conferencia, contexto, mensagens, metricas, original, pacote, pautas, perguntas, projeto_documentario,
-                      repeticao, skill_do_canal)
+                      regras_da_fabrica, repeticao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -851,7 +851,7 @@ class Etapas:
                       if etapa["comentario"] else "")
         return (PEDIDOS / arquivo).read_text(encoding="utf-8").format(
             canal=canal["nome"], nicho=canal["nicho_nome"], formato=canal["formato"], estilo=canal["estilo"],
-            canal_modelo=canal["canal_modelo"], comentario=comentario, **extra)
+            canal_modelo=canal["canal_modelo"], comentario=comentario, **extra).rstrip("\n") + self._regras_da_fabrica() + "\n"
 
     def _pedido_atendido(self, etapa: dict) -> None:
         if etapa["comentario"] and not POR_CHAVE[etapa["chave"]].aprovacao:  # com aprovação, o aprovar limpa
@@ -1287,13 +1287,21 @@ class Etapas:
                         f"o ritmo e a estrutura dele; o assunto e os fatos são os deste vídeo.\n\n{copia}\n")
         return ""
 
-    @staticmethod
-    def _contexto_do_canal(video: dict, com_skill: bool = True) -> str:
-        """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal."""
+    def _regras_da_fabrica(self) -> str:
+        """As regras da Fábrica que você aprovou na Conversa (tarefa 32), para ir no pedido. Vazio se não houver."""
+        regras = regras_da_fabrica.ler(self.ctx.cfg.pasta_skills)
+        return ("\n\nRegras da Fábrica aprovadas na Conversa, que valem para todos os canais:\n" + "\n".join(f"- {r}" for r in regras)
+                if regras else "")
+
+    def _contexto_do_canal(self, video: dict, com_skill: bool = True) -> str:
+        """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal. Vão junto a skill
+        do canal e as regras da Fábrica que você aprovou na Conversa (tarefa 32)."""
         arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
         texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
         if com_skill and (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill
             texto += f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue:\n\n{skill[1].strip()}"
+        if com_skill:
+            texto += self._regras_da_fabrica()
         return "\n".join("    " + linha for linha in texto.splitlines())
 
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
