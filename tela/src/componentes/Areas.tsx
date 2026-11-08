@@ -12,6 +12,8 @@ import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { ConversaDoItem } from "./Conversa";
+import { DecupagemDoVideo } from "./Decupagem";
+import { tempo } from "./Basicos";
 import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
 
@@ -277,7 +279,7 @@ function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
   const doMaterial = video.jeito === "material";
   const abaInicial = doMaterial ? "material" : "roteiro";  // tarefa 20: o vídeo feito com o meu material começa pela aba Material
-  const [aba, setAba] = useState<"material" | "roteiro" | "original" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">(abaInicial);
+  const [aba, setAba] = useState<"material" | "decupagem" | "roteiro" | "original" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">(abaInicial);
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -294,7 +296,10 @@ function VideoNoMonitor({ video }: { video: Video }) {
       <nav className="abas-monitor" role="tablist">
         {/* na ordem do trabalho: o original do canal modelo vem antes, e o roteiro é escrito a partir dele */}
         {doMaterial ? (
-          <button role="tab" aria-selected={aba === "material"} onClick={() => setAba("material")} title="As suas gravações, áudios e fotos">Material</button>
+          <>
+            <button role="tab" aria-selected={aba === "material"} onClick={() => setAba("material")} title="As suas gravações, áudios e fotos">Material</button>
+            <button role="tab" aria-selected={aba === "decupagem"} onClick={() => setAba("decupagem")} title="O roteiro de edição da etapa 7M">Decupagem</button>
+          </>
         ) : (
           <>
             <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, que o roteiro segue">Original</button>
@@ -309,7 +314,7 @@ function VideoNoMonitor({ video }: { video: Video }) {
         <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
         <button role="tab" aria-selected={aba === "metricas"} onClick={() => setAba("metricas")}>Métricas</button>
       </nav>
-      {aba === "material" ? <MaterialDoVideo video={video} /> : aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
+      {aba === "material" ? <MaterialDoVideo video={video} /> : aba === "decupagem" ? <DecupagemDoVideo video={video} /> : aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
        aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> :
        aba === "metricas" ? <MetricasDoVideoPublicado video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
@@ -331,11 +336,6 @@ function VideoNoMonitor({ video }: { video: Video }) {
 }
 
 /** O vídeo montado: a prévia rápida (para o ritmo) e o final em 1080p. */
-/** "0:23.4": minuto, segundo e décimo, o bastante para pedir um ajuste no ponto certo. */
-function tempo(s: number) {
-  const decimos = Math.floor(Math.max(0, s) * 10);
-  return `${Math.floor(decimos / 600)}:${String(Math.floor(decimos / 10) % 60).padStart(2, "0")}.${decimos % 10}`;
-}
 
 /** Abaixo do vídeo, discreto como num editor: o tempo exato, passos de 0,1 s e marcas para pedir o ajuste
  *  (pedido do Wedson em 08/11: "não consigo pegar o minuto/segundo exato do que quero ajustar"). */

@@ -467,6 +467,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/material/opcoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mudar Opcoes Do Material */
+        put: operations["mudar_opcoes_do_material_api_videos__video_id__material_opcoes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/decupagem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Decupagem
+         * @description O roteiro de edição da 7M para a tela: cada trecho com o que é dito nele, o que saiu e os cortes verticais.
+         */
+        get: operations["ver_decupagem_api_videos__video_id__decupagem_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/material/{tipo}/{nome}": {
         parameters: {
             query?: never;
@@ -1609,6 +1646,17 @@ export interface components {
             corrigiveis: components["schemas"]["EtapaDaConversa"][];
             etapa_perguntando: components["schemas"]["EtapaDaConversa"] | null;
         };
+        /** CorteDaDecupagem */
+        CorteDaDecupagem: {
+            /** Arquivo */
+            arquivo: string;
+            /** Inicio */
+            inicio: number;
+            /** Fim */
+            fim: number;
+            /** Motivo */
+            motivo: string;
+        };
         /** Cota */
         Cota: {
             /** Usado */
@@ -1632,6 +1680,21 @@ export interface components {
         DecisaoDaPauta: {
             /** Aprovada */
             aprovada: boolean;
+        };
+        /** Decupagem */
+        Decupagem: {
+            /** Formato */
+            formato: string;
+            /** Total */
+            total: number;
+            /** Legenda */
+            legenda: string;
+            /** Trechos */
+            trechos: components["schemas"]["TrechoDaDecupagem"][];
+            /** Cortes */
+            cortes: components["schemas"]["CorteDaDecupagem"][];
+            /** Verticais */
+            verticais: components["schemas"]["VerticalDaDecupagem"][];
         };
         /** DoStudio */
         DoStudio: {
@@ -1916,6 +1979,7 @@ export interface components {
             aceita: {
                 [key: string]: string[];
             };
+            opcoes: components["schemas"]["OpcoesDoMaterial"];
         };
         /** MaterialEnviado */
         MaterialEnviado: {
@@ -1979,6 +2043,11 @@ export interface components {
             /** Proposta */
             proposta: string | null;
         };
+        /** MudancaDasOpcoes */
+        MudancaDasOpcoes: {
+            /** Cortes Verticais */
+            cortes_verticais: boolean;
+        };
         /** Narracao */
         Narracao: {
             /** Partes */
@@ -2037,6 +2106,13 @@ export interface components {
             mudancas_locais: string[];
             /** Erro */
             erro: string | null;
+        };
+        /** OpcoesDoMaterial */
+        OpcoesDoMaterial: {
+            /** Cortes Verticais */
+            cortes_verticais: boolean;
+            /** Pode Cortes Verticais */
+            pode_cortes_verticais: boolean;
         };
         /** OrdemDasContas */
         OrdemDasContas: {
@@ -2461,6 +2537,29 @@ export interface components {
              */
             tipo_imagem: "pintura" | "gravura" | "foto";
         };
+        /** TrechoDaDecupagem */
+        TrechoDaDecupagem: {
+            /** Id */
+            id: string;
+            /** Arquivo */
+            arquivo: string;
+            /** Tipo */
+            tipo: string;
+            /** Inicio */
+            inicio: number;
+            /** Fim */
+            fim: number | null;
+            /** Duracao */
+            duracao: number;
+            /** Motivo */
+            motivo: string;
+            /** Texto */
+            texto: string;
+            /** Apoios */
+            apoios: string[];
+            /** Zooms */
+            zooms: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2473,6 +2572,15 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VerticalDaDecupagem */
+        VerticalDaDecupagem: {
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+            /** Trechos */
+            trechos: string[];
         };
         /** Video */
         Video: {
@@ -3488,6 +3596,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaterialDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_opcoes_do_material_api_videos__video_id__material_opcoes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MudancaDasOpcoes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpcoesDoMaterial"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_decupagem_api_videos__video_id__decupagem_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decupagem"];
                 };
             };
             /** @description Validation Error */

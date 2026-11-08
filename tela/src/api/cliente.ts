@@ -34,6 +34,7 @@ export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 export type Conversa = Esquemas["Conversa"];
 export type Pauta = Esquemas["Pauta"];
 export type MaterialDoVideo = Esquemas["MaterialDoVideo"];
+export type Decupagem = Esquemas["Decupagem"];
 
 const CHAVE_TOKEN = "tavares-token";
 

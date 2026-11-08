@@ -292,6 +292,31 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- 15 pautas propostas.\n")
             return ResultadoClaude(ok=True, sessao="sessao-pautas")
+        if cenario == "decupagem_so_legenda":  # tarefa 22: a correção pontual da legenda, partindo do roteiro anterior
+            arq = pedido.pasta / "roteiro-de-edicao.json"
+            roteiro = json.loads(arq.read_text(encoding="utf-8"))
+            roteiro["legenda"] = {"destaque": "#22CC55", "palavras_por_vez": 1}
+            arq.write_text(json.dumps(roteiro, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Legenda trocada.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-decupagem")
+        if cenario.startswith("decupagem"):  # tarefa 22: o roteiro de edição do meu material (áudio de 3 s e uma foto)
+            import re
+            achado = re.search(r'Formato do vídeo: "(\w+)"', pedido.texto)
+            formato = "longo" if cenario == "decupagem_longo" else (achado.group(1) if achado else "vertical")
+            roteiro = {"titulo": "Minha viagem", "formato": formato,
+                       "cortes": [{"arquivo": "audios/abertura.wav", "inicio": 2.5, "fim": 3.0, "motivo": "silêncio"}],
+                       "trechos": [{"id": "T01", "arquivo": "audios/abertura.wav", "inicio": 0,
+                                    "fim": 9.0 if cenario == "decupagem_invalida" else 2.5, "motivo": "a chegada",
+                                    "apoio": [{"arquivo": "fotos/coliseu.jpg", "em": 0, "dur": 2.5, "layout": "tela-cheia"}]},
+                                   {"id": "T02", "arquivo": "fotos/coliseu.jpg", "dur": 2.0,
+                                    "motivo": "" if cenario == "decupagem_sem_motivo" else "o Coliseu de perto"}]}
+            if "Cortes verticais" in pedido.texto:
+                roteiro["verticais"] = [{"id": "V01", "titulo": "A chegada em Roma", "trechos": ["T01"]}]
+            (pedido.pasta / "roteiro-de-edicao.json").write_text(json.dumps(roteiro, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Decupagem feita.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-decupagem")
         if cenario == "responde":  # a Conversa: responde lendo os arquivos, sem mudar nada
             return ResultadoClaude(ok=True, sessao="sessao-conversa",
                                    texto=self.resposta or "O gancho usa o número 1.000 navios no primeiro segundo.")

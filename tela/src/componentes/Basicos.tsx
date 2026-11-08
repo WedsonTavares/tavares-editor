@@ -67,6 +67,12 @@ export function Dialogo({ titulo, texto, confirmar, aoConfirmar, aoCancelar }: P
 export type Formato = "vertical" | "longo";
 export const NOME_DO_FORMATO: Record<Formato, string> = { vertical: "Vertical", longo: "Longo" };
 
+/** "0:23.4": minuto, segundo e décimo, o bastante para pedir um ajuste no ponto certo (o player e a Decupagem usam). */
+export function tempo(s: number) {
+  const decimos = Math.floor(Math.max(0, s) * 10);
+  return `${Math.floor(decimos / 600)}:${String(Math.floor(decimos / 10) % 60).padStart(2, "0")}.${decimos % 10}`;
+}
+
 export function IconeDoFormato({ formato, tamanho = 14 }: { formato: Formato; tamanho?: number }) {
   return formato === "vertical" ? <RectangleVertical size={tamanho} /> : <MonitorPlay size={tamanho} />;
 }

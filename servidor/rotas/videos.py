@@ -349,7 +349,8 @@ def rotas(ctx) -> APIRouter:
 
     def linha_do_video(video_id: int):
         with ctx.banco.conexao() as con:
-            video = con.execute("SELECT pasta, jeito FROM video WHERE id = ?", (video_id,)).fetchone()
+            video = con.execute("SELECT v.pasta, v.jeito, c.formato FROM video v JOIN canal c ON c.id = v.canal_id"
+                                " WHERE v.id = ?", (video_id,)).fetchone()
         if not video:
             raise HTTPException(404, "Vídeo não encontrado.")
         return video
@@ -439,10 +440,49 @@ def rotas(ctx) -> APIRouter:
         fala: bool | None = None     # a transcrição achou fala
         palavras: int | None = None
 
+    class OpcoesDoMaterial(BaseModel):
+        cortes_verticais: bool          # a decupagem marca os trechos que viram vídeos verticais filhos (Q41)
+        pode_cortes_verticais: bool     # só no Longo: o vídeo vertical já é vertical
+
     class MaterialDoVideo(BaseModel):
         pasta: str                   # material/, para o "Abrir pasta"
         itens: list[ItemDoMaterial]
         aceita: dict[str, list[str]]  # as extensões de cada campo de arrastar ("outros" aceita tudo)
+        opcoes: OpcoesDoMaterial
+
+    class MudancaDasOpcoes(BaseModel):
+        cortes_verticais: bool
+
+    class TrechoDaDecupagem(BaseModel):
+        id: str
+        arquivo: str                 # dentro de material/ ("gravacoes/camera.mp4")
+        tipo: str                    # foto, video ou audio
+        inicio: float
+        fim: float | None
+        duracao: float
+        motivo: str
+        texto: str                   # o que é dito no trecho (da transcrição da 6M)
+        apoios: list[str]
+        zooms: int
+
+    class CorteDaDecupagem(BaseModel):
+        arquivo: str
+        inicio: float
+        fim: float
+        motivo: str
+
+    class VerticalDaDecupagem(BaseModel):
+        id: str
+        titulo: str
+        trechos: list[str]
+
+    class Decupagem(BaseModel):
+        formato: str
+        total: float
+        legenda: str                 # "padrão", "sem legenda" ou o que mudou (pedido pela Conversa, só neste vídeo)
+        trechos: list[TrechoDaDecupagem]
+        cortes: list[CorteDaDecupagem]
+        verticais: list[VerticalDaDecupagem]
 
     class MaterialEnviado(BaseModel):
         tipo: str
@@ -450,17 +490,54 @@ def rotas(ctx) -> APIRouter:
 
     TipoDeMaterial = Literal[material.TIPOS]
 
-    def material_ou_erro(video_id: int) -> Path:
-        video = linha_do_video(video_id)
+    def opcoes_do_material(pasta: Path, formato: str) -> OpcoesDoMaterial:
+        return OpcoesDoMaterial(**material.opcoes(pasta), pode_cortes_verticais=material.aceita_cortes_verticais(formato))
+
+    def material_ou_erro(video_id: int, video=None) -> Path:
+        video = video or linha_do_video(video_id)
         if video["jeito"] != "material":
             raise HTTPException(409, "Este vídeo é de pauta: o material só entra no vídeo criado com \"Com o meu material\".")
         return Path(video["pasta"])
 
     @r.get("/videos/{video_id}/material", response_model=MaterialDoVideo)
     def ver_material(video_id: int):
-        pasta = material_ou_erro(video_id)
+        video = linha_do_video(video_id)
+        pasta = material_ou_erro(video_id, video)
         return MaterialDoVideo(pasta=str(pasta / material.PASTA), itens=[ItemDoMaterial(**i) for i in material.listar(pasta)],
-                               aceita={tipo: list(material.EXTENSOES.get(tipo, ())) for tipo in material.TIPOS})
+                               aceita={tipo: list(material.EXTENSOES.get(tipo, ())) for tipo in material.TIPOS},
+                               opcoes=opcoes_do_material(pasta, video["formato"]))
+
+    @r.put("/videos/{video_id}/material/opcoes", response_model=OpcoesDoMaterial)
+    def mudar_opcoes_do_material(video_id: int, mudanca: MudancaDasOpcoes):
+        video = linha_do_video(video_id)
+        pasta = material_ou_erro(video_id, video)
+        if mudanca.cortes_verticais and not material.aceita_cortes_verticais(video["formato"]):
+            raise HTTPException(409, "Cortes verticais só saem de um vídeo Longo: este canal já é Vertical.")
+        if any(e["chave"] == "decupagem" and e["estado"] in ("na_fila", "rodando") for e in ctx.etapas.do_video(video_id)):
+            raise HTTPException(409, "A decupagem está rodando: espere terminar para mudar os cortes verticais.")
+        material.gravar_opcoes(pasta, mudanca.cortes_verticais)
+        return opcoes_do_material(pasta, video["formato"])
+
+    @r.get("/videos/{video_id}/decupagem", response_model=Decupagem)
+    def ver_decupagem(video_id: int):
+        """O roteiro de edição da 7M para a tela: cada trecho com o que é dito nele, o que saiu e os cortes verticais."""
+        from servidor import roteiro_de_edicao
+        pasta = material_ou_erro(video_id)
+        if not (pasta / roteiro_de_edicao.ARQUIVO).is_file():
+            raise HTTPException(404, "A decupagem ainda não foi feita (etapa 7M).")
+        try:
+            roteiro = roteiro_de_edicao.validar(pasta)
+        except roteiro_de_edicao.RoteiroInvalido as e:
+            raise HTTPException(409, str(e)) from e
+        trechos = [TrechoDaDecupagem(
+            id=t.id, arquivo=t.arquivo, tipo=t.tipo, inicio=t.inicio, fim=t.fim, duracao=t.duracao, motivo=t.motivo,
+            texto=" ".join(p["palavra"] for p in roteiro_de_edicao.palavras_do_trecho(pasta, t)),
+            apoios=[a.arquivo for a in t.apoio], zooms=len(t.zoom)) for t in roteiro.trechos]
+        estilo = roteiro.estilo_da_legenda
+        return Decupagem(formato=roteiro.formato, total=round(roteiro.duracao, 2), trechos=trechos,
+                         legenda=estilo.descricao() if estilo else "sem legenda",
+                         cortes=[CorteDaDecupagem(**c.model_dump()) for c in roteiro.cortes],
+                         verticais=[VerticalDaDecupagem(**v.model_dump()) for v in roteiro.verticais])
 
     @r.put("/videos/{video_id}/material/{tipo}/{nome}", response_model=MaterialEnviado, status_code=201)
     async def enviar_material(video_id: int, tipo: TipoDeMaterial, nome: str, request: Request):

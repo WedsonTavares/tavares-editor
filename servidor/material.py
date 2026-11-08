@@ -134,6 +134,31 @@ def _arquivos(pasta_video: Path) -> list[tuple[str, Path]]:
     return achados
 
 
+OPCOES = "opcoes.json"  # as escolhas do vídeo de material (por enquanto, os cortes verticais da tarefa 22)
+
+
+def aceita_cortes_verticais(formato: str) -> bool:
+    """Cortes verticais filhos (Q41) só saem de um vídeo Longo: o Vertical já é vertical."""
+    return formato == "longo"
+
+
+def opcoes(pasta_video: Path) -> dict:
+    try:
+        dados = json.loads((pasta_video / PASTA / OPCOES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = {}
+    return {"cortes_verticais": bool(dados.get("cortes_verticais", False)) if isinstance(dados, dict) else False}
+
+
+def gravar_opcoes(pasta_video: Path, cortes_verticais: bool) -> dict:
+    arq = pasta_video / PASTA / OPCOES
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    temp = arq.with_suffix(".tmp")
+    temp.write_text(json.dumps({"cortes_verticais": cortes_verticais}), encoding="utf-8")
+    os.replace(temp, arq)
+    return opcoes(pasta_video)
+
+
 def arquivo_da_transcricao(pasta_video: Path, relativo: str) -> Path:
     """Onde fica a transcrição de um arquivo do material ("gravacoes/camera.mp4"): com o tipo e a extensão no nome."""
     return pasta_video / PASTA / TRANSCRICOES / f"{Path(relativo).parts[0]}--{Path(relativo).name}.json"

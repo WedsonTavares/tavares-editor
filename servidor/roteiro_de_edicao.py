@@ -59,6 +59,15 @@ class Legenda(_Estrito):
     maiusculas: bool = True
     pop: bool = True                                          # cada bloco entra com um pulinho
 
+    def descricao(self) -> str:
+        """O que mudou do padrão, em palavras, para a tela ("padrão" se nada mudou)."""
+        nomes = {"fonte": "fonte {}", "cor": "cor {}", "destaque": "destaque {}", "contorno": "contorno {}",
+                 "palavras_por_vez": "{} palavra(s) por vez", "tamanho": "tamanho {}", "altura": "altura {}",
+                 "maiusculas": "maiúsculas: {}", "pop": "pulinho: {}"}
+        mudou = [nomes[campo].format({True: "sim", False: "não"}.get(valor, valor) if isinstance(valor, bool) else valor)
+                 for campo, valor in self.model_dump().items() if campo in self.model_fields_set and valor != Legenda.model_fields[campo].default]
+        return ", ".join(mudou).replace("1 palavra(s)", "1 palavra").replace("palavra(s)", "palavras") or "padrão"
+
     def por_vez(self, vertical: bool) -> int:
         return self.palavras_por_vez if (vertical or "palavras_por_vez" in self.model_fields_set) else 6
 
@@ -163,6 +172,10 @@ class RoteiroDeEdicao(_Estrito):
         return (re.sub(r"[^A-Za-z0-9]+", "_", nome).strip("_")[:60] or "video") + ".mp4"
 
     @property
+    def duracao(self) -> float:
+        return round(sum(t.duracao for t in self.trechos), 3)
+
+    @property
     def estilo_da_legenda(self) -> Legenda | None:
         """O estilo em uso, ou None sem legenda."""
         return Legenda() if self.legenda is True else (self.legenda or None)
@@ -225,7 +238,10 @@ def validar(pasta_video: Path, texto: str | None = None) -> RoteiroDeEdicao:
         arq = pasta_video / ARQUIVO
         if not arq.is_file():
             raise RoteiroInvalido(f"Falta o {ARQUIVO} na pasta do vídeo.")
-        texto = arq.read_text(encoding="utf-8")
+        try:
+            texto = arq.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            raise RoteiroInvalido(f"Não consegui ler o {ARQUIVO} como texto (UTF-8). Se editou à mão, salve em UTF-8.") from e
     roteiro = ler(texto)
     base = pasta_video / material.PASTA
     fora = sorted({a for a in roteiro.arquivos() if Path(a).is_absolute() or ".." in Path(a).parts

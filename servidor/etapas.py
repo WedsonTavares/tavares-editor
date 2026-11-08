@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from servidor import (conferencia, contexto, material, mensagens, metricas, original, pacote, pautas, perguntas,
-                      projeto_documentario, regras_da_fabrica, repeticao, skill_do_canal)
+                      projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -27,6 +27,7 @@ from servidor.nomes import nome_de_pasta
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
 
 REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
+REFERENCIA_DA_EDICAO = Path(__file__).resolve().parents[1] / "motores" / "edicao" / "ROTEIRO.md"  # tarefa 22: o formato do roteiro de edição
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
@@ -143,7 +144,7 @@ class Etapas:
                                                 "ajustes": self._executar_ajustes, "pacote": self._executar_pacote,
                            "metricas": self._executar_metricas, "micropublico": self._executar_micropublico,
                            "formato": self._executar_formato, "pautas": self._executar_pautas,
-                           "material": self._executar_material}
+                           "material": self._executar_material, "decupagem": self._executar_decupagem}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
@@ -534,6 +535,28 @@ class Etapas:
             self._mudar(con, etapa, "pronta")
             contexto.anexar(pasta, f"Narração da cena {cena} mandada refazer; a anterior foi guardada em versoes/.")
         return self.rodar(etapa["id"], voz_confirmada=True)
+
+    @staticmethod
+    def _resumo_do_material(itens: list[dict]) -> str:
+        """O material medido, uma linha por arquivo, para o pedido da decupagem."""
+        def tempo(s: float | None) -> str:
+            return f"{round(s) // 60}:{round(s) % 60:02d}" if s else "sem duração"  # arredonda antes: nada de "1:60"
+        linhas = []
+        for item in itens:
+            partes = ["foto" if item["tipo"] == "fotos" else tempo(item.get("duracao"))]
+            if item.get("largura"):
+                partes.append(f"{item['largura']}x{item['altura']}")
+            if item.get("fala"):
+                partes.append(f"com fala ({item['palavras']} palavras)")
+            linhas.append(f"- {item['tipo']}/{item['nome']}: {', '.join(partes)}")
+        return "\n".join(linhas)
+
+    @staticmethod
+    def _ultima_versao(pasta: Path, etapa: dict, nome: str) -> Path | None:
+        """O arquivo que a última rodada desta etapa deixou em versoes/ (o `_guardar_versao` move antes de rodar)."""
+        guardados = sorted((pasta / "versoes").glob(f"{etapa['numero']:02d}-{etapa['chave']}-v*/{nome}"),
+                           key=lambda p: p.stat().st_mtime)
+        return guardados[-1] if guardados else None
 
     def _guardar_versao(self, pasta: Path, etapa: dict) -> None:
         destino = pasta / "versoes" / f"{etapa['numero']:02d}-{etapa['chave']}-v{etapa['versao']}-{datetime.now():%Y%m%d-%H%M%S}"
@@ -997,6 +1020,49 @@ class Etapas:
         registrar(resumo)
         contexto.anexar(pasta, resumo)
         return None
+
+    # -------------------------------------------------------------- etapa 7M: a decupagem (tarefa 22)
+    def _executar_decupagem(self, etapa: dict, video: dict, registrar) -> str | None:
+        """O Claude lê as transcrições da 6M e a skill do canal e escreve o roteiro de edição: o que fica, o que sai e por
+        quê, a ordem e as cenas de apoio. O painel confere pelo esquema do motor de edição e pelo formato do canal."""
+        pasta = Path(video["pasta"])
+        itens = material.listar(pasta)
+        if not itens or not all(i["medido"] for i in itens):
+            novos = [f"{i['tipo']}/{i['nome']}" for i in itens if not i["medido"]]
+            raise FalhaDaEtapa("Rode a etapa 6M (Material) antes: " + (f"ela ainda não mediu {', '.join(novos[:5])}."
+                                                                       if novos else "o material ainda não foi medido."))
+        comentario = ""
+        if etapa["comentario"]:  # correção: parte do roteiro anterior, para "legenda verde" não mexer nos trechos
+            if (anterior := self._ultima_versao(pasta, etapa, roteiro_de_edicao.ARQUIVO)):
+                shutil.copy2(anterior, pasta / roteiro_de_edicao.ARQUIVO)
+            comentario = (f"\nO roteiro de edição anterior está em roteiro-de-edicao.json, nesta pasta. {video['perfil_nome']} pediu "
+                          f"esta mudança: {etapa['comentario']}\nEdite esse arquivo: mude só o que {video['perfil_nome']} pediu e "
+                          "mantenha o resto igual (trechos, cortes, ordem e cenas de apoio).\n")
+        pedido_de_verticais = ("- Cortes verticais: em \"verticais\", marque os vídeos verticais filhos, cada um com um título e "
+                               "os trechos que funcionam sozinhos num Short, na duração que a skill do canal pede."
+                               if material.opcoes(pasta)["cortes_verticais"] and material.aceita_cortes_verticais(video["formato"])
+                               else "")
+        texto = (PEDIDOS / "decupagem.md").read_text(encoding="utf-8").format(
+            quem=video["perfil_nome"], canal=video["canal_nome"], formato=video["formato"].capitalize(), titulo=video["titulo"],
+            contexto_canal=self._contexto_do_canal(video), comentario=comentario, material=self._resumo_do_material(itens),
+            formato_roteiro=video["formato"], verticais=pedido_de_verticais, referencia=REFERENCIA_DA_EDICAO.read_text(encoding="utf-8"))
+        antes = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, video, texto, registrar)
+        self._exigir_contexto(pasta, antes, "a decupagem")
+        try:
+            roteiro = roteiro_de_edicao.validar(pasta)
+        except roteiro_de_edicao.RoteiroInvalido as e:
+            raise FalhaDaEtapa(str(e)) from e
+        if roteiro.formato != video["formato"]:
+            raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o canal é {video['formato']}. "
+                               "Rode de novo.")
+        sem_porque = [t.id for t in roteiro.trechos if not t.motivo.strip()] + \
+                     [f"o corte de {c.arquivo} em {c.inicio} s" for c in roteiro.cortes if not c.motivo.strip()]
+        if sem_porque:  # a decupagem é "o que fica, o que sai e por quê": sem o porquê, você não tem como conferir
+            raise FalhaDaEtapa(f"A decupagem não disse por que ficam ou saem: {', '.join(sem_porque)}. Rode de novo.")
+        registrar(f"Roteiro de edição conferido: {len(roteiro.trechos)} trechos, {roteiro.duracao:.0f} s, {len(roteiro.cortes)} cortes. "
+                  "Esperando a sua aprovação.")
+        return resultado.sessao
 
     # -------------------------------------------------------------- etapa 10: ajustes e vídeo final
     def _executar_ajustes(self, etapa: dict, video: dict, registrar) -> str | None:

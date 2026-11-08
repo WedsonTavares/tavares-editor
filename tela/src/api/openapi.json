@@ -1290,6 +1290,101 @@
         }
       }
     },
+    "/api/videos/{video_id}/material/opcoes": {
+      "put": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Mudar Opcoes Do Material",
+        "operationId": "mudar_opcoes_do_material_api_videos__video_id__material_opcoes_put",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudancaDasOpcoes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcoesDoMaterial"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/decupagem": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Decupagem",
+        "description": "O roteiro de edição da 7M para a tela: cada trecho com o que é dito nele, o que saiu e os cortes verticais.",
+        "operationId": "ver_decupagem_api_videos__video_id__decupagem_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decupagem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/material/{tipo}/{nome}": {
       "put": {
         "tags": [
@@ -4595,6 +4690,34 @@
         ],
         "title": "Conversa"
       },
+      "CorteDaDecupagem": {
+        "properties": {
+          "arquivo": {
+            "type": "string",
+            "title": "Arquivo"
+          },
+          "inicio": {
+            "type": "number",
+            "title": "Inicio"
+          },
+          "fim": {
+            "type": "number",
+            "title": "Fim"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "arquivo",
+          "inicio",
+          "fim",
+          "motivo"
+        ],
+        "title": "CorteDaDecupagem"
+      },
       "Cota": {
         "properties": {
           "usado": {
@@ -4649,6 +4772,53 @@
           "aprovada"
         ],
         "title": "DecisaoDaPauta"
+      },
+      "Decupagem": {
+        "properties": {
+          "formato": {
+            "type": "string",
+            "title": "Formato"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "legenda": {
+            "type": "string",
+            "title": "Legenda"
+          },
+          "trechos": {
+            "items": {
+              "$ref": "#/components/schemas/TrechoDaDecupagem"
+            },
+            "type": "array",
+            "title": "Trechos"
+          },
+          "cortes": {
+            "items": {
+              "$ref": "#/components/schemas/CorteDaDecupagem"
+            },
+            "type": "array",
+            "title": "Cortes"
+          },
+          "verticais": {
+            "items": {
+              "$ref": "#/components/schemas/VerticalDaDecupagem"
+            },
+            "type": "array",
+            "title": "Verticais"
+          }
+        },
+        "type": "object",
+        "required": [
+          "formato",
+          "total",
+          "legenda",
+          "trechos",
+          "cortes",
+          "verticais"
+        ],
+        "title": "Decupagem"
       },
       "DoStudio": {
         "properties": {
@@ -5584,13 +5754,17 @@
             },
             "type": "object",
             "title": "Aceita"
+          },
+          "opcoes": {
+            "$ref": "#/components/schemas/OpcoesDoMaterial"
           }
         },
         "type": "object",
         "required": [
           "pasta",
           "itens",
-          "aceita"
+          "aceita",
+          "opcoes"
         ],
         "title": "MaterialDoVideo"
       },
@@ -5829,6 +6003,19 @@
         ],
         "title": "MetricasDoVideo"
       },
+      "MudancaDasOpcoes": {
+        "properties": {
+          "cortes_verticais": {
+            "type": "boolean",
+            "title": "Cortes Verticais"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cortes_verticais"
+        ],
+        "title": "MudancaDasOpcoes"
+      },
       "Narracao": {
         "properties": {
           "partes": {
@@ -5979,6 +6166,24 @@
           "erro"
         ],
         "title": "NovidadesDoPainel"
+      },
+      "OpcoesDoMaterial": {
+        "properties": {
+          "cortes_verticais": {
+            "type": "boolean",
+            "title": "Cortes Verticais"
+          },
+          "pode_cortes_verticais": {
+            "type": "boolean",
+            "title": "Pode Cortes Verticais"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cortes_verticais",
+          "pode_cortes_verticais"
+        ],
+        "title": "OpcoesDoMaterial"
       },
       "OrdemDasContas": {
         "properties": {
@@ -7152,6 +7357,74 @@
         ],
         "title": "TipoDoCanal"
       },
+      "TrechoDaDecupagem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "arquivo": {
+            "type": "string",
+            "title": "Arquivo"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "inicio": {
+            "type": "number",
+            "title": "Inicio"
+          },
+          "fim": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fim"
+          },
+          "duracao": {
+            "type": "number",
+            "title": "Duracao"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "apoios": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Apoios"
+          },
+          "zooms": {
+            "type": "integer",
+            "title": "Zooms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "arquivo",
+          "tipo",
+          "inicio",
+          "fim",
+          "duracao",
+          "motivo",
+          "texto",
+          "apoios",
+          "zooms"
+        ],
+        "title": "TrechoDaDecupagem"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -7191,6 +7464,32 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerticalDaDecupagem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "trechos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trechos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "trechos"
+        ],
+        "title": "VerticalDaDecupagem"
       },
       "Video": {
         "properties": {
