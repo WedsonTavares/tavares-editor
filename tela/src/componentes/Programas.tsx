@@ -5,8 +5,6 @@ import { api, mensagemDeErro, type AndamentoDaInstalacao as Andamento, type List
 import { useAoVivo } from "../aoVivo";
 import { Dialogo, Janela } from "./Basicos";
 
-const LINK_DO_WINGET = "https://apps.microsoft.com/detail/9NBLGGH4NNS1";
-
 function selo(p: Programa) {
   if (p.situacao === "instalando") return { texto: "Instalando…", classe: "estado-rodando" };
   if (p.situacao === "instalado") return { texto: "Instalado", classe: "estado-concluida" };
@@ -52,11 +50,11 @@ export function Programas({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <Janela titulo="Programas" aoFechar={aoFechar} larga>
-      <p className="dica">O que o painel usa neste PC. O Instalar usa o winget e só roda depois da sua confirmação. Nada é posto para abrir com o Windows.</p>
+      <p className="dica">O que o painel usa neste PC. O Instalar só roda depois da sua confirmação. Nada é posto para abrir com o Windows.</p>
       {lista && !lista.winget && (
         <p className="aviso-linha">
           Este PC está sem o winget, que instala os programas.
-          <a className="botao" href={LINK_DO_WINGET} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Instalador de Aplicativo</a>
+          <a className="botao" href={lista.link_do_winget} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Instalador de Aplicativo</a>
         </p>
       )}
       {!lista && <div className="vazio"><Package size={28} /><span>Conferindo os programas…</span></div>}
@@ -95,7 +93,7 @@ export function Programas({ aoFechar }: { aoFechar: () => void }) {
       </div>
       {confirmar && (
         <Dialogo titulo={`Instalar ${confirmar.nome}?`}
-                 texto={`O painel vai instalar o ${confirmar.nome} (${confirmar.para_que}) pelo winget e aceitar a licença dele. O Windows pode pedir permissão de administrador.`}
+                 texto={`O painel vai instalar o ${confirmar.nome} (${confirmar.para_que}) ${confirmar.como_instala}, aceitando a licença dele. O Windows pode pedir permissão de administrador.`}
                  confirmar="Instalar" aoConfirmar={() => instalar(confirmar)} aoCancelar={() => setConfirmar(null)} />
       )}
     </Janela>

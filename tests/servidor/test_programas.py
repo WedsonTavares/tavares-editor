@@ -167,3 +167,29 @@ def test_fechar_o_painel_para_a_instalacao(tmp_path, pc):
 
     assert time.monotonic() - inicio < 10
     assert not (pc / "git").exists()
+
+
+def test_a_confirmacao_diz_por_onde_cada_programa_instala(tmp_path, pc):
+    with abrir(tmp_path, pc) as c:
+        programas = por_id(c.get("/api/programas"))
+
+    assert programas["deno"]["como_instala"] == "pelo winget"
+    assert "instalador oficial" in programas["claude"]["como_instala"]
+    assert "https://claude.ai/install.ps1" in programas["claude"]["como_instala"]
+
+
+def test_no_windows_o_git_sem_o_git_bash_conta_como_faltando(tmp_path, monkeypatch):
+    import servidor.programas as modulo
+    monkeypatch.setattr(modulo, "WINDOWS", True)
+    git = tmp_path / "Git"
+    (git / "cmd").mkdir(parents=True)
+    falsos.programa(git / "cmd", "git")
+    amb = {"PATH": str(git / "cmd")}
+
+    sem_bash = Programas(ambiente=amb).conferir("git")
+    (git / "bin").mkdir()
+    (git / "bin" / "bash.exe").write_text("", encoding="utf-8")
+    com_bash = Programas(ambiente=amb).conferir("git")
+
+    assert (sem_bash.encontrado, "Git Bash" in (sem_bash.aviso or "")) == (False, True)
+    assert (com_bash.encontrado, com_bash.versao) == (True, "2.47.0")

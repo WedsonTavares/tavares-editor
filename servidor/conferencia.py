@@ -48,7 +48,9 @@ CENTENAS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", 
             "oitocentos", "novecentos"]
 ORDINAIS = {1: "primeiro", 2: "segundo", 3: "terceiro", 4: "quarto", 5: "quinto", 6: "sexto", 7: "setimo",
             8: "oitavo", 9: "nono", 10: "decimo"}
-SINONIMOS = {"catorze": "quatorze", "duas": "dois", "uma": "um", "duzentas": "duzentos", "trezentas": "trezentos"}
+# o número escrito vira masculino ("1ª" vira "primeiro", "500" vira "quinhentos"); a voz lê no gênero da frase
+FEMININOS = {c[:-2] + "as": c for c in CENTENAS[2:]} | {o[:-1] + "a": o for o in ORDINAIS.values()}
+SINONIMOS = {"catorze": "quatorze", "duas": "dois", "uma": "um", **FEMININOS}
 
 
 def _ate_mil(n: int) -> str:

@@ -2543,6 +2543,10 @@
             "type": "boolean",
             "title": "Winget"
           },
+          "link_do_winget": {
+            "type": "string",
+            "title": "Link Do Winget"
+          },
           "programas": {
             "items": {
               "$ref": "#/components/schemas/SituacaoDoPrograma"
@@ -2554,6 +2558,7 @@
         "type": "object",
         "required": [
           "winget",
+          "link_do_winget",
           "programas"
         ],
         "title": "ListaDeProgramas"
@@ -3074,6 +3079,10 @@
             "type": "boolean",
             "title": "Pode Instalar"
           },
+          "como_instala": {
+            "type": "string",
+            "title": "Como Instala"
+          },
           "mensagem": {
             "anyOf": [
               {
@@ -3095,6 +3104,7 @@
           "situacao",
           "so_avisa",
           "pode_instalar",
+          "como_instala",
           "mensagem"
         ],
         "title": "SituacaoDoPrograma"

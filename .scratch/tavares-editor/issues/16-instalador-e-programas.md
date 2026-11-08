@@ -16,10 +16,12 @@
 
 **Como ficou:**
 
-- `INSTALAR.bat` chama `instalador/instalar.ps1`, que só garante o Python 3.12 (pergunta antes) e passa o resto para `servidor/instalador.py`. Assim quase tudo é testado aqui no Linux, com programas de mentira num PATH próprio (`tests/servidor/programas_falsos.py`).
+- `INSTALAR.bat` sozinho (baixado do GitHub) instala o Git com permissão e baixa o painel por `git clone` para a Área de Trabalho (decisão Q23). Dentro da pasta do painel, ele chama `instalador/instalar.ps1`, que só garante o Python 3.12 (pergunta antes) e passa o resto para `servidor/instalador.py`. Assim quase tudo é testado aqui no Linux, com programas de mentira num PATH próprio (`tests/servidor/programas_falsos.py`).
 - A lista de programas fica em `servidor/programas.py` e é a mesma do instalador e da tela Programas.
-- Claude Code: o painel confere se há pacote `Anthropic.ClaudeCode` no winget. Se não houver, usa o instalador oficial (`irm https://claude.ai/install.ps1 | iex`).
-- As skills vêm no repositório, em `skills/`. O instalador pergunta antes de copiar as que faltam ou mudaram para `%USERPROFILE%\.claude\skills`, sem mexer nas outras. Cada conta do Claude do painel ganha uma junção `skills` para essa pasta do painel, como a de `projects`.
+- Claude Code: o painel confere se há pacote `Anthropic.ClaudeCode` no winget. Se não houver, usa o instalador oficial (`irm https://claude.ai/install.ps1 | iex`). A confirmação, na tela e no instalador, diz isso.
+- No Windows, o Git só conta como instalado com o Git Bash ao lado (`..\bin\bash.exe`), que o Claude Code usa.
+- As skills contam como em dia quando cada arquivo do painel está igual na pasta do Claude; arquivo a mais lá não faz perguntar de novo.
+- Fora do pedido, mas necessário para o rodízio: as skills vêm no repositório, em `skills/`. O instalador pergunta antes de copiar as que faltam ou mudaram para `%USERPROFILE%\.claude\skills`, sem mexer nas outras. Cada conta do Claude do painel ganha uma junção `skills` para essa pasta do painel, como a de `projects`.
 - O instalador guarda um carimbo do que já preparou (`.venv/carimbo-tavares.txt` e `tela/carimbo-tavares.txt`) e só refaz o ambiente ou a tela quando o `pyproject.toml` ou os arquivos da tela mudam. A tarefa 17 usa o mesmo carimbo.
 - A tela é compilada com `npx --yes pnpm@12.18.0` (constante `PNPM` do instalador, a versão que gerou o lockfile), sem depender do corepack. Atualizou o pnpm aqui? Atualize a constante.
 - O atalho aponta para o `ABRIR_PAINEL.bat`, com o ícone `instalador/tavares.ico`.

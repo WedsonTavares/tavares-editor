@@ -37,6 +37,15 @@ def hash_da_pasta(pasta: Path, ignorar: tuple[str, ...] = ()) -> str:
     return h.hexdigest()
 
 
+def skill_em_dia(origem: Path, destino: Path) -> bool:
+    """Cada arquivo da skill do painel está igual na pasta do Claude. Arquivo a mais lá não conta."""
+    for arq in (p for p in origem.rglob("*") if p.is_file()):
+        copia = destino / arq.relative_to(origem)
+        if not copia.is_file() or copia.read_bytes() != arq.read_bytes():
+            return False
+    return True
+
+
 def executar_de_verdade(comando: list[str], pasta: Path) -> int:
     """A saída vai direto para a janela do instalador."""
     try:
@@ -92,6 +101,8 @@ class Instalador:
         p = s.programa
         if s.encontrado:
             return f"  ok     {p.nome:<20} {s.versao or 'encontrado'}"
+        if s.aviso:
+            return f"  falta  {p.nome:<20} {s.aviso}"
         if p.so_avisa:
             return f"  aviso  {p.nome:<20} não encontrado. {p.aviso}"
         return f"  falta  {p.nome:<20} ({p.para_que})"
@@ -111,8 +122,9 @@ class Instalador:
         continua_faltando = []
         for s in faltando:
             p = s.programa
-            da_para = winget or (p.oficial is not None and self.programas.executavel("powershell"))
-            if not da_para or not self.sim(f"Instalar {p.nome} ({p.para_que}), aceitando a licença do programa?"):
+            da_para = self.programas.pode_instalar(p)
+            if not da_para or not self.sim(f"Instalar {p.nome} ({p.para_que}) {self.programas.como_instala(p)}, "
+                                           "aceitando a licença do programa?"):
                 if da_para:
                     self.escrever(f"  {p.nome}: pulado.")
                 continua_faltando.append(p.nome)
@@ -127,7 +139,7 @@ class Instalador:
             if depois.encontrado:
                 self.escrever(f"  {p.nome} {depois.versao} instalado.")
             else:
-                self.escrever(f"  {p.nome} não foi instalado. {self.programas.instalacao.resultado.get(p.id, '')}".rstrip())
+                self.escrever(f"  {p.nome} não foi instalado. {self.programas.motivo_da_falha(p.id) or ''}".rstrip())
                 continua_faltando.append(p.nome)
         return continua_faltando
 
@@ -142,7 +154,7 @@ class Instalador:
             destino = self.pasta_skills / d.name
             if not destino.exists():
                 novas.append(d)
-            elif hash_da_pasta(d) != hash_da_pasta(destino):
+            elif not skill_em_dia(d, destino):
                 mudaram.append(d)
         self.escrever("")
         self.escrever("Skills do Claude")

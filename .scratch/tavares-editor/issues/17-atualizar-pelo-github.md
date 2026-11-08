@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [x] O painel chega ao Windows por `git clone` em HTTPS (passo 3 da instalação no README). No primeiro uso, o Git Credential Manager, que vem com o Git para Windows, pede o login do GitHub no navegador.
+- [x] O instalador clona o repositório por HTTPS (feito na tarefa 16: o `INSTALAR.bat` sozinho baixa o painel). No primeiro uso, o Git Credential Manager (que vem com o Git para Windows) pede o login do GitHub no navegador.
 - [ ] "Atualizar" busca as novidades e mostra as mensagens dos commits novos antes de aplicar.
 - [ ] Aplicar só avança sem mesclar à força. Se houver mudança local, para e explica.
 - [ ] Reinstala as dependências quando elas mudaram, recompila a tela e pede para reabrir o painel.

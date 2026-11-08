@@ -1004,6 +1004,8 @@ export interface components {
         ListaDeProgramas: {
             /** Winget */
             winget: boolean;
+            /** Link Do Winget */
+            link_do_winget: string;
             /** Programas */
             programas: components["schemas"]["SituacaoDoPrograma"][];
         };
@@ -1209,6 +1211,8 @@ export interface components {
             so_avisa: boolean;
             /** Pode Instalar */
             pode_instalar: boolean;
+            /** Como Instala */
+            como_instala: string;
             /** Mensagem */
             mensagem: string | null;
         };

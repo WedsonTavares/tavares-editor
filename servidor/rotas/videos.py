@@ -12,6 +12,7 @@ from servidor.estudio import criar_com_manifesto, pasta_numerada_livre, uma_cria
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
 from servidor.perguntas import Perguntas
+from servidor.projeto_mapa import saidas_do_video
 
 
 class VideoNovo(BaseModel):
@@ -266,7 +267,7 @@ def rotas(ctx) -> APIRouter:
         if not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não foi montado.")
         nome = json.loads(arq.read_text(encoding="utf-8")).get("arquivo_saida", "")
-        video = pasta / (nome.replace(".mp4", "_previa.mp4") if previa else nome)
+        video = pasta / saidas_do_video(nome)[1 if previa else 0]
         if not nome or not video.is_file():
             raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
         return FileResponse(video, media_type="video/mp4")

@@ -72,7 +72,24 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - **09**: conferência do vídeo final pelo FFmpeg (volume −14 LUFS, pico, sincronia, quadros pretos, resolução, NVENC) e o "Pedir ajuste", que narra de novo só as cenas que mudaram e remonta.
      - O caminho inteiro foi conferido pela tela com o motor de verdade: 30 s, −14,4 LUFS. A revisão das tarefas 05 e 06 foi corrigida. 156 testes.
    - Feita também: **10** (pacote de publicação: título, descrição e tags pelo Claude com o humanizer, botões de copiar e o botão que abre o Studio; o painel não envia nada). A revisão das tarefas 07 e 08 foi corrigida: transcrição sem o texto esperado, números e siglas por extenso na comparação, áudio velho detectado pelo `.meta.json`, projeto conferido contra os ícones e camadas do motor, vigia de motor parado, música da pasta `musica` do canal e versões da montagem. 179 testes.
-   - Próximas tarefas: 16 (instalador), 15 (migração do Roma em Mapas) e 17 (Atualizar). Com elas dá para fazer o Short 02 inteiro pelo painel no pcprincipal (tarefa 19).
+   - Feita também: **16** (instalador do Windows e tela Programas).
+     - `INSTALAR.bat` → `instalador/instalar.ps1`, que só garante o Python 3.12 → `servidor/instalador.py`, que confere os programas, pergunta "(S/N)" antes de cada winget, instala as skills, prepara `.venv` e a tela e cria o atalho com ícone. Rodar de novo só mostra o que falta.
+     - O Claude Code vem pelo winget se houver pacote; sem pacote, pelo instalador oficial.
+     - As skills agora vêm no repositório (`skills/`, cópia de `Videos/.claude/skills`). Cada conta do Claude do painel ganha uma junção `skills` para elas.
+     - A tela Programas (botão na barra de cima) mostra as versões e instala com confirmação. Conferida no Chrome com um winget de mentira.
+     - O `.bat` e o `.ps1` só podem ser conferidos no Windows (tarefa 19). Instruções da primeira vez no README (Git, `git clone`, `INSTALAR.bat`). 203 testes.
+   - Revisão das tarefas 09, 10 e 16 feita e corrigida (08/11):
+     - O pedido de ajuste vale uma vez só: rodar de novo, ou refazer, continua de onde parou sem pedir o mesmo ajuste ao Claude.
+     - O projeto anterior vai para `versoes/` e volta se o Claude o estragar.
+     - Uma parte para ouvir no meio do ajuste não libera mais o pacote sem vídeo: aprovar ali remonta.
+     - A troca para a CPU na remontagem aparece na conferência, e a parte guardada leva junto o `.meta.json`.
+     - "1ª" e "500" lidos no feminino passam na conferência.
+     - O instalador diz quando o Claude Code vai pelo instalador oficial, confere o Git Bash e não pergunta das skills toda vez.
+     - O `INSTALAR.bat` sozinho baixa o painel do GitHub, como manda a Q23.
+     - O humanizer passa também nas tags.
+     - 218 testes; o caminho do vídeo foi conferido de novo com o motor de verdade.
+     - Ficaram como estão, por julgamento: as pastas `versoes/` e `musica/` criadas fora do módulo Estúdio, o link do Studio aberto pelo navegador, e as strings de etapa repetidas na tela.
+   - Próximas tarefas: 15 (migração do Roma em Mapas) e 17 (Atualizar). Com elas dá para fazer o Short 02 inteiro pelo painel no pcprincipal (tarefa 19).
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
    - Ambiente de desenvolvimento: `.venv` com `pip install -e ".[dev]"` e `pnpm --dir tela install`. Este Linux não tem FFmpeg, e os testes usam o do `imageio-ffmpeg`.

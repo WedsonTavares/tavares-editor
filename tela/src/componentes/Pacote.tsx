@@ -1,9 +1,8 @@
 import { Check, ClipboardCopy, ExternalLink, Package } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Video } from "../api/cliente";
+import { api, type PacoteDePublicacao as Pacote, type Video } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 
-type Pacote = { titulo: string; descricao: string; tags: string[]; lembretes: string[]; enviar_em: string };
 
 function Campo({ nome, valor, varias = false }: { nome: string; valor: string; varias?: boolean }) {
   const [copiado, setCopiado] = useState(false);
@@ -29,7 +28,7 @@ export function PacoteDePublicacao({ video }: { video: Video }) {
   const [pacote, setPacote] = useState<Pacote | null>(null);
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/pacote", { params: { path: { video_id: video.id } } });
-    setPacote((data as Pacote | undefined) ?? null);
+    setPacote(data ?? null);
   }, [video.id]);
   useEffect(() => { carregar(); }, [carregar]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });

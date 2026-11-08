@@ -115,6 +115,11 @@ PADROES = {"fps": 30, "respiro_inicial": 0.3, "pausa_entre_cenas": 0.12, "respir
            "palavras_por_minuto": 165, "legendas": True}
 
 
+def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
+    """O vídeo final e a prévia rápida que o motor grava ao lado dele."""
+    return arquivo_saida, arquivo_saida.replace(".mp4", "_previa.mp4")
+
+
 def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal e o nome do MP4."""
     try:

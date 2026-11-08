@@ -36,6 +36,8 @@ class Programa:
     pastas: tuple[str, ...] = ()                # para o que não tem comando de versão (VoiceStudio)
     so_avisa: bool = False
     aviso: str = ""
+    junto_no_windows: str | None = None          # arquivo que tem de estar ao lado do executável (o Git Bash do Git)
+    sem_o_junto: str = ""
 
 
 CATALOGO: tuple[Programa, ...] = (
@@ -48,7 +50,9 @@ CATALOGO: tuple[Programa, ...] = (
              r"ffmpeg version n?(\d[\w.]*)", winget="Gyan.FFmpeg"),
     Programa("node", "Node.js", "compila a tela", (("node", "--version"),), r"v(\d+\.\d+\.\d+)", winget="OpenJS.NodeJS.LTS"),
     Programa("git", "Git (com Git Bash)", "traz as atualizações do GitHub; o Claude Code usa o Git Bash",
-             (("git", "--version"),), r"git version (\d+\.\d+\.\d+)", winget="Git.Git"),
+             (("git", "--version"),), r"git version (\d+\.\d+\.\d+)", winget="Git.Git",
+             junto_no_windows="../bin/bash.exe",
+             sem_o_junto="Falta o Git Bash, que vem com o Git para Windows e o Claude Code usa. Reinstale o Git."),
     Programa("ytdlp", "yt-dlp", "busca vídeos e canais na mineração", (("yt-dlp", "--version"),),
              r"(\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)", winget="yt-dlp.yt-dlp"),
     Programa("deno", "Deno", "o yt-dlp precisa dele para ler o YouTube", (("deno", "--version"),),
@@ -68,6 +72,7 @@ class Situacao:
     programa: Programa
     versao: str | None
     encontrado: bool
+    aviso: str | None = None  # achou, mas falta uma parte (o Git sem o Git Bash)
 
     @property
     def id(self) -> str:
@@ -140,11 +145,11 @@ class Programas:
             return nome if Path(nome).is_file() else None
         return shutil.which(nome, path=self.ambiente.get("PATH", ""))
 
-    def _versao(self, p: Programa) -> tuple[bool, str | None]:
+    def _versao(self, p: Programa) -> tuple[bool, str | None, str | None]:
         for pasta in p.pastas:
             caminho = self._expandir(pasta)
             if caminho and Path(caminho).is_dir():
-                return True, None
+                return True, None, None
         for comando in p.comandos:
             primeiro = self._expandir(comando[0])
             exe = primeiro and self.executavel(primeiro)
@@ -157,13 +162,18 @@ class Programas:
                 continue
             achou = re.search(p.versao, (r.stdout or "") + (r.stderr or ""))
             if achou:
-                return True, achou.group(1)
-        return False, None
+                if WINDOWS and p.junto_no_windows and not (Path(exe).parent / p.junto_no_windows).resolve().exists():
+                    return False, achou.group(1), p.sem_o_junto
+                return True, achou.group(1), None
+        return False, None, None
 
     def conferir(self, programa_id: str) -> Situacao:
         p = self._por_id[programa_id]
-        encontrado, versao = self._versao(p)
-        return Situacao(p, versao, encontrado)
+        encontrado, versao, aviso = self._versao(p)
+        return Situacao(p, versao, encontrado, aviso)
+
+    def programa(self, programa_id: str) -> Programa | None:
+        return self._por_id.get(programa_id)
 
     def conferir_todos(self) -> list[Situacao]:
         with ThreadPoolExecutor(max_workers=len(self.catalogo)) as ex:  # cada --version leva até 1 s
@@ -171,6 +181,23 @@ class Programas:
 
     def tem_winget(self) -> bool:
         return self.executavel("winget") is not None
+
+    def pode_instalar(self, p: Programa) -> bool:
+        """Dá para instalar daqui: pelo winget ou, para quem tem, pelo instalador oficial (no PowerShell)."""
+        if p.so_avisa:
+            return False
+        return (p.winget is not None and self.tem_winget()) or (p.oficial is not None and self.executavel("powershell") is not None)
+
+    @staticmethod
+    def como_instala(p: Programa) -> str:
+        """O que a confirmação mostra: você confirma exatamente o que vai rodar."""
+        if p.oficial:
+            url = next((x.split()[1] for x in p.oficial if x.startswith("irm ")), "")
+            return f"pelo winget ou, se o winget não tiver o pacote, pelo instalador oficial ({url})"
+        return "pelo winget"
+
+    def motivo_da_falha(self, programa_id: str) -> str | None:
+        return self.instalacao.resultado.get(programa_id)
 
     # --- instalar -------------------------------------------------------------------------------------------
 
@@ -223,6 +250,9 @@ class Programas:
             return situacao
         except SemComoInstalar as e:
             self.instalacao.resultado[programa_id] = str(e)
+            raise
+        except Exception as e:
+            self.instalacao.resultado[programa_id] = f"Não deu certo: {e}"
             raise
         finally:
             self._proc = None

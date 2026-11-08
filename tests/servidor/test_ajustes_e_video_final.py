@@ -88,3 +88,106 @@ def test_player_pode_avancar_e_voltar(tmp_path):
         r = c.get(f"/api/videos/{video['id']}/video", headers={"Range": "bytes=0-3"})
 
         assert r.status_code == 206 and len(r.content) == 4
+
+
+def test_o_ajuste_feito_nao_se_repete_ao_refazer_a_etapa(tmp_path):
+    claude = ClaudeFalso(cenarios=["escreve", "projeto", "ajuste_visual"])
+    app, *_ = montar(tmp_path, claude=claude, motores=MotorFalso(), conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        c.post(f"/api/etapas/{esperar(c, video, 10, 'esperando_aprovacao')['id']}/reprovar", json={"comentario": "Câmera mais perto."})
+        final = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        chamadas = len(claude.chamadas)
+
+        c.post(f"/api/etapas/{final['id']}/refazer")
+
+        esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert len(claude.chamadas) == chamadas  # "câmera mais perto" não fica duas vezes mais perto
+
+
+def test_ajuste_que_falha_na_narracao_retoma_sem_pedir_de_novo_ao_claude(tmp_path):
+    claude = ClaudeFalso(cenarios=["escreve", "projeto", "ajuste"])
+    motor = MotorFalso()
+    app, *_ = montar(tmp_path, claude=claude, motores=motor, conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        final = esperar(c, video, 10, "esperando_aprovacao")
+        motor.ok = False
+        c.post(f"/api/etapas/{final['id']}/reprovar", json={"comentario": "Noventa dias na S02."})
+        falhou = esperar(c, video, 10, "falhou", limite=15)
+        chamadas = len(claude.chamadas)
+        motor.ok = True
+
+        c.post(f"/api/etapas/{falhou['id']}/rodar")
+
+        esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert len(claude.chamadas) == chamadas
+        pasta = Path(video["pasta"])
+        assert (pasta / "audio" / "S02.wav").exists()
+        assert list(pasta.glob("*.mp4")), "o vídeo foi remontado"
+
+
+def test_parte_para_ouvir_no_meio_do_ajuste_remonta_quando_voce_aprova(tmp_path):
+    motor = MotorFalso()
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto", "ajuste"]), motores=motor, conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        final = esperar(c, video, 10, "esperando_aprovacao")
+        motor.leituras["S02"] = "palavras completamente diferentes daqui"
+        c.post(f"/api/etapas/{final['id']}/reprovar", json={"comentario": "Noventa dias na S02."})
+        parada = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert "ouvido" in parada["mensagem"]
+        pasta = Path(video["pasta"])
+        assert not list(pasta.glob("*.mp4")), "ainda sem vídeo: a remontagem espera você ouvir"
+
+        c.post(f"/api/etapas/{parada['id']}/aprovar")
+
+        final = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert "ouvido" not in (final["mensagem"] or "")
+        assert list(pasta.glob("*.mp4"))
+        assert etapa(c, video, 11)["estado"] == "bloqueada"  # o pacote só depois de você aprovar o vídeo de verdade
+
+
+def test_ajuste_guarda_a_parte_inteira_e_o_seguinte_nao_renarra_o_que_ja_esta_certo(tmp_path):
+    motor = MotorFalso()
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto", "ajuste", "ajuste_visual"]), motores=motor,
+                     conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        c.post(f"/api/etapas/{esperar(c, video, 10, 'esperando_aprovacao')['id']}/reprovar", json={"comentario": "Noventa dias na S02."})
+        final = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert list((Path(video["pasta"]) / "versoes").rglob("S02.meta.json"))
+        narracoes = sum("--narracao" in a for (_, _, a) in motor.chamadas)
+
+        c.post(f"/api/etapas/{final['id']}/reprovar", json={"comentario": "Câmera mais perto no começo."})
+
+        esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert sum("--narracao" in a for (_, _, a) in motor.chamadas) == narracoes
+
+
+def test_queda_para_a_cpu_na_remontagem_do_ajuste_aparece_na_conferencia(tmp_path):
+    motor = MotorFalso()
+    conferente = ConferenteFalso()
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto", "ajuste_visual"]), motores=motor, conferente=conferente)
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        final = esperar(c, video, 10, "esperando_aprovacao")
+        motor.aviso_cpu = True
+        c.post(f"/api/etapas/{final['id']}/reprovar", json={"comentario": "Câmera mais perto."})
+
+        esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert "CPU" in conferente.chamadas[-1][3]
+
+
+def test_ajuste_que_estraga_o_projeto_volta_ao_projeto_anterior(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto", "projeto_invalido"]), motores=MotorFalso(),
+                     conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        pasta = Path(video["pasta"])
+        antes = (pasta / "projeto.json").read_text(encoding="utf-8")
+        c.post(f"/api/etapas/{esperar(c, video, 10, 'esperando_aprovacao')['id']}/reprovar", json={"comentario": "Mude tudo."})
+
+        esperar(c, video, 10, "falhou", limite=15)
+        assert (pasta / "projeto.json").read_text(encoding="utf-8") == antes
+        assert list((pasta / "versoes").rglob("projeto.json"))

@@ -207,6 +207,12 @@ function link(modelo: string) {
 
 type PropsInspetor = { canal: Canal | null; video: Video | null; estilos: Estilo[]; semTopo?: boolean };
 
+/** Na etapa 10, a parada para ouvir uma parte da narração vem antes do vídeo: aprovar ali é seguir para a montagem. */
+function rotuloDeAprovar(e: Etapa): string {
+  if (e.chave !== "ajustes") return "Aprovar";
+  return e.mensagem?.startsWith("Confira de ouvido") ? "Aprovar a narração e montar" : "Aprovar vídeo final";
+}
+
 export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspetor) {
   return (
     <Area nome="Inspetor" classe="inspetor" semTopo={semTopo}>
@@ -306,7 +312,7 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                 {e.estado === "esperando_aprovacao" && (
                   <>
                     <button className="botao principal" onClick={() => acao(e, "aprovar")}>
-                      <Check size={14} /> {e.chave === "ajustes" ? "Aprovar vídeo final" : "Aprovar"}
+                      <Check size={14} /> {rotuloDeAprovar(e)}
                     </button>
                     <button className="botao" onClick={() => setReprovando(e)}>
                       <X size={14} /> {e.chave === "ajustes" ? "Pedir ajuste" : "Reprovar"}

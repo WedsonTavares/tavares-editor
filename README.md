@@ -24,26 +24,21 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 
 O instalador confere o Python 3.12, o FFmpeg, o Node.js, o Git (com o Git Bash), o yt-dlp, o Deno e o Claude Code. Antes de instalar cada um que falta, ele pergunta "(S/N)". Depois instala as skills do Claude, prepara o painel e cria o atalho na Área de Trabalho. Nada é posto para abrir com o Windows. O VoiceStudio tem instalação própria: o instalador só avisa quando não o encontra.
 
-**Primeira vez** (baixar o painel do GitHub):
+**Primeira vez** (o `INSTALAR.bat` baixa o painel do GitHub sozinho):
 
-1. Abra o PowerShell: aperte a tecla Windows, digite `PowerShell` e aperte Enter. Aparece uma janela com `PS C:\Users\wedso>`.
-2. Cole a linha abaixo e aperte Enter. Ela instala o Git. Se aparecer "Já existe um pacote instalado", o Git já estava lá.
+1. Abra esta página no navegador, entrando no GitHub com a conta **WedsonTavares** (o repositório é privado): https://github.com/WedsonTavares/tavares-editor/blob/main/INSTALAR.bat. Aparece o conteúdo do `INSTALAR.bat`. Se aparecer "404", a conta do navegador não é a WedsonTavares.
+2. Clique no botão **Download raw file** (a seta para baixo, à direita, logo acima do código). O arquivo vai para a pasta **Downloads**.
+3. Abra a pasta Downloads (tecla Windows + E, depois **Downloads** à esquerda) e dê dois cliques em `INSTALAR.bat`. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**.
+4. Abre uma janela chamada "Tavares Editor - instalador". Ela pergunta "(S/N)" antes de cada passo:
+   - instalar o Git, se não tiver;
+   - baixar o painel para a pasta **Tavares Editor** da Área de Trabalho (o Git abre o navegador para você entrar no GitHub com a conta WedsonTavares);
+   - instalar cada programa que falta (aparece `ok` para o que tem e `falta` para o que não tem);
+   - instalar as skills do Claude e preparar o painel.
 
-   ```powershell
-   winget install --id Git.Git --exact --source winget
-   ```
+   Responda `S` e Enter para sim, ou `N` para pular. O Windows pode pedir permissão de administrador em alguns programas.
+5. No fim, a janela mostra "Tudo pronto" e o atalho **Tavares Editor** aparece na Área de Trabalho. Se faltar algo, ela diz o quê. Depois disso, use o `INSTALAR.bat` da pasta **Tavares Editor** da Área de Trabalho: rodar de novo só pergunta pelo que falta.
 
-   Se o PowerShell disser que não conhece o `winget`, instale o Instalador de Aplicativo da Microsoft por esta página e volte ao passo 1: https://apps.microsoft.com/detail/9NBLGGH4NNS1 (o botão é "Obter" ou "Atualizar").
-3. Feche o PowerShell e abra de novo, como no passo 1, para ele enxergar o Git. Cole e aperte Enter:
-
-   ```powershell
-   git clone https://github.com/WedsonTavares/tavares-editor.git "$([Environment]::GetFolderPath('Desktop'))\Tavares Editor"
-   ```
-
-   O Git abre o navegador para você entrar no GitHub. O repositório é privado, então entre com a conta **WedsonTavares**. Para conferir o acesso antes, esta página tem de abrir (e não dar "404"): https://github.com/WedsonTavares/tavares-editor. No fim, aparece a pasta **Tavares Editor** na Área de Trabalho.
-4. Abra a pasta **Tavares Editor** da Área de Trabalho e dê dois cliques em `INSTALAR.bat`. Abre uma janela chamada "Tavares Editor - instalador", com a lista de programas (`ok` para o que tem e `falta` para o que não tem) e uma pergunta "(S/N)" para cada um que falta.
-   - Responda `S` e Enter para instalar, ou `N` para pular. O Windows pode pedir permissão de administrador em alguns programas.
-   - No fim, a janela mostra "Tudo pronto" e o atalho **Tavares Editor** aparece na Área de Trabalho. Se faltar algo, ela diz o quê. Rodar o `INSTALAR.bat` de novo só pergunta pelo que falta.
+Se o Windows disser que não conhece o `winget`, instale o Instalador de Aplicativo da Microsoft por esta página (botão "Obter" ou "Atualizar") e rode o `INSTALAR.bat` de novo: https://apps.microsoft.com/detail/9NBLGGH4NNS1
 
 **Usar o painel:**
 

@@ -17,6 +17,7 @@ export type PerguntaPendente = Esquemas["PerguntaPendente"];
 export type ContaClaude = Esquemas["ContaClaude"];
 export type ParteDaNarracao = Esquemas["ParteDaNarracao"];
 export type SituacaoDoPrograma = Esquemas["SituacaoDoPrograma"];
+export type PacoteDePublicacao = Esquemas["PacoteDePublicacao"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 

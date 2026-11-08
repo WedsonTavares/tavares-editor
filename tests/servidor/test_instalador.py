@@ -218,3 +218,25 @@ def test_sem_node_a_tela_espera(tmp_path, raiz):
 
     assert not any(c[0] == "npx" for c in inst.executor.comandos)
     assert any("Node" in l and "tela" in l for l in inst.saida)
+
+
+def test_arquivo_a_mais_na_skill_do_usuario_nao_faz_perguntar_de_novo(tmp_path, raiz):
+    pasta = falsos.caminho(tmp_path, *TODOS)
+    instalador(tmp_path, raiz, pasta, Respostas(skills="s")).rodar()
+    (tmp_path / "home" / ".claude" / "skills" / "humanizer" / "anotacao-minha.md").write_text("minha", encoding="utf-8")
+
+    respostas = Respostas()
+    instalador(tmp_path, raiz, pasta, respostas).rodar()
+
+    assert not any("skills" in p.lower() for p in respostas.perguntas)
+
+
+def test_a_pergunta_do_claude_code_diz_que_pode_usar_o_instalador_oficial(tmp_path, raiz):
+    pasta = falsos.caminho(tmp_path, "python3.12", "ffmpeg", "node", "npx", "git", "yt-dlp", "deno")
+    falsos.winget(pasta)
+    respostas = Respostas()
+
+    instalador(tmp_path, raiz, pasta, respostas).rodar()
+
+    pergunta = next(p for p in respostas.perguntas if "Claude Code" in p)
+    assert "instalador oficial" in pergunta and "https://claude.ai/install.ps1" in pergunta

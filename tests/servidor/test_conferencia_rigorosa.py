@@ -94,7 +94,7 @@ def test_trocar_a_voz_narra_tudo_de_novo(tmp_path):
     with cliente(app) as c:
         video = ate_a_narracao(c, tmp_path)
         confirmar(c, video)
-        esperar(c, video, 9, "concluida")
+        esperar(c, video, 10, "esperando_aprovacao")  # com a etapa 10 rodando, refazer uma parte é recusado
         s01 = Path(video["pasta"]) / "audio" / "S01.wav"
         antes = s01.stat().st_mtime_ns
 
@@ -123,7 +123,7 @@ def test_audio_cortado_reto_no_limite_e_pego_e_refeito(tmp_path):
     with cliente(app) as c:
         video = ate_a_narracao(c, tmp_path)
         confirmar(c, video)
-        esperar(c, video, 9, "concluida")
+        esperar(c, video, 10, "esperando_aprovacao")  # com a etapa 10 rodando, refazer uma parte é recusado
         s01 = Path(video["pasta"]) / "audio" / "S01.wav"
         with wave.open(str(s01), "rb") as w:
             quadros, taxa = w.readframes(w.getnframes()), w.getframerate()
@@ -132,7 +132,21 @@ def test_audio_cortado_reto_no_limite_e_pego_e_refeito(tmp_path):
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa)
             w.writeframes(struct.pack(f"<{len(amostras)}h", *(max(-32767, min(32767, a * 8)) for a in amostras)))
 
-        c.post(f"/api/videos/{video['id']}/narracao/S02/refazer")  # nova conferência de todas as partes
+        r = c.post(f"/api/videos/{video['id']}/narracao/S02/refazer")  # nova conferência de todas as partes
+        assert r.status_code < 300, r.text
 
         esperar(c, video, 8, "concluida")
         assert list((Path(video["pasta"]) / "versoes").glob("08-narracao-conferencia-*/S01.wav"))
+
+
+def test_ordinal_e_centena_no_feminino_passam(tmp_path):
+    projeto = copy.deepcopy(PROJETO_MAPA)
+    projeto["cenas"][1].update(texto="Na 1ª batalha, 500 pessoas fugiram.", fala="Na 1ª batalha, 500 pessoas fugiram.")
+    m = MotorFalso(leituras={"S02": "Na primeira batalha, quinhentas pessoas fugiram."})
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto), motores=m,
+                     conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+
+        esperar(c, video, 8, "concluida")

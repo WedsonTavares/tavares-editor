@@ -1,0 +1,31 @@
+"""Os arquivos do Windows não rodam aqui; este teste garante pelo menos o formato que o cmd e o PowerShell 5.1 exigem."""
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+
+
+def test_os_bat_tem_crlf_e_a_parte_do_cmd_so_tem_ascii():
+    for nome in ("INSTALAR.bat", "ABRIR_PAINEL.bat"):
+        dados = (RAIZ / nome).read_bytes()
+        assert b"\n" not in dados.replace(b"\r\n", b""), f"{nome}: linha sem CRLF"
+        parte_do_cmd = dados.split(b"#BAIXAR")[0]
+        parte_do_cmd.decode("ascii")  # o cmd lê no código de página do console: acento quebraria
+
+
+def test_o_instalar_sozinho_tem_o_powershell_depois_do_marcador():
+    linhas = (RAIZ / "INSTALAR.bat").read_text(encoding="utf-8").splitlines()
+    assert linhas.count("#BAIXAR") == 1
+    assert {":baixar", ":fim"} <= set(linhas)
+    powershell = "\n".join(linhas[linhas.index("#BAIXAR") + 1:])
+    assert "git clone $repositorio $destino" in powershell
+    assert "Perguntar-Sim" in powershell  # Git e download só com o seu S
+    assert not any(l.startswith(":") for l in linhas[linhas.index("#BAIXAR"):])  # o goto do cmd não confunde com rótulo
+
+
+def test_o_ps1_tem_bom_para_o_powershell_5_ler_os_acentos():
+    assert (RAIZ / "instalador" / "instalar.ps1").read_bytes().startswith(b"\xef\xbb\xbf")
+
+
+def test_o_git_guarda_os_bat_sem_converter_as_linhas():
+    atributos = (RAIZ / ".gitattributes").read_text(encoding="utf-8")
+    assert "*.bat   -text" in atributos

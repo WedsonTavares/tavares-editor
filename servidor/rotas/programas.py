@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from servidor.programas import SEM_WINGET, JaInstalando, SemComoInstalar
+from servidor.programas import LINK_DO_WINGET, SEM_WINGET, JaInstalando
 
 
 class SituacaoDoPrograma(BaseModel):
@@ -18,11 +18,13 @@ class SituacaoDoPrograma(BaseModel):
     situacao: Literal["instalado", "falta", "instalando"]
     so_avisa: bool
     pode_instalar: bool
-    mensagem: str | None  # o aviso (VoiceStudio) ou o motivo da última instalação que falhou
+    como_instala: str     # a confirmação mostra exatamente o que vai rodar
+    mensagem: str | None  # o aviso (VoiceStudio, Git sem Git Bash) ou o motivo da última instalação que falhou
 
 
 class ListaDeProgramas(BaseModel):
     winget: bool
+    link_do_winget: str  # onde conseguir o winget (Instalador de Aplicativo da Microsoft)
     programas: list[SituacaoDoPrograma]
 
 
@@ -40,20 +42,20 @@ def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api", tags=["programas"])
     programas = ctx.programas
 
-    def publica(s, winget: bool) -> SituacaoDoPrograma:
+    def publica(s) -> SituacaoDoPrograma:
         p, inst = s.programa, programas.instalacao
         instalando = inst.rodando and inst.programa_id == p.id
         situacao = "instalando" if instalando else ("instalado" if s.encontrado else "falta")
-        mensagem = p.aviso if (p.so_avisa and not s.encontrado) else inst.resultado.get(p.id)
+        mensagem = (p.aviso if p.so_avisa and not s.encontrado else None) or programas.motivo_da_falha(p.id) or s.aviso
         return SituacaoDoPrograma(id=p.id, nome=p.nome, para_que=p.para_que, versao=s.versao, situacao=situacao,
-                                  so_avisa=p.so_avisa, mensagem=mensagem,
-                                  pode_instalar=situacao == "falta" and not p.so_avisa and (winget or p.oficial is not None))
+                                  so_avisa=p.so_avisa, mensagem=mensagem, como_instala=programas.como_instala(p),
+                                  pode_instalar=situacao == "falta" and programas.pode_instalar(p))
 
     @r.get("/programas", response_model=ListaDeProgramas)
     async def listar():
         situacoes = await run_in_threadpool(programas.conferir_todos)
-        winget = programas.tem_winget()
-        return ListaDeProgramas(winget=winget, programas=[publica(s, winget) for s in situacoes])
+        return ListaDeProgramas(winget=programas.tem_winget(), link_do_winget=LINK_DO_WINGET,
+                                programas=[publica(s) for s in situacoes])
 
     @r.get("/programas/instalacao", response_model=AndamentoDaInstalacao)
     def andamento():
@@ -62,19 +64,18 @@ def rotas(ctx) -> APIRouter:
 
     @r.post("/programas/{programa_id}/instalar", response_model=Ok, status_code=202)
     async def instalar(programa_id: str):
-        p = next((x for x in programas.catalogo if x.id == programa_id), None)
+        p = programas.programa(programa_id)
         if p is None:
             raise HTTPException(404, "Programa desconhecido.")
         if p.so_avisa:
             raise HTTPException(400, p.aviso)
         inst = programas.instalacao
         if inst.rodando:
-            em_andamento = next(x.nome for x in programas.catalogo if x.id == inst.programa_id)
-            raise HTTPException(409, f"Espere terminar a instalação do {em_andamento}.")
+            raise HTTPException(409, f"Espere terminar a instalação do {programas.programa(inst.programa_id).nome}.")
         situacao = await run_in_threadpool(programas.conferir, programa_id)
         if situacao.encontrado:
             raise HTTPException(400, f"O {p.nome} já está instalado.")
-        if not programas.tem_winget() and p.oficial is None:
+        if not programas.pode_instalar(p):
             raise HTTPException(409, SEM_WINGET)
 
         try:
@@ -92,10 +93,7 @@ def rotas(ctx) -> APIRouter:
         def rodar() -> None:
             try:
                 fim = "instalado" if programas.instalar_reservado(programa_id, ao_linha).encontrado else "falta"
-            except SemComoInstalar:
-                fim = "falta"
-            except Exception as e:  # noqa: BLE001 (a tela precisa saber que acabou, com o motivo)
-                programas.instalacao.resultado[programa_id] = f"Não deu certo: {e}"
+            except Exception:  # noqa: BLE001 (o motivo fica em programas; a tela só precisa saber que acabou)
                 fim = "falta"
             ctx.eventos.publicar("programa", {"id": programa_id, "situacao": fim})
 
