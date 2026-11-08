@@ -274,8 +274,9 @@ function VideoNoMonitor({ video }: { video: Video }) {
   return (
     <div className="video-monitor">
       <nav className="abas-monitor" role="tablist">
+        {/* na ordem do trabalho: o original do canal modelo vem antes, e o roteiro é escrito a partir dele */}
+        <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, que o roteiro segue">Original</button>
         <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
-        <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, para comparar com o roteiro">Original</button>
         <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
           Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
         </button>
