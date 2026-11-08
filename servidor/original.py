@@ -16,6 +16,7 @@ from servidor.ytdlp import YtdlpFalhou, YtdlpParado, entradas
 ARQUIVO = "original.md"
 LIMITE_DA_ABA = 300
 _TAMANHO_MINIMO_PARA_CONTER = 15
+_SOM = re.compile(r"\[(?:music|música|musica|applause|aplausos|laughter|risos|sound|som)[^\]]*\]", re.IGNORECASE)
 
 
 class TitulosParecidos(Exception):
@@ -47,7 +48,8 @@ def texto_da_legenda(vtt: str) -> str:
         if tempo is None:
             continue
         for bruta in partes[tempo + 1:]:
-            linha = " ".join(html.unescape(re.sub(r"<[^>]+>", "", bruta)).replace("\xa0", " ").split())
+            linha = html.unescape(re.sub(r"<[^>]+>", "", bruta)).replace("\xa0", " ")
+            linha = " ".join(_SOM.sub(" ", linha).split())  # [music], [applause]: som, não fala
             if linha and (not linhas or linhas[-1] != linha):
                 linhas.append(linha)
     corrido = " ".join(linhas)
@@ -57,16 +59,16 @@ def texto_da_legenda(vtt: str) -> str:
 def achar(ytdlp, modelo: str, titulo: str) -> dict | None:
     """O vídeo do canal modelo com esse título: o igual primeiro (Shorts, depois vídeos); sem igual, o único que contém
     o título. Mais de um parecido: TitulosParecidos, para o roteiro não seguir a história errada."""
-    alvo, parecidos = _normal(titulo), []
+    alvo, parecidos, falhas, lidas = _normal(titulo), [], [], 0
     for aba in abas_do_modelo(modelo):
         try:
             videos = entradas(ytdlp.json(aba, LIMITE_DA_ABA))
+            lidas += 1
         except YtdlpParado:
             raise
-        except YtdlpFalhou:
-            if aba.endswith("/shorts"):
-                continue  # canal sem aba de Shorts: tenta a de vídeos
-            raise
+        except YtdlpFalhou as e:
+            falhas.append(e)  # canal sem essa aba (o Map Extra só tem Shorts): segue para a outra
+            continue
         for v in videos:
             v["link"] = (f"https://www.youtube.com/shorts/{v['id']}" if aba.endswith("/shorts")
                          else f"https://www.youtube.com/watch?v={v['id']}")
@@ -76,6 +78,8 @@ def achar(ytdlp, modelo: str, titulo: str) -> dict | None:
             curto, longo = sorted((nome, alvo), key=len)
             if len(curto) >= _TAMANHO_MINIMO_PARA_CONTER and curto in longo:
                 parecidos.append(v)
+    if not lidas and falhas:
+        raise falhas[-1]  # nenhuma aba deu para ler: o motivo é do yt-dlp
     if len(parecidos) > 1:
         raise TitulosParecidos(", ".join(f'"{v["titulo"]}"' for v in parecidos[:3]))
     return parecidos[0] if parecidos else None

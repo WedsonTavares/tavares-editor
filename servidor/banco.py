@@ -109,6 +109,9 @@ class Conexao(sqlite3.Connection):
         self.depois_de_gravar: list = []
 
 
+CANAL_DO_MAP_EXTRA = "UCWposIAGHtUgYGr7cTgX3vg"  # @MapExtraa, o canal modelo do Roma em Mapas
+
+
 class Banco:
     def __init__(self, pasta_dados: Path):
         pasta_dados.mkdir(parents=True, exist_ok=True)
@@ -128,6 +131,10 @@ class Banco:
             for nome, tipo in colunas:
                 if nome not in existentes:
                     con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo}")
+        # 08/11: a migração do Roma em Mapas ligou o canal ao Map Extra (o canal modelo), achando que era o do Wedson.
+        # Ligado a ele, o placar leria os vídeos do canal gringo; o canal dele entra de novo pelo Placar.
+        con.execute("UPDATE canal SET youtube_link = NULL, youtube_canal_id = NULL, youtube_uploads = NULL"
+                    " WHERE youtube_canal_id = ?", (CANAL_DO_MAP_EXTRA,))
 
     @contextmanager
     def conexao(self):

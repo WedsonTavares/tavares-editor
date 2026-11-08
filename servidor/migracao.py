@@ -26,9 +26,6 @@ CANAL = {"nome": "Roma em Mapas", "canal_modelo": "https://www.youtube.com/@MapE
          "voz": {"id": "7de80535", "nome": "IA", "idioma": "pt"}}
 TITULO, PASTA_DO_VIDEO, MP4 = "Como Roma acabou com os piratas em 3 meses?", "Piratas", "Short01_Piratas.mp4"
 DONO = "wedson"  # decisão Q27: o Canal 2 vai só para o perfil do Wedson; o da esposa começa vazio
-# o canal Roma Em Mapas no YouTube (mandado pelo Wedson em 08/11); a lista de envios é o mesmo código com UU no lugar de UC
-NO_YOUTUBE = {"link": "https://www.youtube.com/channel/UCWposIAGHtUgYGr7cTgX3vg", "id": "UCWposIAGHtUgYGr7cTgX3vg",
-              "uploads": "UUWposIAGHtUgYGr7cTgX3vg"}
 PROFUNDIDADE = 4  # quantas pastas abaixo da escolhida o Short 01 pode estar
 PULAR = {"motor", "ferramentas", "_montagem", "_quadros", "node_modules", ".git", "__pycache__"}
 MANIFESTO, RELATORIO = "migracao.json", "migracao-relatorio.md"
@@ -241,9 +238,7 @@ def trazer(con, etapas, perfil, escolhida: Path) -> dict:
 def _trazer(con, etapas, perfil, origem: Origem, criadas: list[Path]) -> dict:
     short, avisos = origem.short, []
     canal_id, pasta_canal = _canal(con, perfil, criadas, avisos)
-    con.execute("UPDATE canal SET youtube_link = COALESCE(youtube_link, ?), youtube_canal_id = COALESCE(youtube_canal_id, ?),"
-                " youtube_uploads = COALESCE(youtube_uploads, ?) WHERE id = ?",
-                (NO_YOUTUBE["link"], NO_YOUTUBE["id"], NO_YOUTUBE["uploads"], canal_id))
+    # o canal do Wedson no YouTube entra pelo Placar (o link que veio em 08/11 era o do Map Extra, o canal modelo)
     video_id, _numero, pasta = estudio.novo_video(con, canal_id, pasta_canal, TITULO, nome_da_pasta=PASTA_DO_VIDEO)
     criadas.append(pasta)  # no canal aproveitado, a pasta do vídeo é a única criada aqui
     etapas.criar_do_video(con, video_id)

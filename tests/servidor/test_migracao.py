@@ -298,11 +298,30 @@ def test_acha_o_short_01_em_qualquer_organizacao_de_pastas(painel, tmp_path):
     assert "Nicho 2 - Roma em Mapas (Shorts)/PAUTAS.md" in relatorio
 
 
-def test_o_roma_em_mapas_ja_chega_ligado_ao_canal_no_youtube(painel, origem):
+def test_o_roma_em_mapas_nao_chega_ligado_ao_canal_modelo(painel, origem):
+    """O link que entrou aqui em 08/11 (UCWposIAGHtUgYGr7cTgX3vg) é o do Map Extra, o canal modelo, e não o do Wedson:
+    ligado a ele, o placar leria os vídeos do canal gringo. O endereço do canal dele entra pelo Placar."""
     perfil = criar_perfil(painel)
     trazer(painel, perfil, origem)
 
     canal = painel.cliente.get(f"/api/perfis/{perfil['id']}/estudio").json()["nichos"][0]["canais"][0]
 
-    assert painel.cliente.get(f"/api/canais/{canal['id']}/placar").json()["canal_youtube"] == \
-        "https://www.youtube.com/channel/UCWposIAGHtUgYGr7cTgX3vg"
+    assert painel.cliente.get(f"/api/canais/{canal['id']}/placar").json()["canal_youtube"] is None
+
+
+def test_abrir_o_painel_desfaz_a_ligacao_errada_ao_canal_modelo(tmp_path):
+    """No pcprincipal, o Roma em Mapas já foi trazido ligado ao Map Extra: a próxima abertura desfaz isso."""
+    from servidor.banco import Banco
+    banco = Banco(tmp_path)
+    with banco.conexao() as con:
+        con.execute("INSERT INTO perfil (nome, chave, pasta_estudio) VALUES ('Wedson', 'wedson', ?)", (str(tmp_path / "e"),))
+        con.execute("INSERT INTO nicho (perfil_id, nome, pasta) VALUES (1, 'Mapas', ?)", (str(tmp_path / "n"),))
+        con.execute("INSERT INTO canal (nicho_id, numero, nome, canal_modelo, formato, estilo, voz_id, voz_nome, pasta,"
+                    " youtube_link, youtube_canal_id, youtube_uploads) VALUES (1, 1, 'Roma em Mapas', '@MapExtraa', 'vertical',"
+                    " 'mapa', 'v', 'IA', ?, 'https://www.youtube.com/channel/UCWposIAGHtUgYGr7cTgX3vg',"
+                    " 'UCWposIAGHtUgYGr7cTgX3vg', 'UUWposIAGHtUgYGr7cTgX3vg')", (str(tmp_path / "c"),))
+
+    with Banco(tmp_path).conexao() as con:
+        linha = dict(con.execute("SELECT youtube_link, youtube_canal_id, youtube_uploads FROM canal").fetchone())
+
+    assert linha == {"youtube_link": None, "youtube_canal_id": None, "youtube_uploads": None}

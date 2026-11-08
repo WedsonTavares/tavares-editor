@@ -25,7 +25,7 @@ def test_a_legenda_automatica_vira_texto_corrido_sem_repeticao():
 def test_o_cabecalho_do_youtube_fica_fora_e_fala_so_de_numero_fica():
     vtt = ("WEBVTT\nKind: captions\nLanguage: en\n\nStyle:\n::cue(c.colorCCCCCC) { color: rgb(204,204,204); }\n##\n\n"
            "1\n00:00:00.000 --> 00:00:01.000\nThey&nbsp;needed\n\n2\n00:00:01.000 --> 00:00:02.000\n300\n\n"
-           "00:00:02.000 --> 00:00:03.000\nships.\n")
+           "00:00:02.000 --> 00:00:03.000\n[Music] ships.\n")
     assert texto_da_legenda(vtt) == "They needed 300 ships."
 
 
@@ -166,3 +166,17 @@ def test_com_o_painel_fechando_o_yt_dlp_nao_roda_mais(tmp_path):
     ytdlp.parar()
     with pytest.raises(YtdlpParado):
         ytdlp.json("https://www.youtube.com/@MapExtraa/shorts", 10)
+
+
+def test_canal_so_de_shorts_sem_achar_nao_vira_erro_do_yt_dlp(tmp_path):
+    """O Map Extra não tem aba de vídeos: lida a de Shorts sem o título, o motivo é "não está", não um erro do yt-dlp."""
+    from servidor.original import achar
+    from servidor.ytdlp import YtdlpFalhou
+
+    class SoShorts(YtdlpFalso):
+        def json(self, url, limite):
+            if url.endswith("/videos"):
+                raise YtdlpFalhou("ERROR: [youtube:tab] @MapExtraa: This channel does not have a videos tab")
+            return super().json(url, limite)
+
+    assert achar(SoShorts(), "@MapExtraa", "Um título que não existe no canal") is None
