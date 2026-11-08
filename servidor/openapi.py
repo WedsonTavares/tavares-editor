@@ -13,7 +13,9 @@ DESTINO = Path(__file__).resolve().parents[1] / "tela" / "src" / "api" / "openap
 
 def esquema() -> dict:
     with tempfile.TemporaryDirectory() as dados:
-        app = criar_app(Config(pasta_dados=Path(dados), token="-", porta=0), sistema=None, ao_desligar=lambda: None)
+        from servidor.sistema import SistemaDoComputador  # criar não abre nada: só os métodos fazem algo
+        app = criar_app(Config(pasta_dados=Path(dados), token="-", porta=0), sistema=SistemaDoComputador(),
+                        ao_desligar=lambda: None)
         return app.openapi()
 
 

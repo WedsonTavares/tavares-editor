@@ -83,6 +83,13 @@ class SistemaDoComputador:
                 return
         print(f"Aviso: não achei um terminal para abrir. Rode em {pasta}: {' '.join(comando)}", flush=True)
 
+    def manter_acordado(self, ligado: bool) -> None:
+        """Enquanto a fila trabalha, o Windows não suspende (a tela pode apagar). Vale para a linha que pediu."""
+        if WINDOWS:
+            import ctypes
+            ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+            ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if ligado else 0))
+
     def abrir_janela(self, url: str) -> None:
         """Abre o painel numa janela própria, sem barra de endereço: Chrome em modo aplicativo.
 

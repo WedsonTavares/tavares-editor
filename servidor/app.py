@@ -36,6 +36,8 @@ class Sistema(Protocol):
 
     def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None: ...
 
+    def manter_acordado(self, ligado: bool) -> None: ...
+
 
 class VoiceStudio(Protocol):
     def vozes(self) -> list[dict]: ...
@@ -151,7 +153,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados)
     ctx.etapas = Etapas(ctx)
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
-                    ao_ocioso=ctx.etapas.retomar_esperando_conta)
+                    ao_ocioso=ctx.etapas.retomar_esperando_conta, manter_acordado=sistema.manter_acordado)
 
     def parar_tudo():
         ctx.fila.fechar()

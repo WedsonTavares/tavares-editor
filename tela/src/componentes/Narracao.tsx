@@ -1,0 +1,97 @@
+import { CircleAlert, CircleCheck, Mic, RotateCcw, Volume2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, mensagemDeErro, urlDeMidia, type Canal, type Etapa, type ParteDaNarracao, type Video, type Voz } from "../api/cliente";
+import { useAoVivo } from "../aoVivo";
+import { Janela } from "./Basicos";
+
+/** Antes de cada narração, a voz é confirmada com um clique (Q15): a do canal vem marcada. */
+export function ConfirmarVoz({ etapa, canal, aoFechar }: { etapa: Etapa; canal: Canal | null; aoFechar: () => void }) {
+  const [vozes, setVozes] = useState<Voz[] | null>(null);
+  const [voz, setVoz] = useState(canal?.voz.id ?? "");
+  const [erro, setErro] = useState("");
+  const audio = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    api.GET("/api/vozes").then(({ data, error }) => {
+      if (error) setErro(mensagemDeErro(error));
+      else { setVozes(data); setVoz((v) => v || data[0]?.id || ""); }
+    });
+  }, []);
+
+  const narrar = async () => {
+    const v = vozes?.find((x) => x.id === voz);
+    if (!v) return;
+    const { error } = await api.POST("/api/etapas/{etapa_id}/confirmar-voz", { params: { path: { etapa_id: etapa.id } }, body: { voz: v } });
+    if (error) setErro(mensagemDeErro(error));
+    else aoFechar();
+  };
+
+  return (
+    <Janela titulo="Qual voz narra este vídeo?" aoFechar={aoFechar}>
+      <p className="dica">A voz do canal já vem marcada. A narração sai cena por cena e passa pela conferência automática.</p>
+      {vozes && (
+        <div className="vozes" role="radiogroup">
+          {vozes.map((v) => (
+            <div key={v.id} className="voz-linha">
+              <button type="button" role="radio" aria-checked={voz === v.id} className="voz" onClick={() => setVoz(v.id)}>
+                {v.nome}{v.id === canal?.voz.id && <small className="recomendado"> voz do canal</small>}
+              </button>
+              <button type="button" className="botao" aria-label={`Ouvir a voz ${v.nome}`} onClick={() => {
+                if (!audio.current) return;
+                audio.current.src = urlDeMidia(`/api/vozes/${encodeURIComponent(v.id)}/amostra`);
+                audio.current.play().catch(() => setErro("Não consegui tocar a amostra."));
+              }}><Volume2 size={14} /> Ouvir</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <audio ref={audio} hidden />
+      {erro && <p className="erro-texto">{erro}</p>}
+      <div className="acoes">
+        <button className="botao" onClick={aoFechar}>Cancelar</button>
+        <button className="botao principal" onClick={narrar} disabled={!voz || !vozes}><Mic size={14} /> Narrar com esta voz</button>
+      </div>
+    </Janela>
+  );
+}
+
+/** As partes da narração: ouvir, ver o que a conferência achou e refazer só a parte errada. */
+export function PartesDaNarracao({ video }: { video: Video }) {
+  const [partes, setPartes] = useState<ParteDaNarracao[]>([]);
+  const [erro, setErro] = useState("");
+  const carregar = useCallback(async () => {
+    const { data } = await api.GET("/api/videos/{video_id}/narracao", { params: { path: { video_id: video.id } } });
+    setPartes(data?.partes ?? []);
+  }, [video.id]);
+  useEffect(() => { carregar(); }, [carregar]);
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
+
+  if (!partes.some((p) => p.pronta)) {
+    return <div className="vazio"><Mic size={40} /><span>As partes da narração aparecem aqui quando a etapa Narração rodar.</span></div>;
+  }
+  return (
+    <div className="area-corpo partes">
+      {erro && <p className="erro-texto">{erro}</p>}
+      {partes.map((p) => (
+        <div key={p.cena} className={p.conferida === false ? "parte conferir" : "parte"}>
+          <div className="parte-topo">
+            <span className="numero numeros">{p.cena}</span>
+            {p.conferida === true && <span className="estado estado-concluida"><CircleCheck size={11} /> conferida{p.nota != null ? ` (${p.nota})` : ""}</span>}
+            {p.conferida === false && <span className="estado estado-esperando_aprovacao"><CircleAlert size={11} /> ouvir</span>}
+            {p.duracao != null && <span className="dica numeros">{p.duracao.toLocaleString("pt-BR")} s</span>}
+            <span className="espaco" />
+            <button className="botao" disabled={!p.pronta} onClick={async () => {
+              const { error } = await api.POST("/api/videos/{video_id}/narracao/{cena}/refazer", { params: { path: { video_id: video.id, cena: p.cena } } });
+              setErro(error ? mensagemDeErro(error) : "");
+              carregar();
+            }}><RotateCcw size={14} /> Refazer esta parte</button>
+          </div>
+          <p>{p.texto}</p>
+          {(p.motivos ?? []).length > 0 && <p className="erro-texto">{(p.motivos ?? []).join("; ")}</p>}
+          {p.conferida === false && p.transcrito && <p className="dica">A voz leu: “{p.transcrito}”</p>}
+          {p.pronta && <audio controls preload="none" src={urlDeMidia(`/api/videos/${video.id}/narracao/${p.cena}.wav`)} />}
+        </div>
+      ))}
+    </div>
+  );
+}

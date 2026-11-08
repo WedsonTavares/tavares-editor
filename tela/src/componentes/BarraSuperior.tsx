@@ -1,4 +1,4 @@
-import { AudioLines, KeyRound, ListOrdered, MessageCircleQuestion, Power, Users } from "lucide-react";
+import { AudioLines, Cpu, KeyRound, ListOrdered, MessageCircleQuestion, Power, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Perfil, type PerguntaPendente, type SituacaoDaFila } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -55,6 +55,11 @@ export function BarraSuperior({ perfil, fila, aoTrocarPerfil, aoFechar }: Props)
           <MessageCircleQuestion size={14} /> {perguntas.length === 1 ? "1 pergunta esperando" : `${perguntas.length} perguntas esperando`}
         </span>
       )}
+      {fila && (() => {
+        const placa = fila.itens.find((i) => i.estado === "rodando" && (i.trabalho === "voz" || i.trabalho === "render"));
+        return <span className={placa ? "situacao ok" : "situacao"} title={placa ? `${placa.etapa} de ${placa.video} (${placa.perfil})` : "Nenhuma narração ou montagem rodando"}>
+          <Cpu size={14} /> {placa ? `Placa em uso: ${placa.etapa}` : "Placa livre"}</span>;
+      })()}
       {fila && <span className={fila.pausada && fila.itens.some((i) => i.estado === "na_fila") ? "situacao aviso" : "situacao"}><ListOrdered size={14} /> {resumoDaFila(fila)}</span>}
       <div className="perfil-chip" title={perfil.pasta_estudio}>
         <Avatar nome={perfil.nome} />

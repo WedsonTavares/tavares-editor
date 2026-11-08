@@ -227,6 +227,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/etapas/{etapa_id}/confirmar-voz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmar Voz */
+        post: operations["confirmar_voz_api_etapas__etapa_id__confirmar_voz_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/narracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Narracao */
+        get: operations["ver_narracao_api_videos__video_id__narracao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/narracao/{cena}.wav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ouvir Parte */
+        get: operations["ouvir_parte_api_videos__video_id__narracao__cena__wav_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/narracao/{cena}/refazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refazer Parte */
+        post: operations["refazer_parte_api_videos__video_id__narracao__cena__refazer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Video
+         * @description O MP4 do vídeo (ou da prévia), com avançar e voltar no player.
+         */
+        get: operations["ver_video_api_videos__video_id__video_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/etapas/{etapa_id}/rodar": {
         parameters: {
             query?: never;
@@ -730,6 +818,11 @@ export interface components {
             trabalho: string;
             /** Disponivel */
             disponivel: boolean;
+            /**
+             * Confirma Voz
+             * @default false
+             */
+            confirma_voz?: boolean;
             /** Comentario */
             comentario?: string | null;
             /** Mensagem */
@@ -783,6 +876,11 @@ export interface components {
             /** Criado Em */
             criado_em: string;
         };
+        /** Narracao */
+        Narracao: {
+            /** Partes */
+            partes: components["schemas"]["ParteDaNarracao"][];
+        };
         /** Nicho */
         Nicho: {
             /** Id */
@@ -813,6 +911,28 @@ export interface components {
         OrdemDasContas: {
             /** Contas */
             contas: number[];
+        };
+        /** ParteDaNarracao */
+        ParteDaNarracao: {
+            /** Cena */
+            cena: string;
+            /** Texto */
+            texto: string;
+            /** Pronta */
+            pronta: boolean;
+            /** Duracao */
+            duracao?: number | null;
+            /** Conferida */
+            conferida?: boolean | null;
+            /** Nota */
+            nota?: number | null;
+            /**
+             * Motivos
+             * @default []
+             */
+            motivos?: string[];
+            /** Transcrito */
+            transcrito?: string | null;
         };
         /** PastaEscolhida */
         PastaEscolhida: {
@@ -968,6 +1088,13 @@ export interface components {
             nome: string;
             /** Idioma */
             idioma?: string | null;
+        };
+        /** VozConfirmada */
+        VozConfirmada: {
+            /** Voz */
+            voz: {
+                [key: string]: string | null;
+            };
         };
         /** Ok */
         servidor__rotas__contas__Ok: {
@@ -1424,6 +1551,169 @@ export interface operations {
             path: {
                 video_id: number;
                 nome: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmar_voz_api_etapas__etapa_id__confirmar_voz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VozConfirmada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_narracao_api_videos__video_id__narracao_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Narracao"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ouvir_parte_api_videos__video_id__narracao__cena__wav_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                cena: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refazer_parte_api_videos__video_id__narracao__cena__refazer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                cena: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_video_api_videos__video_id__video_get: {
+        parameters: {
+            query?: {
+                previa?: boolean;
+            };
+            header?: never;
+            path: {
+                video_id: number;
             };
             cookie?: never;
         };

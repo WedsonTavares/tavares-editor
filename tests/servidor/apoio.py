@@ -32,6 +32,9 @@ class SistemaFalso:
     def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None:
         self.pedidos.append(("abrir_terminal", pasta, config_dir, comando))
 
+    def manter_acordado(self, ligado: bool) -> None:
+        self.pedidos.append(("manter_acordado", ligado))
+
 
 @dataclass
 class VoiceStudioFalso:
@@ -68,10 +71,41 @@ PROJETO_MAPA = {"titulo": "Piratas", "cenas": [
 ]}
 
 
+def wav_mudo(arquivo: Path, segundos: float = 1.0) -> None:
+    import wave
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(arquivo), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+        w.writeframes(b"\x00\x00" * int(8000 * segundos))
+
+
+def narrar_de_mentira(pasta: Path, cena: dict, leitura: str | None = None) -> None:
+    """Uma parte da narração como o motor deixa: WAV com som (um tom, como uma voz em volume normal)
+    e a transcrição palavra por palavra. `leitura` troca o que a "voz" leu, para simular erro de leitura."""
+    import math
+    import struct
+    import wave
+    fala = leitura if leitura is not None else cena.get("fala", cena["texto"])
+    palavras = fala.split()
+    segundos = max(1.0, len(palavras) / 165 * 60)
+    arquivo = pasta / "audio" / f"{cena['id']}.wav"
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(arquivo), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(2 * math.pi * 220 * i / 8000)))
+                               for i in range(int(8000 * segundos))))
+    passo = segundos / max(1, len(palavras))
+    (pasta / "audio" / f"{cena['id']}.json").write_text(json.dumps({"text": fala, "words": [
+        {"word": p, "start": round(i * passo, 2), "end": round((i + 1) * passo, 2)} for i, p in enumerate(palavras)]},
+        ensure_ascii=False), encoding="utf-8")
+
+
 @dataclass
 class MotorFalso:
-    """Faz o papel dos motores de vídeo: desenha os quadros pedidos (PNGs de mentira) ou falha."""
+    """Faz o papel dos motores de vídeo: quadros (PNGs de mentira), narração (WAVs mudos), prévia e vídeo final."""
     ok: bool = True
+    aviso_cpu: bool = False
+    leituras_erradas: dict = field(default_factory=dict)  # cena -> quantas vezes a "voz" lê errado antes de acertar
     chamadas: list = field(default_factory=list)
 
     def rodar(self, motor, pasta, args, ao_progresso):
@@ -79,6 +113,25 @@ class MotorFalso:
         self.chamadas.append((motor, pasta, list(args)))
         if not self.ok:
             return ResultadoMotor(ok=False, mensagem="O motor parou: projeto com elemento desconhecido.")
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")) if (pasta / "projeto.json").exists() else {}
+        if "--narracao" in args:
+            for cena in projeto.get("cenas", []):
+                if not (pasta / "audio" / f"{cena['id']}.wav").exists():
+                    erros = self.leituras_erradas.get(cena["id"], 0)
+                    self.leituras_erradas[cena["id"]] = max(0, erros - 1)
+                    narrar_de_mentira(pasta, cena, "palavras completamente diferentes daqui" if erros else None)
+                    ao_progresso({"fase": "narracao", "mensagem": f"Narração {cena['id']}"})
+            return ResultadoMotor(ok=True, final={"fase": "pronto"})
+        if "--quadros" not in args:
+            nome = projeto.get("arquivo_saida", "video.mp4")
+            if "--rapido" in args:
+                nome = nome.replace(".mp4", "_previa.mp4")
+            for feito in (30, 60):
+                ao_progresso({"fase": "quadros", "feito": feito, "total": 60, "falta_s": 60 - feito})
+            if self.aviso_cpu and "--rapido" not in args:
+                ao_progresso({"fase": "aviso", "mensagem": "NVENC indisponível; codificando pela CPU"})
+            (pasta / nome).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+            return ResultadoMotor(ok=True, final={"fase": "pronto", "arquivo": str(pasta / nome)})
         destino = pasta / "quadro-chave"
         destino.mkdir(exist_ok=True)
         for i in range(3):

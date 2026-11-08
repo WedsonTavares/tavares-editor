@@ -14,9 +14,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import contexto, perguntas
+from servidor import conferencia, contexto, perguntas
 from servidor.projeto_mapa import ProjetoInvalido, validar_e_completar
+import json
+
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
+from servidor.voicestudio import VoiceStudioFechado
 from servidor.contas import SemContaLivre
 from servidor.nomes import nome_de_pasta
 
@@ -44,12 +47,14 @@ class Definicao:
     aprovacao: bool        # para e espera você aprovar
     trabalho: str          # "claude", "voz" ou "render" (a cor do bloco na Fila)
     saidas: tuple[str, ...] = ()  # arquivos que a etapa entrega (vão para versoes/ ao refazer)
+    confirma_voz: bool = False      # antes de rodar, você confirma a voz com um clique (Q15)
+    guardar_ao_rodar: bool = True   # rodar de novo guarda a saída anterior (a narração guarda só ao refazer)
 
 
 ETAPAS_DO_VIDEO = [
     Definicao(6, "roteiro", "Roteiro", True, "claude", ("roteiro.md",)),
     Definicao(7, "quadro-chave", "Quadro-chave", True, "render", ("projeto.json", "quadro-chave")),
-    Definicao(8, "narracao", "Narração", False, "voz"),
+    Definicao(8, "narracao", "Narração", False, "voz", ("audio",), confirma_voz=True, guardar_ao_rodar=False),
     Definicao(9, "montagem", "Montagem", False, "render"),
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude"),
     Definicao(11, "pacote", "Pacote de publicação", False, "claude"),
@@ -76,6 +81,10 @@ class EsperandoConta(Exception):
         self.mensagem, self.sessao = sem_conta.mensagem, sessao
 
 
+class PrecisaOuvir(Exception):
+    """A conferência automática achou partes da narração que não passaram, mesmo depois de refazer uma vez."""
+
+
 class ClaudePerguntou(Exception):
     """O Claude gravou perguntas.json e parou: a etapa espera a resposta do Wedson."""
 
@@ -87,12 +96,14 @@ class ClaudePerguntou(Exception):
 class Etapas:
     def __init__(self, ctx):
         self.ctx = ctx
-        self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave}
+        self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave,
+                                                "narracao": self._executar_narracao, "montagem": self._executar_montagem}
+        self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
     def suportada(chave: str, estilo: str) -> bool:
         """O quadro-chave depende do estilo: por enquanto só o mapa ilustrado (o documentário vem na tarefa 14)."""
-        return chave != "quadro-chave" or estilo == "mapa"
+        return chave not in ("quadro-chave", "narracao", "montagem") or estilo == "mapa"
 
     # -------------------------------------------------------------- leitura
     def do_video(self, video_id: int) -> list[dict]:
@@ -105,7 +116,7 @@ class Etapas:
 
     def _para_a_tela(self, e: dict, estilo: str) -> dict:
         d = POR_NUMERO[e["numero"]]
-        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho,
+        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho, "confirma_voz": d.confirma_voz,
                 "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo)}
 
     def _ler(self, con, etapa_id: int) -> dict:
@@ -141,9 +152,11 @@ class Etapas:
             con.execute("INSERT INTO etapa (alvo_tipo, alvo_id, numero, chave, nome, estado) VALUES ('video', ?, ?, ?, ?, ?)",
                         (video_id, d.numero, d.chave, d.nome, "pronta" if d.numero == 6 else "bloqueada"))
 
-    def rodar(self, etapa_id: int) -> int:
+    def rodar(self, etapa_id: int, voz_confirmada: bool = False) -> int:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
+            if POR_NUMERO[etapa["numero"]].confirma_voz and not voz_confirmada:
+                raise EtapaRecusada("Confirme a voz da narração antes de rodar.")
             video_da_etapa = self._video(con, etapa["alvo_id"])
             if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
                 raise EtapaRecusada("Essa etapa chega numa próxima versão do painel.", 400)
@@ -165,8 +178,13 @@ class Etapas:
             proxima = self._liberar_proxima(con, etapa)
             video = self._video(con, etapa["alvo_id"])
             contexto.anexar(Path(video["pasta"]), f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
-        if proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"]):
-            self.rodar(proxima["id"])  # aprovada uma etapa, a seguinte entra na fila sozinha
+        self._rodar_a_seguinte(proxima, video)
+
+    def _rodar_a_seguinte(self, proxima: dict | None, video: dict) -> None:
+        """A etapa seguinte entra na fila sozinha, se já roda no painel e não pede a confirmação da voz."""
+        if (proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"])
+                and not POR_NUMERO[proxima["numero"]].confirma_voz):
+            self.rodar(proxima["id"])
 
     def reprovar(self, etapa_id: int, comentario: str) -> None:
         with self.ctx.banco.conexao() as con:
@@ -221,18 +239,67 @@ class Etapas:
             if rodando:
                 raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer {etapa['nome']}.")
             self._guardar_versao(pasta, etapa)
-            for seguinte in seguintes:
-                if seguinte["estado"] in ("concluida", "esperando_aprovacao"):
-                    self._mudar(con, seguinte, "desatualizada")
-                elif seguinte["estado"] in ("pronta", "falhou", "na_fila", "esperando_resposta", "esperando_conta"):
-                    for item in con.execute("SELECT id FROM item_fila WHERE etapa_id = ? AND estado = 'na_fila'",
-                                            (seguinte["id"],)).fetchall():
-                        self.ctx.fila.remover(con, item["id"])  # rodaria com a saída velha desta etapa
-                    self._mudar(con, seguinte, "bloqueada")
+            self._invalidar_seguintes(con, seguintes)
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
             self._mudar(con, etapa, "pronta")
             contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/.")
-        return self.rodar(etapa_id)
+        return self.rodar(etapa_id, voz_confirmada=True)
+
+    def _invalidar_seguintes(self, con, seguintes: list[dict]) -> None:
+        """O que veio depois foi feito com a saída velha: concluídas ficam desatualizadas, as outras voltam a bloqueadas."""
+        for seguinte in seguintes:
+            if seguinte["estado"] in ("concluida", "esperando_aprovacao"):
+                self._mudar(con, seguinte, "desatualizada")
+            elif seguinte["estado"] in ("pronta", "falhou", "na_fila", "esperando_resposta", "esperando_conta"):
+                for item in con.execute("SELECT id FROM item_fila WHERE etapa_id = ? AND estado = 'na_fila'",
+                                        (seguinte["id"],)).fetchall():
+                    self.ctx.fila.remover(con, item["id"])  # rodaria com a saída velha desta etapa
+                self._mudar(con, seguinte, "bloqueada")
+
+    def confirmar_voz(self, etapa_id: int, voz: dict) -> int:
+        """Grava a voz escolhida no projeto e põe a narração na fila."""
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            video = self._video(con, etapa["alvo_id"])
+        if not POR_NUMERO[etapa["numero"]].confirma_voz:
+            raise EtapaRecusada("Esta etapa não usa voz.", 400)
+        if etapa["estado"] not in ("pronta", "falhou", "desatualizada"):
+            raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
+        arquivo = Path(video["pasta"]) / "projeto.json"
+        if not arquivo.exists():
+            raise EtapaRecusada("Falta o projeto de cenas. Refaça o quadro-chave.", 400)
+        projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+        projeto["voz"] = {**projeto.get("voz", {}), "perfil": voz["id"], "nome": voz["nome"], "idioma": voz.get("idioma") or "pt"}
+        arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        contexto.anexar(Path(video["pasta"]), f"Voz da narração confirmada: {voz['nome']}.")
+        return self.rodar(etapa_id, voz_confirmada=True)
+
+    def refazer_parte_da_narracao(self, video_id: int, cena: str) -> int:
+        """Gera de novo só a narração de uma cena: as outras partes ficam como estão."""
+        with self.ctx.banco.conexao() as con:
+            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'narracao'",
+                                     (video_id,)).fetchone() or {})
+            if not etapa:
+                raise EtapaRecusada("Vídeo não encontrado.", 404)
+            if etapa["estado"] not in ("concluida", "falhou", "desatualizada"):
+                raise EtapaRecusada("Espere a narração terminar para refazer uma parte.")
+            pasta = Path(self._video(con, video_id)["pasta"])
+            audio = pasta / "audio" / f"{cena}.wav"
+            if "/" in cena or "\\" in cena or not audio.exists():
+                raise EtapaRecusada(f"Não achei a narração da cena {cena}.", 404)
+            seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero > ?",
+                                                      (video_id, etapa["numero"])).fetchall()]
+            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
+                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer a narração.")
+            destino = pasta / "versoes" / f"08-narracao-{cena}-{datetime.now():%Y%m%d-%H%M%S}"
+            destino.mkdir(parents=True)
+            for arq in (audio, audio.with_suffix(".json")):
+                if arq.exists():
+                    shutil.move(str(arq), str(destino / arq.name))
+            self._invalidar_seguintes(con, seguintes)
+            self._mudar(con, etapa, "pronta")
+            contexto.anexar(pasta, f"Narração da cena {cena} mandada refazer; a anterior foi guardada em versoes/.")
+        return self.rodar(etapa["id"], voz_confirmada=True)
 
     def _guardar_versao(self, pasta: Path, etapa: dict) -> None:
         destino = pasta / "versoes" / f"{etapa['numero']:02d}-{etapa['chave']}-v{etapa['versao']}-{datetime.now():%Y%m%d-%H%M%S}"
@@ -276,8 +343,10 @@ class Etapas:
             video = self._video(con, etapa["alvo_id"])
             if not self._mudar(con, etapa, "rodando", de=("na_fila",)):
                 return False  # saiu da fila antes de começar
-        if not etapa["retomar"]:
+        if not etapa["retomar"] and POR_NUMERO[etapa["numero"]].guardar_ao_rodar:
             self._guardar_versao(Path(video["pasta"]), etapa)  # rodar de novo nunca aceita a saída anterior
+        self._progresso = lambda ev: self.ctx.eventos.publicar("progresso", {
+            "item": item["id"], **{k: ev[k] for k in ("fase", "feito", "total", "falta_s") if k in ev}})
         log_path = Path(item["log"])
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "a", encoding="utf-8") as arq:
@@ -292,6 +361,11 @@ class Etapas:
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado. A etapa volta para a fila na próxima abertura.")
                     return False
+            except PrecisaOuvir as e:
+                registrar(str(e))
+                with self.ctx.banco.conexao() as con:
+                    self._mudar(con, etapa, "esperando_aprovacao", mensagem=str(e))
+                return True
             except EsperandoConta as e:
                 registrar(e.mensagem + " A etapa volta sozinha quando uma conta liberar.")
                 with self.ctx.banco.conexao() as con:
@@ -329,7 +403,9 @@ class Etapas:
                 self._mudar(con, etapa, "esperando_aprovacao", sessao=sessao, retomar=0)
             else:
                 self._mudar(con, etapa, "concluida", sessao=sessao, retomar=0)
-                self._liberar_proxima(con, etapa)
+                proxima = self._liberar_proxima(con, etapa)
+        if not definicao.aprovacao and not cancelado():
+            self._rodar_a_seguinte(proxima, video)
         return True
 
     # -------------------------------------------------------------- Claude: pedido novo ou retomada
@@ -396,6 +472,71 @@ class Etapas:
         if pendentes:
             raise ClaudePerguntou(resultado.sessao, len(pendentes.perguntas))
         return resultado
+
+    # -------------------------------------------------------------- etapas 8 e 9: narração e montagem do mapa
+    def _ao_motor(self, registrar):
+        """Eventos do motor: o andamento vai para a Fila; mensagens e avisos, para o log."""
+        def receber(ev: dict) -> None:
+            if ev.get("fase") in ("quadros", "cenas") and ev.get("total"):
+                self._progresso(ev)
+                if ev["feito"] in (ev["total"],) or ev["feito"] % max(1, ev["total"] // 10) == 0:
+                    registrar(f"{ev['feito']}/{ev['total']} quadros" + (f", falta ~{ev['falta_s'] // 60} min" if ev.get("falta_s") else ""))
+            elif ev.get("fase") == "aviso":
+                registrar("Aviso: " + ev.get("mensagem", ""))
+            elif ev.get("mensagem"):
+                registrar(ev["mensagem"])
+        return receber
+
+    def _executar_narracao(self, etapa: dict, video: dict, registrar) -> None:
+        pasta = Path(video["pasta"])
+        try:
+            self.ctx.voicestudio.vozes()  # confere antes de começar: o motor narra pelo VoiceStudio
+        except VoiceStudioFechado as e:
+            raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
+        registrar("Gerando a narração no VoiceStudio, cena por cena (as prontas são puladas)...")
+        motor = self.ctx.motores.rodar("mapa", pasta, ["--narracao"], self._ao_motor(registrar))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        faltando = [c["id"] for c in projeto["cenas"] if not (pasta / "audio" / f"{c['id']}.wav").exists()]
+        if faltando:
+            raise FalhaDaEtapa(f"Faltou narrar: {', '.join(faltando)}. Rode de novo (as prontas são puladas).")
+        ruins = [p for p in conferencia.conferir(pasta, projeto) if not p.conferida]
+        if ruins:
+            # a voz varia de uma geração para outra: refaz sozinho, uma vez, só as partes que não passaram
+            registrar("Conferência: " + "; ".join(f"{p.cena}: {', '.join(p.motivos)}" for p in ruins) + ". Refazendo essas partes.")
+            destino = pasta / "versoes" / f"08-narracao-conferencia-{datetime.now():%Y%m%d-%H%M%S}"
+            destino.mkdir(parents=True)
+            for p in ruins:
+                for arq in (pasta / "audio" / f"{p.cena}.wav", pasta / "audio" / f"{p.cena}.json"):
+                    if arq.exists():
+                        shutil.move(str(arq), str(destino / arq.name))
+            motor = self.ctx.motores.rodar("mapa", pasta, ["--narracao"], self._ao_motor(registrar))
+            if not motor.ok:
+                raise FalhaDaEtapa(motor.mensagem)
+            ruins = [p for p in conferencia.conferir(pasta, projeto) if not p.conferida]
+        if ruins:
+            raise PrecisaOuvir("Confira de ouvido antes da montagem: " +
+                               "; ".join(f"{p.cena} ({', '.join(p.motivos)})" for p in ruins) +
+                               ". Refaça a parte ou aprove se estiver boa.")
+        registrar("Narração pronta e conferida: todas as partes batem com o texto.")
+
+    def _executar_montagem(self, etapa: dict, video: dict, registrar) -> None:
+        pasta = Path(video["pasta"])
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        saida = pasta / projeto["arquivo_saida"]
+        registrar("Prévia rápida (540x960) para conferir o ritmo...")
+        previa = self.ctx.motores.rodar("mapa", pasta, ["--rapido"], self._ao_motor(registrar))
+        if not previa.ok:
+            raise FalhaDaEtapa(previa.mensagem)
+        self.ctx.eventos.publicar("previa", {"video_id": video["id"]})
+        registrar("Prévia pronta. Montando o vídeo final em 1080x1920 com NVENC...")
+        final = self.ctx.motores.rodar("mapa", pasta, [], self._ao_motor(registrar))
+        if not final.ok:
+            raise FalhaDaEtapa(final.mensagem)
+        if not saida.exists():
+            raise FalhaDaEtapa(f"O motor terminou, mas o {saida.name} não apareceu. Veja o log.")
+        registrar(f"Vídeo pronto: {saida.name}")
 
     # -------------------------------------------------------------- etapa 7: quadro-chave do mapa
     def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:

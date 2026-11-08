@@ -617,6 +617,251 @@
         }
       }
     },
+    "/api/etapas/{etapa_id}/confirmar-voz": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Confirmar Voz",
+        "operationId": "confirmar_voz_api_etapas__etapa_id__confirmar_voz_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VozConfirmada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/narracao": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Narracao",
+        "operationId": "ver_narracao_api_videos__video_id__narracao_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Narracao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/narracao/{cena}.wav": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ouvir Parte",
+        "operationId": "ouvir_parte_api_videos__video_id__narracao__cena__wav_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "cena",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cena"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/narracao/{cena}/refazer": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Refazer Parte",
+        "operationId": "refazer_parte_api_videos__video_id__narracao__cena__refazer_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "cena",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cena"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/video": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Video",
+        "description": "O MP4 do vídeo (ou da prévia), com avançar e voltar no player.",
+        "operationId": "ver_video_api_videos__video_id__video_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "previa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Previa"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/etapas/{etapa_id}/rodar": {
       "post": {
         "tags": [
@@ -1816,6 +2061,11 @@
             "type": "boolean",
             "title": "Disponivel"
           },
+          "confirma_voz": {
+            "type": "boolean",
+            "title": "Confirma Voz",
+            "default": false
+          },
           "comentario": {
             "anyOf": [
               {
@@ -1973,6 +2223,22 @@
         ],
         "title": "ItemDaFila"
       },
+      "Narracao": {
+        "properties": {
+          "partes": {
+            "items": {
+              "$ref": "#/components/schemas/ParteDaNarracao"
+            },
+            "type": "array",
+            "title": "Partes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "partes"
+        ],
+        "title": "Narracao"
+      },
       "Nicho": {
         "properties": {
           "id": {
@@ -2048,6 +2314,81 @@
           "contas"
         ],
         "title": "OrdemDasContas"
+      },
+      "ParteDaNarracao": {
+        "properties": {
+          "cena": {
+            "type": "string",
+            "title": "Cena"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "pronta": {
+            "type": "boolean",
+            "title": "Pronta"
+          },
+          "duracao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao"
+          },
+          "conferida": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conferida"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "motivos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Motivos",
+            "default": []
+          },
+          "transcrito": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcrito"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cena",
+          "texto",
+          "pronta"
+        ],
+        "title": "ParteDaNarracao"
       },
       "PastaEscolhida": {
         "properties": {
@@ -2437,6 +2778,29 @@
           "nome"
         ],
         "title": "Voz"
+      },
+      "VozConfirmada": {
+        "properties": {
+          "voz": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Voz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voz"
+        ],
+        "title": "VozConfirmada"
       },
       "servidor__rotas__contas__Ok": {
         "properties": {

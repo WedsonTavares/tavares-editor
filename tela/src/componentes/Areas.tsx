@@ -6,6 +6,7 @@ import {
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
+import { ConfirmarVoz, PartesDaNarracao } from "./Narracao";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -81,7 +82,7 @@ function segundosDoQuadro(nome: string) {
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
-  const [aba, setAba] = useState<"roteiro" | "quadro-chave">("roteiro");
+  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video">("roteiro");
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -100,8 +101,11 @@ function VideoNoMonitor({ video }: { video: Video }) {
         <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
           Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
         </button>
+        <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>
+        <button role="tab" aria-selected={aba === "video"} onClick={() => setAba("video")}>Vídeo</button>
       </nav>
-      {aba === "roteiro" ? <Roteiro video={video} /> : quadros.length ? (
+      {aba === "roteiro" ? <Roteiro video={video} /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
+       aba === "video" ? <PlayerDoVideo video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
           {quadros.map((q) => (
             <figure key={q}>
@@ -116,6 +120,31 @@ function VideoNoMonitor({ video }: { video: Video }) {
           <span>Os quadros do começo, do meio e do fim aparecem aqui quando a etapa Quadro-chave terminar.</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** O vídeo montado: a prévia rápida (para o ritmo) e o final em 1080p. */
+function PlayerDoVideo({ video }: { video: Video }) {
+  const [qual, setQual] = useState<"final" | "previa" | null>(null);
+  const [versao, setVersao] = useState(0);
+  const conferir = useCallback(async () => {
+    for (const previa of [false, true]) {
+      const { response } = await api.GET("/api/videos/{video_id}/video", { params: { path: { video_id: video.id }, query: { previa } }, parseAs: "stream" });
+      response.body?.cancel().catch(() => undefined);
+      if (response.ok) { setQual(previa ? "previa" : "final"); setVersao((n) => n + 1); return; }
+    }
+    setQual(null);
+  }, [video.id]);
+  useEffect(() => { conferir(); }, [conferir]);
+  useAoVivo(["etapa", "previa"], (e) => { if (e.dados.video_id === video.id || e.dados.alvo_id === video.id) conferir(); });
+
+  if (!qual) return <div className="vazio"><Film size={40} /><span>A prévia aparece aqui durante a montagem, e o vídeo final quando ela terminar.</span></div>;
+  return (
+    <div className="area-corpo player">
+      <p className="dica">{qual === "previa" ? "Prévia rápida (540x960) para conferir o ritmo. O final em 1080p ainda está montando." : "Vídeo final em 1080x1920."}</p>
+      <video key={`${qual}-${versao}`} controls preload="metadata"
+             src={urlDeMidia(`/api/videos/${video.id}/video${qual === "previa" ? "?previa=true" : ""}`)} />
     </div>
   );
 }
@@ -153,7 +182,7 @@ type PropsInspetor = { canal: Canal | null; video: Video | null; estilos: Estilo
 export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspetor) {
   return (
     <Area nome="Inspetor" classe="inspetor" semTopo={semTopo}>
-      {video ? <EtapasDoVideo video={video} /> : canal ? <DetalhesDoCanal canal={canal} estilos={estilos} /> : (
+      {video ? <EtapasDoVideo video={video} canal={canal} /> : canal ? <DetalhesDoCanal canal={canal} estilos={estilos} /> : (
         <div className="vazio">
           <ListChecks size={32} />
           <span>As etapas, aprovações e perguntas do item escolhido aparecem aqui.</span>
@@ -183,11 +212,12 @@ function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }
   );
 }
 
-function EtapasDoVideo({ video }: { video: Video }) {
+function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) {
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [erro, setErro] = useState("");
   const [reprovando, setReprovando] = useState<Etapa | null>(null);
   const [respondendo, setRespondendo] = useState<Etapa | null>(null);
+  const [narrando, setNarrando] = useState<Etapa | null>(null);
 
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/etapas", { params: { path: { video_id: video.id } } });
@@ -223,15 +253,17 @@ function EtapasDoVideo({ video }: { video: Video }) {
               <SeloDeEstado estado={e.estado} />
             </div>
             {e.mensagem && e.estado === "falhou" && <p className="erro-texto">{e.mensagem}</p>}
-            {e.mensagem && e.estado === "esperando_conta" && <p className="dica">{e.mensagem}</p>}
+            {e.mensagem && ["esperando_conta", "esperando_aprovacao"].includes(e.estado) && <p className="dica">{e.mensagem}</p>}
             {e.comentario && e.estado === "pronta" && <p className="dica">Para refazer: {e.comentario}</p>}
             {!e.disponivel ? (
               e.estado !== "bloqueada" && <p className="dica">Chega numa próxima versão do painel.</p>
             ) : (
               <div className="acoes-etapa">
-                {["pronta", "falhou", "desatualizada"].includes(e.estado) && (
+                {["pronta", "falhou", "desatualizada"].includes(e.estado) && (e.confirma_voz ? (
+                  <button className="botao principal" onClick={() => setNarrando(e)}><Play size={14} /> Confirmar voz e narrar</button>
+                ) : (
                   <button className="botao principal" onClick={() => acao(e, "rodar")}><Play size={14} /> Rodar</button>
-                )}
+                ))}
                 {e.estado === "esperando_resposta" && (
                   <button className="botao principal" onClick={() => setRespondendo(e)}>
                     <MessageCircleQuestion size={14} /> Responder perguntas
@@ -260,6 +292,7 @@ function EtapasDoVideo({ video }: { video: Video }) {
         ))}
       </ol>
       {reprovando && <Reprovar etapa={reprovando} aoFechar={() => { setReprovando(null); carregar(); }} />}
+      {narrando && <ConfirmarVoz etapa={narrando} canal={canal} aoFechar={() => { setNarrando(null); carregar(); }} />}
       {respondendo && <ResponderPerguntas etapa={respondendo} aoFechar={() => { setRespondendo(null); carregar(); }} />}
     </div>
   );
@@ -365,7 +398,9 @@ export function useFila() {
 export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; semTopo?: boolean }) {
   const [log, setLog] = useState<ItemDaFila | null>(null);
   const [andamento, setAndamento] = useState<Record<number, string>>({});
+  const [progresso, setProgresso] = useState<Record<number, { feito: number; total: number; falta_s?: number }>>({});
   useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
+  useAoVivo(["progresso"], (e) => setProgresso((p) => ({ ...p, [e.dados.item as number]: e.dados as { feito: number; total: number; falta_s?: number } })));
   const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar");
   return (
     <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
@@ -388,7 +423,15 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
             <span className="texto-cortado perfil-bloco">{i.perfil} · {i.canal}</span>
             {i.estado === "rodando" && (
               <>
-                <span className="barra-andamento" aria-label="Rodando"><i /></span>
+                {progresso[i.id]?.total ? (
+                  <>
+                    <span className="barra-andamento definida" role="progressbar" aria-valuenow={Math.round(100 * progresso[i.id].feito / progresso[i.id].total)}>
+                      <i style={{ width: `${(100 * progresso[i.id].feito) / progresso[i.id].total}%` }} />
+                    </span>
+                    <span className="numeros ultima-linha">{Math.round((100 * progresso[i.id].feito) / progresso[i.id].total)}%
+                      {progresso[i.id].falta_s ? ` · falta ~${Math.max(1, Math.round((progresso[i.id].falta_s ?? 0) / 60))} min` : ""}</span>
+                  </>
+                ) : <span className="barra-andamento" aria-label="Rodando"><i /></span>}
                 {andamento[i.id] && <span className="texto-cortado ultima-linha" title={andamento[i.id]}>{andamento[i.id]}</span>}
               </>
             )}

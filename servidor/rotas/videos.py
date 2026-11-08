@@ -44,8 +44,28 @@ class Etapa(BaseModel):
     aprovacao: bool
     trabalho: str
     disponivel: bool
+    confirma_voz: bool = False
     comentario: str | None = None
     mensagem: str | None = None
+
+
+class VozConfirmada(BaseModel):
+    voz: dict[str, str | None]  # id, nome e idioma, como vêm de /api/vozes
+
+
+class ParteDaNarracao(BaseModel):
+    cena: str
+    texto: str
+    pronta: bool
+    duracao: float | None = None
+    conferida: bool | None = None   # passou na conferência automática (None: ainda não conferida)
+    nota: int | None = None
+    motivos: list[str] = []
+    transcrito: str | None = None
+
+
+class Narracao(BaseModel):
+    partes: list[ParteDaNarracao]
 
 
 class Reprovacao(BaseModel):
@@ -178,6 +198,78 @@ def rotas(ctx) -> APIRouter:
         if "/" in nome or "\\" in nome or arq.suffix.lower() not in (".png", ".jpg") or arq.parent != pasta or not arq.is_file():
             raise HTTPException(404, "Quadro não encontrado.")
         return FileResponse(arq)
+
+    def video_ou_404(video_id: int) -> Path:
+        with ctx.banco.conexao() as con:
+            video = con.execute("SELECT pasta FROM video WHERE id = ?", (video_id,)).fetchone()
+        if not video:
+            raise HTTPException(404, "Vídeo não encontrado.")
+        return Path(video["pasta"])
+
+    @r.post("/etapas/{etapa_id}/confirmar-voz", response_model=Ok)
+    def confirmar_voz(etapa_id: int, pedido: VozConfirmada):
+        if not pedido.voz.get("id") or not pedido.voz.get("nome"):
+            raise HTTPException(422, "Escolha uma voz da lista.")
+        try:
+            return Ok(item=ctx.etapas.confirmar_voz(etapa_id, pedido.voz))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.get("/videos/{video_id}/narracao", response_model=Narracao)
+    def ver_narracao(video_id: int):
+        import json
+        import wave
+        pasta = video_ou_404(video_id)
+        arq = pasta / "projeto.json"
+        if not arq.exists():
+            return Narracao(partes=[])
+        from servidor import conferencia
+        conferidas = conferencia.ler(pasta)
+        partes = []
+        for cena in json.loads(arq.read_text(encoding="utf-8")).get("cenas", []):
+            audio = pasta / "audio" / f"{cena['id']}.wav"
+            duracao = None
+            if audio.exists():
+                try:
+                    with wave.open(str(audio)) as w:
+                        duracao = round(w.getnframes() / w.getframerate(), 2)
+                except (wave.Error, EOFError):
+                    pass
+            c = conferidas.get(cena["id"])
+            partes.append(ParteDaNarracao(cena=cena["id"], texto=cena.get("texto", ""), pronta=audio.exists(), duracao=duracao,
+                                          conferida=c.conferida if c and audio.exists() else None,
+                                          nota=c.nota if c else None, motivos=c.motivos if c else [],
+                                          transcrito=c.transcrito if c else None))
+        return Narracao(partes=partes)
+
+    @r.get("/videos/{video_id}/narracao/{cena}.wav")
+    def ouvir_parte(video_id: int, cena: str):
+        pasta = video_ou_404(video_id) / "audio"
+        arq = pasta / f"{cena}.wav"
+        if "/" in cena or "\\" in cena or arq.parent != pasta or not arq.is_file():
+            raise HTTPException(404, "Parte da narração não encontrada.")
+        return FileResponse(arq, media_type="audio/wav")
+
+    @r.post("/videos/{video_id}/narracao/{cena}/refazer", response_model=Ok)
+    def refazer_parte(video_id: int, cena: str):
+        try:
+            return Ok(item=ctx.etapas.refazer_parte_da_narracao(video_id, cena))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.get("/videos/{video_id}/video")
+    def ver_video(video_id: int, previa: bool = False):
+        """O MP4 do vídeo (ou da prévia), com avançar e voltar no player."""
+        import json
+        pasta = video_ou_404(video_id)
+        arq = pasta / "projeto.json"
+        if not arq.exists():
+            raise HTTPException(404, "Este vídeo ainda não foi montado.")
+        nome = json.loads(arq.read_text(encoding="utf-8")).get("arquivo_saida", "")
+        video = pasta / (nome.replace(".mp4", "_previa.mp4") if previa else nome)
+        if not nome or not video.is_file():
+            raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
+        return FileResponse(video, media_type="video/mp4")
 
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
     def rodar(etapa_id: int):

@@ -15,6 +15,7 @@ export type Evento = Esquemas["Evento"];
 export type Pergunta = Esquemas["Pergunta"];
 export type PerguntaPendente = Esquemas["PerguntaPendente"];
 export type ContaClaude = Esquemas["ContaClaude"];
+export type ParteDaNarracao = Esquemas["ParteDaNarracao"];
 
 const CHAVE_TOKEN = "tavares-token";
 
@@ -35,7 +36,7 @@ export const api = createClient<paths>({ baseUrl: "", headers: { "X-Tavares-Toke
 
 /** Endereço para <audio>/<video>, que não mandam cabeçalho: o token vai na URL. */
 export function urlDeMidia(caminho: string): string {
-  return `${caminho}?t=${encodeURIComponent(token)}`;
+  return `${caminho}${caminho.includes("?") ? "&" : "?"}t=${encodeURIComponent(token)}`;
 }
 
 /** A API já devolve as mensagens em português, num texto só. */

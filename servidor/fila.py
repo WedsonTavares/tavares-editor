@@ -19,13 +19,16 @@ OCIOSO_A_CADA_S = 2.0
 
 class Fila:
     def __init__(self, banco: Banco, eventos: Eventos, executar: Callable[[dict, Callable[[], bool]], bool],
-                 ao_fechar: Callable[[], None] = lambda: None, ao_ocioso: Callable[[], None] = lambda: None):
+                 ao_fechar: Callable[[], None] = lambda: None, ao_ocioso: Callable[[], None] = lambda: None,
+                 manter_acordado: Callable[[bool], None] = lambda _: None):
         self.banco = banco
         self.eventos = eventos
         self._executar = executar
         self._ao_fechar = ao_fechar  # interrompe o que estiver rodando (nada fica rodando com o painel fechado)
         self._ao_ocioso = ao_ocioso  # sem nada para rodar: confere se alguma conta do Claude liberou
         self._acordar = threading.Event()
+        self._manter_acordado = manter_acordado  # o PC não suspende enquanto a fila trabalha
+        self._acordado = False
         self._parar = False
         self._linha: threading.Thread | None = None
 
@@ -97,18 +100,32 @@ class Fila:
                         (estado, datetime.now().isoformat(timespec="seconds"), item["id"]))
             con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item["id"], "estado": estado}))
 
+    def _pc_acordado(self, ligado: bool) -> None:
+        """Chamado sempre da linha da fila (no Windows, o pedido vale para a linha que o fez)."""
+        if ligado != self._acordado:
+            self._acordado = ligado
+            self._manter_acordado(ligado)
+
     def _laco(self) -> None:
+        try:
+            self._trabalhar()
+        finally:
+            self._pc_acordado(False)  # painel fechando: o PC volta a poder suspender
+
+    def _trabalhar(self) -> None:
         ultimo_ocioso = 0.0
         while not self._parar:
             try:
                 item = None if self.pausada else self._proximo()
                 if item is None:
+                    self._pc_acordado(False)
                     if not self.pausada and time.monotonic() - ultimo_ocioso > OCIOSO_A_CADA_S:
                         ultimo_ocioso = time.monotonic()
                         self._ao_ocioso()
                     self._acordar.wait(0.5)
                     self._acordar.clear()
                     continue
+                self._pc_acordado(True)
                 self.eventos.publicar("fila", {"item": item["id"], "estado": "rodando"})
                 ok = self._executar(item, lambda: self._parar)
                 if self._parar:
