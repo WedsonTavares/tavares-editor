@@ -144,6 +144,20 @@ class MotorFalso:
 
 
 @dataclass
+class ConferenteFalso:
+    """Faz o papel da conferência do vídeo final (FFmpeg): devolve o relatório combinado."""
+    problemas: list = field(default_factory=list)  # nomes dos itens que não passam
+    chamadas: list = field(default_factory=list)
+
+    def conferir(self, arquivo, formato, duracao_esperada, log_da_montagem):
+        from servidor.conferencia_video import Item, Relatorio
+        self.chamadas.append((arquivo, formato, duracao_esperada, log_da_montagem))
+        itens = [Item(n, n not in self.problemas, "ruim" if n in self.problemas else "ok")
+                 for n in ("Resolução", "Volume", "Quadros pretos", "Sincronia")]
+        return Relatorio(all(i.ok for i in itens), itens)
+
+
+@dataclass
 class ClaudeFalso:
     """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
     "escreve" (roteiro e contexto), "sem_roteiro", "sem_contexto", "falha", "lento" (espera `liberar`),
@@ -183,6 +197,16 @@ class ClaudeFalso:
         if cenario == "pergunta_invalida":
             (pedido.pasta / "perguntas.json").write_text('{"perguntas": "isso não é uma lista"}', encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario in ("ajuste", "ajuste_visual"):
+            projeto = json.loads((pedido.pasta / "projeto.json").read_text(encoding="utf-8"))
+            if cenario == "ajuste":  # muda a fala da S02: só ela precisa de narração nova
+                projeto["cenas"][1]["texto"] = projeto["cenas"][1]["fala"] = "Em noventa dias o mar ficou livre."
+            else:  # só a câmera da S01: nenhuma narração muda
+                projeto["cenas"][0]["camera"] = [15.0, 38.0, 1.4]
+            (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Ajuste feito.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-2")
         if cenario in ("projeto", "projeto_invalido"):
             projeto = PROJETO_MAPA if cenario == "projeto" else {"titulo": "sem cenas"}
             (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
@@ -208,17 +232,19 @@ class Painel:
     raiz: Path
 
 
-def montar(tmp_path, claude=None, motores=None, **config):
+def montar(tmp_path, claude=None, motores=None, conferente=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
     voicestudio = VoiceStudioFalso()
     claude = claude or ClaudeFalso()
     motores = motores or MotorFalso()
-    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores)
+    conferente = conferente or ConferenteFalso()
+    app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente)
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores
+    app.state.conferente_falso = conferente
     return app, sistema, desligou
 
 

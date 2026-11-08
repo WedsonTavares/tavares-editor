@@ -315,6 +315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/conferencia-video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Conferencia Do Video */
+        get: operations["ver_conferencia_do_video_api_videos__video_id__conferencia_video_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/etapas/{etapa_id}/rodar": {
         parameters: {
             query?: never;
@@ -771,6 +788,13 @@ export interface components {
             estilo: string;
             voz: components["schemas"]["Voz"];
         };
+        /** ConferenciaDoVideo */
+        ConferenciaDoVideo: {
+            /** Ok */
+            ok: boolean;
+            /** Itens */
+            itens: components["schemas"]["ItemDaConferencia"][];
+        };
         /** ContaClaude */
         ContaClaude: {
             /** Id */
@@ -864,6 +888,15 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ItemDaConferencia */
+        ItemDaConferencia: {
+            /** Nome */
+            nome: string;
+            /** Ok */
+            ok: boolean;
+            /** Detalhe */
+            detalhe: string;
         };
         /** ItemDaFila */
         ItemDaFila: {
@@ -1740,6 +1773,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_conferencia_do_video_api_videos__video_id__conferencia_video_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaDoVideo"];
                 };
             };
             /** @description Validation Error */

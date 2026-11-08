@@ -862,6 +862,48 @@
         }
       }
     },
+    "/api/videos/{video_id}/conferencia-video": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Conferencia Do Video",
+        "operationId": "ver_conferencia_do_video_api_videos__video_id__conferencia_video_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciaDoVideo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/etapas/{etapa_id}/rodar": {
       "post": {
         "tags": [
@@ -1969,6 +2011,27 @@
         ],
         "title": "CanalNovo"
       },
+      "ConferenciaDoVideo": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemDaConferencia"
+            },
+            "type": "array",
+            "title": "Itens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "itens"
+        ],
+        "title": "ConferenciaDoVideo"
+      },
       "ContaClaude": {
         "properties": {
           "id": {
@@ -2228,6 +2291,29 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ItemDaConferencia": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "detalhe": {
+            "type": "string",
+            "title": "Detalhe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "ok",
+          "detalhe"
+        ],
+        "title": "ItemDaConferencia"
       },
       "ItemDaFila": {
         "properties": {

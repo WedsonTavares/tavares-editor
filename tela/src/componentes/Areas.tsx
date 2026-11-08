@@ -1,4 +1,4 @@
-import { Check, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
@@ -143,8 +143,34 @@ function PlayerDoVideo({ video }: { video: Video }) {
   return (
     <div className="area-corpo player">
       <p className="dica">{qual === "previa" ? "Prévia rápida (540x960) para conferir o ritmo. O final em 1080p ainda está montando." : "Vídeo final em 1080x1920."}</p>
-      <video key={`${qual}-${versao}`} controls preload="metadata"
-             src={urlDeMidia(`/api/videos/${video.id}/video${qual === "previa" ? "?previa=true" : ""}`)} />
+      <div className="player-e-conferencia">
+        <video key={`${qual}-${versao}`} controls preload="metadata"
+               src={urlDeMidia(`/api/videos/${video.id}/video${qual === "previa" ? "?previa=true" : ""}`)} />
+        {qual === "final" && <ConferenciaDoVideo video={video} versao={versao} />}
+      </div>
+    </div>
+  );
+}
+
+/** O que a conferência mediu no vídeo final: volume, pico, quadros pretos, sincronia, resolução, codificação. */
+function ConferenciaDoVideo({ video, versao }: { video: Video; versao: number }) {
+  const [relatorio, setRelatorio] = useState<{ ok: boolean; itens: { nome: string; ok: boolean; detalhe: string }[] } | null>(null);
+  useEffect(() => {
+    api.GET("/api/videos/{video_id}/conferencia-video", { params: { path: { video_id: video.id } } })
+      .then(({ data }) => setRelatorio(data ?? null));
+  }, [video.id, versao]);
+  if (!relatorio) return <p className="dica">A conferência do vídeo final roda logo depois da montagem.</p>;
+  return (
+    <div className="conferencia">
+      <strong>{relatorio.ok ? "Conferência: tudo certo" : "Conferência: confira os pontos marcados"}</strong>
+      <ul>
+        {relatorio.itens.map((i) => (
+          <li key={i.nome} className={i.ok ? "ok" : "atencao"}>
+            {i.ok ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+            <span><b>{i.nome}</b> · {i.detalhe}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -277,8 +303,12 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                 )}
                 {e.estado === "esperando_aprovacao" && (
                   <>
-                    <button className="botao principal" onClick={() => acao(e, "aprovar")}><Check size={14} /> Aprovar</button>
-                    <button className="botao" onClick={() => setReprovando(e)}><X size={14} /> Reprovar</button>
+                    <button className="botao principal" onClick={() => acao(e, "aprovar")}>
+                      <Check size={14} /> {e.chave === "ajustes" ? "Aprovar vídeo final" : "Aprovar"}
+                    </button>
+                    <button className="botao" onClick={() => setReprovando(e)}>
+                      <X size={14} /> {e.chave === "ajustes" ? "Pedir ajuste" : "Reprovar"}
+                    </button>
                   </>
                 )}
                 {e.trabalho === "claude" && (
@@ -314,16 +344,18 @@ function Reprovar({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
     else aoFechar();
   };
   return (
-    <Janela titulo={`Reprovar: ${etapa.nome}`} aoFechar={aoFechar}>
+    <Janela titulo={etapa.chave === "ajustes" ? "Pedir ajuste no vídeo" : `Reprovar: ${etapa.nome}`} aoFechar={aoFechar}>
       <form className="formulario-janela" onSubmit={enviar}>
         <label className="campo">
-          <span>O que mudar? O Claude refaz seguindo este comentário.</span>
+          <span>{etapa.chave === "ajustes"
+            ? "O que mudar? O Claude ajusta o projeto, o painel narra de novo só as cenas que mudaram de fala e remonta (a versão atual fica guardada)."
+            : "O que mudar? O Claude refaz seguindo este comentário."}</span>
           <textarea className="entrada area-texto" value={comentario} onChange={(e) => setComentario(e.target.value)} autoFocus rows={5} />
         </label>
         {erro && <p className="erro-texto">{erro}</p>}
         <div className="acoes">
           <button type="button" className="botao" onClick={aoFechar}>Cancelar</button>
-          <button type="submit" className="botao principal" disabled={!comentario.trim()}>Reprovar</button>
+          <button type="submit" className="botao principal" disabled={!comentario.trim()}>{etapa.chave === "ajustes" ? "Pedir ajuste" : "Reprovar"}</button>
         </div>
       </form>
     </Janela>

@@ -49,6 +49,7 @@ class Definicao:
     saidas: tuple[str, ...] = ()  # arquivos que a etapa entrega (vão para versoes/ ao refazer)
     confirma_voz: bool = False      # antes de rodar, você confirma a voz com um clique (Q15)
     guardar_ao_rodar: bool = True   # rodar de novo guarda a saída anterior (a narração guarda só ao refazer)
+    refaz_ao_reprovar: bool = False  # reprovar com comentário já põe o ajuste na fila (vídeo final)
 
 
 ETAPAS_DO_VIDEO = [
@@ -56,7 +57,7 @@ ETAPAS_DO_VIDEO = [
     Definicao(7, "quadro-chave", "Quadro-chave", True, "render", ("projeto.json", "quadro-chave")),
     Definicao(8, "narracao", "Narração", False, "voz", ("audio",), confirma_voz=True, guardar_ao_rodar=False),
     Definicao(9, "montagem", "Montagem", False, "render"),
-    Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude"),
+    Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude", guardar_ao_rodar=False, refaz_ao_reprovar=True),
     Definicao(11, "pacote", "Pacote de publicação", False, "claude"),
     Definicao(12, "metricas", "Métricas e decisão", False, "claude"),
 ]
@@ -97,13 +98,14 @@ class Etapas:
     def __init__(self, ctx):
         self.ctx = ctx
         self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave,
-                                                "narracao": self._executar_narracao, "montagem": self._executar_montagem}
+                                                "narracao": self._executar_narracao, "montagem": self._executar_montagem,
+                                                "ajustes": self._executar_ajustes}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
     def suportada(chave: str, estilo: str) -> bool:
         """O quadro-chave depende do estilo: por enquanto só o mapa ilustrado (o documentário vem na tarefa 14)."""
-        return chave not in ("quadro-chave", "narracao", "montagem") or estilo == "mapa"
+        return chave not in ("quadro-chave", "narracao", "montagem", "ajustes") or estilo == "mapa"
 
     # -------------------------------------------------------------- leitura
     def do_video(self, video_id: int) -> list[dict]:
@@ -195,6 +197,8 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está mais esperando aprovação.")
             contexto.anexar(Path(self._video(con, etapa["alvo_id"])["pasta"]),
                             f"{etapa['nome']} reprovado. O que mudar: {comentario}")
+        if POR_NUMERO[etapa["numero"]].refaz_ao_reprovar:
+            self.rodar(etapa_id)  # o pedido de ajuste já entra na fila
 
     def perguntas_da_etapa(self, etapa_id: int) -> perguntas.Perguntas:
         with self.ctx.banco.conexao() as con:
@@ -508,6 +512,10 @@ class Etapas:
             self.ctx.voicestudio.vozes()  # confere antes de começar: o motor narra pelo VoiceStudio
         except VoiceStudioFechado as e:
             raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
+        self._narrar_e_conferir(pasta, registrar)
+
+    def _narrar_e_conferir(self, pasta: Path, registrar) -> None:
+        """Narra as cenas que ainda não têm áudio e confere todas; o que não passa é refeito uma vez."""
         registrar("Gerando a narração no VoiceStudio, cena por cena (as prontas são puladas)...")
         motor = self.ctx.motores.rodar("mapa", pasta, ["--narracao"], self._ao_motor(registrar))
         if not motor.ok:
@@ -537,7 +545,10 @@ class Etapas:
         registrar("Narração pronta e conferida: todas as partes batem com o texto.")
 
     def _executar_montagem(self, etapa: dict, video: dict, registrar) -> None:
-        pasta = Path(video["pasta"])
+        self._montar(Path(video["pasta"]), video, registrar)
+
+    def _montar(self, pasta: Path, video: dict, registrar) -> None:
+        """Prévia rápida (para o ritmo) e depois o vídeo final em 1080p."""
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         saida = pasta / projeto["arquivo_saida"]
         registrar("Prévia rápida (540x960) para conferir o ritmo...")
@@ -552,6 +563,67 @@ class Etapas:
         if not saida.exists():
             raise FalhaDaEtapa(f"O motor terminou, mas o {saida.name} não apareceu. Veja o log.")
         registrar(f"Vídeo pronto: {saida.name}")
+
+    # -------------------------------------------------------------- etapa 10: ajustes e vídeo final
+    def _executar_ajustes(self, etapa: dict, video: dict, registrar) -> str | None:
+        """Com pedido de ajuste: o Claude mexe no projeto, o painel narra de novo só as cenas que mudaram de fala
+        e remonta (a versão anterior fica guardada). Sempre: confere o vídeo final para a sua aprovação."""
+        pasta = Path(video["pasta"])
+        arquivo = pasta / "projeto.json"
+        sessao = None
+        if etapa["comentario"]:
+            antes = json.loads(arquivo.read_text(encoding="utf-8"))
+            texto = (PEDIDOS / "ajustes-mapa.md").read_text(encoding="utf-8").format(
+                canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
+                quem=video["perfil_nome"], comentario=etapa["comentario"], referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"))
+            marca = contexto.marca(pasta)
+            sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
+            if contexto.marca(pasta) == marca:
+                raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então o ajuste não conclui. Rode de novo.")
+            try:
+                novo = validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"])
+            except ProjetoInvalido as e:
+                raise FalhaDaEtapa(str(e)) from e
+            falas = {c["id"]: (c.get("fala"), c["texto"]) for c in antes["cenas"]}
+            mudaram = [c["id"] for c in novo["cenas"] if falas.get(c["id"]) != (c.get("fala"), c["texto"])]
+            guardar = pasta / "versoes" / f"10-ajuste-v{etapa['versao']}-{datetime.now():%Y%m%d-%H%M%S}"
+            guardar.mkdir(parents=True)
+            for cena in mudaram:
+                for arq in (pasta / "audio" / f"{cena}.wav", pasta / "audio" / f"{cena}.json"):
+                    if arq.exists():
+                        shutil.move(str(arq), str(guardar / arq.name))
+            for nome in (antes["arquivo_saida"], antes["arquivo_saida"].replace(".mp4", "_previa.mp4")):
+                if (pasta / nome).exists():
+                    shutil.move(str(pasta / nome), str(guardar / nome))
+            with self.ctx.banco.conexao() as con:
+                con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa["id"],))
+            if mudaram:
+                registrar(f"A fala mudou em {', '.join(mudaram)}: narrando só essas cenas de novo.")
+                self._narrar_e_conferir(pasta, registrar)
+            self._montar(pasta, video, registrar)
+        self._conferir_video(etapa, video, registrar)
+        return sessao
+
+    def _conferir_video(self, etapa: dict, video: dict, registrar) -> None:
+        pasta = Path(video["pasta"])
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        with self.ctx.banco.conexao() as con:
+            log = con.execute("SELECT i.log FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
+                              " WHERE e.alvo_tipo = 'video' AND e.alvo_id = ? AND e.chave = 'montagem' ORDER BY i.id DESC LIMIT 1",
+                              (video["id"],)).fetchone()
+        log_da_montagem = Path(log["log"]).read_text(encoding="utf-8") if log and Path(log["log"]).exists() else ""
+        if etapa["comentario"]:
+            log_da_montagem = ""  # o ajuste remontou nesta mesma etapa: o aviso de CPU, se houve, está no log daqui
+        registrar("Conferindo o vídeo final: volume, pico, quadros pretos, sincronia, resolução e codificação...")
+        relatorio = self.ctx.conferente.conferir(pasta / projeto["arquivo_saida"], video["formato"],
+                                                 conferencia.duracao_da_narracao(pasta, projeto), log_da_montagem)
+        (pasta / "conferencia-video.json").write_text(json.dumps(relatorio.para_json(), ensure_ascii=False, indent=2), encoding="utf-8")
+        for i in relatorio.itens:
+            registrar(f"{'ok' if i.ok else 'ATENÇÃO'} · {i.nome}: {i.detalhe}")
+        if not relatorio.ok:
+            raise PrecisaOuvir("Conferência do vídeo final: " + "; ".join(f"{i.nome} ({i.detalhe})" for i in relatorio.problemas()) +
+                               ". Assista e aprove, ou peça um ajuste.")
+        registrar("Vídeo final conferido; esperando a sua aprovação.")
 
     # -------------------------------------------------------------- etapa 7: quadro-chave do mapa
     def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:

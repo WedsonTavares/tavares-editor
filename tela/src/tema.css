@@ -297,3 +297,12 @@ select.entrada { appearance: auto; }
 /* bloco da Fila: cabe a barra de andamento sem encavalar o texto */
 .bloco { gap: 1px; line-height: 1.35; align-content: start; }
 .bloco strong { line-height: 1.3; }
+
+/* ------------------------------------------------------------ tarefa 09: conferência do vídeo final */
+.player-e-conferencia { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+.conferencia { min-width: 260px; max-width: 360px; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
+.conferencia ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conferencia li { display: flex; gap: 8px; align-items: flex-start; }
+.conferencia li.ok svg { color: var(--sucesso); flex: none; margin-top: 2px; }
+.conferencia li.atencao svg { color: var(--aviso); flex: none; margin-top: 2px; }
+.conferencia li.atencao { color: var(--aviso); }

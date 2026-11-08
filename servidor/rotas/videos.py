@@ -271,6 +271,23 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
         return FileResponse(video, media_type="video/mp4")
 
+    class ItemDaConferencia(BaseModel):
+        nome: str
+        ok: bool
+        detalhe: str
+
+    class ConferenciaDoVideo(BaseModel):
+        ok: bool
+        itens: list[ItemDaConferencia]
+
+    @r.get("/videos/{video_id}/conferencia-video", response_model=ConferenciaDoVideo)
+    def ver_conferencia_do_video(video_id: int):
+        import json
+        arq = video_ou_404(video_id) / "conferencia-video.json"
+        if not arq.exists():
+            raise HTTPException(404, "O vídeo final ainda não foi conferido.")
+        return ConferenciaDoVideo(**json.loads(arq.read_text(encoding="utf-8")))
+
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
     def rodar(etapa_id: int):
         try:

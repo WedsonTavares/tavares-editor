@@ -104,3 +104,13 @@ def ler(pasta: Path) -> dict[str, Parte]:
         return {p["cena"]: Parte(**p) for p in json.loads(arq.read_text(encoding="utf-8"))}
     except (ValueError, TypeError):
         return {}
+
+
+def duracao_da_narracao(pasta: Path, projeto: dict) -> float | None:
+    """Quanto o vídeo deve durar pela narração: as partes, as pausas entre cenas e os respiros do começo e do fim."""
+    partes = [_nivel(pasta / "audio" / f"{c['id']}.wav") for c in projeto.get("cenas", [])]
+    if not partes or any(p is None for p in partes):
+        return None
+    pausas = float(projeto.get("pausa_entre_cenas", 0.12)) * len(partes)
+    pausas += sum(float(c.get("pausa_depois", 0)) for c in projeto.get("cenas", []))
+    return sum(p[0] for p in partes) + float(projeto.get("respiro_inicial", 0.3)) + pausas + float(projeto.get("respiro_final", 1.2))
