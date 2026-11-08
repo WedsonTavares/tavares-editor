@@ -323,15 +323,49 @@ class GoogleFalso:
         return dados
 
 
+LEGENDA_DO_ORIGINAL = """WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.000 --> 00:00:02.000 align:start position:0%
+How<00:00:00.500><c> did</c><00:00:00.800><c> Rome</c>
+
+00:00:02.000 --> 00:00:02.010 align:start position:0%
+How did Rome
+ 
+
+00:00:02.010 --> 00:00:04.000 align:start position:0%
+How did Rome
+turn<00:00:02.500><c> two</c><c> lakes</c><c> into</c><c> a</c><c> navy</c><c> base?</c>
+
+00:00:04.000 --> 00:00:06.000 align:start position:0%
+turn two lakes into a navy base?
+In 37 BC, Sextus Pompey &amp; his fleet cut Rome&#39;s grain.
+"""
+
+
 @dataclass
 class YtdlpFalso:
     """Faz o papel do yt-dlp: devolve a saída bruta do -J gravada (a busca) ou montada dos vídeos gravados (a aba do canal)."""
     pasta: Path = GRAVADO / "mineracao"
     falha: bool = False
     chamadas: list = field(default_factory=list)
+    # a aba de Shorts do canal modelo (por @nome) e a legenda automática do original (tarefa 28)
+    aba_do_modelo: list = field(default_factory=lambda: [
+        {"id": "pirat4s0001", "title": "How Rome Cleared the Sea of Pirates in 3 Months?", "view_count": 2700000, "duration": 92},
+        {"id": "l4gos000001", "title": "How did Rome turn two lakes into a navy base?", "view_count": 457000, "duration": 71},
+    ])
+    vtt: str | None = LEGENDA_DO_ORIGINAL
 
     def parar(self) -> None:
         pass
+
+    def legenda(self, url: str) -> str | None:
+        from servidor.ytdlp import YtdlpFalhou
+        self.chamadas.append(url)
+        if self.falha:
+            raise YtdlpFalhou("O yt-dlp não conseguiu ler o YouTube (atualize o yt-dlp na tela Programas).")
+        return self.vtt
 
     def json(self, url: str, limite: int) -> dict:
         from servidor.ytdlp import YtdlpFalhou
@@ -340,6 +374,8 @@ class YtdlpFalso:
             raise YtdlpFalhou("O yt-dlp não conseguiu ler o YouTube (atualize o yt-dlp na tela Programas).")
         if "/results?" in url:
             return json.loads((self.pasta / "ytdlp_busca.json").read_text(encoding="utf-8"))
+        if "/@" in url:
+            return {"_type": "playlist", "entries": [{"_type": "url", **e} for e in self.aba_do_modelo if url.endswith("/shorts")]}
         canal = url.split("/channel/")[1].split("/")[0]
         videos = json.loads((self.pasta / "videos.json").read_text(encoding="utf-8"))["items"]
         return {"_type": "playlist", "id": canal, "entries": [

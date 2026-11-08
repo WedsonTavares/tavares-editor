@@ -53,7 +53,7 @@ CATALOGO: tuple[Programa, ...] = (
              (("git", "--version"),), r"git version (\d+\.\d+\.\d+)", winget="Git.Git",
              junto_no_windows="../bin/bash.exe",
              sem_o_junto="Falta o Git Bash, que vem com o Git para Windows e o Claude Code usa. Reinstale o Git."),
-    Programa("ytdlp", "yt-dlp", "busca vídeos e canais na mineração", (("yt-dlp", "--version"),),
+    Programa("ytdlp", "yt-dlp", "busca vídeos e canais na mineração e a legenda do original que o roteiro segue", (("yt-dlp", "--version"),),
              r"(\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)", winget="yt-dlp.yt-dlp"),
     Programa("deno", "Deno", "o yt-dlp precisa dele para ler o YouTube", (("deno", "--version"),),
              r"deno (\d+\.\d+\.\d+)", winget="DenoLand.Deno"),

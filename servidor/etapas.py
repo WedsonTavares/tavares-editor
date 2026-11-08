@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import conferencia, contexto, mensagens, metricas, pacote, pautas, perguntas, skill_do_canal
+from servidor import conferencia, contexto, mensagens, metricas, original, pacote, pautas, perguntas, skill_do_canal
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -24,6 +24,7 @@ from servidor.contas import PADRAO, SemContaComLogin, SemContaLivre, quando
 from servidor.nomes import nome_de_pasta
 
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
+
 REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
@@ -938,7 +939,8 @@ class Etapas:
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
-            exemplo=self._roteiro_de_exemplo(video))
+            exemplo=self._roteiro_de_exemplo(video), original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
+            if (Path(video["pasta"]) / original.ARQUIVO).exists() else "")
 
     def _roteiro_de_exemplo(self, video: dict) -> str:
         """O roteiro aprovado mais recente de outro vídeo do canal (no Roma em Mapas, o do Short 01): a referência de tom,
@@ -967,6 +969,8 @@ class Etapas:
 
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])
+        original.buscar_para_o_video(self.ctx.ytdlp, pasta, Path(video["canal_pasta"]), video["canal_modelo"],
+                                     registrar)  # tarefa 28: antes do pedido, para o pedido já contar com ele
         texto = self._pedido_do_roteiro(etapa, video)
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)

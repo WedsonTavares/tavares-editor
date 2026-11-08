@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, metricas, pautas
+from servidor import contexto, metricas, original, pautas
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
@@ -244,6 +244,17 @@ def rotas(ctx) -> APIRouter:
         arq = Path(video["pasta"]) / "roteiro.md" if video else None
         if not arq or not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não tem roteiro.")
+        return arq.read_text(encoding="utf-8")
+
+    @r.get("/videos/{video_id}/original", response_class=PlainTextResponse)
+    def ler_original(video_id: int):
+        """A legenda do vídeo original do canal modelo (tarefa 28), para comparar com o roteiro."""
+        with ctx.banco.conexao() as con:
+            video = con.execute("SELECT pasta FROM video WHERE id = ?", (video_id,)).fetchone()
+        arq = Path(video["pasta"]) / original.ARQUIVO if video else None
+        if not arq or not arq.exists():
+            raise HTTPException(404, "Este vídeo não tem o original do canal modelo. Ele é buscado quando o roteiro de um "
+                                     "vídeo criado de uma pauta roda.")
         return arq.read_text(encoding="utf-8")
 
     class Quadros(BaseModel):

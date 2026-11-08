@@ -183,7 +183,7 @@ function segundosDoQuadro(nome: string) {
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
-  const [aba, setAba] = useState<"roteiro" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">("roteiro");
+  const [aba, setAba] = useState<"roteiro" | "original" | "quadro-chave" | "narracao" | "video" | "pacote" | "metricas">("roteiro");
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/quadros", { params: { path: { video_id: video.id } } });
     const nomes = data?.quadros ?? [];
@@ -199,6 +199,7 @@ function VideoNoMonitor({ video }: { video: Video }) {
     <div className="video-monitor">
       <nav className="abas-monitor" role="tablist">
         <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
+        <button role="tab" aria-selected={aba === "original"} onClick={() => setAba("original")} title="A história do vídeo do canal modelo, para comparar com o roteiro">Original</button>
         <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
           Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
         </button>
@@ -207,7 +208,7 @@ function VideoNoMonitor({ video }: { video: Video }) {
         <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
         <button role="tab" aria-selected={aba === "metricas"} onClick={() => setAba("metricas")}>Métricas</button>
       </nav>
-      {aba === "roteiro" ? <Roteiro video={video} /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
+      {aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
        aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> :
        aba === "metricas" ? <MetricasDoVideoPublicado video={video} /> : quadros.length ? (
         <div className="area-corpo quadros">
@@ -279,13 +280,16 @@ function ConferenciaDoVideo({ video, versao }: { video: Video; versao: number })
   );
 }
 
-function Roteiro({ video }: { video: Video }) {
+/** Um texto da pasta do vídeo no Monitor: o roteiro ou a legenda do original do canal modelo (tarefa 28), para comparar. */
+function TextoDoVideo({ video, qual }: { video: Video; qual: "roteiro" | "original" }) {
   const [texto, setTexto] = useState<string | null>(null);
   const carregar = useCallback(async () => {
-    const { data, response } = await api.GET("/api/videos/{video_id}/roteiro", { params: { path: { video_id: video.id } }, parseAs: "text" });
+    const { data, response } = qual === "roteiro"
+      ? await api.GET("/api/videos/{video_id}/roteiro", { params: { path: { video_id: video.id } }, parseAs: "text" })
+      : await api.GET("/api/videos/{video_id}/original", { params: { path: { video_id: video.id } }, parseAs: "text" });
     setTexto(response.ok ? (data as unknown as string) : null);
-  }, [video.id]);
-  useEffect(() => { carregar(); }, [carregar]);
+  }, [video.id, qual]);
+  useEffect(() => { setTexto(null); carregar(); }, [carregar]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_id === video.id) carregar(); });
 
   return texto ? (
@@ -294,7 +298,8 @@ function Roteiro({ video }: { video: Video }) {
     <div className="vazio">
       <ScrollText size={40} />
       <strong>{doisDigitos(video.numero)} · {video.titulo}</strong>
-      <span>O roteiro aparece aqui quando a etapa Roteiro terminar. Rode a etapa no Inspetor.</span>
+      <span>{qual === "roteiro" ? "O roteiro aparece aqui quando a etapa Roteiro terminar. Rode a etapa no Inspetor."
+        : "O original do canal modelo aparece aqui quando o roteiro de um vídeo criado de uma pauta roda: o painel acha o vídeo de lá pelo título e guarda a legenda."}</span>
     </div>
   );
 }

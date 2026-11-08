@@ -1,0 +1,2 @@
+
+O original do canal modelo está em original.md, nesta pasta (a legenda dele, na ordem). Conte a mesma história: os mesmos fatos, na mesma ordem, com o mesmo gancho, a mesma virada e o mesmo fecho, e duração parecida. Reescreva em português do Brasil com as suas palavras, sem traduzir ao pé da letra. Uma comparação para o público brasileiro pode entrar como acréscimo, sem trocar nem tirar nada da história. Onde o original e a pauta discordarem, confira em fonte e fique com o que a fonte confirmar. O visual é livre dentro do estilo do canal.

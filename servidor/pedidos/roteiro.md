@@ -7,7 +7,7 @@ Contexto do canal (cópia do CONTEXTO.md do canal; os arquivos do canal que ele 
 {contexto_canal}
 {exemplo}
 Antes de começar, leia o CONTEXTO.md deste vídeo.
-{pauta}{comentario}
+{pauta}{original}{comentario}
 Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Siga a skill fabrica-videos-dark: as regras do canal, do formato e do estilo.
 - Confira em fonte os fatos históricos antes de escrever.

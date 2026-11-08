@@ -97,6 +97,11 @@ def marcar_video(pasta_canal: Path, numero: int, video_id: int, pasta_video: Pat
     os.replace(temp, arq)
 
 
+def do_video(pasta_canal: Path, pasta_video: Path) -> dict | None:
+    """A pauta de onde o vídeo saiu (pela pasta marcada no pautas.json), ou None."""
+    return next((p for p in ler(pasta_canal) if p.get("video_pasta") == str(pasta_video)), None)
+
+
 def escrever_no_video(pasta_video: Path, pauta: dict) -> None:
     linhas = [f"# Pauta {pauta['numero']:02d}: {pauta['titulo']}", ""]
     if pauta.get("original"):

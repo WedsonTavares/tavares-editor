@@ -625,6 +625,49 @@
         }
       }
     },
+    "/api/videos/{video_id}/original": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ler Original",
+        "description": "A legenda do vídeo original do canal modelo (tarefa 28), para comparar com o roteiro.",
+        "operationId": "ler_original_api_videos__video_id__original_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/quadros": {
       "get": {
         "tags": [
