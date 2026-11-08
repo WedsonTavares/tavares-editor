@@ -1,0 +1,265 @@
+"""O roteiro de edição (tarefa 21, decisão Q40): o que o motor de edição monta a partir do meu material.
+
+Fica em roteiro-de-edicao.json, na pasta do vídeo. A decupagem (etapa 7M, tarefa 22) escreve, você aprova, e o motor
+(motores/edicao/editar_material.py) monta. Os arquivos são caminhos dentro de material/ ("gravacoes/camera.mp4"). A
+referência para o Claude está em motores/edicao/ROTEIRO.md.
+
+O motor importa este módulo: a mesma conferência vale antes do render (no painel) e no próprio motor.
+"""
+import json
+import re
+import unicodedata
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from servidor import material
+
+ARQUIVO = "roteiro-de-edicao.json"
+FOLGA = 0.15  # segundos: a duração medida na 6M e a do FFmpeg podem diferir um pouco
+FONTES = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "fontes"
+COR = r"^#[0-9A-Fa-f]{6}$"
+
+
+class RoteiroInvalido(Exception):
+    pass
+
+
+class _Estrito(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # um campo com erro de digitação ("zom") é recusado, e não ignorado
+
+
+def _extensao(arquivo: str) -> str:
+    return Path(arquivo).suffix.lower()
+
+
+def _e_foto(arquivo: str) -> bool:
+    return _extensao(arquivo) in material.EXTENSOES["fotos"]
+
+
+def _e_video(arquivo: str) -> bool:
+    return _extensao(arquivo) in material.EXTENSOES["gravacoes"]
+
+
+def _e_audio(arquivo: str) -> bool:
+    return _extensao(arquivo) in material.EXTENSOES["audios"] + material.EXTENSOES["musicas"]
+
+
+class Legenda(_Estrito):
+    """O estilo da legenda deste vídeo. O padrão é o do mapa; você troca pela Conversa, só neste vídeo."""
+    fonte: Literal["Montserrat-Black", "Montserrat-ExtraBold", "Montserrat-SemiBold", "Cinzel-Black", "Cinzel-Bold"] = \
+        "Montserrat-Black"
+    cor: str = Field(default="#FFFFFF", pattern=COR)          # as palavras
+    destaque: str = Field(default="#FFD400", pattern=COR)     # a palavra da vez
+    contorno: str = Field(default="#000000", pattern=COR)
+    palavras_por_vez: int = Field(default=3, ge=1, le=8)      # no Longo, o padrão sobe para 6 (ver `por_vez`)
+    tamanho: int | None = Field(default=None, ge=30, le=160)  # em pixels da tela de 1080; sem ele, 78 (Vertical) ou 60 (Longo)
+    altura: float | None = Field(default=None, ge=0.05, le=0.9)  # a distância da base, em fração da altura da tela
+    maiusculas: bool = True
+    pop: bool = True                                          # cada bloco entra com um pulinho
+
+    def por_vez(self, vertical: bool) -> int:
+        return self.palavras_por_vez if (vertical or "palavras_por_vez" in self.model_fields_set) else 6
+
+
+class Zoom(_Estrito):
+    em: float = Field(ge=0)                      # segundos, contados do começo do trecho
+    dur: float = Field(gt=0, le=10)
+    escala: float = Field(default=1.15, ge=1.0, le=2.0)
+
+
+class Apoio(_Estrito):
+    """Uma cena de apoio (foto ou vídeo do material) por cima do trecho."""
+    arquivo: str
+    em: float = Field(ge=0)
+    dur: float = Field(gt=0)
+    inicio: float = Field(default=0, ge=0)       # vídeo de apoio: de onde ele começa, no arquivo
+    layout: Literal["cima", "tela-cheia"] = "cima"  # "cima": a cena em cima e você embaixo (no Longo, você num quadrinho)
+
+
+class Trecho(_Estrito):
+    id: str
+    arquivo: str                  # dentro de material/: gravação, áudio ou foto
+    inicio: float = Field(default=0, ge=0)   # no arquivo, em segundos (gravação e áudio)
+    fim: float | None = None                 # no arquivo (gravação e áudio)
+    dur: float | None = Field(default=None, gt=0)  # foto: quanto tempo fica na tela
+    legenda: bool = True          # sem legenda só neste trecho
+    enquadramento: Literal["rosto", "centro"] = "rosto"  # no Vertical: segue o rosto, ou fica no centro
+    zoom: list[Zoom] = []
+    apoio: list[Apoio] = []
+    motivo: str = ""              # por que o trecho fica (a decupagem explica)
+
+    @property
+    def tipo(self) -> str:
+        """"foto", "video" ou "audio", pela extensão."""
+        return "foto" if _e_foto(self.arquivo) else "video" if _e_video(self.arquivo) else "audio"
+
+    @property
+    def duracao(self) -> float:
+        return round(self.dur if self.tipo == "foto" else (self.fim or 0) - self.inicio, 3)
+
+    @model_validator(mode="after")
+    def tempos(self):
+        if not (_e_foto(self.arquivo) or _e_video(self.arquivo) or _e_audio(self.arquivo)):
+            raise ValueError(f"{self.id}: {self.arquivo} não é gravação, áudio nem foto")
+        if self.tipo == "foto":
+            if self.dur is None:
+                raise ValueError(f'{self.id}: foto precisa de "dur" (quanto tempo fica na tela)')
+        elif self.fim is None or self.fim <= self.inicio:
+            raise ValueError(f'{self.id}: "fim" tem de vir depois de "inicio" ({self.inicio} s)')
+        for apoio in self.apoio:
+            if not (_e_foto(apoio.arquivo) or _e_video(apoio.arquivo)):
+                raise ValueError(f"{self.id}: a cena de apoio {apoio.arquivo} tem de ser foto ou vídeo")
+        for nome, itens in (("zoom", self.zoom), ("apoio", self.apoio)):
+            for item in itens:
+                if item.em + item.dur > self.duracao + FOLGA:
+                    raise ValueError(f"{self.id}: o {nome} de {item.em} s a {item.em + item.dur} s passa do fim do trecho "
+                                     f"({self.duracao} s)")
+        return self
+
+
+class Corte(_Estrito):
+    """O que a decupagem tirou, e por quê (o motor não usa; a tela mostra)."""
+    arquivo: str
+    inicio: float = Field(ge=0)
+    fim: float
+    motivo: str = ""
+
+
+class Vertical(_Estrito):
+    """Um corte vertical filho (decisão Q41): os trechos do vídeo longo que viram um vídeo vertical (tarefa 24)."""
+    id: str
+    titulo: str
+    trechos: list[str] = Field(min_length=1)
+
+
+class Musica(_Estrito):
+    arquivo: str
+    volume: float = Field(default=0.12, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def e_audio(self):
+        if not _e_audio(self.arquivo):
+            raise ValueError(f"a música {self.arquivo} tem de ser um arquivo de áudio")
+        return self
+
+
+class RoteiroDeEdicao(_Estrito):
+    titulo: str
+    formato: Literal["vertical", "longo"]
+    arquivo_saida: str | None = None
+    legenda: bool | Legenda = True   # true: o padrão; false: sem legenda; um objeto: o estilo pedido para este vídeo
+    musica: Musica | None = None
+    trechos: list[Trecho] = Field(min_length=1)
+    cortes: list[Corte] = []
+    verticais: list[Vertical] = []
+
+    @property
+    def saida(self) -> str:
+        if self.arquivo_saida:
+            return Path(self.arquivo_saida).name
+        nome = unicodedata.normalize("NFKD", self.titulo).encode("ascii", "ignore").decode()
+        return (re.sub(r"[^A-Za-z0-9]+", "_", nome).strip("_")[:60] or "video") + ".mp4"
+
+    @property
+    def estilo_da_legenda(self) -> Legenda | None:
+        """O estilo em uso, ou None sem legenda."""
+        return Legenda() if self.legenda is True else (self.legenda or None)
+
+    def arquivos(self) -> list[str]:
+        """Todos os arquivos do material que o roteiro usa."""
+        usados = [t.arquivo for t in self.trechos] + [a.arquivo for t in self.trechos for a in t.apoio]
+        return usados + ([self.musica.arquivo] if self.musica else [])
+
+    @model_validator(mode="after")
+    def ids(self):
+        ids = [t.id for t in self.trechos]
+        if (repetidos := sorted({i for i in ids if ids.count(i) > 1})):
+            raise ValueError(f"trechos com o mesmo id: {', '.join(repetidos)}")
+        for v in self.verticais:
+            if (faltando := [i for i in v.trechos if i not in ids]):
+                raise ValueError(f"o corte vertical {v.id} cita trechos que não existem: {', '.join(faltando)}")
+        return self
+
+
+# o pydantic responde em inglês: o motivo vai traduzido, com o lugar do erro
+_MOTIVOS = {
+    "extra_forbidden": lambda c: "campo que o motor não conhece (confira a grafia)",
+    "missing": lambda c: "falta este campo",
+    "literal_error": lambda c: f"tem de ser {c.get('expected', '').replace(' or ', ' ou ')}",
+    "greater_than_equal": lambda c: f"tem de ser {c.get('ge')} ou mais",
+    "less_than_equal": lambda c: f"tem de ser {c.get('le')} ou menos",
+    "greater_than": lambda c: f"tem de ser maior que {c.get('gt')}",
+    "too_short": lambda c: "não pode ficar vazio",
+    "string_pattern_mismatch": lambda c: "cor no formato #RRGGBB",
+    "float_parsing": lambda c: "tem de ser um número", "float_type": lambda c: "tem de ser um número",
+    "int_parsing": lambda c: "tem de ser um número inteiro", "int_type": lambda c: "tem de ser um número inteiro",
+    "string_type": lambda c: "tem de ser um texto", "bool_type": lambda c: "tem de ser true ou false",
+    "list_type": lambda c: "tem de ser uma lista", "model_type": lambda c: "tem de ser um objeto {...}",
+}
+
+
+def _motivo(e: ValidationError) -> str:
+    erros = []
+    for err in e.errors()[:4]:
+        lugar = ".".join(str(p) for p in err["loc"] if not str(p).startswith(("function-after", "bool", "Legenda")))
+        traducao = _MOTIVOS.get(err["type"])
+        msg = traducao(err.get("ctx") or {}) if traducao else err["msg"].removeprefix("Value error, ")
+        erros.append(f"{lugar}: {msg}" if lugar else msg)
+    return "; ".join(erros)
+
+
+def ler(texto: str) -> RoteiroDeEdicao:
+    try:
+        return RoteiroDeEdicao.model_validate(json.loads(texto))
+    except ValueError as e:  # JSON quebrado ou fora do esquema (ValidationError é um ValueError)
+        motivo = _motivo(e) if isinstance(e, ValidationError) else f"não é um JSON válido ({e})"
+        raise RoteiroInvalido(f"O roteiro de edição não serve para o motor: {motivo}.") from e
+
+
+def validar(pasta_video: Path, texto: str | None = None) -> RoteiroDeEdicao:
+    """Lê e confere o roteiro: o esquema, os arquivos (têm de estar em material/) e, quando a 6M já mediu, se o trecho
+    cabe na duração do arquivo."""
+    if texto is None:
+        arq = pasta_video / ARQUIVO
+        if not arq.is_file():
+            raise RoteiroInvalido(f"Falta o {ARQUIVO} na pasta do vídeo.")
+        texto = arq.read_text(encoding="utf-8")
+    roteiro = ler(texto)
+    base = pasta_video / material.PASTA
+    fora = sorted({a for a in roteiro.arquivos() if Path(a).is_absolute() or ".." in Path(a).parts
+                   or not Path(a).parts or Path(a).parts[0] not in material.TIPOS})
+    if fora:
+        raise RoteiroInvalido(f"Use caminhos dentro de material/, como gravacoes/camera.mp4: {', '.join(fora)}.")
+    faltando = sorted({a for a in roteiro.arquivos() if not (base / a).is_file()})
+    if faltando:
+        raise RoteiroInvalido(f"Estes arquivos não estão em material/: {', '.join(faltando)}.")
+    medido = material.inventario(pasta_video)
+
+    def duracao(arquivo: str) -> float | None:
+        return (medido.get(arquivo) or {}).get("duracao")
+
+    for t in roteiro.trechos:
+        if t.tipo != "foto" and duracao(t.arquivo) and t.fim > duracao(t.arquivo) + FOLGA:
+            raise RoteiroInvalido(f"{t.id}: o trecho vai até {t.fim} s, mas {t.arquivo} tem {duracao(t.arquivo)} s.")
+        for a in t.apoio:
+            if _e_video(a.arquivo) and duracao(a.arquivo) and a.inicio + a.dur > duracao(a.arquivo) + FOLGA:
+                raise RoteiroInvalido(f"{t.id}: a cena de apoio {a.arquivo} vai até {a.inicio + a.dur} s, mas tem "
+                                      f"{duracao(a.arquivo)} s.")
+    return roteiro
+
+
+def palavras_do_trecho(pasta_video: Path, trecho: Trecho) -> list[dict]:
+    """As palavras ditas no trecho (da transcrição da 6M), com o tempo contado do começo do trecho."""
+    try:
+        palavras = json.loads(material.arquivo_da_transcricao(pasta_video, trecho.arquivo).read_text(encoding="utf-8")).get(
+            "palavras") or []
+    except (OSError, ValueError):
+        return []
+    dentro = []
+    for p in palavras:
+        ini, fim = float(p["inicio"]) - trecho.inicio, float(p["fim"]) - trecho.inicio
+        if -0.05 <= ini < trecho.duracao - 0.05:
+            dentro.append({"palavra": p["palavra"], "inicio": max(0.0, ini), "fim": min(fim, trecho.duracao)})
+    return dentro

@@ -82,7 +82,8 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
     - Tarefa 30 na parte do Linux (repetição na fala avisada em quatro lugares), o botão de like no mapa (tarefa 31) e a regra proposta pela Conversa (tarefa 32).
 - **A 19:** é a conferência no pcprincipal, com o Wedson. A lista está em `.scratch/tavares-editor/issues/19-*.md`.
 - **A 20 (vídeo com o meu material) está feita:** o botão "Com o meu material" no canal, a aba Material (campos de arrastar por tipo, lista, "Abrir pasta"), o envio em streaming e a etapa 6M (mede e transcreve as falas pelo VoiceStudio). A 7M em diante depende das tarefas 21 a 23.
-- **Por fazer:** 21 (motor de edição, que precisa do OpenCV), 22 (decupagem), 23 (quadro-chave e montagem do material), 24 (cortes verticais e as 3 versões de gancho), 25 (banco de assets) e 18 (Edit Labs, que precisa do Higgsfield).
+- **A 21 (motor de edição) está feita:** `motores/edicao/editar_material.py`. O OpenCV entrou no `pyproject.toml`: o botão Atualizar refaz o ambiente Python e instala sozinho. Para testar à mão: `.\.venv\Scripts\python.exe motores\edicao\editar_material.py "<pasta>" --teste`.
+- **Por fazer:** 22 (decupagem), 23 (quadro-chave e montagem do material), 24 (cortes verticais e as 3 versões de gancho), 25 (banco de assets) e 18 (Edit Labs, que precisa do Higgsfield).
 
 ## Pendências e problemas que o Wedson relatou
 

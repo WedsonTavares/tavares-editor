@@ -134,6 +134,11 @@ def _arquivos(pasta_video: Path) -> list[tuple[str, Path]]:
     return achados
 
 
+def arquivo_da_transcricao(pasta_video: Path, relativo: str) -> Path:
+    """Onde fica a transcrição de um arquivo do material ("gravacoes/camera.mp4"): com o tipo e a extensão no nome."""
+    return pasta_video / PASTA / TRANSCRICOES / f"{Path(relativo).parts[0]}--{Path(relativo).name}.json"
+
+
 def inventario(pasta_video: Path) -> dict:
     try:
         return json.loads((pasta_video / PASTA / INVENTARIO).read_text(encoding="utf-8"))
@@ -225,7 +230,7 @@ def medir_e_transcrever(pasta_video: Path, transcrever_palavras, registrar) -> d
                 wav = Path(tmp) / "som.wav"
                 _audio_para_transcrever(arquivo, wav)
                 transcricao = transcrever_palavras(wav)
-            saida = pasta_transcricoes / f"{tipo}--{arquivo.name}.json"  # com a extensão: fala.mp4 e fala.mov não se misturam
+            saida = arquivo_da_transcricao(pasta_video, chave)  # com a extensão: fala.mp4 e fala.mov não se misturam
             saida.write_text(json.dumps({"arquivo": chave, **transcricao}, ensure_ascii=False, indent=2), encoding="utf-8")
             info.update(fala=bool(transcricao.get("palavras")), palavras=len(transcricao.get("palavras") or []),
                         transcricao=f"{TRANSCRICOES}/{saida.name}")

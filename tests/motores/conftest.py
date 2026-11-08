@@ -12,6 +12,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[2]
 MOTOR_MAPA = RAIZ / "motores" / "mapa" / "mapa_shorts.py"
 MOTOR_DOC = RAIZ / "motores" / "documentario" / "montar_video.py"
+MOTOR_EDICAO = RAIZ / "motores" / "edicao" / "editar_material.py"
 
 VOZ = {"perfil": "7de80535", "nome": "IA", "modelo": "omnivoice", "idioma": "pt", "velocidade": 1.0, "num_step": 32}
 

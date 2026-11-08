@@ -8,6 +8,7 @@ dependencies = [
     "pillow>=10",
     "uvicorn>=0.30",
     "tzdata>=2024.1",  # o fuso do Pacífico (a cota do YouTube zera à meia-noite de lá); o Windows não traz os fusos
+    "opencv-python-headless>=4.8,<5",  # tarefa 21: o rosto no enquadramento vertical (a 5 tirou o detector Haar)
 ]
 
 [project.optional-dependencies]
