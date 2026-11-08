@@ -1,4 +1,4 @@
-import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
@@ -229,7 +229,83 @@ function VideoNoMonitor({ video }: { video: Video }) {
 }
 
 /** O vídeo montado: a prévia rápida (para o ritmo) e o final em 1080p. */
+/** "0:23.4": minuto, segundo e décimo, o bastante para pedir um ajuste no ponto certo. */
+function tempo(s: number) {
+  const decimos = Math.floor(Math.max(0, s) * 10);
+  return `${Math.floor(decimos / 600)}:${String(Math.floor(decimos / 10) % 60).padStart(2, "0")}.${decimos % 10}`;
+}
+
+/** Abaixo do vídeo, discreto como num editor: o tempo exato, passos de 0,1 s e marcas para pedir o ajuste
+ *  (pedido do Wedson em 08/11: "não consigo pegar o minuto/segundo exato do que quero ajustar"). */
+function MarcadorDeTempo({ video, chave }: { video: React.RefObject<HTMLVideoElement | null>; chave: string }) {
+  const [agora, setAgora] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [marcas, setMarcas] = useState<number[]>([]);
+  const [copiado, setCopiado] = useState("");
+  useEffect(() => {
+    setMarcas([]); setAgora(0); setTotal(0);
+    const v = video.current;
+    if (!v) return;
+    let quadro = 0;
+    const ler = () => { setAgora(v.currentTime); if (Number.isFinite(v.duration)) setTotal(v.duration); };
+    const seguir = () => { ler(); if (!v.paused) quadro = requestAnimationFrame(seguir); };
+    const eventos = ["loadedmetadata", "timeupdate", "seeked", "pause"] as const;
+    eventos.forEach((e) => v.addEventListener(e, ler));
+    v.addEventListener("play", seguir);
+    ler();
+    return () => { cancelAnimationFrame(quadro); eventos.forEach((e) => v.removeEventListener(e, ler)); v.removeEventListener("play", seguir); };
+  }, [video, chave]);
+
+  // sempre o tempo do próprio vídeo (o da tela chega depois do pulo, e cliques rápidos se perderiam)
+  const ir = (s: number) => {
+    const v = video.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = Math.min(Math.max(0, s), Number.isFinite(v.duration) ? v.duration : s);
+    setAgora(v.currentTime);
+  };
+  const passo = (delta: number) => { const v = video.current; if (v) ir(Math.round((v.currentTime + delta) * 10) / 10); };
+  const copiar = async (texto: string, aviso: string) => {
+    try { await navigator.clipboard.writeText(texto); setCopiado(aviso); } catch { setCopiado("Não consegui copiar"); }
+    setTimeout(() => setCopiado(""), 2000);
+  };
+  const marcar = () => {
+    const s = Math.round((video.current?.currentTime ?? agora) * 10) / 10;
+    setMarcas((m) => (m.includes(s) ? m : [...m, s].sort((a, b) => a - b)));
+    copiar(`aos ${tempo(s)}`, `"aos ${tempo(s)}" copiado: cole no pedido de ajuste`);
+  };
+
+  return (
+    <div className="marcador-de-tempo">
+      <div className="linha-do-tempo">
+        <button className="botao icone mini" title="Voltar 0,1 s" onClick={() => passo(-0.1)}><ChevronLeft size={14} /></button>
+        <span className="numeros tempo-atual" title="Minuto, segundo e décimo">{tempo(agora)}</span>
+        <span className="numeros tempo-total">/ {tempo(total)}</span>
+        <button className="botao icone mini" title="Avançar 0,1 s" onClick={() => passo(0.1)}><ChevronRight size={14} /></button>
+        <button className="botao mini-texto" title="Guarda este ponto e copia o tempo para colar no pedido de ajuste" onClick={marcar}>
+          <Bookmark size={12} /> Marcar
+        </button>
+      </div>
+      {marcas.length > 0 && (
+        <div className="marcas">
+          {marcas.map((s) => (
+            <span key={s} className="marca-de-tempo">
+              <button className="numeros" title="Ir para este ponto" onClick={() => ir(s)}>{tempo(s)}</button>
+              <button title="Tirar a marca" aria-label={`Tirar a marca ${tempo(s)}`} onClick={() => setMarcas((m) => m.filter((x) => x !== s))}><X size={11} /></button>
+            </span>
+          ))}
+          <button className="botao mini-texto" onClick={() => copiar(marcas.map((s) => `aos ${tempo(s)}`).join(", "), "Marcas copiadas: cole no pedido de ajuste")}>
+            <ClipboardCopy size={12} /> Copiar marcas
+          </button>
+        </div>
+      )}
+      {copiado && <span className="dica">{copiado}</span>}
+    </div>
+  );
+}
+
 function PlayerDoVideo({ video }: { video: Video }) {
+  const elemento = useRef<HTMLVideoElement>(null);
   const [qual, setQual] = useState<"final" | "previa" | null>(null);
   const [versao, setVersao] = useState(0);
   const conferir = useCallback(async () => {
@@ -248,8 +324,11 @@ function PlayerDoVideo({ video }: { video: Video }) {
     <div className="area-corpo player">
       <p className="dica">{qual === "previa" ? "Prévia rápida (540x960) para conferir o ritmo. O final em 1080p ainda está montando." : "Vídeo final em 1080x1920."}</p>
       <div className="player-e-conferencia">
-        <video key={`${qual}-${versao}`} controls preload="metadata"
-               src={urlDeMidia(`/api/videos/${video.id}/video${qual === "previa" ? "?previa=true" : ""}`)} />
+        <div className="player-com-tempo">
+          <video key={`${qual}-${versao}`} ref={elemento} controls preload="metadata"
+                 src={urlDeMidia(`/api/videos/${video.id}/video${qual === "previa" ? "?previa=true" : ""}`)} />
+          <MarcadorDeTempo video={elemento} chave={`${video.id}-${qual}-${versao}`} />
+        </div>
         {qual === "final" && <ConferenciaDoVideo video={video} versao={versao} />}
       </div>
     </div>
