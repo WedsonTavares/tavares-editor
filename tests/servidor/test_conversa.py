@@ -262,3 +262,23 @@ def test_com_uma_etapa_rodando_a_nota_no_contexto_espera_a_etapa_terminar(tmp_pa
 
     assert "Pergunta no meio do roteiro" not in durante
     assert "Pergunta no meio do roteiro" in depois and "1.000 navios" in depois
+
+
+def test_a_conversa_do_canal_conhece_as_pautas_e_o_caminho_do_painel(tmp_path):
+    """Pedido do Wedson em 08/11: "faça o vídeo 2" na conversa do canal. O Claude só lê, mas precisa indicar o botão certo."""
+    import json
+    from tests.servidor.test_pautas import PAUTAS
+    claude = ClaudeFalso(cenarios=["responde"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        canal = criar_canal(c, tmp_path)
+        (Path(canal["pasta"]) / "pautas.json").write_text(json.dumps(PAUTAS, ensure_ascii=False), encoding="utf-8")
+        criar_video(c, canal, titulo="Piratas")
+
+        c.post(f"/api/canais/{canal['id']}/conversa", json={"texto": "Faça o vídeo 2"})
+        esperar_resposta(c, "canais", canal["id"])
+
+    pedido = claude.chamadas[0].texto
+    assert "Criar e começar" in pedido and "Retomar" in pedido
+    assert "02. Como Roma transformou dois lagos numa base naval?" in pedido
+    assert "01. Piratas: Roteiro (pronta)" in pedido

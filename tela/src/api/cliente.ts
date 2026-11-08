@@ -32,6 +32,7 @@ export type Estimativa = Esquemas["Estimativa"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 export type Conversa = Esquemas["Conversa"];
+export type Pauta = Esquemas["Pauta"];
 
 const CHAVE_TOKEN = "tavares-token";
 

@@ -1,5 +1,5 @@
 import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, History, Plus, RefreshCw, Search, Trash2, Volume2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Estimativa, type Nicho, type Perfil,
          type SugestaoDeCanal, type Voz } from "../api/cliente";
 import { ApagarDoPainel, type OQueApagar } from "./Apagar";
@@ -284,6 +284,22 @@ function JanelaDoNicho({ perfil, aoFechar, aoCriar, aoPesquisar }: {
   );
 }
 
+/** O canal é brasileiro: as vozes em português vêm primeiro; as outras ficam num "mais opções". */
+const emPortugues = (v: Pick<Voz, "idioma">) => /portug/i.test(v.idioma ?? "") || /^pt([-_ ]|$)/i.test(v.idioma ?? "");
+
+function LinhaDaVoz({ v, escolhida, aoEscolher, aoOuvir }: { v: Voz; escolhida: boolean; aoEscolher: (id: string) => void; aoOuvir: (id: string) => void }) {
+  return (
+    <div className="voz-linha">
+      <button type="button" role="radio" aria-checked={escolhida} className="voz" onClick={() => aoEscolher(v.id)}>
+        {v.nome}{v.idioma ? <small> {v.idioma}</small> : null}
+      </button>
+      <button type="button" className="botao" onClick={() => aoOuvir(v.id)} aria-label={`Ouvir a voz ${v.nome}`}>
+        <Volume2 size={14} /> Ouvir
+      </button>
+    </div>
+  );
+}
+
 function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
   nicho: Nicho; estilos: Estilo[]; sugestao?: SugestaoDeCanal | null; aoFechar: () => void; aoCriar: (c: Canal) => void;
 }) {
@@ -302,18 +318,22 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
     const { data, error } = await api.GET("/api/vozes");
     if (error) { setVozes(null); setAvisoVoz(mensagemDeErro(error)); return; }
     setVozes(data);
-    setVoz((atual) => atual || data[0]?.id || "");
+    setVoz((atual) => atual || (data.find(emPortugues) ?? data[0])?.id || "");
   }, []);
 
   useEffect(() => {
     carregarVozes();
   }, [carregarVozes]);
 
-  // estilo escolhido que não serve no formato novo deixa de valer
+  // estilo escolhido que não serve no formato novo deixa de valer; com um estilo só que funciona, ele já vem marcado
+  const usaveis = useMemo(() => estilos.filter((e) => e.disponivel && e.formatos.includes(formato)), [estilos, formato]);
+  const outros = estilos.filter((e) => !usaveis.includes(e));
+  const vozDeFora = !!vozes?.some((v) => v.id === voz && !emPortugues(v));
   useEffect(() => {
     const e = estilos.find((x) => x.id === estilo);
     if (e && !e.formatos.includes(formato)) setEstilo("");
-  }, [formato, estilo, estilos]);
+    else if (!estilo && usaveis.length === 1) setEstilo(usaveis[0].id);
+  }, [formato, estilo, estilos, usaveis]);
 
   const ouvir = (id: string) => {
     if (!audio.current) return;
@@ -336,6 +356,10 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
   return (
     <Janela titulo={`Novo canal em ${nicho.nome}`} aoFechar={aoFechar} larga>
       <form className="formulario-janela" onSubmit={criar}>
+        <p className="dica">
+          Um canal é um canal do YouTube que o painel vai alimentar. Para fazer um vídeo num canal que já existe, feche esta
+          janela e escolha o canal no Estúdio, à esquerda: as pautas e os vídeos dele aparecem no Monitor.
+        </p>
         <div className="duas-colunas">
           <label className="campo">
             <span>Nome do canal</span>
@@ -360,36 +384,44 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
         <div className="campo">
           <span>Estilo</span>
           <div className="estilos" role="radiogroup">
-            {estilos.map((e) => {
-              const serve = e.formatos.includes(formato);
-              const bloqueado = !e.disponivel || !serve;
-              return (
-                <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} disabled={bloqueado}
-                        className="estilo" onClick={() => setEstilo(e.id)}>
-                  <strong>{e.nome}</strong>
-                  <span>{e.descricao}</span>
-                  {!e.disponivel && <em>{e.motivo}</em>}
-                  {e.disponivel && !serve && <em>Só no formato {e.formatos.map((f) => NOME_DO_FORMATO[f]).join(" ou ")}.</em>}
-                </button>
-              );
-            })}
+            {usaveis.map((e) => (
+              <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className="estilo" onClick={() => setEstilo(e.id)}>
+                <strong>{e.nome}</strong>
+                <span>{e.descricao}</span>
+              </button>
+            ))}
           </div>
+          {outros.length > 0 && (
+            <details className="mais-opcoes">
+              <summary>Outros estilos ({outros.length}): chegam depois ou são de outro formato</summary>
+              <div className="estilos">
+                {outros.map((e) => (
+                  <button key={e.id} type="button" disabled className="estilo">
+                    <strong>{e.nome}</strong>
+                    <span>{e.descricao}</span>
+                    <em>{e.disponivel ? `Só no formato ${e.formatos.map((f) => NOME_DO_FORMATO[f]).join(" ou ")}.` : e.motivo}</em>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
         <div className="campo">
           <span>Voz do canal</span>
           {vozes ? (
-            <div className="vozes" role="radiogroup">
-              {vozes.map((v) => (
-                <div key={v.id} className="voz-linha">
-                  <button type="button" role="radio" aria-checked={voz === v.id} className="voz" onClick={() => setVoz(v.id)}>
-                    {v.nome}{v.idioma ? <small> {v.idioma}</small> : null}
-                  </button>
-                  <button type="button" className="botao" onClick={() => ouvir(v.id)} aria-label={`Ouvir a voz ${v.nome}`}>
-                    <Volume2 size={14} /> Ouvir
-                  </button>
-                </div>
-              ))}
-            </div>
+            <>
+              <div className="vozes" role="radiogroup">
+                {vozes.filter(emPortugues).map((v) => <LinhaDaVoz key={v.id} v={v} escolhida={voz === v.id} aoEscolher={setVoz} aoOuvir={ouvir} />)}
+              </div>
+              {vozes.some((v) => !emPortugues(v)) && (
+                <details className="mais-opcoes" open={vozDeFora}>
+                  <summary>Vozes em outras línguas ({vozes.filter((v) => !emPortugues(v)).length})</summary>
+                  <div className="vozes" role="radiogroup">
+                    {vozes.filter((v) => !emPortugues(v)).map((v) => <LinhaDaVoz key={v.id} v={v} escolhida={voz === v.id} aoEscolher={setVoz} aoOuvir={ouvir} />)}
+                  </div>
+                </details>
+              )}
+            </>
           ) : (
             <div className="linha aviso-linha">
               <span>{avisoVoz || "Carregando as vozes do VoiceStudio..."}</span>

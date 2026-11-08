@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import conferencia, contexto, mensagens, metricas, pacote, perguntas, skill_do_canal
+from servidor import conferencia, contexto, mensagens, metricas, pacote, pautas, perguntas, skill_do_canal
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -129,6 +129,10 @@ class Etapas:
             estilo = con.execute("SELECT c.estilo FROM video v JOIN canal c ON c.id = v.canal_id WHERE v.id = ?",
                                  (video_id,)).fetchone()
         return [self._para_a_tela(dict(l), estilo["estilo"] if estilo else "") for l in linhas]
+
+    def atual(self, video_id: int) -> dict | None:
+        """A primeira etapa do vídeo que ainda não terminou (None: todas feitas)."""
+        return next((e for e in self.do_video(video_id) if e["estado"] != "concluida"), None)
 
     def _para_a_tela(self, e: dict, estilo: str) -> dict:
         d = POR_NUMERO[e["numero"]]
@@ -928,9 +932,29 @@ class Etapas:
     def _pedido_do_roteiro(self, etapa: dict, video: dict) -> str:
         comentario = (f"\nO roteiro anterior foi reprovado. O que o Wedson pediu para mudar: {etapa['comentario']}\n"
                       if etapa["comentario"] else "")
+        pauta = ("\nEste vídeo nasceu de uma pauta aprovada do canal, em pauta.md nesta pasta: siga os fatos dela e confira em "
+                 "fonte, antes de escrever, tudo o que ela marca como \"a conferir\". O que não der para confirmar fica fora da fala.\n"
+                 if (Path(video["pasta"]) / pautas.PAUTA_DO_VIDEO).exists() else "")
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
-            titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario)
+            titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
+            exemplo=self._roteiro_de_exemplo(video))
+
+    def _roteiro_de_exemplo(self, video: dict) -> str:
+        """O roteiro aprovado mais recente de outro vídeo do canal (no Roma em Mapas, o do Short 01): a referência de tom,
+        ritmo e estrutura do canal que já foi ao ar. Vai copiado, porque o Claude só lê a pasta deste vídeo."""
+        with self.ctx.banco.conexao() as con:
+            outros = con.execute(
+                "SELECT v.numero, v.titulo, v.pasta FROM video v JOIN etapa e ON e.alvo_tipo = 'video' AND e.alvo_id = v.id"
+                " AND e.chave = 'roteiro' WHERE v.canal_id = ? AND v.id != ? AND e.estado = 'concluida' ORDER BY v.numero DESC",
+                (video["canal_id"], video["id"])).fetchall()
+        for outro in outros:
+            arq = Path(outro["pasta"]) / "roteiro.md"
+            if arq.is_file() and (texto := arq.read_text(encoding="utf-8").strip()):
+                copia = "\n".join("    " + linha for linha in texto[:4000].splitlines())
+                return (f"\nExemplo do canal: o roteiro aprovado do vídeo {outro['numero']:02d} (\"{outro['titulo']}\"). Siga o tom, "
+                        f"o ritmo e a estrutura dele; o assunto e os fatos são os deste vídeo.\n\n{copia}\n")
+        return ""
 
     @staticmethod
     def _contexto_do_canal(video: dict, com_skill: bool = True) -> str:

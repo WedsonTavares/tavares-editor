@@ -44,12 +44,15 @@ def preparar_estudio(pasta: Path) -> None:
     pasta.mkdir(parents=True, exist_ok=True)
 
 
+def _numeros_usados(base: Path) -> set[int]:
+    if not base.exists():
+        return set()
+    return {int(m.group(1)) for p in base.iterdir() if p.is_dir() and (m := NUMERADA.match(p.name))}
+
+
 def proximo_numero(base: Path) -> int:
     """O maior número de pasta 'NN - nome' que já existe, mais um (conta pastas criadas à mão)."""
-    if not base.exists():
-        return 1
-    numeros = [int(m.group(1)) for p in base.iterdir() if p.is_dir() and (m := NUMERADA.match(p.name))]
-    return max(numeros, default=0) + 1
+    return max(_numeros_usados(base), default=0) + 1
 
 
 def pasta_livre(base: Path, nome: str) -> Path:
@@ -75,8 +78,10 @@ def nova_pasta_de_pesquisa(base: Path, rotulo: str) -> Path:
     return pasta
 
 
-def pasta_numerada_livre(base: Path, nome: str) -> tuple[int, Path]:
-    numero = proximo_numero(base)
+def pasta_numerada_livre(base: Path, nome: str, preferido: int | None = None) -> tuple[int, Path]:
+    """`preferido`: o número da pauta (o Short 02 é a pauta 02), se nenhuma pasta usa esse número; senão, o próximo."""
+    usados = _numeros_usados(base)
+    numero = preferido if preferido and preferido not in usados else max(usados, default=0) + 1
     return numero, pasta_livre(base, f"{numero:02d} - {nome_de_pasta(nome)}")
 
 
@@ -170,10 +175,14 @@ def novo_canal(con, nicho_id: int, nicho_pasta: Path, canal: dict) -> tuple[int,
 
 
 def novo_video(con, canal_id: int, canal_pasta: Path, titulo: str, jeito: str = "pauta",
-               nome_da_pasta: str | None = None) -> tuple[int, int, Path]:
-    """Pasta numerada em videos/. A pasta leva o título ou, se dado, um nome curto. As etapas são com quem chama."""
+               nome_da_pasta: str | None = None, numero_da_pauta: int | None = None) -> tuple[int, int, Path]:
+    """Pasta numerada em videos/. A pasta leva o título ou, se dado, um nome curto. As etapas são com quem chama.
+    O vídeo de uma pauta leva o número dela quando está livre."""
     with uma_criacao_por_vez():
-        numero, pasta = pasta_numerada_livre(canal_pasta / "videos", nome_da_pasta or titulo)
+        if numero_da_pauta and con.execute("SELECT 1 FROM video WHERE canal_id = ? AND numero = ?",
+                                           (canal_id, numero_da_pauta)).fetchone():
+            numero_da_pauta = None  # um vídeo do painel já usa o número (mesmo sem a pasta no disco)
+        numero, pasta = pasta_numerada_livre(canal_pasta / "videos", nome_da_pasta or titulo, numero_da_pauta)
         cur = con.execute("INSERT INTO video (canal_id, numero, titulo, pasta, jeito) VALUES (?, ?, ?, ?, ?)",
                           (canal_id, numero, titulo, str(pasta), jeito))
         criar_com_manifesto(pasta, "video.json", {"id": cur.lastrowid, "tipo": "video", "numero": numero,

@@ -1,8 +1,8 @@
-import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
-  type Canal, type Estilo, type Etapa, type ItemDaFila, type SituacaoDaFila, type Video,
+  type Canal, type Estilo, type Etapa, type ItemDaFila, type Pauta, type SituacaoDaFila, type Video,
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
@@ -12,6 +12,7 @@ import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { ConversaDoItem } from "./Conversa";
+import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
 import { ResponderPerguntas } from "./Perguntas";
 
 /* ------------------------------------------------------------------ Monitor */
@@ -34,51 +35,138 @@ export function Monitor({ canal, video, aoEscolherVideo }: PropsMonitor) {
   );
 }
 
+/** Com etapa esperando na fila pausada (ela sempre abre pausada), o aviso e o Retomar ali mesmo. */
+function AvisoDeFilaPausada() {
+  const fila = useFila();
+  if (!fila?.pausada || !fila.itens.some((i) => i.estado === "na_fila")) return null;
+  return (
+    <div className="aviso-caixa">
+      <span>Tem etapa na fila, mas a fila está pausada (ela sempre abre assim, para nada rodar sem você).</span>
+      <button className="botao principal" onClick={() => api.POST("/api/fila/retomar")}><Play size={14} /> Retomar a fila</button>
+    </div>
+  );
+}
+
+/** O próximo passo do vídeo, pela etapa em que ele parou. */
+function proximoPasso(v: Video): string {
+  const etapa = v.etapa_atual ?? "";
+  switch (v.estado_atual) {
+    case "pronta": return etapa === "Métricas e decisão" ? "Próximo: a decisão, na aba Métricas" : `Próximo: rodar ${etapa}`;
+    case "na_fila": return `${etapa} na fila`;
+    case "rodando": return `Rodando ${etapa}`;
+    case "esperando_aprovacao": return `Conferir e aprovar ${etapa}`;
+    case "esperando_resposta": return `Responder as perguntas de ${etapa}`;
+    case "esperando_conta": return `${etapa} esperando conta do Claude`;
+    case "falhou": return `${etapa} falhou: tentar de novo`;
+    case "desatualizada": return `Rodar ${etapa} de novo`;
+    default: return etapa;
+  }
+}
+
+/** A situação do vídeo no cartão: publicado, pronto ou o próximo passo. */
+function SituacaoDoVideo({ v }: { v: Video }) {
+  if (v.publicado) return <span className="estado estado-concluida">Publicado{v.etapa_atual ? ` · falta ${v.etapa_atual}` : ""}</span>;
+  if (!v.etapa_atual || !v.estado_atual) return <span className="estado estado-concluida">Pronto</span>;
+  return <span className="situacao-video"><span className="texto-cortado">{proximoPasso(v)}</span> <SeloDeEstado estado={v.estado_atual} /></span>;
+}
+
+/** O canal no Monitor (tarefa 27): os vídeos com a etapa em que estão, as pautas para fazer e, por último, um título livre. */
 function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Video) => void }) {
   const [videos, setVideos] = useState<Video[] | null>(null);
+  const [lista, setLista] = useState<Pauta[]>([]);
   const [titulo, setTitulo] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState<number | "titulo" | null>(null);
   const [apagando, setApagando] = useState<Video | null>(null);
 
+  const atual = useRef(canal.id);
+  atual.current = canal.id;
   const carregar = useCallback(async () => {
-    const { data } = await api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } } });
-    setVideos(data ?? []);
+    const [{ data: v }, { data: p }] = await Promise.all([
+      api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } } }),
+      api.GET("/api/canais/{canal_id}/pautas", { params: { path: { canal_id: canal.id } } }),
+    ]);
+    if (atual.current !== canal.id) return;  // resposta atrasada de outro canal não entra
+    setVideos(v ?? []);
+    setLista(p ?? []);
   }, [canal.id]);
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { setErro(""); setVideos(null); setLista([]); carregar(); }, [carregar]);
+  // só as etapas dos vídeos deste canal mudam o que aparece aqui
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && videos?.some((v) => v.id === e.dados.alvo_id)) carregar(); });
 
-  const criar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setEnviando(true);
-    const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body: { titulo } });
-    setEnviando(false);
-    if (error || !data) { setErro(mensagemDeErro(error)); return; }
+  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean }, qual: number | "titulo") => {
+    setEnviando(qual); setErro("");
+    const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body });
+    setEnviando(null);
+    if (error || !data) { setErro(mensagemDeErro(error)); carregar(); return; }
     setTitulo("");
     aoEscolher(data);
   };
 
+  const paraFazer = lista.filter((p) => !p.video_id);
   return (
     <div className="area-corpo videos">
       <h3>{doisDigitos(canal.numero)} · {canal.nome}</h3>
-      <form className="linha" onSubmit={criar}>
-        <input className="entrada" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120}
-               placeholder="Título do vídeo novo (ex.: Como Roma acabou com os piratas?)" />
-        <button className="botao principal" disabled={enviando || !titulo.trim()}><Plus size={14} /> Novo vídeo</button>
-      </form>
+      <AvisoDeFilaPausada />
       {erro && <p className="erro-texto">{erro}</p>}
-      {videos?.length === 0 && <p className="dica">Nenhum vídeo ainda. O vídeo nasce de um título; a pauta automática chega com as etapas do canal.</p>}
-      <div className="cartoes-video">
-        {videos?.map((v) => (
-          <div key={v.id} className="cartao-video-linha">
-            <button className="cartao-video" onClick={() => aoEscolher(v)}>
-              <Film size={18} />
-              <span className="numero numeros">{doisDigitos(v.numero)}</span>
-              <span className="texto-cortado">{v.titulo}</span>
-            </button>
-            <button className="botao icone mini" title="Apagar o vídeo" onClick={() => setApagando(v)}><Trash2 size={13} /></button>
-          </div>
-        ))}
-      </div>
+
+      <section className="secao-canal">
+        <h4>Vídeos do canal</h4>
+        {videos?.length === 0 && <p className="dica">Nenhum vídeo ainda. Comece por uma pauta, logo abaixo, ou por um título seu.</p>}
+        <div className="cartoes-video">
+          {videos?.map((v) => (
+            <div key={v.id} className="cartao-video-linha">
+              <button className="cartao-video" onClick={() => aoEscolher(v)} title="Abrir o vídeo: as etapas ficam no Inspetor, à direita">
+                <Film size={18} />
+                <span className="numero numeros">{doisDigitos(v.numero)}</span>
+                <span className="texto-cortado">{v.titulo}</span>
+                <SituacaoDoVideo v={v} />
+              </button>
+              {!v.publicado && v.etapa_atual && (
+                <button className="botao" onClick={() => aoEscolher(v)} title="Abre o vídeo no ponto em que parou"><Play size={14} /> Continuar</button>
+              )}
+              <button className="botao icone mini apagar-video" title="Apagar o vídeo" onClick={() => setApagando(v)}><Trash2 size={13} /></button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {paraFazer.length > 0 && (
+        <section className="secao-canal">
+          <h4>Pautas para fazer</h4>
+          <p className="dica">Aprovadas para o canal. "Criar e começar" cria o vídeo com os fatos da pauta e já põe o roteiro na fila.</p>
+          <ul className="pautas">
+            {paraFazer.map((p) => (
+              <li key={p.numero} className="pauta">
+                <div className="pauta-topo">
+                  <span className="numero numeros">{doisDigitos(p.numero)}</span>
+                  <strong>{p.titulo}</strong>
+                </div>
+                {p.original && <span className="dica">Original: {p.original}{p.views_do_original ? ` · ${p.views_do_original} views` : ""}</span>}
+                {p.a_conferir.map((c) => <span key={c} className="dica aviso-texto">A conferir: {c}</span>)}
+                {p.numero_ocupado_por && (
+                  <span className="dica">O número {doisDigitos(p.numero)} já é do vídeo "{p.numero_ocupado_por}": este sai com o próximo número.
+                    Se aquele foi criado por engano, apague-o antes (lixeira no cartão dele).</span>
+                )}
+                <div className="linha">
+                  <button className="botao principal" disabled={enviando !== null} onClick={() => criar({ pauta: p.numero, comecar: true }, p.numero)}>
+                    {enviando === p.numero ? <LoaderCircle size={14} className="girando" /> : <Play size={14} />} Criar e começar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="secao-canal">
+        <h4>Vídeo com outro título</h4>
+        <form className="linha" onSubmit={(e) => { e.preventDefault(); criar({ titulo }, "titulo"); }}>
+          <input className="entrada" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120}
+                 placeholder="Título do vídeo novo (ex.: Como Roma acabou com os piratas?)" />
+          <button className="botao" disabled={enviando !== null || !titulo.trim()}><Plus size={14} /> Novo vídeo</button>
+        </form>
+      </section>
       {apagando && <ApagarDoPainel alvo={{ tipo: "video", id: apagando.id, nome: apagando.titulo }} aoFechar={() => setApagando(null)}
                                    aoApagado={() => { setApagando(null); carregar(); }} />}
       {!!videos?.length && <PlacarDoCanal canal={canal} />}
@@ -312,6 +400,7 @@ function EtapasDoVideo({ video, canal, aoConversar }: { video: Video; canal: Can
           setErro(error ? mensagemDeErro(error) : "");
         }}><SquareTerminal size={14} /> Abrir no terminal</button>
       </div>
+      <AvisoDeFilaPausada />
       {erro && <p className="erro-texto">{erro}</p>}
       <ol className="etapas">
         {etapas.map((e) => (
@@ -420,6 +509,7 @@ export function useFila() {
 
 export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; semTopo?: boolean }) {
   const [log, setLog] = useState<ItemDaFila | null>(null);
+  const [escolhido, setEscolhido] = useState<number | null>(null);
   const [andamento, setAndamento] = useState<Record<number, string>>({});
   const [progresso, setProgresso] = useState<Record<number, { feito: number; total: number; falta_s?: number }>>({});
   useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
@@ -427,12 +517,14 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
   const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar");
   const [erroDoBloco, setErroDoBloco] = useState<Record<number, string>>({});
   // só o bloco mais novo de cada etapa pode tentar de novo (os antigos ficam como histórico)
-  const ultimoDaEtapa = new Map<number, number>();
-  fila?.itens.forEach((i) => ultimoDaEtapa.set(i.etapa_id, Math.max(i.id, ultimoDaEtapa.get(i.etapa_id) ?? 0)));
+  const ultimoDaEtapa = ultimosDasEtapas(fila);
   const tentarDeNovo = async (i: ItemDaFila) => {
     const { error } = await api.POST("/api/etapas/{etapa_id}/rodar", { params: { path: { etapa_id: i.etapa_id } } });
     setErroDoBloco((e) => ({ ...e, [i.id]: error ? mensagemDeErro(error) : "" }));
   };
+  const bloco = fila?.itens.find((i) => i.id === escolhido);
+  const situacao = bloco ? situacaoDoBloco(bloco, ultimoDaEtapa.get(bloco.etapa_id) === bloco.id, !!fila?.pausada, andamento[bloco.id])
+    : situacaoDaFila(fila, andamento);
   return (
     <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
       <>
@@ -441,15 +533,24 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
           <span><i style={{ background: "var(--fila-voz)" }} />Voz</span>
           <span><i style={{ background: "var(--fila-render)" }} />Montagem</span>
         </div>
+        <p className={`situacao-fila tom-${situacao.tom}`} title={situacao.texto} aria-live="polite">
+          {bloco && <button className="botao icone mini" title="Voltar ao resumo da Fila" onClick={() => setEscolhido(null)}><X size={12} /></button>}
+          <span className="texto-cortado">{situacao.texto}</span>
+        </p>
         <button className={fila?.pausada ? "botao principal" : "botao"} onClick={alternar} disabled={!fila}
-                title={fila?.pausada ? "Retoma o que está na fila. Etapa que falhou volta pelo Tentar de novo, no bloco dela." : "Pausa depois do que está rodando"}>
+                title={fila?.pausada ? "Retoma o que está na fila e as etapas que esperam conta do Claude. Etapa que falhou volta pelo Tentar de novo, no bloco dela." : "Pausa depois do que está rodando"}>
           {fila?.pausada ? <><Play size={14} /> Retomar</> : <><Pause size={14} /> Pausar</>}
         </button>
       </>
     }>
       <div className="trilha">
-        {fila?.itens.length ? fila.itens.map((i) => (
-          <div key={i.id} className={`bloco trabalho-${i.trabalho} item-${i.estado}`} title={`${i.perfil} · ${i.canal}`}>
+        {fila?.itens.length ? fila.itens.map((i) => {
+          const ehOUltimo = ultimoDaEtapa.get(i.etapa_id) === i.id;
+          return (
+          <div key={i.id} className={`bloco trabalho-${i.trabalho} item-${i.estado}${escolhido === i.id ? " escolhido" : ""}`}
+               title={`${i.perfil} · ${i.canal}. Clique para ver a situação.`} role="button" tabIndex={0} aria-pressed={escolhido === i.id}
+               onClick={(e) => { if (!(e.target as HTMLElement).closest("button")) setEscolhido(escolhido === i.id ? null : i.id); }}
+               onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); setEscolhido(escolhido === i.id ? null : i.id); } }}>
             <strong className="texto-cortado">{i.etapa}</strong>
             <span className="texto-cortado">{i.video}</span>
             <span className="texto-cortado perfil-bloco">{i.perfil} · {i.canal}</span>
@@ -468,7 +569,7 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
               </>
             )}
             <span className="rodape-bloco">
-              <SeloDeEstado estado={i.estado === "concluido" ? "concluida" : i.estado} />
+              <SeloDeEstado estado={estadoDoBloco(i, ehOUltimo)} />
               <span className="acoes-bloco">
                 <button className="botao icone mini" title="Ver o log" onClick={() => setLog(i)}><FileText size={13} /></button>
                 {i.estado === "na_fila" && (
@@ -476,7 +577,7 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
                     <Trash2 size={13} />
                   </button>
                 )}
-                {i.estado === "falhou" && ultimoDaEtapa.get(i.etapa_id) === i.id && (
+                {i.estado === "falhou" && ehOUltimo && (
                   <button className="botao mini-texto" title="Põe a etapa na fila de novo" onClick={() => tentarDeNovo(i)}>
                     <RotateCcw size={12} /> Tentar de novo
                   </button>
@@ -485,11 +586,9 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
             </span>
             {erroDoBloco[i.id] && <span className="erro-texto texto-cortado" title={erroDoBloco[i.id]}>{erroDoBloco[i.id]}</span>}
           </div>
-        )) : <div className="vazio"><span>Nada na fila. Cada etapa que rodar aparece aqui como um bloco, em ordem.</span></div>}
+          );
+        }) : <div className="vazio"><span>Nada na fila. Cada etapa que rodar aparece aqui como um bloco, em ordem.</span></div>}
       </div>
-      {fila?.pausada && fila.itens.some((i) => i.estado === "na_fila") && (
-        <p className="aviso-fila">A fila está pausada. Clique em Retomar para começar.</p>
-      )}
       {log && <LogDoItem item={log} aoFechar={() => setLog(null)} />}
     </Area>
   );

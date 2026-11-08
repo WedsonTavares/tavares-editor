@@ -491,6 +491,52 @@
         }
       }
     },
+    "/api/canais/{canal_id}/pautas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Listar Pautas",
+        "operationId": "listar_pautas_api_canais__canal_id__pautas_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pauta"
+                  },
+                  "title": "Response Listar Pautas Api Canais  Canal Id  Pautas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/etapas": {
       "get": {
         "tags": [
@@ -4396,6 +4442,32 @@
           "criado_em": {
             "type": "string",
             "title": "Criado Em"
+          },
+          "terminado_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminado Em"
+          },
+          "etapa_estado": {
+            "type": "string",
+            "title": "Etapa Estado"
+          },
+          "mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensagem"
           }
         },
         "type": "object",
@@ -4410,7 +4482,8 @@
           "video",
           "canal",
           "perfil",
-          "criado_em"
+          "criado_em",
+          "etapa_estado"
         ],
         "title": "ItemDaFila"
       },
@@ -5225,6 +5298,98 @@
           "pasta"
         ],
         "title": "PastaSugerida"
+      },
+      "Pauta": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "views_do_original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views Do Original"
+          },
+          "tema": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tema"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "a_conferir": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "A Conferir"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          },
+          "numero_ocupado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Ocupado Por"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "titulo",
+          "a_conferir"
+        ],
+        "title": "Pauta"
       },
       "PedidoDeMigracao": {
         "properties": {
@@ -6066,6 +6231,33 @@
           "jeito": {
             "type": "string",
             "title": "Jeito"
+          },
+          "etapa_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Atual"
+          },
+          "estado_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Atual"
+          },
+          "publicado": {
+            "type": "boolean",
+            "title": "Publicado",
+            "default": false
           }
         },
         "type": "object",
@@ -6112,7 +6304,24 @@
         "properties": {
           "titulo": {
             "type": "string",
-            "title": "Titulo"
+            "title": "Titulo",
+            "default": ""
+          },
+          "pauta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pauta"
+          },
+          "comecar": {
+            "type": "boolean",
+            "title": "Comecar",
+            "default": false
           },
           "jeito": {
             "type": "string",
@@ -6122,9 +6331,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "titulo"
-        ],
         "title": "VideoNovo"
       },
       "Voz": {

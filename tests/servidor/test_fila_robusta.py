@@ -98,3 +98,35 @@ def test_o_claude_so_escreve_na_pasta_do_video(painel):
     pedido = painel.claude.chamadas[0]
     assert pedido.pastas_extras == []
     assert "Público: 45+." in pedido.texto  # o contexto do canal vai no pedido, sem dar acesso à pasta do canal
+
+
+def bloco(c, video: dict, numero: int) -> dict:
+    """O bloco mais novo da etapa na Fila."""
+    return [i for i in c.get("/api/fila").json()["itens"] if i["video_id"] == video["id"] and i["numero"] == numero][-1]
+
+
+def test_o_bloco_mostra_o_estado_real_da_etapa_e_o_motivo(tmp_path):
+    """Pedido do Wedson em 08/11: clicar no bloco e ver a situação. Um bloco que terminou pode ter deixado a etapa
+    esperando conta, e é isso que a Fila precisa dizer, com até quando."""
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite", "falha"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_conta")
+        esperando = bloco(c, video, 6)
+
+    assert esperando["etapa_estado"] == "esperando_conta"
+    assert "libera" in esperando["mensagem"]
+    assert esperando["terminado_em"] is not None
+
+
+def test_o_bloco_que_falhou_diz_por_que(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["falha"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "falhou")
+        falhou = bloco(c, video, 6)
+
+    assert (falhou["estado"], falhou["etapa_estado"]) == ("falhou", "falhou")
+    assert "parou no meio" in falhou["mensagem"]

@@ -105,7 +105,7 @@ export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPer
 
   return (
     <header className="barra">
-      <Marca />
+      <Marca nome={perfil.nome} dica={`Perfil em uso. Estúdio em ${perfil.pasta_estudio}. Trocar perfil fica em Configurações.`} />
       <div className="situacoes">
         {voicestudio !== null && (
           <span className={voicestudio ? "situacao ok" : "situacao aviso"}
@@ -135,10 +135,7 @@ export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPer
           <CloudDownload size={14} /> Atualizar ({novidades.commits.length})
         </button>
       )}
-      <div className="perfil-chip" title={perfil.pasta_estudio}>
-        <Avatar nome={perfil.nome} />
-        <span className="texto-cortado">{perfil.nome}</span>
-      </div>
+      <span className="perfil-chip" title={`${perfil.nome} · estúdio em ${perfil.pasta_estudio}`}><Avatar nome={perfil.nome} /></span>
       <Configuracoes novidades={novidades} escala={escala} aoMudarEscala={aoMudarEscala} aoAbrir={setJanela} aoTrocarPerfil={aoTrocarPerfil} />
       <button className="botao perigo" onClick={aoFechar} title="Fecha o painel e desliga o servidor"><Power size={14} /> Fechar</button>
       {janela === "contas" && <ContasDoClaude perfil={perfil} aoFechar={() => setJanela(null)} />}

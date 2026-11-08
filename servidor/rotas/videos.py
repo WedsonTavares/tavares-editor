@@ -5,8 +5,9 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
+from servidor import contexto, metricas, pautas
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
@@ -15,16 +16,21 @@ from servidor.projeto_mapa import saidas_do_video
 
 
 class VideoNovo(BaseModel):
-    titulo: str
+    titulo: str = ""
+    pauta: int | None = None   # o número da pauta do canal (pautas.json): o título e os fatos vêm dela
+    comecar: bool = False      # já põe o roteiro na fila (o botão "Criar e começar")
     jeito: Literal["pauta"] = "pauta"  # "material" chega na tarefa 20
 
     @field_validator("titulo")
     @classmethod
     def titulo_ok(cls, v: str) -> str:
-        v = " ".join(v.split())
-        if not v:
-            raise ValueError("Digite o título do vídeo.")
-        return v[:120]
+        return " ".join(v.split())[:120]
+
+    @model_validator(mode="after")
+    def titulo_ou_pauta(self):
+        if not self.titulo and self.pauta is None:
+            raise ValueError("Digite o título do vídeo ou escolha uma pauta.")
+        return self
 
 
 class Video(BaseModel):
@@ -33,6 +39,21 @@ class Video(BaseModel):
     titulo: str
     pasta: str
     jeito: str
+    etapa_atual: str | None = None    # a primeira etapa que ainda não terminou (None: todas feitas)
+    estado_atual: str | None = None
+    publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
+
+
+class Pauta(BaseModel):
+    numero: int
+    titulo: str
+    original: str | None = None
+    views_do_original: str | None = None
+    tema: str | None = None
+    notas: str | None = None
+    a_conferir: list[str]
+    video_id: int | None = None       # o vídeo que já saiu desta pauta
+    numero_ocupado_por: str | None = None  # outro vídeo do canal já usa o número desta pauta (o novo sai com o próximo)
 
 
 class Etapa(BaseModel):
@@ -107,6 +128,9 @@ class ItemDaFila(BaseModel):
     canal: str
     perfil: str
     criado_em: str
+    terminado_em: str | None = None
+    etapa_estado: str          # o estado da etapa agora: o bloco terminado pode ter deixado a etapa esperando
+    mensagem: str | None = None  # da etapa: o motivo da falha, até quando espera a conta, o que conferir
 
 
 class SituacaoDaFila(BaseModel):
@@ -137,25 +161,77 @@ def _recusa(e: EtapaRecusada) -> HTTPException:
 def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api", tags=["videos"])
 
-    @r.post("/canais/{canal_id}/videos", response_model=Video, status_code=201)
-    def criar_video(canal_id: int, novo: VideoNovo):
+    def canal_ou_404(canal_id: int) -> dict:
         with ctx.banco.conexao() as con:
             canal = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
-            if not canal:
-                raise HTTPException(404, "Canal não encontrado.")
+        if not canal:
+            raise HTTPException(404, "Canal não encontrado.")
+        return dict(canal)
+
+    def videos_do_canal(canal_id: int) -> list[dict]:
+        with ctx.banco.conexao() as con:
+            return [dict(l) for l in con.execute("SELECT id, numero, titulo, pasta, jeito FROM video WHERE canal_id = ?"
+                                                 " ORDER BY numero", (canal_id,))]
+
+    def pauta_do_canal(canal: dict, numero: int) -> dict:
+        try:
+            return pautas.pauta_livre(Path(canal["pasta"]), numero, {v["id"]: v["pasta"] for v in videos_do_canal(canal["id"])})
+        except pautas.PautaNaoAchada:
+            raise HTTPException(404, f"O canal não tem a pauta {numero:02d}.") from None
+        except pautas.PautaJaFeita as e:
+            with ctx.banco.conexao() as con:
+                v = con.execute("SELECT numero FROM video WHERE id = ?", (e.video_id,)).fetchone()
+            onde = f"o vídeo {v['numero']:02d}" if v else "um vídeo (que foi apagado do painel)"
+            raise HTTPException(409, f"A pauta {numero:02d} já virou {onde}. Abra o vídeo na lista do canal.") from None
+
+    @r.post("/canais/{canal_id}/videos", response_model=Video, status_code=201)
+    def criar_video(canal_id: int, novo: VideoNovo):
+        canal = canal_ou_404(canal_id)
+        with pautas.uma_de_cada_vez():  # dois cliques na mesma pauta não viram dois vídeos
+            pauta = pauta_do_canal(canal, novo.pauta) if novo.pauta is not None else None
+            titulo = novo.titulo or pauta["titulo"]
+            with ctx.banco.conexao() as con:
+                try:
+                    video_id, numero, pasta = novo_video(con, canal["id"], Path(canal["pasta"]), titulo, novo.jeito,
+                                                         numero_da_pauta=pauta["numero"] if pauta else None)
+                except ERROS_DE_PASTA as e:
+                    raise erro_de_pasta(e) from e
+                ctx.etapas.criar_do_video(con, video_id)
+                if pauta:
+                    pautas.escrever_no_video(pasta, pauta)
+                    contexto.anexar(pasta, f"Vídeo criado da pauta {pauta['numero']:02d} do canal: os fatos e o que "
+                                           "conferir antes de gravar estão em pauta.md.")
+            if pauta:  # só depois de o banco gravar: a marca nunca aponta para um vídeo que não existe
+                pautas.marcar_video(Path(canal["pasta"]), pauta["numero"], video_id, pasta)
+        if novo.comecar:
+            roteiro = next(e for e in ctx.etapas.do_video(video_id) if e["chave"] == "roteiro")
             try:
-                video_id, numero, pasta = novo_video(con, canal["id"], Path(canal["pasta"]), novo.titulo, novo.jeito)
-            except ERROS_DE_PASTA as e:
-                raise erro_de_pasta(e) from e
-            ctx.etapas.criar_do_video(con, video_id)
-            return Video(id=video_id, numero=numero, titulo=novo.titulo, pasta=str(pasta), jeito=novo.jeito)
+                ctx.etapas.rodar(roteiro["id"])
+            except EtapaRecusada:
+                pass  # o vídeo já existe: ele abre e o Inspetor mostra por que o roteiro não entrou na fila
+        return situacao_do_video({"id": video_id, "numero": numero, "titulo": titulo, "pasta": str(pasta), "jeito": novo.jeito})
+
+    def situacao_do_video(v: dict) -> Video:
+        atual = ctx.etapas.atual(v["id"])
+        return Video(**v, etapa_atual=atual["nome"] if atual else None, estado_atual=atual["estado"] if atual else None,
+                     publicado=bool(metricas.ler_publicacao(Path(v["pasta"])).get("link")))
 
     @r.get("/canais/{canal_id}/videos", response_model=list[Video])
     def listar_videos(canal_id: int):
-        with ctx.banco.conexao() as con:
-            linhas = con.execute("SELECT id, numero, titulo, pasta, jeito FROM video WHERE canal_id = ? ORDER BY numero",
-                                 (canal_id,)).fetchall()
-        return [Video(**dict(l)) for l in linhas]
+        return [situacao_do_video(v) for v in videos_do_canal(canal_id)]
+
+    @r.get("/canais/{canal_id}/pautas", response_model=list[Pauta])
+    def listar_pautas(canal_id: int):
+        canal = canal_ou_404(canal_id)
+        videos = videos_do_canal(canal_id)
+        pastas, por_numero = {v["id"]: v["pasta"] for v in videos}, {v["numero"]: v["titulo"] for v in videos}
+        lista = []
+        for p in pautas.ler(Path(canal["pasta"])):
+            feito = pautas.video_da_pauta(p, pastas)
+            lista.append(Pauta(**{k: p.get(k) for k in ("numero", "titulo", "original", "views_do_original", "tema", "notas")},
+                               a_conferir=pautas.a_conferir(p), video_id=feito,
+                               numero_ocupado_por=None if feito else por_numero.get(p["numero"])))
+        return lista
 
     @r.get("/videos/{video_id}/etapas", response_model=list[Etapa])
     def etapas_do_video(video_id: int):
@@ -394,7 +470,7 @@ def rotas(ctx) -> APIRouter:
         with ctx.banco.conexao() as con:
             linhas = con.execute(
                 "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, v.id AS video_id, v.titulo AS video,"
-                " c.nome AS canal, p.nome AS perfil, i.criado_em"
+                " c.nome AS canal, p.nome AS perfil, i.criado_em, i.terminado_em, e.estado AS etapa_estado, e.mensagem"
                 " FROM item_fila i JOIN etapa e ON e.id = i.etapa_id JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
                 " JOIN canal c ON c.id = v.canal_id JOIN perfil p ON p.id = i.perfil_id"
                 " WHERE i.estado IN ('na_fila', 'rodando')"

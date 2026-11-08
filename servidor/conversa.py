@@ -16,7 +16,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from servidor import mensagens
+from servidor import mensagens, pautas
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
 from servidor.etapas import PEDIDOS, EsperandoConta, FalhaDaEtapa
 
@@ -113,10 +113,22 @@ class Conversas:
             historico=historico or "(primeira mensagem)", texto=texto)
 
     def _situacao(self, alvo: Alvo) -> str:
-        if alvo.tipo != "videos":
-            return "Esta é a pasta do canal: vídeos, skill do canal e contexto ficam aqui."
-        return "Etapas do vídeo agora:\n" + "\n".join(
-            f"- {e['numero']}. {e['nome']}: {e['estado'].replace('_', ' ')}" for e in self.ctx.etapas.do_video(alvo.id))
+        if alvo.tipo == "videos":
+            return "Etapas do vídeo agora:\n" + "\n".join(
+                f"- {e['numero']}. {e['nome']}: {e['estado'].replace('_', ' ')}" for e in self.ctx.etapas.do_video(alvo.id))
+        with self.ctx.banco.conexao() as con:
+            videos = [dict(v) for v in con.execute("SELECT id, numero, titulo, pasta FROM video WHERE canal_id = ?"
+                                                   " ORDER BY numero", (alvo.id,))]
+        linhas = []
+        for v in videos:
+            atual = self.ctx.etapas.atual(v["id"])
+            onde = f"{atual['nome']} ({atual['estado'].replace('_', ' ')})" if atual else "todas as etapas feitas"
+            linhas.append(f"- {v['numero']:02d}. {v['titulo']}: {onde}")
+        pastas = {v["id"]: v["pasta"] for v in videos}
+        para_fazer = [f"- pauta {p['numero']:02d}. {p['titulo']}" for p in pautas.ler(alvo.pasta)
+                      if pautas.video_da_pauta(p, pastas) is None]
+        return ("Vídeos do canal no painel:\n" + ("\n".join(linhas) or "- nenhum ainda")
+                + "\n\nPautas aprovadas que ainda não viraram vídeo (pautas.json):\n" + ("\n".join(para_fazer) or "- nenhuma"))
 
     def parar(self) -> None:
         if self.claude is not self.ctx.claude:  # nos testes, o Claude falso é o mesmo da fila, que já para sozinho

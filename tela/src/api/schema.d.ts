@@ -179,6 +179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/pautas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Pautas */
+        get: operations["listar_pautas_api_canais__canal_id__pautas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/etapas": {
         parameters: {
             query?: never;
@@ -1577,6 +1594,12 @@ export interface components {
             perfil: string;
             /** Criado Em */
             criado_em: string;
+            /** Terminado Em */
+            terminado_em?: string | null;
+            /** Etapa Estado */
+            etapa_estado: string;
+            /** Mensagem */
+            mensagem?: string | null;
         };
         /** Leitura */
         Leitura: {
@@ -1814,6 +1837,27 @@ export interface components {
         PastaSugerida: {
             /** Pasta */
             pasta: string;
+        };
+        /** Pauta */
+        Pauta: {
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /** Original */
+            original?: string | null;
+            /** Views Do Original */
+            views_do_original?: string | null;
+            /** Tema */
+            tema?: string | null;
+            /** Notas */
+            notas?: string | null;
+            /** A Conferir */
+            a_conferir: string[];
+            /** Video Id */
+            video_id?: number | null;
+            /** Numero Ocupado Por */
+            numero_ocupado_por?: string | null;
         };
         /** PedidoDeMigracao */
         PedidoDeMigracao: {
@@ -2134,6 +2178,15 @@ export interface components {
             pasta: string;
             /** Jeito */
             jeito: string;
+            /** Etapa Atual */
+            etapa_atual?: string | null;
+            /** Estado Atual */
+            estado_atual?: string | null;
+            /**
+             * Publicado
+             * @default false
+             */
+            publicado?: boolean;
         };
         /** VideoDeSucesso */
         VideoDeSucesso: {
@@ -2146,8 +2199,18 @@ export interface components {
         };
         /** VideoNovo */
         VideoNovo: {
-            /** Titulo */
-            titulo: string;
+            /**
+             * Titulo
+             * @default
+             */
+            titulo?: string;
+            /** Pauta */
+            pauta?: number | null;
+            /**
+             * Comecar
+             * @default false
+             */
+            comecar?: boolean;
             /**
              * Jeito
              * @default pauta
@@ -2572,6 +2635,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Video"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_pautas_api_canais__canal_id__pautas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pauta"][];
                 };
             };
             /** @description Validation Error */

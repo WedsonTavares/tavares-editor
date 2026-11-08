@@ -1,11 +1,13 @@
 import { Clapperboard, MonitorPlay, RectangleVertical } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
-export function Marca() {
+/** O ícone da claquete e o nome: o do painel na escolha de perfil; depois, o de quem está usando (o do painel já
+ *  aparece na aba da janela, pedido do Wedson em 08/11). */
+export function Marca({ nome = "Tavares Editor", dica }: { nome?: string; dica?: string }) {
   return (
-    <div className="marca">
+    <div className="marca" title={dica}>
       <span className="marca-icone" aria-hidden><Clapperboard size={14} strokeWidth={2.4} /></span>
-      Tavares Editor
+      <span className="texto-cortado">{nome}</span>
     </div>
   );
 }
