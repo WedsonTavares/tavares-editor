@@ -20,7 +20,7 @@ import json
 
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
 from servidor.voicestudio import VoiceStudioFechado
-from servidor.contas import SemContaComLogin, SemContaLivre, quando
+from servidor.contas import PADRAO, SemContaComLogin, SemContaLivre, quando
 from servidor.nomes import nome_de_pasta
 
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
@@ -522,7 +522,11 @@ class Etapas:
             if conta:
                 registrar(f"Usando a conta {conta.nome} do Claude.")
             resultado = claude.rodar(tentativa, registrar)
-            if not (resultado.limite and conta):
+            if resultado.limite and not conta:  # o login padrão (sem conta cadastrada) bateu no limite: espera, não falha
+                ate = self.ctx.contas.bloquear_padrao(resultado.renova_em)
+                registrar(f"O Claude deste PC bateu no limite de uso (libera {quando(ate)}).")
+                raise EsperandoConta(SemContaLivre(ate, PADRAO), resultado.sessao)
+            if not resultado.limite:
                 return resultado
             ate = self.ctx.contas.bloquear(conta.id, resultado.renova_em, resultado.mensagem)
             registrar(f"A conta {conta.nome} bateu no limite de uso (libera {quando(ate)}). Seguindo na próxima conta.")

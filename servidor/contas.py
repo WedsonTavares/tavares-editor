@@ -33,6 +33,9 @@ class SemContaComLogin(Exception):
     mensagem = 'Nenhuma conta do Claude tem login. Abra "Contas do Claude" e clique em Entrar.'
 
 
+PADRAO = "login padrão"  # sem conta cadastrada, o painel usa o login do Claude Code deste PC
+
+
 class SemContaLivre(Exception):
     def __init__(self, libera_em: datetime | None, nome: str | None):
         super().__init__("todas as contas no limite")
@@ -40,6 +43,10 @@ class SemContaLivre(Exception):
 
     @property
     def mensagem(self) -> str:
+        if self.nome == PADRAO:
+            quando_libera = f" (libera {quando(self.libera_em)})" if self.libera_em else ""
+            return (f"O Claude deste PC bateu no limite de uso{quando_libera}. A etapa continua sozinha quando liberar. Para não "
+                    "esperar, cadastre as suas outras contas em Configurações > Contas do Claude e clique em Entrar em cada uma.")
         if self.libera_em:
             return f"Todas as contas do Claude estão no limite. A primeira libera {quando(self.libera_em)} (conta {self.nome})."
         return "Todas as contas do Claude estão no limite."
@@ -121,11 +128,28 @@ class Contas:
             con.executemany("INSERT INTO ordem_conta (perfil_id, conta_id, posicao) VALUES (?, ?, ?)",
                             [(perfil_id, cid, i) for i, cid in enumerate(ids)])
 
+    def _padrao_bloqueado_ate(self) -> datetime | None:
+        with self.banco.conexao() as con:
+            linha = con.execute("SELECT valor FROM ajuste WHERE chave = 'claude_padrao_bloqueado_ate'").fetchone()
+        return datetime.fromisoformat(linha["valor"]) if linha and linha["valor"] else None
+
+    def bloquear_padrao(self, ate: datetime | None) -> datetime:
+        """O login padrão (sem conta cadastrada) bateu no limite: espera até o horário que o Claude informou."""
+        if ate is None or ate <= datetime.now():
+            ate = datetime.now() + JANELA_PADRAO
+        with self.banco.conexao() as con:
+            con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('claude_padrao_bloqueado_ate', ?)",
+                        (ate.isoformat(timespec="seconds"),))
+        return ate
+
     def escolher(self, perfil_id: int, agora: datetime | None = None) -> Conta | None:
-        """A primeira conta livre da ordem do perfil. Sem conta cadastrada, None (usa o login padrão do Claude)."""
+        """A primeira conta livre da ordem do perfil. Sem conta cadastrada, None (usa o login padrão do Claude), a não ser
+        que o login padrão esteja no limite."""
         agora = agora or datetime.now()
         cadastradas = self.ordem(perfil_id)
         if not cadastradas:
+            if (ate := self._padrao_bloqueado_ate()) and ate > agora:
+                raise SemContaLivre(ate, PADRAO)
             return None
         contas = [c for c in cadastradas if situacao_do_login(c.pasta)[0]]  # conta sem login só faria a etapa falhar
         if not contas:
@@ -150,5 +174,8 @@ class Contas:
 
     def alguma_livre(self, agora: datetime | None = None) -> bool:
         agora = agora or datetime.now()
+        if not self.todas():  # só o login padrão: livre quando o limite dele passar
+            ate = self._padrao_bloqueado_ate()
+            return ate is None or ate <= agora
         return any((c.bloqueada_ate is None or c.bloqueada_ate <= agora) and situacao_do_login(c.pasta)[0]
                    for c in self.todas())

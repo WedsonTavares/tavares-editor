@@ -35,35 +35,51 @@ class ResultadoClaude:
     renova_em: datetime | None = None   # quando a conta libera, se o Claude disse
 
 
-LIMITE = re.compile(r"usage limit|limit reached|hit your limit|rate.?limit", re.IGNORECASE)
+# "You've hit your weekly limit", "hit your session limit", "5-hour limit reached", "usage limit", "rate_limit"
+LIMITE = re.compile(r"usage limit|limit reached|hit your (?:[\w-]+ )?limit|rate.?limit|(?:weekly|session|daily|5-hour) limit",
+                    re.IGNORECASE)
+FUSO = re.compile(r"\(([A-Za-z]+(?:/[A-Za-z_+\-]+)+)\)")
 RENOVA = re.compile(r"resets? (?:([A-Z][a-z]{2}) (\d{1,2}), )?(\d{1,2})(?::(\d{2}))?\s*([ap]m)", re.IGNORECASE)
 MESES = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def renovacao(texto: str, agora: datetime | None = None) -> datetime | None:
+    """Quando o limite renova, no horário deste PC. "resets 3pm", "resets Oct 9, 7am", "|1736553600" e, com o fuso que o
+    Claude manda, "resets Nov 13, 7am (America/Sao_Paulo)"."""
+    if (m := re.search(r"\|(\d{10})\b", texto)):
+        return datetime.fromtimestamp(int(m.group(1)))
+    if not (m := RENOVA.search(texto)):
+        return None
+    fuso = None
+    if agora is None and (f := FUSO.search(texto)):
+        try:
+            from zoneinfo import ZoneInfo
+            fuso = ZoneInfo(f.group(1))
+        except (ValueError, KeyError, OSError, ImportError):
+            fuso = None
+    base = datetime.now(fuso) if fuso else (agora or datetime.now())
+    mes, dia, hora, minuto, ampm = m.groups()
+    hora = int(hora) % 12 + (12 if ampm.lower() == "pm" else 0)
+    quando = base.replace(hour=hora, minute=int(minuto or 0), second=0, microsecond=0)
+    if mes and mes.lower() in MESES:
+        quando = quando.replace(month=MESES[mes.lower()], day=int(dia))
+        if quando < base:
+            quando = quando.replace(year=quando.year + 1)
+    elif quando <= base:
+        quando += timedelta(days=1)
+    return quando.astimezone().replace(tzinfo=None) if fuso else quando
 
 
 def ler_limite(texto: str, agora: datetime | None = None) -> tuple[bool, datetime | None]:
     """Reconhece a mensagem de limite do Claude Code e o horário de renovação.
 
     Formatos conhecidos: "5-hour limit reached ∙ resets 3pm", "Weekly limit reached ∙ resets Oct 9, 7am",
-    "You've hit your limit · resets 3pm (America/Sao_Paulo)" e "Claude AI usage limit reached|1736553600".
-    Mesma leitura do contas.py do Wedson no Linux.
+    "You've hit your limit · resets 3pm (America/Sao_Paulo)", "You've hit your weekly limit · resets Nov 13, 7am
+    (America/Sao_Paulo)" e "Claude AI usage limit reached|1736553600". Mesma leitura do contas.py do Wedson no Linux.
     """
     if not texto or not LIMITE.search(texto):
         return False, None
-    agora = agora or datetime.now()
-    if (m := re.search(r"\|(\d{10})\b", texto)):
-        return True, datetime.fromtimestamp(int(m.group(1)))
-    if not (m := RENOVA.search(texto)):
-        return True, None
-    mes, dia, hora, minuto, ampm = m.groups()
-    hora = int(hora) % 12 + (12 if ampm.lower() == "pm" else 0)
-    quando = agora.replace(hour=hora, minute=int(minuto or 0), second=0, microsecond=0)
-    if mes and mes.lower() in MESES:
-        quando = quando.replace(month=MESES[mes.lower()], day=int(dia))
-        if quando < agora:
-            quando = quando.replace(year=quando.year + 1)
-    elif quando <= agora:
-        quando += timedelta(days=1)
-    return True, quando
+    return True, renovacao(texto, agora)
 
 
 class ClaudeNaoInstalado(Exception):
@@ -135,7 +151,8 @@ class ExecutorClaude:
             try:
                 evento = json.loads(linha)
             except ValueError:
-                ao_evento(linha[:300])
+                if not linha.startswith("[mcp-sdk]"):  # ruído interno do Claude Code, não interessa no log
+                    ao_evento(linha[:300])
                 continue
             sessao = evento.get("session_id") or sessao
             if evento.get("error") == "rate_limit" and aviso_de_limite is None:
@@ -148,7 +165,10 @@ class ExecutorClaude:
         texto_final = str((resultado or {}).get("result") or "")
         deu_erro = resultado is None or bool(resultado.get("is_error"))
         # um resumo que só cita "rate limit" numa execução que deu certo não bloqueia a conta
-        limite, renova = ler_limite(aviso_de_limite) if aviso_de_limite else (ler_limite(texto_final) if deu_erro else (False, None))
+        if aviso_de_limite:  # o Claude avisou pelo evento: é limite, mesmo que o texto venha num formato novo
+            limite, renova = True, renovacao(aviso_de_limite)
+        else:
+            limite, renova = ler_limite(texto_final) if deu_erro else (False, None)
         if limite:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
                                    limite=True, renova_em=renova)

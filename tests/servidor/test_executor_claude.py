@@ -105,3 +105,36 @@ def test_limite_sem_horario_tambem_e_reconhecido(tmp_path, claude):
     resultado = executor.rodar(pedido(tmp_path), lambda _: None)
 
     assert resultado.limite is True and resultado.renova_em is None
+
+
+def test_o_limite_semanal_do_claude_e_reconhecido_com_dia_e_fuso(tmp_path, claude):
+    """A mensagem que apareceu no pcprincipal em 08/11."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    executor, _ = claude(erro=True, texto="You've hit your weekly limit · resets Nov 13, 7am (America/Sao_Paulo)")
+
+    resultado = executor.rodar(pedido(tmp_path), lambda _: None)
+
+    hoje = datetime.now()
+    esperado = datetime(hoje.year if (hoje.month, hoje.day) <= (11, 13) else hoje.year + 1, 11, 13, 7,
+                        tzinfo=ZoneInfo("America/Sao_Paulo")).astimezone().replace(tzinfo=None)
+    assert resultado.limite is True and resultado.renova_em == esperado
+
+
+def test_o_aviso_de_limite_do_claude_vale_mesmo_com_texto_novo(tmp_path):
+    exe = tmp_path / "claude"
+    exe.write_text("""#!/usr/bin/env python3
+import json, sys
+sys.stdin.read()
+print("[mcp-sdk] SEP-2352: stored OAuth credential has no 'issuer' stamp (pre-upgrade storage).")
+print(json.dumps({"type": "assistant", "error": "rate_limit", "session_id": "s", "message": {"content": [
+    {"type": "text", "text": "You've hit your session limit · resets 3pm"}]}}))
+print(json.dumps({"type": "result", "is_error": True, "result": "acabou", "session_id": "s"}))
+""", encoding="utf-8")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    eventos = []
+
+    resultado = ExecutorClaude(executavel=str(exe)).rodar(pedido(tmp_path), eventos.append)
+
+    assert resultado.limite is True and resultado.renova_em.hour == 15
+    assert not any("mcp-sdk" in e for e in eventos)  # ruído do Claude Code, não vai para o log

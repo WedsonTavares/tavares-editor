@@ -465,6 +465,14 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
   useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
   useAoVivo(["progresso"], (e) => setProgresso((p) => ({ ...p, [e.dados.item as number]: e.dados as { feito: number; total: number; falta_s?: number } })));
   const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar");
+  const [erroDoBloco, setErroDoBloco] = useState<Record<number, string>>({});
+  // só o bloco mais novo de cada etapa pode tentar de novo (os antigos ficam como histórico)
+  const ultimoDaEtapa = new Map<number, number>();
+  fila?.itens.forEach((i) => ultimoDaEtapa.set(i.etapa_id, Math.max(i.id, ultimoDaEtapa.get(i.etapa_id) ?? 0)));
+  const tentarDeNovo = async (i: ItemDaFila) => {
+    const { error } = await api.POST("/api/etapas/{etapa_id}/rodar", { params: { path: { etapa_id: i.etapa_id } } });
+    setErroDoBloco((e) => ({ ...e, [i.id]: error ? mensagemDeErro(error) : "" }));
+  };
   return (
     <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
       <>
@@ -473,7 +481,8 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
           <span><i style={{ background: "var(--fila-voz)" }} />Voz</span>
           <span><i style={{ background: "var(--fila-render)" }} />Montagem</span>
         </div>
-        <button className={fila?.pausada ? "botao principal" : "botao"} onClick={alternar} disabled={!fila}>
+        <button className={fila?.pausada ? "botao principal" : "botao"} onClick={alternar} disabled={!fila}
+                title={fila?.pausada ? "Retoma o que está na fila. Etapa que falhou volta pelo Tentar de novo, no bloco dela." : "Pausa depois do que está rodando"}>
           {fila?.pausada ? <><Play size={14} /> Retomar</> : <><Pause size={14} /> Pausar</>}
         </button>
       </>
@@ -507,8 +516,14 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
                     <Trash2 size={13} />
                   </button>
                 )}
+                {i.estado === "falhou" && ultimoDaEtapa.get(i.etapa_id) === i.id && (
+                  <button className="botao mini-texto" title="Põe a etapa na fila de novo" onClick={() => tentarDeNovo(i)}>
+                    <RotateCcw size={12} /> Tentar de novo
+                  </button>
+                )}
               </span>
             </span>
+            {erroDoBloco[i.id] && <span className="erro-texto texto-cortado" title={erroDoBloco[i.id]}>{erroDoBloco[i.id]}</span>}
           </div>
         )) : <div className="vazio"><span>Nada na fila. Cada etapa que rodar aparece aqui como um bloco, em ordem.</span></div>}
       </div>

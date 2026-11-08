@@ -211,3 +211,35 @@ def test_conta_cadastrada_antes_das_skills_ganha_a_ligacao_ao_abrir_o_painel(tmp
         pass
 
     assert (Path(conta["pasta"]) / "skills").resolve() == skills.resolve()
+
+
+def test_sem_conta_cadastrada_o_limite_espera_em_vez_de_falhar(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite", "escreve"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+
+        parada = esperar(c, video, 6, "esperando_conta")
+
+        assert "Contas do Claude" in parada["mensagem"]
+
+
+def test_cadastrar_uma_conta_tira_a_etapa_da_espera(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite", "escreve"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_conta")
+
+        cadastrar(c, "Wedson 81")
+
+        esperar(c, video, 6, "esperando_aprovacao", limite=10)
+
+
+def test_sem_conta_cadastrada_a_etapa_volta_quando_o_limite_renova(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["limite_curto", "escreve"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+
+        esperar(c, video, 6, "esperando_aprovacao", limite=10)
