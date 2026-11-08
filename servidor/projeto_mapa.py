@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "icone", "seta", "regua",
-                "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer"]
+                "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir"]
 
 
 class Elemento(BaseModel):

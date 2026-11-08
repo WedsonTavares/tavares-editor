@@ -1,9 +1,12 @@
 """O projeto que o motor não aguenta é recusado antes do render; a montagem usa a música do canal e guarda a versão."""
 import copy
+import re
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
+from servidor import projeto_mapa
 from tests.servidor.apoio import PROJETO_MAPA, ClaudeFalso, ConferenteFalso, MotorFalso, cliente, montar
 from tests.servidor.test_fila_e_roteiro import esperar, etapa
 from tests.servidor.test_narracao_e_montagem import ate_a_narracao, confirmar
@@ -81,3 +84,22 @@ def test_camera_que_o_motor_nao_desenha_e_recusada(tmp_path, mudar, achado):
         video = ate_o_quadro_chave(c, tmp_path)
 
         assert achado in esperar(c, video, 7, "falhou")["mensagem"]
+
+
+def test_o_botao_de_like_passa_na_conferencia_do_projeto(tmp_path):
+    """Tarefa 31: o "curtir" e o ícone do polegar existem para o motor."""
+    projeto = com(tipo="curtir", em=":meses")
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto), motores=MotorFalso())
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        esperar(c, video, 7, "esperando_aprovacao")
+    assert "thumb-up" in projeto_mapa.ICONES
+
+
+def test_o_painel_e_o_motor_conhecem_os_mesmos_tipos_de_elemento():
+    """Cada tipo novo do motor precisa entrar também na conferência do painel (e o contrário), senão o painel recusa
+    um projeto bom ou deixa passar um que quebra o motor."""
+    motor = (Path(__file__).resolve().parents[2] / "motores" / "mapa" / "mapa_shorts.py").read_text(encoding="utf-8")
+    bloco = re.search(r"^TIPOS = \{(.*?)\}", motor, re.MULTILINE | re.DOTALL).group(1)
+    assert set(re.findall(r"'(\w+)':", bloco)) == set(get_args(projeto_mapa.TIPOS))

@@ -147,9 +147,17 @@ Escurece o mapa atrás dos elementos para dar destaque (`forca` de 0 a 1).
 {"tipo": "escurecer", "em": "S09", "ate": "S10:fim", "forca": 0.5, "z": 4.5}
 ```
 
+### curtir
+
+O botão de like (regra do pedido de like da skill): um por vídeo, na cena da frase do like do roteiro, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"` ou `":curte"`). Entra com um pop, leva um clique que muda a cor e sai. Dura `dur` segundos (padrão 1,6), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
+
+```json
+{"tipo": "curtir", "em": ":like"}
+```
+
 ## Ícones disponíveis
 
-anchor, ancient-columns, aqueduct, arch-bridge, arrow-down, bread, campfire, caravel, castle, cavalry, centurion-helmet, chart, coins, cross-mark, crossed-swords, farmer, fire, galleon, galley, grain-bundle, greek-temple, handcuffed, hill-fort, hourglass, huts-village, laurels-trophy, mountains, person, pikeman, pirate-flag, plow, prisoner, quill-ink, roman-shield, roman-toga, scroll-unfurled, sea-cliff, sinking-ship, skull-crossed-bones, stone-bust, trireme, watchtower, wheat
+anchor, ancient-columns, aqueduct, arch-bridge, arrow-down, bread, campfire, caravel, castle, cavalry, centurion-helmet, chart, coins, cross-mark, crossed-swords, farmer, fire, galleon, galley, grain-bundle, greek-temple, handcuffed, hill-fort, hourglass, huts-village, laurels-trophy, mountains, person, pikeman, pirate-flag, plow, prisoner, quill-ink, roman-shield, roman-toga, scroll-unfurled, sea-cliff, sinking-ship, skull-crossed-bones, stone-bust, thumb-up, trireme, watchtower, wheat
 
 ## Limites
 

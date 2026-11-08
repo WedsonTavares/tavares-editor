@@ -62,3 +62,29 @@ def test_erro_sai_como_evento_e_codigo_diferente_de_zero(tmp_path, ambiente):
     erro = eventos(r.stdout)[-1]
     assert erro["fase"] == "erro"
     assert "projeto.json" in erro["mensagem"]
+
+
+def test_o_botao_de_like_aparece_no_quadro_e_no_video(short_minimo, ambiente):
+    """Tarefa 31 (regra do Wedson: o pedido de like também como botão na tela): o elemento "curtir", na palavra dita,
+    no lugar padrão (logo acima da legenda). O vídeo de teste passa também pelos sons dele."""
+    import json
+    import shutil
+    from PIL import ImageChops
+    sem = short_minimo.parent / "sem-botao"
+    shutil.copytree(short_minimo, sem)
+    projeto = json.loads((short_minimo / "projeto.json").read_text(encoding="utf-8"))
+    projeto["cenas"][0]["elementos"].append({"tipo": "curtir", "em": ":roma"})
+    (short_minimo / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+
+    for pasta in (short_minimo, sem):
+        r = rodar(MOTOR_MAPA, [pasta, "--quadros", "1.2"], ambiente)
+        assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    r = rodar(MOTOR_MAPA, [short_minimo, "--teste", "--ate", "2"], ambiente)
+
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    assert (short_minimo / "_teste" / "teste.mp4").exists()
+    com_botao, sem_botao = (Image.open(next((p / "quadro-chave").glob("*.png"))).convert("RGB") for p in (short_minimo, sem))
+    diferenca = ImageChops.difference(com_botao, sem_botao)
+    acima_da_legenda = diferenca.crop((240, 1150, 840, 1350)).getbbox()
+    assert acima_da_legenda is not None  # o botão está desenhado ali
+    assert diferenca.crop((0, 0, 1080, 1100)).getbbox() is None  # e só ali: não cobre o mapa

@@ -79,6 +79,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
     - Tempo exato no player, com marcas.
     - Roteiro editado na tela.
     - Regra do pedido de like na skill.
+    - Tarefa 30 na parte do Linux (repetição na fala avisada em quatro lugares) e o botão de like no mapa (tarefa 31).
 - **A 19:** é a conferência no pcprincipal, com o Wedson. A lista está em `.scratch/tavares-editor/issues/19-*.md`.
 - **A 20 (vídeo com o meu material) está começada.** Já existe:
     - o jeito `material` na API, que cria `material/` com as cinco subpastas;
@@ -104,7 +105,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
     - a skill do canal, em `<canal>/skill/SKILL.md`.
 
    Para mudar uma regra hoje, edite um desses arquivos e faça o commit. A tarefa 32 é a Conversa propor a mudança de regra, que entra com a sua aprovação.
-3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. Falta o botão de like na tela nos motores (tarefa 31).
+3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. No mapa, o botão na tela é o elemento `curtir` do motor (tarefa 31, em `motores/mapa/PROJETO.md`). No documentário o botão ainda falta, e lá vale só a transição falada.
 4. **O link do canal Roma em Mapas no Placar.** O `UCWposIAGHtUgYGr7cTgX3vg` que estava na migração é do Map Extra, o canal modelo. A abertura do painel desfaz essa ligação. Cole o endereço do seu canal no Placar do canal.
 5. **Short 02.** Fazer do começo ao fim pelo painel e marcar a lista da tarefa 19.
 6. **Etapa 5.** Os números do dia pela API do YouTube, com a chave do perfil. Hoje a conferência antes do lote usa o yt-dlp.

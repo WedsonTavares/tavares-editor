@@ -4,7 +4,7 @@
 
 **Bloqueado por:** 19 (precisa do pcprincipal).
 
-**Status:** in-progress (a parte que dá para fazer sem o áudio de verdade foi feita em 08/11; falta reproduzir no pcprincipal)
+**Status:** ready-for-human (a parte que dá para fazer sem o áudio de verdade foi feita em 08/11; falta ouvir no pcprincipal)
 
 - [ ] Reproduzir: abrir o vídeo, aba Narração, ouvir cada parte e anotar qual cena tem o erro, o que a voz disse e o que devia dizer.
 - [ ] Ver se a conferência acusou: `audio/conferencia.json` (ou a lista da aba Narração) traz a nota e os motivos de cada parte. `servidor/conferencia.py: diferencas` acusa palavra trocada, pulada ou acrescentada, mas só com 3 letras ou mais. Uma repetição de palavra curta ("e e", "de de") passa sem aviso.

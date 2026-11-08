@@ -336,7 +336,7 @@ _cache = {}
 def adesivo(nome, tam, cor, contorno=(255, 255, 255), borda=None):
     """Ícone colorido com contorno branco e sombra (estilo adesivo)."""
     tam = int(round(tam))
-    k = ('ad', nome, tam, tuple(hexcor(cor)), contorno)
+    k = ('ad', nome, tam, tuple(hexcor(cor)), contorno, borda)
     if k in _cache:
         return _cache[k]
     m = Image.open(os.path.join(ASSETS, 'icones', nome + '.png')).convert('L')
@@ -386,6 +386,18 @@ def colar(dst, im, cx, cy, escala=1.0, alfa=1.0):
 def texto_contorno(d, xy, txt, f, cor=(255, 255, 255), contorno=(30, 22, 16), larg=6, anchor='mm'):
     d.text(xy, txt, font=f, fill=cor, stroke_width=int(S(larg)), stroke_fill=contorno, anchor=anchor)
 
+def caixa_com_sombra(w, h, raio, cor_fundo, borda=None, larg_borda=3):
+    """Caixa arredondada com sombra embaixo, para rótulos e botões. Devolve a imagem e o desenho dela."""
+    sh = int(S(6))
+    im = Image.new('RGBA', (int(w + sh * 2), int(h + sh * 2)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((sh * 0.6, sh * 1.2, w + sh * 0.6, h + sh * 1.2), raio, fill=(20, 14, 10, 110))
+    im = im.filter(ImageFilter.GaussianBlur(sh * 0.5))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w, h), raio, fill=hexcor(cor_fundo), outline=hexcor(borda) if borda else None,
+                        width=int(S(larg_borda)) if borda else 0)
+    return im, d
+
 def caixa_texto(txt, f, pad_x, pad_y, cor_fundo, cor_texto, raio=12, borda=None):
     k = ('cx', txt, id(f), pad_x, pad_y, cor_fundo, cor_texto, raio, borda)
     if k in _cache:
@@ -393,13 +405,7 @@ def caixa_texto(txt, f, pad_x, pad_y, cor_fundo, cor_texto, raio=12, borda=None)
     tmp = ImageDraw.Draw(Image.new('L', (1, 1)))
     l, t, r, b = tmp.textbbox((0, 0), txt, font=f, anchor='lt')
     w, h = r - l + 2 * pad_x, b - t + 2 * pad_y
-    sh = int(S(6))
-    im = Image.new('RGBA', (int(w + sh * 2), int(h + sh * 2)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((sh * 0.6, sh * 1.2, w + sh * 0.6, h + sh * 1.2), raio, fill=(20, 14, 10, 110))
-    im = im.filter(ImageFilter.GaussianBlur(sh * 0.5))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, w, h), raio, fill=hexcor(cor_fundo), outline=hexcor(borda) if borda else None, width=int(S(3)) if borda else 0)
+    im, d = caixa_com_sombra(w, h, raio, cor_fundo, borda)
     d.text((pad_x - l, pad_y - t), txt, font=f, fill=hexcor(cor_texto), anchor='lt')
     _cache[k] = im
     return im
@@ -586,6 +592,51 @@ class Icone(Elemento):
             if kr > 0:
                 xm = adesivo('cross-mark', S(tam * 0.9), '#c0281e')
                 colar(q, xm, x, y, kr, a)
+
+class Curtir(Elemento):
+    """Botão de curtir (regra do pedido de like): entra com um pop, leva um clique (afunda, volta e muda de cor) e sai.
+    Fica logo acima da legenda (ou em `y`, ou em `pos`) e dura `dur` segundos (padrão 1,6), sem passar do fim da cena:
+    numa troca de câmera ele sairia por cima da cena seguinte. Dura sempre o bastante para o clique aparecer inteiro."""
+    Z = 9
+    CLIQUE, APERTO = 0.55, 0.3  # o clique, em segundos depois da entrada, e quanto ele dura
+    CREME = '#fff4dc'
+
+    def preparar(self):
+        self.t_clique = self.t0 + self.CLIQUE
+        if self.s.get('ate') is None:
+            self.t1 = min(self.t0 + float(self.s.get('dur', 1.6)), self.L.fim_cena(self.cena))
+        self.t1 = max(self.t1, self.t_clique + self.APERTO + 0.05)
+        if self.s.get('som', 'pop'):
+            volume = self.s.get('volume', 0.45)
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), volume))
+            self.sfx.append((self.t_clique, 'tique', min(1.0, volume * 1.2)))
+
+    def botao_img(self, apertado):
+        texto = self.s.get('texto', 'CURTIR'); tam = self.s.get('tam', 58); cor = self.s.get('cor', '#a8261f')
+        k = ('curtir', texto, tam, cor, apertado, ESCALA)
+        if k in _cache:
+            return _cache[k]
+        f = fonte('texto', tam)
+        ic = adesivo('thumb-up', S(tam * 1.25), self.CREME if apertado else '#c8962e', contorno=hexcor(self.CREME)[:3], borda=int(S(3)))
+        l, t, r, b = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), texto, font=f, anchor='lt')
+        pad = S(tam * 0.45)
+        h = max(ic.height, b - t) + pad
+        w = pad + ic.width + pad * 0.5 + (r - l) + pad * 1.2
+        im, d = caixa_com_sombra(w, h, h / 2, cor if apertado else '#2e2219', borda=self.CREME, larg_borda=4)
+        im.alpha_composite(ic, (int(pad), int((h - ic.height) / 2)))
+        d.text((pad + ic.width + pad * 0.5 - l, (h - (b - t)) / 2 - t), texto, font=f, fill=hexcor(self.CREME), anchor='lt')
+        _cache[k] = im
+        return im
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t), 2.2); a = self.k_out(t)
+        if a <= 0 or k <= 0: return
+        kc = (t - self.t_clique) / self.APERTO
+        if 0 <= kc <= 1:  # afunda na primeira metade e passa um pouco do tamanho na volta
+            k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+        y_padrao = self.L.proj.get('y_legenda', 1440) - 190  # logo acima da legenda, acompanhando a altura dela
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', y_padrao)))
+        colar(q, self.botao_img(t >= self.t_clique), x, y, k, a)
 
 class Seta(Elemento):
     def preparar(self):
@@ -977,7 +1028,7 @@ class Territorio(Elemento):
 
 TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'seta': Seta, 'regua': Regua,
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
-         'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio}
+         'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir}
 
 # ----------------------------------------------------------------- composição
 class Video:
