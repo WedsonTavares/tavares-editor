@@ -104,6 +104,8 @@ def buscar_para_o_video(ytdlp, pasta: Path, pasta_canal: Path, modelo: str, regi
         motivo = f"mais de um vídeo com título parecido: {e}"
     except YtdlpFalhou as e:
         motivo = str(e)
+    except Exception as e:  # noqa: BLE001 - a busca do original nunca derruba o roteiro: ele segue com a pauta
+        motivo = f"erro inesperado na busca: {e}"
     else:
         if achado and vtt and (texto := texto_da_legenda(vtt)):
             _escrever(pasta, achado, modelo, texto)

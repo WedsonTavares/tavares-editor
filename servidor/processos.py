@@ -13,6 +13,16 @@ WINDOWS = platform.system() == "Windows"
 GRUPO_PROPRIO = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
 
 
+def juntar(*opcoes: dict) -> dict:
+    """Junta opções do Popen. No Windows, várias mexem em creationflags (grupo próprio, sem janela): elas se somam,
+    porque repetir a chave faz o Popen recusar."""
+    juntas: dict = {}
+    for o in opcoes:
+        for chave, valor in o.items():
+            juntas[chave] = juntas.get(chave, 0) | valor if chave == "creationflags" else valor
+    return juntas
+
+
 def encerrar_arvore(proc: subprocess.Popen) -> None:
     """Encerra o processo e tudo o que ele abriu, sem deixar órfão."""
     if proc.poll() is not None:

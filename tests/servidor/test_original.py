@@ -180,3 +180,24 @@ def test_canal_so_de_shorts_sem_achar_nao_vira_erro_do_yt_dlp(tmp_path):
             return super().json(url, limite)
 
     assert achar(SoShorts(), "@MapExtraa", "Um título que não existe no canal") is None
+
+
+def test_as_opcoes_de_processo_do_windows_se_somam_sem_repetir(tmp_path):
+    """No Windows, "grupo próprio" e "sem janela" mexem os dois em creationflags: repetidos, o Popen recusa
+    ("got multiple values for keyword argument 'creationflags'"), e o roteiro do Short 02 caiu assim em 08/11."""
+    from servidor.processos import juntar
+    assert juntar({"creationflags": 0x200}, {"creationflags": 0x8000000}) == {"creationflags": 0x8000200}
+    assert juntar({"start_new_session": True}, {}) == {"start_new_session": True}
+
+
+def test_erro_inesperado_na_busca_do_original_nao_derruba_o_roteiro(tmp_path):
+    class Quebrado(YtdlpFalso):
+        def json(self, url, limite):
+            raise TypeError("Popen() got multiple values for keyword argument 'creationflags'")
+
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve"]), ytdlp=Quebrado())
+    with cliente(app) as c:
+        video = criar_da_pauta(c, canal_com_pautas(c, tmp_path))
+        esperar(c, video, 6, "esperando_aprovacao")
+
+    assert "creationflags" in (Path(video["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")

@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from servidor.processos import GRUPO_PROPRIO, encerrar_arvore
+from servidor.processos import GRUPO_PROPRIO, encerrar_arvore, juntar
 from servidor.programas import SEM_JANELA
 
 PAUSA_S = 1.5
@@ -48,7 +48,7 @@ class YtdlpDeVerdade:
                 proc = self._proc = subprocess.Popen(
                     [exe, "--no-warnings", *argumentos],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
-                    **GRUPO_PROPRIO, **SEM_JANELA)
+                    **juntar(GRUPO_PROPRIO, SEM_JANELA))
                 saida, erro = proc.communicate(timeout=120)
             except subprocess.TimeoutExpired:
                 encerrar_arvore(proc)
