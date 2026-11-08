@@ -9,6 +9,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - O painel só trabalha com a janela aberta. Minimizar não atrapalha. Enquanto a fila anda, ele não deixa o PC suspender. Se você fechar a janela com vídeo na fila, ele pergunta antes; se confirmar, pausa a fila e desliga o servidor. Quando você abrir de novo, a fila espera você clicar em Retomar. Nada liga com o Windows e nada fica rodando escondido. (Q24, Q8)
 - Código: desenvolvido no Linux, guardado no repositório privado https://github.com/WedsonTavares/tavares-editor, com commits sem coautor. No Windows, o instalador baixa o painel do GitHub, e o botão "Atualizar" mostra o que mudou antes de trazer a versão nova. (Q23)
 - Instalador: confere o que falta e instala pelo winget, pedindo permissão para cada item: Python 3.12, FFmpeg, Node, Git com Git Bash, yt-dlp, Deno e Claude Code. Instala as skills fabrica-videos-dark, humanizer e mattpocock. Se o VoiceStudio não estiver instalado, só avisa. O Edit Labs só é instalado quando você ligar um estilo dele. (Q8)
+- Como ficou o instalador (tarefa 16, 07/11): o painel chega ao Windows por `git clone`, e o `INSTALAR.bat` faz o resto. O Claude Code vem pelo winget quando houver pacote dele; sem pacote, vem pelo instalador oficial da Anthropic. As skills vêm junto com o painel, e cada conta do Claude do painel enxerga essas skills. A tela Programas mostra o mesmo que o instalador e também instala, sempre com a sua confirmação.
 
 ## Visual
 

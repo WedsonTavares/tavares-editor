@@ -41,3 +41,5 @@ desktop.ini
 # Instalação editável do Python
 *.egg-info/
 build/
+# o que o instalador já preparou (refaz quando a origem muda)
+tela/carimbo-tavares.txt

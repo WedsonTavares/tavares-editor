@@ -46,7 +46,7 @@ class SemContaLivre(Exception):
 
 
 def _ligar_pasta(link: Path, alvo: Path) -> None:
-    """projects/ de cada conta aponta para a pasta compartilhada (junção no Windows, atalho no Linux)."""
+    """projects/ e skills/ de cada conta apontam para a pasta compartilhada (junção no Windows, atalho no Linux)."""
     if link.exists() or link.is_symlink():
         return
     if platform.system() == "Windows":
@@ -71,16 +71,28 @@ def situacao_do_login(pasta: Path) -> tuple[bool, str | None]:
 
 
 class Contas:
-    def __init__(self, banco, pasta_dados: Path):
+    def __init__(self, banco, pasta_dados: Path, pasta_skills: Path | None = None):
         self.banco = banco
         self.raiz = pasta_dados / "contas"
         self.conversas = self.raiz / "_conversas" / "projects"
+        self.skills = pasta_skills  # as skills do painel (fabrica-videos-dark, humanizer, mattpocock)
+
+    def _ligar(self, pasta: Path) -> None:
+        self.conversas.mkdir(parents=True, exist_ok=True)
+        _ligar_pasta(pasta / "projects", self.conversas)
+        if self.skills is not None and self.skills.is_dir():
+            _ligar_pasta(pasta / "skills", self.skills.resolve())
+
+    def ligar_pastas(self) -> None:
+        """Ao abrir o painel: toda conta cadastrada enxerga as conversas e as skills."""
+        for conta in self.todas():
+            if conta.pasta.is_dir():
+                self._ligar(conta.pasta)
 
     def cadastrar(self, nome: str) -> Conta:
         pasta = self.raiz / nome_de_pasta(nome)
         pasta.mkdir(parents=True, exist_ok=True)
-        self.conversas.mkdir(parents=True, exist_ok=True)
-        _ligar_pasta(pasta / "projects", self.conversas)
+        self._ligar(pasta)
         with self.banco.conexao() as con:
             ordem = con.execute("SELECT COALESCE(MAX(ordem), 0) + 1 FROM conta_claude").fetchone()[0]
             cur = con.execute("INSERT INTO conta_claude (nome, pasta, ordem) VALUES (?, ?, ?)", (nome, str(pasta), ordem))

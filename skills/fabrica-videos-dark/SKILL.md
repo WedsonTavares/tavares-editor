@@ -1,0 +1,102 @@
+---
+name: "fabrica-videos-dark"
+description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou editar vídeos da Fábrica de Vídeos Dark (canais gringos adaptados para o Brasil) ou mexer no painel Tavares Editor."
+---
+
+# Fábrica de Vídeos Dark
+
+## Onde fica tudo
+
+- PC de produção: Windows "pcprincipal", RTX 4070 Ti SUPER. Pasta principal: `C:\Users\wedso\Desktop\Videos Dark Tavares`.
+- PC Linux (VS Code com Claude Code): pasta `Videos`, com o painel em `Tavares Editor/`. O histórico completo da conversa que montou tudo está em `Tavares Editor/HANDOFF.md`.
+- Antes de começar, ler `ANOTACOES.md` na pasta principal: lá estão as decisões, o estado de cada vídeo e o plano do painel local.
+- Planilha de canais: `Canais - Documentário e História Bíblica.xlsx`. Status possíveis: A analisar, Iniciado, Modelar, Em teste, Descartado.
+- Documentos de referência: "Fábrica de Nichos — Passo a Passo" e "Canal 1 — A Bíblia e as tradições brasileiras" (cópias .md na pasta principal).
+- Programas no PC: Python 3.12 (`%LOCALAPPDATA%\Programs\Python\Python312\python.exe`), FFmpeg (winget), Pillow, VoiceStudio, Adobe Premiere e CapCut.
+- Projeto do Premiere de cada vídeo: `Video NN - .../concluido/`.
+
+## Regras gerais
+
+- Trabalhar sem ficar perguntando: decidir pelo que está aqui e dizer no final o que foi decidido.
+- Sempre perguntar antes de: publicar ou enviar algo ao YouTube, gastar dinheiro, apagar arquivos ou fazer algo sem volta.
+- Não instalar agentes, serviços ou programas que rodem sozinhos ou liguem com o Windows. O caminho combinado é o painel local que o Wedson abre quando quer (ver `ANOTACOES.md`).
+- Qualidade acima de velocidade: 1080p, codificação NVIDIA na qualidade alta, imagens de boa resolução.
+- Sempre atualizar `ANOTACOES.md` ao fim de cada etapa importante.
+
+## Mineração de nichos
+
+- Procurar canais gringos (inglês, espanhol, alemão, francês) criados, ou com o 1º vídeo, há até 3 semanas.
+- Validar: 3 ou mais vídeos com 100 mil+ views. Um hit isolado não conta.
+- Só temas universais que dá para adaptar à cultura brasileira. Conferir se o título traduzido já existe no YouTube Brasil.
+- Nichos do Wedson: documentário e história bíblica (Canal 1) e Shorts de história, guerras, impérios e geopolítica em mapa ilustrado (Canal 2). Não usar canais de "fé em IA" ou milagres.
+- Visual: um estilo só do começo ao fim, igual à referência escolhida. Misturar pinturas, fotos e gravuras reprovou o Vídeo 01.
+- Evitar: compilação de clipes de terceiros, rosto ou voz de famosos, personagens com dono.
+- Registrar cada canal achado na planilha.
+
+## Canal 1 — A Bíblia e as tradições brasileiras
+
+- Canal modelo: Detrás de las Escrituras (México).
+- Ângulo: a Bíblia comparada às tradições brasileiras (missa de 7º dia, vela para os mortos, benzedeira, simpatia, Cosme e Damião, sete ondas etc.). Não traduzir títulos do canal modelo.
+- Público: católicos e evangélicos de 45+. Tom respeitoso, mostrando os dois lados. Outras religiões são explicadas, nunca atacadas.
+- Vídeo longo de 20 a 30 minutos. Título no molde "pergunta + resposta prometida". Capa: pintura + 2 a 4 palavras em caixa alta.
+- Roteiro: cena do dia a dia com a pergunta → de onde veio a crença → versículo lido palavra por palavra → as leituras sérias → ligação com Jesus → resposta final e pergunta para os comentários.
+- A voz "IA" fala cerca de 170 palavras por minuto: 3.000 palavras dão uns 17,5 minutos. Para 20 a 30 minutos, escrever 3.500 a 5.000 palavras.
+- No máximo 4.000 caracteres por parte do roteiro (limite da API do VoiceStudio). Dividir em 8 a 12 partes. Números e referências bíblicas por extenso.
+- Conferir fatos históricos em fonte antes de escrever.
+
+## Canal 2 — Roma em Mapas (Shorts)
+
+- Modelo: Map Extra (youtube.com/@MapExtraa), 6 Shorts de 63 a 127 s sobre Roma resolvendo problemas; o de piratas fez 2,7 mi em 8 dias.
+- Estrutura do roteiro: pergunta no título → problema em números → solução em passos com nome ("primeiro passo") → resultado → número final que surpreende. Adaptar com referência brasileira ("quase a largura do Brasil").
+- Motor próprio: `motor/mapa_shorts.py` (Pillow + FFmpeg, sem numpy). Cada Short é um `projeto.json` com cenas (texto da legenda, `fala` com números por extenso, câmera [lon, lat, zoom]) e elementos sincronizados pela palavra falada (`"em": ":fome+0.3"`). Tipos: territorio, frota, zonas, titulo, faixa, rotulo, icone, seta, regua, cartao, grafico, medalhao, pergaminho, barras, escurecer.
+- Rodar: `python mapa_shorts.py "<pasta do short>"` (narração + sincronização + vídeo 1080x1920 a 30 qps), `--rapido` para prévia 540x960, `--teste` sem VoiceStudio.
+- Roteiros passam pela skill humanizer antes de gravar.
+
+## VoiceStudio (API local, http://127.0.0.1:3900)
+
+- `POST /generate` (multipart: text, language=pt, profile_id=7de80535) devolve WAV 24 kHz e cria item no histórico do app.
+- `GET /history?limit=N` lista os itens; `GET /audio/<id>.opus` devolve o áudio em Opus (~70 kbps).
+- `POST /v1/audio/speech` (JSON, compatível com OpenAI; input até 4096 caracteres) e `POST /v1/audio/transcriptions` (multipart, verbose_json, timestamp_granularities[]=word) para tempo de cada palavra.
+- O app salva as saídas em `%APPDATA%\OmniVoice\outputs`. `/export/record` só registra, não copia o arquivo.
+
+## Mineração (método que funcionou)
+
+- API interna do YouTube (innertube) chamada de dentro do navegador: `/youtubei/v1/search` com params `EgQIBBAJ` (Shorts deste mês) e `EgIQCQ==` (Shorts), `/youtubei/v1/browse` com params `EgVhYm91dPIGBAoCEgA=` (sobre: data de criação, inscritos, país) e `EgZzaG9ydHPyBgUKA5oBAA==` (aba Shorts), `/oembed` para achar o canal de um Short.
+- Buscar com região EUA e Brasil: trazem canais diferentes. Excesso de chamadas ao `player` dispara o bloqueio "confirme que não é um robô".
+- Para o painel, o plano é usar a YouTube Data API v3 (chave gratuita) com yt-dlp de reserva.
+
+## Painel Tavares Editor
+
+- Ver `Tavares Editor/HANDOFF.md` e `Tavares Editor/docs/perguntas-rodada-1.md`. Seguir o fluxo do mattpocock/skills: grilling → to-spec → to-tickets → implement com tdd → code-review.
+
+## Produção de cada vídeo
+
+- Criar a pasta nova copiando a estrutura da pasta do vídeo anterior, sempre com o `montar_video.py` mais novo: `.bat`, `projeto.json`, `narracao/`, `audio/`, `musica/`, `roteiro.md`, `LEIA-ME.md`.
+- Voz: VoiceStudio, perfil "IA" (`7de80535`, é a voz do Wedson), modelo omnivoice, idioma pt, num_step 32. O script gera a narração pela API local em http://127.0.0.1:3900; o VoiceStudio precisa estar aberto com "Motor pronto". A narração de 17 minutos levou uns 4 minutos para gerar.
+- Imagens: Wikimedia Commons, só domínio público, CC0, CC BY ou CC BY-SA. Cerca de 8 por parte, com o título exato do arquivo no `projeto.json`.
+    - O Wikimedia limita downloads (erro 429). O script baixa miniaturas em tamanho padrão (1920, 1280 ou 960 px), espera 1,5 s entre arquivos e respeita o pedido de pausa do servidor. Não voltar a baixar o arquivo original em massa.
+    - Se uma parte ficar com menos de 3 imagens, o script para e avisa; basta rodar de novo depois de uns minutos.
+- Música: arquivo na pasta `musica/` do vídeo.
+
+## Etapa de edição e montagem (regra do Wedson)
+
+Quando chegar na edição ou montagem, não tentar rodar sozinho. Sempre colocar na conversa:
+
+1. O "play": qual arquivo `.bat` clicar duas vezes, e em que ordem (`INSTALAR_PROGRAMAS.bat` só na primeira vez; depois `GERAR_NARRACAO.bat` e `MONTAR_VIDEO.bat`).
+2. Os comandos equivalentes para o PowerShell, num bloco de código pronto para copiar, sempre começando por:
+    ```powershell
+    $py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+    cd "C:\Users\wedso\Desktop\Videos Dark Tavares\Video NN - Tema"
+    ```
+3. Os avisos do PowerShell:
+    - depois de colar, apertar Enter (a última linha colada fica esperando o Enter);
+    - não clicar dentro da janela enquanto roda; se o título mostrar "Selecionar", apertar Esc para continuar;
+    - para parar, Ctrl+C; rodar de novo continua de onde parou.
+4. O que vai sair e onde: o vídeo `.mp4`, `capa.jpg`, `descricao_final.txt` e `timeline_premiere.xml`, todos na pasta do vídeo.
+5. Como abrir no Premiere: abrir o projeto em `concluido/` e ir em Arquivo > Importar > `timeline_premiere.xml`.
+
+## Acompanhar e conferir
+
+- Enquanto roda: contar arquivos em `audio/`, `imagens/` e `_montagem/` pelo terminal do Claude no PC, e olhar a janela do PowerShell por captura de tela (acesso só para ver, sem digitar).
+- Se parecer parado: ver na tela se há erro, pausa do Wikimedia, modo "Selecionar" ou comando esperando Enter, e avisar o Wedson na hora.
+- Depois de pronto: conferir duração, capítulos, `descricao_final.txt`, volume do áudio e alguns quadros do vídeo antes de liberar para publicar.

@@ -9,12 +9,12 @@ if not "%~1"=="--minimizado" (
 title Tavares Editor (servidor)
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
-  echo O painel ainda nao foi instalado. Siga a secao "Instalar no Windows" do README.md.
+  echo O painel ainda nao foi instalado. De dois cliques no INSTALAR.bat desta pasta.
   pause
   exit /b 1
 )
 if not exist "tela\dist\index.html" (
-  echo A tela ainda nao foi compilada. Rode:  pnpm --dir tela install  e  pnpm --dir tela build
+  echo A tela ainda nao foi compilada. De dois cliques no INSTALAR.bat desta pasta.
   pause
   exit /b 1
 )

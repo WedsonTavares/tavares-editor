@@ -185,3 +185,29 @@ def test_abrir_no_terminal_tambem_no_canal(painel):
 
     assert painel.cliente.post(f"/api/canais/{canal['id']}/terminal").status_code == 200
     assert next(p for p in painel.sistema.pedidos if p[0] == "abrir_terminal")[1] == Path(canal["pasta"])
+
+
+def test_cada_conta_enxerga_as_skills_que_vem_com_o_painel(tmp_path):
+    skills = tmp_path / "skills"
+    (skills / "humanizer").mkdir(parents=True)
+    app, *_ = montar(tmp_path, pasta_skills=skills)
+    with cliente(app) as c:
+        conta = cadastrar(c, "Wedson")[0]
+
+    assert (Path(conta["pasta"]) / "skills" / "humanizer").is_dir()
+    assert (Path(conta["pasta"]) / "skills").resolve() == skills.resolve()
+
+
+def test_conta_cadastrada_antes_das_skills_ganha_a_ligacao_ao_abrir_o_painel(tmp_path):
+    app, *_ = montar(tmp_path)
+    with cliente(app) as c:
+        conta = cadastrar(c, "Dini")[0]
+    assert not (Path(conta["pasta"]) / "skills").exists()
+
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    app, *_ = montar(tmp_path, pasta_skills=skills)
+    with cliente(app):
+        pass
+
+    assert (Path(conta["pasta"]) / "skills").resolve() == skills.resolve()

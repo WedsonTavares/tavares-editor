@@ -1839,6 +1839,90 @@
         }
       }
     },
+    "/api/programas": {
+      "get": {
+        "tags": [
+          "programas"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_api_programas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeProgramas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/programas/instalacao": {
+      "get": {
+        "tags": [
+          "programas"
+        ],
+        "summary": "Andamento",
+        "operationId": "andamento_api_programas_instalacao_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndamentoDaInstalacao"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/programas/{programa_id}/instalar": {
+      "post": {
+        "tags": [
+          "programas"
+        ],
+        "summary": "Instalar",
+        "operationId": "instalar_api_programas__programa_id__instalar_post",
+        "parameters": [
+          {
+            "name": "programa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Programa Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__programas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -1966,6 +2050,39 @@
   },
   "components": {
     "schemas": {
+      "AndamentoDaInstalacao": {
+        "properties": {
+          "programa_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Programa Id"
+          },
+          "rodando": {
+            "type": "boolean",
+            "title": "Rodando"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Log"
+          }
+        },
+        "type": "object",
+        "required": [
+          "programa_id",
+          "rodando",
+          "log"
+        ],
+        "title": "AndamentoDaInstalacao"
+      },
       "Canal": {
         "properties": {
           "id": {
@@ -2419,6 +2536,27 @@
           "criado_em"
         ],
         "title": "ItemDaFila"
+      },
+      "ListaDeProgramas": {
+        "properties": {
+          "winget": {
+            "type": "boolean",
+            "title": "Winget"
+          },
+          "programas": {
+            "items": {
+              "$ref": "#/components/schemas/SituacaoDoPrograma"
+            },
+            "type": "array",
+            "title": "Programas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "winget",
+          "programas"
+        ],
+        "title": "ListaDeProgramas"
       },
       "Narracao": {
         "properties": {
@@ -2894,6 +3032,73 @@
         ],
         "title": "SituacaoDaFila"
       },
+      "SituacaoDoPrograma": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "para_que": {
+            "type": "string",
+            "title": "Para Que"
+          },
+          "versao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versao"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "instalado",
+              "falta",
+              "instalando"
+            ],
+            "title": "Situacao"
+          },
+          "so_avisa": {
+            "type": "boolean",
+            "title": "So Avisa"
+          },
+          "pode_instalar": {
+            "type": "boolean",
+            "title": "Pode Instalar"
+          },
+          "mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "para_que",
+          "versao",
+          "situacao",
+          "so_avisa",
+          "pode_instalar",
+          "mensagem"
+        ],
+        "title": "SituacaoDoPrograma"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3039,6 +3244,17 @@
         "title": "VozConfirmada"
       },
       "servidor__rotas__contas__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
+      },
+      "servidor__rotas__programas__Ok": {
         "properties": {
           "ok": {
             "type": "boolean",

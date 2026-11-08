@@ -59,6 +59,7 @@ class Config:
     limite_sinal_s: float = 20.0       # sem sinal de vida por mais que isso, o painel desliga
     carencia_inicial_s: float = 120.0  # tempo para a janela abrir e mandar o primeiro sinal
     pasta_tela: Path | None = None     # tela compilada (tela/dist)
+    pasta_skills: Path | None = None   # skills que vêm com o painel (skills/): cada conta do Claude enxerga estas
 
 
 @dataclass
@@ -76,6 +77,7 @@ class Contexto:
     conferente: "object" = None  # servidor.conferencia_video.ConferenteDeVideo
     fila: "object" = None    # servidor.fila.Fila
     etapas: "object" = None  # servidor.etapas.Etapas
+    programas: "object" = None  # servidor.programas.Programas
 
 
 class CicloDeVida:
@@ -131,12 +133,14 @@ def _erro_em_portugues(erro: dict) -> str:
 
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
-              voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None) -> FastAPI:
+              voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None,
+              programas=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
     from servidor.rotas import contas as rotas_contas
     from servidor.rotas import estudio, perfis, videos
+    from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
 
     if voicestudio is None:
@@ -155,7 +159,12 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         from servidor.conferencia_video import ConferenteDeVideo
         conferente = ConferenteDeVideo()
     ctx.conferente = conferente
-    ctx.contas = Contas(ctx.banco, cfg.pasta_dados)
+    if programas is None:
+        from servidor.programas import Programas
+        programas = Programas()
+    ctx.programas = programas
+    ctx.contas = Contas(ctx.banco, cfg.pasta_dados, pasta_skills=cfg.pasta_skills)
+    ctx.contas.ligar_pastas()  # contas cadastradas antes de as skills virem com o painel
     ctx.etapas = Etapas(ctx)
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
                     ao_ocioso=ctx.etapas.retomar_esperando_conta, manter_acordado=sistema.manter_acordado)
@@ -163,6 +172,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     def parar_tudo():
         ctx.fila.fechar()
         ctx.motores.parar()
+        ctx.programas.parar()
         ctx.eventos.encerrar()
 
     ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)
@@ -204,6 +214,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(estudio.rotas(ctx))
     app.include_router(videos.rotas(ctx))
     app.include_router(rotas_contas.rotas(ctx))
+    app.include_router(rotas_programas.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

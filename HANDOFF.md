@@ -52,7 +52,8 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
 
 ## Pendências
 
-1. **Short 01**: renderizado pelo Wedson em 07/11, fora do painel (`Short01_Piratas.mp4` na pasta `Videos`, 2min03s, 1080x1920). Título, descrição, tags e configurações de envio revisados com o humanizer em `referencia/canal2-roma-em-mapas/Short 01 - Piratas/descricao.txt`. Falta o Wedson publicar no canal Roma Em Mapas (0 inscritos, primeiro vídeo).
+1. **Short 01**: renderizado pelo Wedson em 07/11, fora do painel (`Short01_Piratas.mp4` na pasta `Videos`, 2min03s, 1080x1920), e **publicado** no canal Roma Em Mapas, criado no mesmo dia. No primeiro dia: 528 visualizações, 6,2 h de exibição e +7 inscritos. Os números e as dicas de capa do "Pergunte ao Studio" estão em `referencia/canal2-roma-em-mapas/RESULTADOS.md`.
+   - A ver depois do instalador: a tarefa 10 deixou o Short sem capa (usa um quadro do vídeo). O Studio ofereceu gerar capa para o Short, então vale o painel montar uma capa 9:16 com o motor do mapa (número-chave em 2 ou 3 palavras e o medalhão do protagonista).
 2. **Organizar as pastas por nicho**: estrutura decidida (Q4 e Q14 em `docs/decisoes.md`), `<Nicho>\01 - <Canal>\videos\01 - <título>\`. A cópia do Roma em Mapas para o perfil do Wedson é feita pelo painel. Nada da Bíblia vai junto (Q18).
 3. **Painel Tavares Editor**: decisões fechadas em `docs/decisoes.md`. Repositório privado `git@github.com:WedsonTavares/tavares-editor.git`. Envio por SSH, porque a chave daqui entra como WedsonTavares e o `gh` está na conta `tavareswedson81-hub`, sem acesso. Commits sem coautor e com confirmação antes de cada envio.
    - Feito em 07/11:
@@ -70,7 +71,8 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - **08**: narração no VoiceStudio com conferência automática de cada parte (transcrição contra o texto, volume e duração; refeita sozinha uma vez e, se continuar ruim, para você ouvir) e montagem com prévia e final.
      - **09**: conferência do vídeo final pelo FFmpeg (volume −14 LUFS, pico, sincronia, quadros pretos, resolução, NVENC) e o "Pedir ajuste", que narra de novo só as cenas que mudaram e remonta.
      - O caminho inteiro foi conferido pela tela com o motor de verdade: 30 s, −14,4 LUFS. A revisão das tarefas 05 e 06 foi corrigida. 156 testes.
-   - Próximas tarefas: 10 (pacote de publicação) e 16 (instalador). Com elas dá para fazer o Short 02 inteiro pelo painel no pcprincipal (tarefa 19).
+   - Feita também: **10** (pacote de publicação: título, descrição e tags pelo Claude com o humanizer, botões de copiar e o botão que abre o Studio; o painel não envia nada). A revisão das tarefas 07 e 08 foi corrigida: transcrição sem o texto esperado, números e siglas por extenso na comparação, áudio velho detectado pelo `.meta.json`, projeto conferido contra os ícones e camadas do motor, vigia de motor parado, música da pasta `musica` do canal e versões da montagem. 179 testes.
+   - Próximas tarefas: 16 (instalador), 15 (migração do Roma em Mapas) e 17 (Atualizar). Com elas dá para fazer o Short 02 inteiro pelo painel no pcprincipal (tarefa 19).
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
    - Ambiente de desenvolvimento: `.venv` com `pip install -e ".[dev]"` e `pnpm --dir tela install`. Este Linux não tem FFmpeg, e os testes usam o do `imageio-ffmpeg`.

@@ -46,7 +46,8 @@ def main():
         if servidor is not None:
             servidor.should_exit = True
 
-    cfg = Config(pasta_dados=pasta_de_dados(), token=token, porta=porta, pasta_tela=RAIZ / "tela" / "dist")
+    cfg = Config(pasta_dados=pasta_de_dados(), token=token, porta=porta, pasta_tela=RAIZ / "tela" / "dist",
+                 pasta_skills=RAIZ / "skills")
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligar)
     servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=porta, log_level="warning"))
     url = f"http://127.0.0.1:{porta}/?t={token}"

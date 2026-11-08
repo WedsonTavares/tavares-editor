@@ -6,7 +6,10 @@
 
 **Status:** ready-for-human
 
-- [ ] Instalador rodado no pcprincipal, pedindo permissão item a item.
+- [ ] Instalador rodado no pcprincipal, pedindo permissão item a item: os acentos aparecem certos na janela, cada winget termina, e o programa instalado aparece na lista sem precisar reabrir.
+- [ ] O instalador cria o atalho Tavares Editor (com o ícone da claquete) e rodar de novo não pergunta nada.
+- [ ] A tela Programas mostra as mesmas versões que o instalador, e o Instalar de um programa que falta funciona (o Windows pede permissão de administrador quando precisa).
+- [ ] As skills aparecem nas contas do Claude: `dir` na pasta de cada conta mostra `skills <JUNCTION>`, e o Claude da etapa segue a fabrica-videos-dark e o humanizer.
 - [ ] O atalho abre o console minimizado e o Chrome em modo aplicativo (o Edge fica de reserva). "Fechar painel" e o X desligam o servidor.
 - [ ] A janela de pastas, "Abrir pasta", "Abrir no terminal" e "Abrir YouTube Studio" funcionam.
 - [ ] O PC não suspende durante a montagem.

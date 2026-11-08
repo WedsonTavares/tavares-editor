@@ -697,6 +697,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/programas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar */
+        get: operations["listar_api_programas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/programas/instalacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Andamento */
+        get: operations["andamento_api_programas_instalacao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/programas/{programa_id}/instalar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Instalar */
+        post: operations["instalar_api_programas__programa_id__instalar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -769,6 +820,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AndamentoDaInstalacao */
+        AndamentoDaInstalacao: {
+            /** Programa Id */
+            programa_id: string | null;
+            /** Rodando */
+            rodando: boolean;
+            /** Log */
+            log: string[];
+        };
         /** Canal */
         Canal: {
             /** Id */
@@ -939,6 +999,13 @@ export interface components {
             perfil: string;
             /** Criado Em */
             criado_em: string;
+        };
+        /** ListaDeProgramas */
+        ListaDeProgramas: {
+            /** Winget */
+            winget: boolean;
+            /** Programas */
+            programas: components["schemas"]["SituacaoDoPrograma"][];
         };
         /** Narracao */
         Narracao: {
@@ -1123,6 +1190,28 @@ export interface components {
             /** Itens */
             itens: components["schemas"]["ItemDaFila"][];
         };
+        /** SituacaoDoPrograma */
+        SituacaoDoPrograma: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+            /** Para Que */
+            para_que: string;
+            /** Versao */
+            versao: string | null;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "instalado" | "falta" | "instalando";
+            /** So Avisa */
+            so_avisa: boolean;
+            /** Pode Instalar */
+            pode_instalar: boolean;
+            /** Mensagem */
+            mensagem: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1178,6 +1267,14 @@ export interface components {
         };
         /** Ok */
         servidor__rotas__contas__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+        };
+        /** Ok */
+        servidor__rotas__programas__Ok: {
             /**
              * Ok
              * @default true
@@ -2521,6 +2618,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrdemDasContas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_programas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaDeProgramas"];
+                };
+            };
+        };
+    };
+    andamento_api_programas_instalacao_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AndamentoDaInstalacao"];
+                };
+            };
+        };
+    };
+    instalar_api_programas__programa_id__instalar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                programa_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__programas__Ok"];
                 };
             };
             /** @description Validation Error */

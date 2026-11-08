@@ -12,40 +12,44 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 
 | Já funciona | Próximo |
 | --- | --- |
-| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Narração e montagem do mapa (08) |
-| Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | Ajustes e vídeo final (09) |
-| Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | Pacote de publicação (10) |
-| Perguntas do Claude na tela; as três contas do Claude em rodízio (05, 06) | Instalador para Windows (16) |
-| Quadro-chave do mapa: projeto de cenas pelo Claude e três quadros do motor (07) | |
+| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Trazer o Roma em Mapas para o painel (15) |
+| Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | Botão Atualizar pelo GitHub (17) |
+| Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | Conferência no Windows e o Short 02 feito pelo painel (19) |
+| Perguntas do Claude na tela; as três contas do Claude em rodízio (05, 06) | Mineração, pautas, métricas e o estilo documentário (11 a 14) |
+| Quadro-chave do mapa; narração conferida parte por parte; montagem (07, 08) | Vídeo a partir do seu material (20 a 25) |
+| Conferência do vídeo final e Pedir ajuste; pacote de publicação (09, 10) | |
+| Instalador do Windows e a tela Programas (16) | |
 
-## Instalar no Windows (manual, até o instalador da tarefa 16 ficar pronto)
+## Instalar no Windows
 
-Precisa de Python 3.12, Node, Git e FFmpeg. Abra o PowerShell e cole o bloco abaixo. Depois de colar, aperte Enter. Cada `winget` pode pedir confirmação. Se o programa já estiver instalado, o winget só avisa.
+O instalador confere o Python 3.12, o FFmpeg, o Node.js, o Git (com o Git Bash), o yt-dlp, o Deno e o Claude Code. Antes de instalar cada um que falta, ele pergunta "(S/N)". Depois instala as skills do Claude, prepara o painel e cria o atalho na Área de Trabalho. Nada é posto para abrir com o Windows. O VoiceStudio tem instalação própria: o instalador só avisa quando não o encontra.
 
-```powershell
-winget install -e --id Python.Python.3.12
-winget install -e --id OpenJS.NodeJS.LTS
-winget install -e --id Git.Git
-winget install -e --id Gyan.FFmpeg
-```
+**Primeira vez** (baixar o painel do GitHub):
 
-Feche e abra o PowerShell (para o PATH novo valer) e cole:
+1. Abra o PowerShell: aperte a tecla Windows, digite `PowerShell` e aperte Enter. Aparece uma janela com `PS C:\Users\wedso>`.
+2. Cole a linha abaixo e aperte Enter. Ela instala o Git. Se aparecer "Já existe um pacote instalado", o Git já estava lá.
 
-```powershell
-cd "$env:USERPROFILE\Desktop"
-git clone https://github.com/WedsonTavares/tavares-editor.git "Tavares Editor"
-cd "Tavares Editor"
-git config core.hooksPath .githooks
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -e .
-corepack enable
-pnpm --dir tela install
-pnpm --dir tela build
-```
+   ```powershell
+   winget install --id Git.Git --exact --source winget
+   ```
 
-- No `git clone`, o Git abre o navegador para você entrar no GitHub. O repositório é privado, então entre com a conta **WedsonTavares**. Página para conferir: https://github.com/WedsonTavares/tavares-editor (tem de abrir, e não dar "404").
-- Para abrir o painel: dois cliques em `ABRIR_PAINEL.bat`. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Chrome sem barra de endereço (sem Chrome, no Edge).
+   Se o PowerShell disser que não conhece o `winget`, instale o Instalador de Aplicativo da Microsoft por esta página e volte ao passo 1: https://apps.microsoft.com/detail/9NBLGGH4NNS1 (o botão é "Obter" ou "Atualizar").
+3. Feche o PowerShell e abra de novo, como no passo 1, para ele enxergar o Git. Cole e aperte Enter:
+
+   ```powershell
+   git clone https://github.com/WedsonTavares/tavares-editor.git "$([Environment]::GetFolderPath('Desktop'))\Tavares Editor"
+   ```
+
+   O Git abre o navegador para você entrar no GitHub. O repositório é privado, então entre com a conta **WedsonTavares**. Para conferir o acesso antes, esta página tem de abrir (e não dar "404"): https://github.com/WedsonTavares/tavares-editor. No fim, aparece a pasta **Tavares Editor** na Área de Trabalho.
+4. Abra a pasta **Tavares Editor** da Área de Trabalho e dê dois cliques em `INSTALAR.bat`. Abre uma janela chamada "Tavares Editor - instalador", com a lista de programas (`ok` para o que tem e `falta` para o que não tem) e uma pergunta "(S/N)" para cada um que falta.
+   - Responda `S` e Enter para instalar, ou `N` para pular. O Windows pode pedir permissão de administrador em alguns programas.
+   - No fim, a janela mostra "Tudo pronto" e o atalho **Tavares Editor** aparece na Área de Trabalho. Se faltar algo, ela diz o quê. Rodar o `INSTALAR.bat` de novo só pergunta pelo que falta.
+
+**Usar o painel:**
+
+- Para abrir: dois cliques no atalho **Tavares Editor** da Área de Trabalho. O console do servidor fica minimizado na barra de tarefas, e o painel abre numa janela do Chrome sem barra de endereço (sem Chrome, no Edge).
 - Para desligar: botão "Fechar painel" ou fechar a janela. O servidor desliga sozinho uns 20 segundos depois.
+- O botão **Programas**, na barra de cima do painel, mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
 
 ## Desenvolver no Linux
@@ -71,6 +75,8 @@ pnpm --dir tela typecheck        # tipos da tela
 
 - Os testes falam com o painel pela API HTTP, que é o único ponto de teste combinado. Os programas de fora entram por adaptadores, e nos testes são trocados por falsos.
 - Os motores são testados pela linha de comando, em modo de teste. Sem FFmpeg instalado, usam o do pacote `imageio-ffmpeg`.
+- O instalador e a tela Programas são testados com programas de mentira num PATH próprio, inclusive um winget que "instala" escrevendo o programa na pasta (`tests/servidor/programas_falsos.py`). O `INSTALAR.bat` e o `instalador/instalar.ps1` só podem ser conferidos no Windows (tarefa 19).
+- As skills em `skills/` são cópia das de `Videos/.claude/skills` deste Linux. Mudou uma skill lá? Copie para cá, para ela chegar ao Windows.
 - Mudou a API? Regenere o contrato e os tipos da tela, senão o teste do contrato falha:
 
 ```bash
@@ -83,12 +89,15 @@ pnpm --dir tela typecheck        # tipos da tela
 servidor/        API (FastAPI): segurança, perfis, ciclo de vida, adaptador do sistema
 tela/            interface (React + TypeScript + Vite), tema escuro de editor de vídeo
 motores/         motores de vídeo chamados pelo painel (mapa ilustrado, documentário)
-tests/           testes do servidor (pela API) e dos motores (pela linha de comando)
+tests/           testes do servidor (pela API), do instalador e dos motores (pela linha de comando)
+skills/          skills do Claude que vão com o painel (fabrica-videos-dark, humanizer e as do mattpocock)
+instalador/      o PowerShell que garante o Python 3.12 e o ícone do atalho
 docs/            perguntas e respostas de cada rodada e o resumo das decisões
 .scratch/        especificação e tarefas (rastreador local)
 referencia/      material de origem (motores originais, Short 01, planilha, anotações)
 scripts/         apoio ao desenvolvimento
-ABRIR_PAINEL.bat atalho de abrir no Windows
+INSTALAR.bat     instalador do Windows (chama servidor/instalador.py)
+ABRIR_PAINEL.bat abre o painel no Windows (o atalho aponta para ele)
 ```
 
 ## Segurança
