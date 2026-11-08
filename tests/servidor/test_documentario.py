@@ -137,3 +137,27 @@ def test_tipo_de_imagem_so_no_documentario(tmp_path):
         r = c.put(f"/api/canais/{mapa['id']}/tipo-imagem", json={"tipo_imagem": "foto"})
 
     assert r.status_code == 400
+
+
+def test_quadro_chave_do_documentario_avisa_a_fala_repetida_entre_secoes(tmp_path):
+    app, _ = painel(tmp_path, cenarios=("escreve", "projeto_doc_repetido"))
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+        quadro = esperar(c, video, 7, "esperando_aprovacao")
+
+    assert "seções" in quadro["mensagem"] and "duas vezes" in quadro["mensagem"] and "Roma passava fome" in quadro["mensagem"]
+
+
+def test_ajuste_do_documentario_que_repete_a_fala_avisa_no_video_final(tmp_path):
+    app, _ = painel(tmp_path, cenarios=("escreve", "projeto_doc", "ajuste_doc_repetido"))
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+        c.post(f"/api/etapas/{esperar(c, video, 7, 'esperando_aprovacao')['id']}/aprovar")
+        c.post(f"/api/etapas/{etapa(c, video, 8)['id']}/confirmar-voz", json={"voz": VOZ})
+        ajustes = esperar(c, video, 10, "esperando_aprovacao", limite=10)
+        assert "duas vezes" not in (ajustes["mensagem"] or "")
+        c.post(f"/api/etapas/{ajustes['id']}/reprovar", json={"comentario": "Comece a virada lembrando da fome."})
+        time.sleep(0.2)
+        final = esperar(c, video, 10, "esperando_aprovacao", limite=10)
+
+    assert "Vídeo final conferido" in final["mensagem"] and "seções" in final["mensagem"] and "duas vezes" in final["mensagem"]

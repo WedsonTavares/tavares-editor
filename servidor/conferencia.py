@@ -116,12 +116,37 @@ def fonetica(p: str) -> str:
     return p
 
 
+def _repeticoes(esperado: list[str], ouvido: list[str]) -> list[tuple[list[str], int, int]]:
+    """Palavras ou trechos (até 4 palavras) que a voz disse duas vezes seguidas, ou mais, e a fala não repete (tarefa 30:
+    a duplicação na narração do Short 02). Vale para palavra curta também ("de de"). Cada achado: (trecho, início, fim)
+    no que foi ouvido, cobrindo todas as vezes seguidas."""
+    def repete(seq: list[str], trecho: list[str]) -> bool:
+        n = len(trecho)
+        return any(seq[i:i + n] == trecho and seq[i + n:i + 2 * n] == trecho for i in range(len(seq) - 2 * n + 1))
+    achados, i = [], 0
+    while i < len(ouvido):
+        for n in (4, 3, 2, 1):
+            trecho = ouvido[i:i + n]
+            if len(trecho) == n and ouvido[i + n:i + 2 * n] == trecho and not repete(esperado, trecho):
+                fim = i + n
+                while ouvido[fim:fim + n] == trecho:  # "fome fome fome" é uma repetição só
+                    fim += n
+                achados.append((trecho, i, fim))
+                i = fim - 1
+                break
+        i += 1
+    return achados
+
+
 def diferencas(fala: str, lido: str) -> tuple[int, list[str]]:
-    """Nota de 0 a 100 e o que a voz trocou, engoliu ou acrescentou (palavras de 3 letras ou mais)."""
+    """Nota de 0 a 100 e o que a voz trocou, engoliu ou acrescentou (palavras de 3 letras ou mais), e o que ela disse
+    duas vezes seguidas (qualquer palavra)."""
     esperado, ouvido = palavras(fala), palavras(lido)
     a, b = [fonetica(p) for p in esperado], [fonetica(p) for p in ouvido]
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
-    achados = []
+    repeticoes = _repeticoes(esperado, ouvido)
+    na_repeticao = {j for _t, ini, fim in repeticoes for j in range(ini, fim)}  # posições, não palavras: "fome" solta
+    achados = []                                                               # em outro ponto continua acusada
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         antes = [p for p in esperado[i1:i2] if len(p) >= 3]
         depois = [p for p in ouvido[j1:j2] if len(p) >= 3]
@@ -129,9 +154,9 @@ def diferencas(fala: str, lido: str) -> tuple[int, list[str]]:
             achados.append(f"leu '{' '.join(ouvido[j1:j2])}' no lugar de '{' '.join(esperado[i1:i2])}'")
         elif op == "delete" and antes:
             achados.append(f"pulou '{' '.join(esperado[i1:i2])}'")
-        elif op == "insert" and depois:
+        elif op == "insert" and depois and not set(range(j1, j2)) <= na_repeticao:  # só a repetição: vira o "repetiu"
             achados.append(f"acrescentou '{' '.join(ouvido[j1:j2])}'")
-    return round(100 * sm.ratio()) if a and b else 0, achados
+    return round(100 * sm.ratio()) if a and b else 0, achados + [f"repetiu '{' '.join(t)}'" for t, _i, _f in repeticoes]
 
 
 # ------------------------------------------------------------------ áudio: WAV de 16 bits ou ponto flutuante

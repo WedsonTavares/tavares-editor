@@ -70,6 +70,7 @@ def test_refazer_uma_parte_gera_so_ela_de_novo(tmp_path):
         confirmar(c, video)
         esperar(c, video, 8, "concluida")
         esperar(c, video, 9, "concluida")
+        esperar(c, video, 10, "esperando_aprovacao")  # a 10 entra sozinha depois da montagem; com ela rodando, refazer espera
         s01 = Path(video["pasta"]) / "audio" / "S01.wav"
         antes = s01.stat().st_mtime_ns
 

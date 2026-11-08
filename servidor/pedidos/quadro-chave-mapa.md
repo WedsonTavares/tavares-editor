@@ -13,6 +13,7 @@ O roteiro aprovado está em roteiro.md (cópia abaixo):
 
 Tarefa: escreva o arquivo projeto.json nesta pasta, com as cenas do vídeo para o motor do mapa ilustrado.
 - Uma cena por frase ou ideia do roteiro, na ordem da fala, com ids S01, S02, S03...
+- Cada trecho do roteiro vai para uma cena só: não comece uma cena repetindo o fim da anterior, senão a voz diz duas vezes (o painel confere e avisa).
 - "texto" como aparece na legenda (números em algarismos) e "fala" como a voz lê (números por extenso).
 - Câmera e elementos sincronizados com as palavras (campo "em"), no ritmo do canal modelo: algo novo na tela a cada 1 a 3 segundos.
 - Use só os elementos, ícones e a camada de território da referência abaixo. Não escreva "voz" nem "arquivo_saida": o painel preenche.

@@ -305,25 +305,29 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Proposta de skill escrita.\n")
             return ResultadoClaude(ok=True, sessao="sessao-skill")
-        if cenario in ("ajuste", "ajuste_visual"):
+        if cenario in ("ajuste", "ajuste_visual", "ajuste_repetido"):
             projeto = json.loads((pedido.pasta / "projeto.json").read_text(encoding="utf-8"))
             if cenario == "ajuste":  # muda a fala da S02: só ela precisa de narração nova
                 projeto["cenas"][1]["texto"] = projeto["cenas"][1]["fala"] = "Em noventa dias o mar ficou livre."
+            elif cenario == "ajuste_repetido":  # tarefa 30: a S02 passa a começar com a fala da S01
+                projeto["cenas"][1]["texto"] = projeto["cenas"][1]["fala"] = "Roma tinha piratas no mar. Em noventa dias acabou."
             else:  # só a câmera da S01: nenhuma narração muda
                 projeto["cenas"][0]["camera"] = [15.0, 38.0, 1.4]
             (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Ajuste feito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-2")
-        if cenario.startswith("projeto_doc") or cenario == "ajuste_doc":  # tarefa 14: o documentário
+        if cenario.startswith("projeto_doc") or cenario.startswith("ajuste_doc"):  # tarefa 14: o documentário
             narracao = pedido.pasta / "narracao"
             narracao.mkdir(exist_ok=True)
-            if cenario == "ajuste_doc":
-                (narracao / "02-virada.txt").write_text("A virada, contada de outro jeito.", encoding="utf-8")
+            if cenario.startswith("ajuste_doc"):  # "ajuste_doc_repetido" (tarefa 30): a virada repete a abertura
+                (narracao / "02-virada.txt").write_text("A virada, contada de outro jeito." if cenario == "ajuste_doc" else
+                                                        "Em 67 antes de Cristo, Roma passava fome. Então veio Pompeu.", encoding="utf-8")
             else:
                 (narracao / "01-abertura.txt").write_text("Em 67 antes de Cristo, Roma passava fome." if cenario != "projeto_doc_longo"
                                                           else "palavra " * 900, encoding="utf-8")
-                (narracao / "02-virada.txt").write_text("Pompeu limpou o mar em três meses.", encoding="utf-8")
+                (narracao / "02-virada.txt").write_text("Pompeu limpou o mar em três meses." if cenario != "projeto_doc_repetido" else
+                                                        "Em 67 antes de Cristo, Roma passava fome, e Pompeu limpou o mar.", encoding="utf-8")
                 tipos = {"Pompeu.jpg": "pintura", "Galera.jpg": "pintura", "Porto.jpg": "foto" if cenario == "projeto_doc_misturado" else "pintura"}
                 (pedido.pasta / "projeto.json").write_text(json.dumps({
                     "titulo": "Piratas", "capa": {"imagem": "Pompeu.jpg", "linha1": "PIRATAS", "linha2": "EM 3 MESES"},
@@ -339,6 +343,13 @@ class ClaudeFalso:
             (pedido.pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Projeto de cenas escrito.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario == "escreve_repetido":  # tarefa 30: o Claude repete um parágrafo do roteiro
+            paragrafo = "Pompeu limpou o mar em três meses e devolveu o trigo a Roma."
+            (pedido.pasta / "roteiro.md").write_text(f"# Roteiro\n\n{paragrafo}\n\nO senado aplaudiu.\n\n{paragrafo}\n",
+                                                     encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Roteiro escrito pelo Claude.\n")
             return ResultadoClaude(ok=True, sessao="sessao-1")
         if cenario in ("escreve", "lento", "sem_contexto"):
             (pedido.pasta / "roteiro.md").write_text("# Roteiro\n\nTexto do roteiro.\n", encoding="utf-8")

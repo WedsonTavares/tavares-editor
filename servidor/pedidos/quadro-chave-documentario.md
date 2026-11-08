@@ -13,6 +13,7 @@ O roteiro aprovado está em roteiro.md (cópia abaixo):
 
 Tarefa: monte o projeto do documentário.
 1. Divida o roteiro em seções na ordem da fala (ids 01, 02, 03...). Grave a narração de cada seção em narracao/NN-nome.txt, exatamente como a voz vai ler (números por extenso), com até 4.000 caracteres por seção.
+   Cada trecho do roteiro vai para uma seção só: não comece uma seção repetindo o fim da anterior, senão a voz diz duas vezes (o painel confere e avisa).
 2. Para cada seção, escolha no Wikimedia Commons imagens que mostram o que a fala diz, todas do tipo {tipo_imagem}. Confira em commons.wikimedia.org que o arquivo existe e anote o nome exato do arquivo (como aparece depois de "File:"). Uma imagem a cada 15 a 20 segundos de fala.
 3. Escreva o projeto.json nesta pasta:
 {{"titulo": "...", "capa": {{"imagem": "arquivo do Wikimedia", "linha1": "TEXTO GRANDE", "linha2": "complemento"}},

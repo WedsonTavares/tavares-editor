@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from servidor import (conferencia, contexto, mensagens, metricas, original, pacote, pautas, perguntas, projeto_documentario,
-                      skill_do_canal)
+                      repeticao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -118,7 +118,13 @@ class EsperandoConta(Exception):
 
 
 class PrecisaOuvir(Exception):
-    """A conferência automática achou partes da narração que não passaram, mesmo depois de refazer uma vez."""
+    """A etapa termina parada para você conferir e decidir, com o aviso: a conferência da narração ou do vídeo achou
+    algo, uma imagem não baixou, a fala ou o roteiro repetem um trecho. Aprovar segue; reprovar pede correção.
+    `sessao`: a do Claude, quando a etapa é dele (para não perder a continuidade)."""
+
+    def __init__(self, mensagem: str, sessao: str | None = None):
+        super().__init__(mensagem)
+        self.sessao = sessao
 
 
 class ClaudePerguntou(Exception):
@@ -470,8 +476,10 @@ class Etapas:
                 raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de mudar o roteiro.")
             (pasta / "roteiro.md").write_text(texto + "\n", encoding="utf-8")
             self._invalidar_seguintes(con, seguintes)
+            repetidos = repeticao.repetido_no_roteiro(texto)
             self._mudar(con, etapa, "esperando_aprovacao", comentario=None, retomar=0,
-                        mensagem="Roteiro escrito à mão: confira e aprove para seguir.")
+                        mensagem="Roteiro escrito à mão: confira e aprove para seguir." +
+                                 (f" Atenção, ele repete: {repeticao.resumo(repetidos)}." if repetidos else ""))
             contexto.anexar(pasta, f"Roteiro escrito à mão por {video['perfil_nome']}, na tela; o anterior ficou em versoes/.")
 
     def _invalidar_seguintes(self, con, seguintes: list[dict]) -> None:
@@ -602,7 +610,9 @@ class Etapas:
             except PrecisaOuvir as e:
                 registrar(str(e))
                 with self.ctx.banco.conexao() as con:
-                    self._mudar(con, etapa, "esperando_aprovacao", mensagem=str(e))
+                    # retomar volta a 0: a etapa terminou (com aviso); reprovar depois começa do pedido, não das respostas
+                    self._mudar(con, etapa, "esperando_aprovacao", mensagem=str(e), retomar=0,
+                                **({"sessao": e.sessao} if e.sessao else {}))
                 return True
             except EsperandoConta as e:
                 registrar(e.mensagem + " A etapa volta sozinha quando uma conta liberar.")
@@ -977,22 +987,35 @@ class Etapas:
         if video["estilo"] == "documentario":
             return self._ajustes_documentario(etapa, video, registrar)
         sessao = self._aplicar_ajuste(etapa, video, registrar) if etapa["comentario"] else None
-        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
-        sem_audio = [c["id"] for c in projeto["cenas"] if not (pasta / "audio" / f"{c['id']}.wav").exists()]
-        if sem_audio or conferencia.audio_velho(pasta, projeto):
-            self._narrar_e_conferir(pasta, registrar)
-        log_da_montagem = None
-        if not (pasta / projeto["arquivo_saida"]).exists():
-            linhas: list[str] = []
-
-            def anotar(texto: str) -> None:  # o aviso de CPU da remontagem vai para a conferência
-                linhas.append(texto)
-                registrar(texto)
-
-            self._montar(pasta, video, anotar)
-            log_da_montagem = "\n".join(linhas)
-        self._conferir_video(video, registrar, log_da_montagem)
+        self._narrar_montar_e_conferir(pasta, video, registrar, self._montar, sessao)
         return sessao
+
+    def _narrar_montar_e_conferir(self, pasta: Path, video: dict, registrar, montar, sessao: str | None) -> None:
+        """O fim da etapa 10, no mapa e no documentário: narra o que ficou sem áudio (ou com áudio de outra fala), remonta
+        se o vídeo saiu da pasta e confere o vídeo final. A fala repetida entre cenas ou seções (tarefa 30) é conferida
+        sempre, não só quando há pedido de ajuste: aprovar uma parte ouvida, ou rodar de novo depois de uma falha, roda a
+        etapa outra vez já sem o pedido, e o vídeo final não pode sair sem o aviso. Ele vai junto de qualquer parada."""
+        repetida = self._aviso_de_fala_repetida(pasta, pasta / "roteiro.md")
+        projeto, _motor = self._projeto_para_conferir(pasta)
+        try:
+            sem_audio = [c["id"] for c in projeto["cenas"] if not (pasta / "audio" / f"{c['id']}.wav").exists()]
+            if sem_audio or conferencia.audio_velho(pasta, projeto):
+                self._narrar_e_conferir(pasta, registrar)
+            log_da_montagem = None
+            if not (pasta / projeto["arquivo_saida"]).exists():
+                linhas: list[str] = []
+
+                def anotar(texto: str) -> None:  # o aviso de CPU da remontagem vai para a conferência
+                    linhas.append(texto)
+                    registrar(texto)
+
+                montar(pasta, video, anotar)
+                log_da_montagem = "\n".join(linhas)
+            self._conferir_video(video, registrar, log_da_montagem)
+        except PrecisaOuvir as e:
+            raise PrecisaOuvir(f"{e} Além disso, {repetida}" if repetida else str(e), sessao=e.sessao or sessao) from e
+        if repetida:
+            raise PrecisaOuvir(f"Vídeo final conferido, mas {repetida} Assista e aprove, ou peça um ajuste.", sessao=sessao)
 
     def _aplicar_ajuste(self, etapa: dict, video: dict, registrar) -> str | None:
         """O Claude mexe no projeto. O projeto e o vídeo anteriores vão para versoes/; se o Claude estragar o projeto,
@@ -1070,6 +1093,17 @@ class Etapas:
         return resultado.sessao
 
     # -------------------------------------------------------------- etapa 7: quadro-chave do mapa
+    def _aviso_de_fala_repetida(self, pasta: Path, roteiro: Path) -> str | None:
+        """Tarefa 30: a mesma frase em duas cenas (ou seções) sai duas vezes no vídeo, e a conferência por cena não vê.
+        Devolve o aviso, ou None. Não trava: você decide."""
+        projeto, _motor = self._projeto_para_conferir(pasta)
+        texto_do_roteiro = roteiro.read_text(encoding="utf-8") if roteiro.exists() else ""
+        achados = repeticao.trechos_repetidos([(c["id"], c.get("fala") or c["texto"]) for c in projeto["cenas"]], texto_do_roteiro)
+        if not achados:
+            return None
+        nome = "seções" if "secoes" in projeto else "cenas"
+        return f"a fala repete trechos entre {nome}, e a voz diria duas vezes: {repeticao.resumo(achados)}."
+
     @staticmethod
     def _voz_do_canal(video: dict) -> dict:
         return {"perfil": video["voz_id"], "nome": video["voz_nome"], "modelo": "omnivoice",
@@ -1106,6 +1140,9 @@ class Etapas:
             raise FalhaDaEtapa(motor.mensagem)
         if len(list((pasta / "quadro-chave").glob("*.png"))) < 3:
             raise FalhaDaEtapa("O motor não desenhou os três quadros. Veja o log.")
+        if (aviso := self._aviso_de_fala_repetida(pasta, roteiro)):
+            raise PrecisaOuvir(f"Quadro-chave pronto, mas {aviso} Aprove assim ou peça correção dizendo onde cortar.",
+                               sessao=resultado.sessao)
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
         return resultado.sessao
 
@@ -1141,9 +1178,14 @@ class Etapas:
         faltando = list(final.get("faltando") or [])
         if "capa" in final and not final["capa"]:  # a imagem da capa não baixou: a capa não foi desenhada
             faltando.insert(0, f"a da capa ({json.loads((pasta / 'projeto.json').read_text(encoding='utf-8'))['capa']['imagem']})")
+        avisos = []
         if faltando:
-            raise PrecisaOuvir(f"Quadro-chave pronto, mas {len(faltando)} imagem(ns) não baixaram do Wikimedia: "
-                               f"{', '.join(faltando[:6])}. Aprove assim ou peça correção para o Claude trocar.")
+            avisos.append(f"{len(faltando)} imagem(ns) não baixaram do Wikimedia: {', '.join(faltando[:6])}.")
+        if (repetida := self._aviso_de_fala_repetida(pasta, roteiro)):
+            avisos.append(repetida)
+        if avisos:
+            raise PrecisaOuvir("Quadro-chave pronto, mas " + " Além disso, ".join(avisos) +
+                               " Aprove assim ou peça correção para o Claude trocar.", sessao=resultado.sessao)
         registrar("Capa e grade prontas; esperando a sua aprovação.")
         return resultado.sessao
 
@@ -1180,21 +1222,7 @@ class Etapas:
         """Como no mapa: o pedido vale uma vez; narra só o que mudou de fala; remonta se o vídeo saiu da pasta; confere."""
         pasta = Path(video["pasta"])
         sessao = self._aplicar_ajuste_documentario(etapa, video, registrar) if etapa["comentario"] else None
-        projeto, _motor = self._projeto_para_conferir(pasta)
-        sem_audio = [c["id"] for c in projeto["cenas"] if not (pasta / "audio" / f"{c['id']}.wav").exists()]
-        if sem_audio or conferencia.audio_velho(pasta, projeto):
-            self._narrar_e_conferir(pasta, registrar)
-        log_da_montagem = None
-        if not (pasta / projeto["arquivo_saida"]).exists():
-            linhas: list[str] = []
-
-            def anotar(texto: str) -> None:
-                linhas.append(texto)
-                registrar(texto)
-
-            self._montar_documentario(pasta, video, anotar)
-            log_da_montagem = "\n".join(linhas)
-        self._conferir_video(video, registrar, log_da_montagem)
+        self._narrar_montar_e_conferir(pasta, video, registrar, self._montar_documentario, sessao)
         return sessao
 
     def _aplicar_ajuste_documentario(self, etapa: dict, video: dict, registrar) -> str | None:
@@ -1280,5 +1308,8 @@ class Etapas:
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
+        if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
+            raise PrecisaOuvir(f"Roteiro pronto, mas ele repete: {repeticao.resumo(repetidos)}. Confira antes de aprovar: "
+                               "Editar, na aba Roteiro, ou peça correção.", sessao=resultado.sessao)
         registrar("Roteiro entregue; esperando a sua aprovação.")
         return resultado.sessao

@@ -191,3 +191,24 @@ def test_ajuste_que_estraga_o_projeto_volta_ao_projeto_anterior(tmp_path):
         esperar(c, video, 10, "falhou", limite=15)
         assert (pasta / "projeto.json").read_text(encoding="utf-8") == antes
         assert list((pasta / "versoes").rglob("projeto.json"))
+
+
+def test_ajuste_que_repete_a_fala_avisa_mesmo_depois_da_parada_para_ouvir(tmp_path):
+    """Revisão da tarefa 30: o aviso se perdia quando o ajuste parava para você ouvir uma parte. Aprovar roda a etapa
+    de novo, já sem o pedido, e o vídeo final saía sem o aviso."""
+    motor = MotorFalso()
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto", "ajuste_repetido"]), motores=motor,
+                     conferente=ConferenteFalso())
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+        final = esperar(c, video, 10, "esperando_aprovacao")
+        assert "duas vezes" not in (final["mensagem"] or "")
+        motor.leituras["S02"] = "palavras completamente diferentes daqui"
+        c.post(f"/api/etapas/{final['id']}/reprovar", json={"comentario": "Comece a S02 lembrando dos piratas."})
+        parada = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+        assert "ouvido" in parada["mensagem"] and "duas vezes" in parada["mensagem"]
+
+        c.post(f"/api/etapas/{parada['id']}/aprovar")
+
+        final = esperar(c, video, 10, "esperando_aprovacao", limite=15)
+    assert "Vídeo final conferido" in final["mensagem"] and "S01" in final["mensagem"] and "duas vezes" in final["mensagem"]

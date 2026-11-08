@@ -97,7 +97,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 
 ## Pendências e problemas que o Wedson relatou
 
-1. **Narração com erros e duplicações (Short 02, 08/11).** Investigar no pcprincipal, com o áudio de verdade. Está na tarefa 30.
+1. **Narração com erros e duplicações (Short 02, 08/11).** Tarefa 30. A parte que dá para fazer sem o áudio de verdade foi feita: a conferência acusa palavra repetida, o quadro-chave e os ajustes avisam a fala repetida entre cenas ou seções, e o roteiro com linha, parágrafo ou trecho repetido chega com o aviso de onde está. Falta ouvir no pcprincipal e confirmar a causa.
 2. **A IA está engessada e a Conversa não muda regra.** A Conversa só lê, por decisão da tarefa 26: ela não grava arquivo nenhum. O comportamento do Claude das etapas vem de três lugares:
     - `servidor/pedidos/*.md`, o pedido de cada etapa;
     - `skills/fabrica-videos-dark/SKILL.md`, a skill que as contas enxergam pela junção;
