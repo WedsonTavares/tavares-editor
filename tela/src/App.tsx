@@ -75,6 +75,7 @@ export default function App() {
 
   const fechar = async () => {
     setConfirmarFechar(false);
+    await api.POST("/api/fila/pausar").catch(() => undefined);
     await api.POST("/api/sistema/fechar").catch(() => undefined);
     setDesligado(true);
     window.close();

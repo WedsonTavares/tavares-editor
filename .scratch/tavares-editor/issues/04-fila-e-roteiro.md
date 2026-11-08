@@ -27,3 +27,15 @@
 - Eventos ao vivo por espera longa (`GET /api/eventos?depois=N`), em vez de Server-Sent Events. É mais simples de testar e continua funcionando com a janela minimizada. O resultado para a tela é o mesmo.
 - Ao fechar o painel, a fila interrompe o Claude que estiver rodando e descarta o resultado. A etapa volta para a fila na próxima abertura, e nada fica rodando escondido.
 - O executor de verdade do Claude tem testes com um `claude` de mentira: pasta, ferramentas, `--resume`, conta e erro. Nunca usa o modo que pula permissões.
+- 07/11/2026, revisão (padrões e especificação), corrigido no mesmo dia, com testes em `test_fila_robusta.py`:
+  - dois cliques em "Rodar" viravam dois itens (e o Claude rodava duas vezes). Agora toda passagem de estado confere o estado anterior na mesma gravação;
+  - havia trava mútua entre a fila e o banco ("database is locked"). Agora a fila não mexe no banco segurando a própria trava, nenhum erro mata a fila, e uma etapa com erro inesperado vai para "falhou";
+  - ao fechar, a fila e o Claude paravam só depois de até 25 s. Agora param na hora: o Claude e os processos filhos são encerrados, as esperas longas são acordadas e o executor recusa começar outro;
+  - reprovar e rodar de novo não guardava a versão anterior. Agora toda execução guarda a saída anterior em `versoes/` antes de começar;
+  - o Claude ganhava escrita na pasta do canal (`--add-dir`). Agora o contexto do canal vai copiado no pedido;
+  - "aprovado pelo Wedson" era texto fixo. Agora entra o nome do perfil;
+  - os eventos saíam antes de gravar no banco. Agora saem depois do commit;
+  - a tela repetia sem pausa quando o servidor dava erro;
+  - "Pausar e fechar" não pausava;
+  - a Fila ganhou o perfil, a barra de andamento e a última linha do que o Claude está fazendo.
+- Mantido de propósito: os testes do executor de verdade usam um `claude` de mentira direto no adaptador (teste de contrato do adaptador), além da API. É o único jeito de conferir a linha de comando sem gastar a assinatura.

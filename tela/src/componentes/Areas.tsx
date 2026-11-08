@@ -316,6 +316,8 @@ export function useFila() {
 
 export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; semTopo?: boolean }) {
   const [log, setLog] = useState<ItemDaFila | null>(null);
+  const [andamento, setAndamento] = useState<Record<number, string>>({});
+  useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
   const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar");
   return (
     <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
@@ -335,6 +337,13 @@ export function Fila({ fila, semTopo = false }: { fila: SituacaoDaFila | null; s
           <div key={i.id} className={`bloco trabalho-${i.trabalho} item-${i.estado}`} title={`${i.perfil} · ${i.canal}`}>
             <strong className="texto-cortado">{i.etapa}</strong>
             <span className="texto-cortado">{i.video}</span>
+            <span className="texto-cortado perfil-bloco">{i.perfil} · {i.canal}</span>
+            {i.estado === "rodando" && (
+              <>
+                <span className="barra-andamento" aria-label="Rodando"><i /></span>
+                {andamento[i.id] && <span className="texto-cortado ultima-linha" title={andamento[i.id]}>{andamento[i.id]}</span>}
+              </>
+            )}
             <span className="rodape-bloco">
               <SeloDeEstado estado={i.estado === "concluido" ? "concluida" : i.estado} />
               <span className="acoes-bloco">

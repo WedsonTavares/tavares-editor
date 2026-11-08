@@ -7,6 +7,8 @@ Nada é apagado: refazer guarda a saída anterior em versoes/.
 from __future__ import annotations
 
 import shutil
+import sys
+import traceback
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -95,16 +97,24 @@ class Etapas:
 
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
-            "SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, c.formato, c.estilo, c.canal_modelo, n.perfil_id"
-            " FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id WHERE v.id = ?",
+            "SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, c.formato, c.estilo, c.canal_modelo, n.perfil_id,"
+            " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
+            " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
 
     # -------------------------------------------------------------- mudanças
-    def _mudar(self, con, etapa: dict, estado: str, **campos) -> None:
+    def _mudar(self, con, etapa: dict, estado: str, de: tuple[str, ...] | None = None, **campos) -> bool:
+        """Muda o estado. Com `de`, só muda se o estado atual for um deles (dois cliques não mudam duas vezes).
+        O aviso para a tela sai depois de gravar."""
         sets = ", ".join(["estado = ?", "atualizada_em = datetime('now')", *(f"{k} = ?" for k in campos)])
-        con.execute(f"UPDATE etapa SET {sets} WHERE id = ?", (estado, *campos.values(), etapa["id"]))
-        self.ctx.eventos.publicar("etapa", {"id": etapa["id"], "alvo_tipo": etapa["alvo_tipo"], "alvo_id": etapa["alvo_id"],
-                                            "numero": etapa["numero"], "estado": estado})
+        filtro = f" AND estado IN ({', '.join('?' * len(de))})" if de else ""
+        cur = con.execute(f"UPDATE etapa SET {sets} WHERE id = ?{filtro}", (estado, *campos.values(), etapa["id"], *(de or ())))
+        if not cur.rowcount:
+            return False
+        aviso = {"id": etapa["id"], "alvo_tipo": etapa["alvo_tipo"], "alvo_id": etapa["alvo_id"],
+                 "numero": etapa["numero"], "estado": estado}
+        con.depois_de_gravar.append(lambda: self.ctx.eventos.publicar("etapa", aviso))
+        return True
 
     def criar_do_video(self, con, video_id: int) -> None:
         for d in ETAPAS_DO_VIDEO:
@@ -120,7 +130,8 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
             video = self._video(con, etapa["alvo_id"])
             log = Path(video["pasta"]) / "logs" / f"{etapa['numero']:02d}-{etapa['chave']}-{datetime.now():%Y%m%d-%H%M%S}.log"
-            self._mudar(con, etapa, "na_fila", mensagem=None)
+            if not self._mudar(con, etapa, "na_fila", de=("pronta", "falhou", "desatualizada"), mensagem=None):
+                raise EtapaRecusada(f"A etapa {etapa['nome']} já está na fila.")
             return self.ctx.fila.enfileirar(con, video["perfil_id"], etapa_id, str(log))
 
     def aprovar(self, etapa_id: int) -> None:
@@ -128,16 +139,19 @@ class Etapas:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] != "esperando_aprovacao":
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
-            self._mudar(con, etapa, "concluida", comentario=None)
+            if not self._mudar(con, etapa, "concluida", de=("esperando_aprovacao",), comentario=None):
+                raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
             self._liberar_proxima(con, etapa)
-            contexto.anexar(Path(self._video(con, etapa["alvo_id"])["pasta"]), f"{etapa['nome']} aprovado pelo Wedson.")
+            video = self._video(con, etapa["alvo_id"])
+            contexto.anexar(Path(video["pasta"]), f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
 
     def reprovar(self, etapa_id: int, comentario: str) -> None:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] != "esperando_aprovacao":
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
-            self._mudar(con, etapa, "pronta", comentario=comentario)
+            if not self._mudar(con, etapa, "pronta", de=("esperando_aprovacao",), comentario=comentario):
+                raise EtapaRecusada(f"A etapa {etapa['nome']} não está mais esperando aprovação.")
             contexto.anexar(Path(self._video(con, etapa["alvo_id"])["pasta"]),
                             f"{etapa['nome']} reprovado. O que mudar: {comentario}")
 
@@ -168,8 +182,8 @@ class Etapas:
             pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
             perguntas.guardar_respostas(pasta, pendentes, respostas)
             contexto.anexar(pasta, "Respostas do Wedson: " + "; ".join(f"{p.titulo}: {respostas[p.id]}" for p in pendentes.perguntas))
-            con.execute("UPDATE etapa SET retomar = 1 WHERE id = ?", (etapa_id,))
-            self._mudar(con, etapa, "pronta")
+            if not self._mudar(con, etapa, "pronta", de=("esperando_resposta",), retomar=1):
+                raise EtapaRecusada("Essas perguntas já foram respondidas.")
         return self.rodar(etapa_id)
 
     def refazer(self, etapa_id: int) -> int:
@@ -209,18 +223,30 @@ class Etapas:
             item = con.execute("SELECT * FROM item_fila WHERE id = ?", (item_id,)).fetchone()
             if not item:
                 raise EtapaRecusada("Item não encontrado na fila.", 404)
-            if item["estado"] != "na_fila":
+            if not self.ctx.fila.remover(con, item_id):
                 raise EtapaRecusada("Só dá para tirar da fila o que ainda não começou.")
-            con.execute("UPDATE item_fila SET estado = 'removido' WHERE id = ?", (item_id,))
-            self._mudar(con, self._ler(con, item["etapa_id"]), "pronta")
-        self.ctx.eventos.publicar("fila", {"item": item_id, "estado": "removido"})
+            self._mudar(con, self._ler(con, item["etapa_id"]), "pronta", de=("na_fila",))
 
     # -------------------------------------------------------------- execução (na linha da fila)
     def executar_item(self, item: dict, cancelado: Callable[[], bool] = lambda: False) -> bool:
+        """Roda o item na linha da fila. Erro nenhum deixa a etapa presa em "rodando"."""
+        try:
+            return self._executar_item(item, cancelado)
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc(file=sys.stderr)
+            with self.ctx.banco.conexao() as con:
+                self._mudar(con, self._ler(con, item["etapa_id"]), "falhou", de=("rodando", "na_fila"),
+                            mensagem=f"Erro inesperado: {e}")
+            return False
+
+    def _executar_item(self, item: dict, cancelado: Callable[[], bool]) -> bool:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, item["etapa_id"])
             video = self._video(con, etapa["alvo_id"])
-            self._mudar(con, etapa, "rodando")
+            if not self._mudar(con, etapa, "rodando", de=("na_fila",)):
+                return False  # saiu da fila antes de começar
+        if not etapa["retomar"]:
+            self._guardar_versao(Path(video["pasta"]), etapa)  # rodar de novo nunca aceita a saída anterior
         log_path = Path(item["log"])
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "a", encoding="utf-8") as arq:
@@ -302,8 +328,9 @@ class Etapas:
             return
         for etapa in esperando:
             with self.ctx.banco.conexao() as con:
-                self._mudar(con, etapa, "pronta")
-            self.rodar(etapa["id"])
+                voltou = self._mudar(con, etapa, "pronta", de=("esperando_conta",))
+            if voltou:
+                self.rodar(etapa["id"])
 
     def pedido_da_etapa(self, etapa_id: int) -> str:
         """O pedido como o executor monta, para o "Copiar pedido" (colar numa conversa se o automático falhar)."""
@@ -345,13 +372,20 @@ class Etapas:
                       if etapa["comentario"] else "")
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
-            titulo=video["titulo"], pasta_canal=video["canal_pasta"], comentario=comentario)
+            titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario)
+
+    @staticmethod
+    def _contexto_do_canal(video: dict) -> str:
+        """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal."""
+        arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
+        texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
+        return "\n".join("    " + linha for linha in texto.splitlines())
 
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])
         texto = self._pedido_do_roteiro(etapa, video)
         antes = contexto.marca(pasta)
-        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [Path(video["canal_pasta"])], video["perfil_id"])
+        resultado = self._rodar_claude(etapa, pasta, texto, registrar, [], video["perfil_id"])
         roteiro = pasta / "roteiro.md"
         if not roteiro.exists() or not roteiro.read_text(encoding="utf-8").strip():
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")

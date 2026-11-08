@@ -3,10 +3,10 @@ Você está na pasta de um vídeo do painel Tavares Editor (Fábrica de Vídeos 
 Canal: {canal} ({formato}, estilo {estilo}). Canal gringo modelo: {canal_modelo}.
 Vídeo: "{titulo}".
 
-Antes de começar, leia:
-- o CONTEXTO.md do canal: {pasta_canal}/CONTEXTO.md
-- a skill do canal, se existir: {pasta_canal}/skill-do-canal/
-- o CONTEXTO.md deste vídeo: CONTEXTO.md
+Contexto do canal (cópia do CONTEXTO.md do canal):
+{contexto_canal}
+
+Antes de começar, leia o CONTEXTO.md deste vídeo.
 {comentario}
 Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Siga a skill fabrica-videos-dark: as regras do canal, do formato e do estilo.

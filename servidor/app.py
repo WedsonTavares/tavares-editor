@@ -46,6 +46,8 @@ class VoiceStudio(Protocol):
 class Claude(Protocol):
     def rodar(self, pedido, ao_evento: Callable[[str], None]): ...
 
+    def parar(self) -> None: ...
+
 
 @dataclass
 class Config:
@@ -75,9 +77,10 @@ class Contexto:
 class CicloDeVida:
     """O painel só vive com a janela aberta: sem sinal de vida, desliga (uma vez só)."""
 
-    def __init__(self, cfg: Config, ao_desligar: Callable[[], None]):
+    def __init__(self, cfg: Config, ao_desligar: Callable[[], None], antes_de_desligar: Callable[[], None] = lambda: None):
         self.cfg = cfg
         self._ao_desligar = ao_desligar
+        self._antes = antes_de_desligar  # para a fila e o Claude na hora, antes de o servidor encerrar
         self._inicio = time.monotonic()
         self._ultimo_sinal: float | None = None
         self._trava = threading.Lock()
@@ -91,6 +94,7 @@ class CicloDeVida:
             if self._desligado:
                 return
             self._desligado = True
+        self._antes()
         self._ao_desligar()
 
     def _passou_do_limite(self) -> bool:
@@ -141,9 +145,14 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
                    claude=claude, eventos=Eventos())
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados)
     ctx.etapas = Etapas(ctx)
-    ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=getattr(claude, "parar", lambda: None),
+    ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
                     ao_ocioso=ctx.etapas.retomar_esperando_conta)
-    ciclo = CicloDeVida(cfg, ao_desligar)
+
+    def parar_tudo():
+        ctx.fila.fechar()
+        ctx.eventos.encerrar()
+
+    ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)
     origens = {f"http://{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
     hosts = {f"{h}:{cfg.porta}" for h in HOSTS_LOCAIS}
     token_esperado = cfg.token.encode()
@@ -154,7 +163,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         tarefa = asyncio.create_task(ciclo.vigiar())
         yield
         tarefa.cancel()
-        ctx.fila.fechar()  # nada fica rodando com o painel fechado
+        parar_tudo()  # nada fica rodando com o painel fechado
 
     # Sem /docs, /redoc nem /openapi.json: tudo que é da API exige o token.
     app = FastAPI(title="Tavares Editor", version="0.1.0", lifespan=ciclo_de_vida,

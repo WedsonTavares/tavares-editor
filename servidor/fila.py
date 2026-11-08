@@ -1,13 +1,20 @@
 """Fila única (decisão Q11): um trabalho por vez para todos os perfis, porque a placa de vídeo é uma só.
 
 Ao abrir o painel, a fila começa pausada e o que ficou "rodando" volta para a fila.
+Regras para não travar: a linha da fila nunca mexe no banco segurando a própria trava, toda passagem de
+estado confere o estado anterior (dois cliques não viram dois itens), e erro nenhum mata a fila.
 """
+import sys
 import threading
+import time
+import traceback
 from datetime import datetime
 from typing import Callable
 
 from servidor.banco import Banco
 from servidor.eventos import Eventos
+
+OCIOSO_A_CADA_S = 2.0
 
 
 class Fila:
@@ -18,7 +25,7 @@ class Fila:
         self._executar = executar
         self._ao_fechar = ao_fechar  # interrompe o que estiver rodando (nada fica rodando com o painel fechado)
         self._ao_ocioso = ao_ocioso  # sem nada para rodar: confere se alguma conta do Claude liberou
-        self._cond = threading.Condition()
+        self._acordar = threading.Event()
         self._parar = False
         self._linha: threading.Thread | None = None
 
@@ -33,9 +40,10 @@ class Fila:
         self._linha.start()
 
     def fechar(self) -> None:
-        with self._cond:
-            self._parar = True
-            self._cond.notify_all()
+        if self._parar:
+            return
+        self._parar = True
+        self._acordar.set()
         self._ao_fechar()
 
     # -------------------------------------------------------------- comandos
@@ -48,9 +56,8 @@ class Fila:
     def _marcar_pausa(self, pausada: bool) -> None:
         with self.banco.conexao() as con:
             con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada', ?)", ("1" if pausada else "0",))
-        self.eventos.publicar("fila", {"pausada": pausada})
-        with self._cond:
-            self._cond.notify_all()
+            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"pausada": pausada}))
+            con.depois_de_gravar.append(self._acordar.set)
 
     def pausar(self) -> None:
         self._marcar_pausa(True)
@@ -59,42 +66,54 @@ class Fila:
         self._marcar_pausa(False)
 
     def enfileirar(self, con, perfil_id: int, etapa_id: int, log: str) -> int:
+        """Grava o item na transação de quem chama; a fila só acorda depois que ela for gravada."""
         cur = con.execute("INSERT INTO item_fila (perfil_id, etapa_id, estado, log) VALUES (?, ?, 'na_fila', ?)",
                           (perfil_id, etapa_id, log))
-        self.eventos.publicar("fila", {"item": cur.lastrowid, "estado": "na_fila"})
-        with self._cond:
-            self._cond.notify_all()
-        return cur.lastrowid
+        item = cur.lastrowid
+        con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item, "estado": "na_fila"}))
+        con.depois_de_gravar.append(self._acordar.set)
+        return item
+
+    def remover(self, con, item_id: int) -> bool:
+        """Tira da fila só se ainda não começou (confere o estado na mesma gravação)."""
+        cur = con.execute("UPDATE item_fila SET estado = 'removido' WHERE id = ? AND estado = 'na_fila'", (item_id,))
+        if cur.rowcount:
+            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item_id, "estado": "removido"}))
+        return bool(cur.rowcount)
 
     # -------------------------------------------------------------- trabalho
     def _proximo(self) -> dict | None:
         with self.banco.conexao() as con:
-            linha = con.execute("SELECT * FROM item_fila WHERE estado = 'na_fila' ORDER BY id LIMIT 1").fetchone()
-            if linha:
-                con.execute("UPDATE item_fila SET estado = 'rodando' WHERE id = ?", (linha["id"],))
-        return dict(linha) if linha else None
+            for linha in con.execute("SELECT * FROM item_fila WHERE estado = 'na_fila' ORDER BY id").fetchall():
+                if con.execute("UPDATE item_fila SET estado = 'rodando' WHERE id = ? AND estado = 'na_fila'",
+                               (linha["id"],)).rowcount:
+                    return dict(linha)
+        return None
+
+    def _terminar(self, item: dict, ok: bool) -> None:
+        estado = "concluido" if ok else "falhou"
+        with self.banco.conexao() as con:
+            con.execute("UPDATE item_fila SET estado = ?, terminado_em = ? WHERE id = ? AND estado = 'rodando'",
+                        (estado, datetime.now().isoformat(timespec="seconds"), item["id"]))
+            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"item": item["id"], "estado": estado}))
 
     def _laco(self) -> None:
-        while True:
-            with self._cond:
-                if self._parar:
-                    return
+        ultimo_ocioso = 0.0
+        while not self._parar:
+            try:
                 item = None if self.pausada else self._proximo()
                 if item is None:
-                    self._cond.wait(0.5)
-            if item is None:
-                if not self.pausada:
-                    try:
+                    if not self.pausada and time.monotonic() - ultimo_ocioso > OCIOSO_A_CADA_S:
+                        ultimo_ocioso = time.monotonic()
                         self._ao_ocioso()
-                    except Exception:  # noqa: BLE001 -- o laço da fila não pode morrer
-                        pass
-                continue
-            self.eventos.publicar("fila", {"item": item["id"], "estado": "rodando"})
-            ok = self._executar(item, lambda: self._parar)
-            if self._parar:
-                return  # painel fechando: o item volta para a fila na próxima abertura
-            estado = "concluido" if ok else "falhou"
-            with self.banco.conexao() as con:
-                con.execute("UPDATE item_fila SET estado = ?, terminado_em = ? WHERE id = ?",
-                            (estado, datetime.now().isoformat(timespec="seconds"), item["id"]))
-            self.eventos.publicar("fila", {"item": item["id"], "estado": estado})
+                    self._acordar.wait(0.5)
+                    self._acordar.clear()
+                    continue
+                self.eventos.publicar("fila", {"item": item["id"], "estado": "rodando"})
+                ok = self._executar(item, lambda: self._parar)
+                if self._parar:
+                    return  # painel fechando: o item volta para a fila na próxima abertura
+                self._terminar(item, ok)
+            except Exception:  # noqa: BLE001 -- a fila não pode morrer: registra e segue
+                traceback.print_exc(file=sys.stderr)
+                time.sleep(1)

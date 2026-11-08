@@ -36,6 +36,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - As etapas que exigem raciocínio rodam no Claude Code (`claude -p`), com a assinatura e as skills. O progresso aparece ao vivo, o botão "Abrir no terminal" abre o terminal na pasta da etapa, e o "Copiar pedido" fica de reserva. (Q3)
 - Quando o Claude precisa de uma decisão sua, a etapa para e o painel mostra a pergunta num formulário, no formato do grilling e com a recomendação. A etapa continua quando você responde. O grilling também conduz a criação do canal e as pautas. (Q20, Q21)
 - A fila produz um vídeo por vez, fica visível e tem pausar e retomar. (Q11)
+- Decisão técnica de 07/11 (tarefa 04): os eventos ao vivo usam espera longa (a tela pergunta "o que aconteceu depois do evento N?" e a resposta espera até 25 s), em vez de Server-Sent Events. O resultado para a tela é o mesmo. É mais simples de testar, continua funcionando com a janela minimizada e é acordado na hora quando o painel fecha.
 
 ## Contexto, regras do canal e frescor (rodada 5)
 

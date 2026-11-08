@@ -16,6 +16,8 @@ async function escutar() {
       if (data) {
         if (depois >= 0) data.eventos.forEach((e) => ouvintes.forEach((f) => f(e)));
         depois = data.ultimo;
+      } else {
+        await new Promise((ok) => setTimeout(ok, 2000));  // erro do servidor: espera antes de tentar de novo
       }
     } catch {
       await new Promise((ok) => setTimeout(ok, 2000));

@@ -87,6 +87,14 @@ CREATE TABLE IF NOT EXISTS ajuste (
 """
 
 
+class Conexao(sqlite3.Connection):
+    """Conexão que guarda o que fazer depois de gravar (avisar a tela, acordar a fila)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.depois_de_gravar: list = []
+
+
 class Banco:
     def __init__(self, pasta_dados: Path):
         pasta_dados.mkdir(parents=True, exist_ok=True)
@@ -108,7 +116,7 @@ class Banco:
     @contextmanager
     def conexao(self):
         """Uma conexão por operação. Grava no fim; se der erro no meio, desfaz tudo."""
-        con = sqlite3.connect(self.arquivo, timeout=15)  # a fila grava de outra linha de execução
+        con = sqlite3.connect(self.arquivo, timeout=15, factory=Conexao)  # a fila grava de outra linha de execução
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")
         try:
@@ -116,3 +124,5 @@ class Banco:
             con.commit()
         finally:
             con.close()
+        for acao in con.depois_de_gravar:  # só depois de gravado: quem for avisado já lê o estado novo
+            acao()

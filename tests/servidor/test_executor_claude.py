@@ -31,6 +31,11 @@ def claude(tmp_path):
     return montar
 
 
+def opcao(argv: list[str], nome: str) -> str | None:
+    """O valor de uma opção da linha de comando, sem depender da ordem."""
+    return argv[argv.index(nome) + 1] if nome in argv else None
+
+
 def pedido(tmp_path, **extra):
     pasta = tmp_path / "video"
     pasta.mkdir(exist_ok=True)
@@ -47,8 +52,9 @@ def test_roda_na_pasta_do_video_com_as_ferramentas_da_etapa_e_sem_pular_permisso
     chamada = json.loads(registro.read_text())
     assert chamada["cwd"] == str(tmp_path / "video")
     assert chamada["stdin"] == "Escreva o roteiro."
-    assert chamada["argv"][:5] == ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode"]
-    assert "Read,Write" in chamada["argv"] and str(tmp_path / "canal") in chamada["argv"]
+    argv = chamada["argv"]
+    assert "-p" in argv and opcao(argv, "--output-format") == "stream-json"
+    assert opcao(argv, "--allowedTools") == "Read,Write" and opcao(argv, "--add-dir") == str(tmp_path / "canal")
     assert not any("dangerously" in a for a in chamada["argv"])
     assert (resultado.ok, resultado.sessao) == (True, "sessao-abc")
     assert eventos == ["Lendo o CONTEXTO.md do canal · [Write] roteiro.md"]
@@ -60,7 +66,7 @@ def test_retoma_a_sessao_e_usa_a_conta_pedida(tmp_path, claude):
     executor.rodar(pedido(tmp_path, sessao="sessao-1", config_dir=tmp_path / "conta-wedson81"), lambda _: None)
 
     chamada = json.loads(registro.read_text())
-    assert chamada["argv"][-2:] == ["--resume", "sessao-1"]
+    assert opcao(chamada["argv"], "--resume") == "sessao-1"
     assert chamada["config"] == str(tmp_path / "conta-wedson81")
 
 

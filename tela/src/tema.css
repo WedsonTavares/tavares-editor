@@ -263,3 +263,11 @@ select.entrada { appearance: auto; }
 .conta-nome { flex: 1; min-width: 0; display: grid; }
 .conta-nome small { color: var(--texto-2); }
 .acoes-linha.visiveis { opacity: 1; gap: 6px; }
+
+/* andamento do item rodando na Fila */
+.perfil-bloco { font-size: 11px !important; }
+.barra-andamento { display: block; height: 3px; border-radius: 2px; background: var(--borda); overflow: hidden; margin-top: 4px; }
+.barra-andamento i { display: block; width: 35%; height: 100%; background: var(--acento); animation: andando 1.4s ease-in-out infinite; }
+@keyframes andando { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .barra-andamento i { animation: none; width: 100%; } }
+.ultima-linha { font-size: 11px !important; }

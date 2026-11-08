@@ -68,6 +68,12 @@ class ClaudeFalso:
     cenarios: list = field(default_factory=lambda: ["escreve"])
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
+    parado: threading.Event = field(default_factory=threading.Event)
+
+    def parar(self):
+        """O painel fechou: interrompe o que estiver rodando."""
+        self.parado.set()
+        self.liberar.set()
 
     def rodar(self, pedido, ao_evento):
         from servidor.claude import ResultadoClaude
