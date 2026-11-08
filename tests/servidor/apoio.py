@@ -235,6 +235,8 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "responde":  # a Conversa: responde lendo os arquivos, sem mudar nada
+            return ResultadoClaude(ok=True, sessao="sessao-conversa", texto="O gancho usa o número 1.000 navios no primeiro segundo.")
         if cenario == "nao_instalado":
             from servidor.claude import ClaudeNaoInstalado
             raise ClaudeNaoInstalado()

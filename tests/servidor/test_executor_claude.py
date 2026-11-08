@@ -138,3 +138,22 @@ print(json.dumps({"type": "result", "is_error": True, "result": "acabou", "sessi
 
     assert resultado.limite is True and resultado.renova_em.hour == 15
     assert not any("mcp-sdk" in e for e in eventos)  # ruído do Claude Code, não vai para o log
+
+
+def test_a_resposta_final_do_claude_volta_no_resultado(tmp_path, claude):
+    executor, _ = claude(erro=False, texto="O gancho usa o número no primeiro segundo.")
+
+    resultado = executor.rodar(pedido(tmp_path), lambda _: None)
+
+    assert resultado.ok is True and resultado.texto == "O gancho usa o número no primeiro segundo."
+
+
+def test_so_leitura_proibe_escrever_editar_e_rodar_comandos(tmp_path, claude):
+    executor, registro = claude(erro=False, texto="ok")
+
+    executor.rodar(pedido(tmp_path, so_leitura=True), lambda _: None)
+
+    argv = json.loads(registro.read_text())["argv"]
+    proibidas = opcao(argv, "--disallowedTools").split(",")
+    assert {"Write", "Edit", "Bash"} <= set(proibidas)
+    assert opcao(argv, "--permission-mode") != "acceptEdits"

@@ -86,6 +86,7 @@ class Contexto:
     google: "object" = None  # servidor.youtube.GoogleHTTP (a YouTube Data API)
     ytdlp: "object" = None   # servidor.ytdlp.YtdlpDeVerdade (a busca interna do YouTube)
     mineradora: "object" = None  # servidor.mineracao.Mineradora (a pesquisa de nichos, ao lado da fila)
+    conversas: "object" = None   # servidor.conversa.Conversas (a Conversa do Inspetor, ao lado da fila)
 
 
 class CicloDeVida:
@@ -152,6 +153,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.rotas import metricas as rotas_metricas
     from servidor.rotas import migracao as rotas_migracao
     from servidor.rotas import apagar as rotas_apagar
+    from servidor.rotas import conversa as rotas_conversa
     from servidor.rotas import pesquisas as rotas_pesquisas
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
@@ -192,10 +194,17 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     ctx.contas.ligar_pastas()  # contas cadastradas antes de as skills virem com o painel
     ctx.etapas = Etapas(ctx)
     from servidor.claude import ExecutorClaude
+    from servidor.conversa import Conversas
     from servidor.mineracao import Mineradora
-    # a pesquisa roda ao lado da fila: no Claude de verdade, um processo próprio; o falso dos testes é o mesmo objeto
-    ctx.mineradora = Mineradora(ctx, ExecutorClaude() if isinstance(claude, ExecutorClaude) else claude)
+
+    def executor_proprio():
+        """A pesquisa e a conversa rodam ao lado da fila: no Claude de verdade, cada uma num processo próprio;
+        o falso dos testes é o mesmo objeto."""
+        return ExecutorClaude() if isinstance(claude, ExecutorClaude) else claude
+
+    ctx.mineradora = Mineradora(ctx, executor_proprio())
     ctx.mineradora.ao_abrir()
+    ctx.conversas = Conversas(ctx, executor_proprio())
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
                     ao_ocioso=ctx.etapas.retomar_esperando_conta, manter_acordado=sistema.manter_acordado)
 
@@ -204,6 +213,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         ctx.motores.parar()
         ctx.programas.parar()
         ctx.mineradora.parar()
+        ctx.conversas.parar()
         ctx.eventos.encerrar()
 
     ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)
@@ -251,6 +261,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_metricas.rotas(ctx))
     app.include_router(rotas_pesquisas.rotas(ctx))
     app.include_router(rotas_apagar.rotas(ctx))
+    app.include_router(rotas_conversa.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from tests.servidor.apoio import ClaudeFalso, ConferenteFalso, MotorFalso, cliente, montar
+from tests.servidor.test_conversa import esperar_chamadas
 from tests.servidor.test_fila_e_roteiro import esperar
 from tests.servidor.test_narracao_e_montagem import ate_a_narracao, confirmar
 
@@ -53,3 +54,19 @@ def test_o_painel_nao_tem_nenhum_envio_ao_youtube():
     codigo = "\n".join(p.read_text(encoding="utf-8") for p in Path("servidor").rglob("*.py"))
 
     assert not re.search(r"googleapis\.com/upload|videos\.insert|youtube\.upload", codigo)
+
+
+def test_pedir_correcao_no_pacote_pela_conversa_refaz_com_o_pedido_uma_vez(tmp_path):
+    app, claude = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_o_pacote(c, tmp_path)
+        pacote = esperar(c, video, 11, "concluida")
+
+        r = c.post(f"/api/videos/{video['id']}/conversa", json={"texto": "Título mais curto, sem o número.", "etapa_id": pacote["id"]})
+        esperar_chamadas(claude, 4)
+        refeito = esperar(c, video, 11, "concluida")
+
+    assert r.status_code == 202, r.text
+    refazer = claude.chamadas[3]
+    assert not refazer.so_leitura and "pacote.json" in refazer.texto and "Título mais curto, sem o número." in refazer.texto
+    assert refeito["comentario"] is None  # o pedido vale uma vez: refazer de novo não repete

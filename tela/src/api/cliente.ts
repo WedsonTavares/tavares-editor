@@ -31,6 +31,7 @@ export type SugestaoDeCanal = Esquemas["SugestaoDeCanal"];
 export type Estimativa = Esquemas["Estimativa"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
+export type Conversa = Esquemas["Conversa"];
 
 const CHAVE_TOKEN = "tavares-token";
 

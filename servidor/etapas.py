@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import conferencia, contexto, metricas, pacote, perguntas, skill_do_canal
+from servidor import conferencia, contexto, mensagens, metricas, pacote, perguntas, skill_do_canal
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -55,13 +55,17 @@ class Definicao:
     guardar_ao_rodar: bool = True   # rodar de novo guarda a saída anterior (a narração guarda só ao refazer)
     refaz_ao_reprovar: bool = False  # reprovar com comentário já põe o ajuste na fila (vídeo final)
     pela_aba: str | None = None      # começa pela sua decisão nessa aba do vídeo: nunca roda sozinha
+    sem_pedido: str | None = None    # a etapa não muda por pedido em texto (Conversa): o caminho certo
 
 
 ETAPAS_DO_VIDEO = [
     Definicao(6, "roteiro", "Roteiro", True, "claude", ("roteiro.md",)),
     Definicao(7, "quadro-chave", "Quadro-chave", True, "render", ("projeto.json", "quadro-chave")),
-    Definicao(8, "narracao", "Narração", False, "voz", ("audio",), confirma_voz=True, guardar_ao_rodar=False),
-    Definicao(9, "montagem", "Montagem", False, "render"),
+    Definicao(8, "narracao", "Narração", False, "voz", ("audio",), confirma_voz=True, guardar_ao_rodar=False,
+              sem_pedido="A narração não muda por pedido em texto: ouça as partes na aba Narração e refaça a que precisar."),
+    Definicao(9, "montagem", "Montagem", False, "render",
+              sem_pedido="A montagem segue o projeto: peça a mudança em Ajustes e vídeo final, quando ele estiver esperando "
+                         "a sua aprovação."),
     Definicao(10, "ajustes", "Ajustes e vídeo final", True, "claude", guardar_ao_rodar=False, refaz_ao_reprovar=True),
     Definicao(11, "pacote", "Pacote de publicação", False, "claude", (pacote.ARQUIVO,)),
     # roda só quando você marca o vídeo como validado: o Claude propõe a skill do canal, que só entra com aprovação
@@ -96,9 +100,9 @@ class PrecisaOuvir(Exception):
 class ClaudePerguntou(Exception):
     """O Claude gravou perguntas.json e parou: a etapa espera a resposta do Wedson."""
 
-    def __init__(self, sessao: str | None, quantas: int):
-        super().__init__(f"{quantas} pergunta(s)")
-        self.sessao, self.quantas = sessao, quantas
+    def __init__(self, sessao: str | None, pendentes: perguntas.Perguntas):
+        super().__init__(f"{len(pendentes.perguntas)} pergunta(s)")
+        self.sessao, self.quantas, self.pendentes = sessao, len(pendentes.perguntas), pendentes
 
 
 class Etapas:
@@ -281,10 +285,48 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
             if not self._mudar(con, etapa, "pronta", de=("esperando_aprovacao",), comentario=comentario):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está mais esperando aprovação.")
-            contexto.anexar(Path(self._video(con, etapa["alvo_id"])["pasta"]),
-                            f"{etapa['nome']} reprovado. O que mudar: {comentario}")
+            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            contexto.anexar(pasta, f"{etapa['nome']} reprovado. O que mudar: {comentario}")
+        self._na_conversa(pasta, etapa["alvo_id"], "voce", comentario, tipo="pedido", etapa=etapa["nome"])
         if POR_NUMERO[etapa["numero"]].refaz_ao_reprovar:
             self.rodar(etapa_id)  # o pedido de ajuste já entra na fila
+
+    def corrigivel(self, etapa: dict) -> bool:
+        """A etapa aceita agora um pedido de correção em texto (Conversa): esperando aprovação ou já feita."""
+        d = POR_NUMERO[etapa["numero"]]
+        if d.sem_pedido or not etapa.get("disponivel", True):
+            return False
+        return etapa["estado"] == "esperando_aprovacao" or (
+            etapa["estado"] in ("concluida", "desatualizada", "falhou") and not d.pela_aba)
+
+    def pedir_correcao(self, etapa_id: int, comentario: str) -> str:
+        """O pedido de correção da Conversa: reprova a etapa que espera aprovação ou refaz a que já foi feita, sempre
+        com o pedido junto (uma rodada só). Devolve o aviso para a conversa."""
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            estilo = self._video(con, etapa["alvo_id"])["estilo"]
+        d = POR_NUMERO[etapa["numero"]]
+        if d.sem_pedido:
+            raise EtapaRecusada(d.sem_pedido)
+        if not self.corrigivel(self._para_a_tela(etapa, estilo)):
+            raise EtapaRecusada(f"{etapa['nome']} não recebe pedido de correção agora ({etapa['estado'].replace('_', ' ')}).")
+        if etapa["estado"] == "esperando_aprovacao":
+            self.reprovar(etapa_id, comentario)
+            if not d.refaz_ao_reprovar:
+                try:
+                    self.rodar(etapa_id)
+                except EtapaRecusada as e:
+                    return f"Pedido anotado, mas {etapa['nome']} não rodou: {e.mensagem}"
+        else:
+            self.refazer(etapa_id, comentario)
+            return (f"Pedido enviado: {etapa['nome']} voltou para a fila com a sua correção. A versão anterior ficou em "
+                    "versoes/, e as etapas seguintes vão precisar rodar de novo.")
+        return f"Pedido enviado: {etapa['nome']} voltou para a fila com a sua correção."
+
+    def _na_conversa(self, pasta: Path, video_id: int, quem: str, texto: str, **extra) -> None:
+        """A mensagem aparece na Conversa do vídeo (tarefa 26). Nunca derruba a etapa: se o disco falhar, segue."""
+        if mensagens.acrescentar(pasta, quem, texto, **extra):
+            self.ctx.eventos.publicar("conversa", {"alvo": "videos", "id": video_id})
 
     def perguntas_da_etapa(self, etapa_id: int) -> perguntas.Perguntas:
         with self.ctx.banco.conexao() as con:
@@ -324,9 +366,12 @@ class Etapas:
             perguntas.guardar_respostas(pasta, pendentes, respostas)
             contexto.anexar(pasta, f"Respostas de {video['perfil_nome']}: " +
                             "; ".join(f"{p.titulo}: {respostas[p.id]}" for p in pendentes.perguntas))
+        self._na_conversa(pasta, video["id"], "voce", "\n".join(f"{p.id}. {p.titulo}: {respostas[p.id]}"
+                                                                for p in pendentes.perguntas), tipo="respostas", etapa=etapa["nome"])
         return self.rodar(etapa_id)
 
-    def refazer(self, etapa_id: int) -> int | None:
+    def refazer(self, etapa_id: int, comentario: str | None = None) -> int | None:
+        """Guarda a versão atual e roda de novo. Com `comentario` (pedido pela Conversa), a etapa refaz já com ele."""
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] not in ("concluida", "esperando_aprovacao", "falhou", "desatualizada", "esperando_resposta"):
@@ -340,8 +385,11 @@ class Etapas:
             self._guardar_versao(pasta, etapa)
             self._invalidar_seguintes(con, seguintes)
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
-            self._mudar(con, etapa, "pronta")
-            contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/.")
+            self._mudar(con, etapa, "pronta", **({"comentario": comentario} if comentario else {}))
+            contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/."
+                            + (f" O que mudar: {comentario}" if comentario else ""))
+        if comentario:
+            self._na_conversa(pasta, etapa["alvo_id"], "voce", comentario, tipo="pedido", etapa=etapa["nome"])
         if POR_NUMERO[etapa["numero"]].confirma_voz:
             return None  # a narração espera você confirmar a voz de novo
         return self.rodar(etapa_id)
@@ -433,6 +481,17 @@ class Etapas:
                 self._mudar(con, self._ler(con, item["etapa_id"]), "falhou", de=("rodando", "na_fila"),
                             mensagem=f"Erro inesperado: {e}")
             return False
+        finally:
+            self._anotar_conversa(item["etapa_id"])
+
+    def _anotar_conversa(self, etapa_id: int) -> None:
+        """O que a Conversa deixou para o CONTEXTO.md enquanto a etapa rodava entra agora. Nunca derruba a fila."""
+        try:
+            with self.ctx.banco.conexao() as con:
+                pasta = Path(self._video(con, self._ler(con, etapa_id)["alvo_id"])["pasta"])
+            mensagens.anotar_pendentes(pasta)
+        except Exception:  # noqa: BLE001 - a etapa sumiu no meio: não há o que anotar
+            pass
 
     def _executar_item(self, item: dict, cancelado: Callable[[], bool]) -> bool:
         with self.ctx.banco.conexao() as con:
@@ -478,6 +537,9 @@ class Etapas:
                     self._mudar(con, etapa, "esperando_resposta", sessao=e.sessao, retomar=0)
                 self.ctx.eventos.publicar("pergunta", {"etapa_id": etapa["id"], "video_id": video["id"],
                                                        "video": video["titulo"], "quantas": e.quantas})
+                self._na_conversa(Path(video["pasta"]), video["id"], "claude", "Parei com pergunta(s) para você:\n" + "\n".join(
+                    f"{q.id}. {q.titulo}: {q.texto} (recomendo: {q.recomendacao})" for q in e.pendentes.perguntas),
+                    tipo="perguntas", etapa=etapa["nome"])
                 return True
             except (FalhaDaEtapa, ClaudeNaoInstalado) as e:
                 if cancelado():
@@ -530,7 +592,7 @@ class Etapas:
                 return resultado
             ate = self.ctx.contas.bloquear(conta.id, resultado.renova_em, resultado.mensagem)
             registrar(f"A conta {conta.nome} bateu no limite de uso (libera {quando(ate)}). Seguindo na próxima conta.")
-            if resultado.sessao:
+            if resultado.sessao and not pedido.so_leitura:  # a conversa só lê: a mesma pergunta, do zero, na próxima conta
                 pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DO_LIMITE + PROTOCOLO_DE_PERGUNTAS)
 
     def retomar_esperando_conta(self) -> None:
@@ -579,7 +641,7 @@ class Etapas:
         except perguntas.PerguntasInvalidas as e:
             raise FalhaDaEtapa(str(e)) from e
         if pendentes:
-            raise ClaudePerguntou(resultado.sessao, len(pendentes.perguntas))
+            raise ClaudePerguntou(resultado.sessao, pendentes)
         return resultado
 
     # -------------------------------------------------------------- etapas 8 e 9: narração e montagem do mapa
@@ -713,7 +775,9 @@ class Etapas:
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
             contexto_canal=self._contexto_do_canal(video), extra_formato=extra,
-            roteiro=roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)")
+            roteiro=roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)",
+            comentario=(f"\nO pacote anterior foi refeito a pedido de {video['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
+                        if etapa["comentario"] else ""))
         marca = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, marca, "a etapa")
@@ -722,6 +786,9 @@ class Etapas:
         except pacote.PacoteInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar(f"Pacote pronto: {pronto.titulo}")
+        if etapa["comentario"]:  # o pedido vale uma vez: refazer de novo não repete
+            with self.ctx.banco.conexao() as con:
+                con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return resultado.sessao
 
     # -------------------------------------------------------------- etapa 10: ajustes e vídeo final

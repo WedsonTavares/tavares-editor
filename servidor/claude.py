@@ -24,6 +24,10 @@ class PedidoClaude:
     pastas_extras: list[Path] = field(default_factory=list)  # leitura fora da pasta (contexto do canal)
     sessao: str | None = None    # retoma esta sessão
     config_dir: Path | None = None  # conta do Claude (tarefa 06)
+    so_leitura: bool = False     # a Conversa (tarefa 26): o Claude só lê, nada de escrever, editar ou rodar comandos
+
+
+PROIBIDAS_NA_LEITURA = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash")
 
 
 @dataclass
@@ -33,6 +37,7 @@ class ResultadoClaude:
     mensagem: str = ""
     limite: bool = False                # a conta bateu no limite de uso
     renova_em: datetime | None = None   # quando a conta libera, se o Claude disse
+    texto: str = ""                     # a resposta final do Claude (a Conversa mostra)
 
 
 # "You've hit your weekly limit", "hit your session limit", "5-hour limit reached", "usage limit", "rate_limit"
@@ -123,7 +128,10 @@ class ExecutorClaude:
         if not exe:
             raise ClaudeNaoInstalado()
         cmd = [exe, "-p", "--output-format", "stream-json", "--verbose",
-               "--permission-mode", "acceptEdits", "--allowedTools", ",".join(pedido.ferramentas)]
+               "--permission-mode", "default" if pedido.so_leitura else "acceptEdits",
+               "--allowedTools", ",".join(pedido.ferramentas)]
+        if pedido.so_leitura:
+            cmd += ["--disallowedTools", ",".join(PROIBIDAS_NA_LEITURA)]
         for extra in pedido.pastas_extras:
             cmd += ["--add-dir", str(extra)]
         if pedido.sessao:
@@ -176,4 +184,4 @@ class ExecutorClaude:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).")
         if resultado.get("is_error"):
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=str(resultado.get("result") or "O Claude terminou com erro.")[:500])
-        return ResultadoClaude(ok=True, sessao=sessao)
+        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip())

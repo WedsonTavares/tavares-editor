@@ -3071,6 +3071,190 @@
         }
       }
     },
+    "/api/videos/{video_id}/conversa": {
+      "get": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Conversa Do Video",
+        "operationId": "conversa_do_video_api_videos__video_id__conversa_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Mandar No Video",
+        "operationId": "mandar_no_video_api_videos__video_id__conversa_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MensagemNova"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__conversa__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/conversa": {
+      "get": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Conversa Do Canal",
+        "operationId": "conversa_do_canal_api_canais__canal_id__conversa_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "conversa"
+        ],
+        "summary": "Mandar No Canal",
+        "operationId": "mandar_no_canal_api_canais__canal_id__conversa_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MensagemNova"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__conversa__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -3641,6 +3825,62 @@
         ],
         "title": "ContaNova"
       },
+      "Conversa": {
+        "properties": {
+          "mensagens": {
+            "items": {
+              "$ref": "#/components/schemas/Mensagem"
+            },
+            "type": "array",
+            "title": "Mensagens"
+          },
+          "respondendo": {
+            "type": "boolean",
+            "title": "Respondendo"
+          },
+          "ocupada": {
+            "type": "boolean",
+            "title": "Ocupada"
+          },
+          "etapa_esperando": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtapaDaConversa"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "corrigiveis": {
+            "items": {
+              "$ref": "#/components/schemas/EtapaDaConversa"
+            },
+            "type": "array",
+            "title": "Corrigiveis"
+          },
+          "etapa_perguntando": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtapaDaConversa"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensagens",
+          "respondendo",
+          "ocupada",
+          "etapa_esperando",
+          "corrigiveis",
+          "etapa_perguntando"
+        ],
+        "title": "Conversa"
+      },
       "Cota": {
         "properties": {
           "usado": {
@@ -3940,6 +4180,34 @@
           "disponivel"
         ],
         "title": "Etapa"
+      },
+      "EtapaDaConversa": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "nome",
+          "estado"
+        ],
+        "title": "EtapaDaConversa"
       },
       "Evento": {
         "properties": {
@@ -4423,6 +4691,86 @@
           "programas"
         ],
         "title": "ListaDeProgramas"
+      },
+      "Mensagem": {
+        "properties": {
+          "quem": {
+            "type": "string",
+            "enum": [
+              "voce",
+              "claude",
+              "painel"
+            ],
+            "title": "Quem"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "mensagem",
+              "pedido",
+              "perguntas",
+              "respostas"
+            ],
+            "title": "Tipo",
+            "default": "mensagem"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Em"
+          },
+          "etapa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quem",
+          "texto"
+        ],
+        "title": "Mensagem"
+      },
+      "MensagemNova": {
+        "properties": {
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texto"
+        ],
+        "title": "MensagemNova"
       },
       "MetricasDoVideo": {
         "properties": {
@@ -5832,6 +6180,17 @@
         "title": "VozConfirmada"
       },
       "servidor__rotas__contas__Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Ok"
+      },
+      "servidor__rotas__conversa__Ok": {
         "properties": {
           "ok": {
             "type": "boolean",

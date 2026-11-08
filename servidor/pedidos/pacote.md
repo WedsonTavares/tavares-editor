@@ -6,7 +6,7 @@ Contexto do canal (cópia do CONTEXTO.md do canal):
 {contexto_canal}
 
 Antes de começar, leia o CONTEXTO.md deste vídeo.
-
+{comentario}
 O roteiro aprovado (cópia):
 
 {roteiro}

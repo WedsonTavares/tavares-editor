@@ -1,8 +1,8 @@
-import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
-  type Canal, type Estilo, type Etapa, type ItemDaFila, type Pergunta, type SituacaoDaFila, type Video,
+  type Canal, type Estilo, type Etapa, type ItemDaFila, type SituacaoDaFila, type Video,
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
@@ -11,6 +11,8 @@ import { MetricasDoVideoPublicado } from "./Metricas";
 import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
+import { ConversaDoItem } from "./Conversa";
+import { ResponderPerguntas } from "./Perguntas";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -227,12 +229,26 @@ function rotuloDeAprovar(e: Etapa): string {
 }
 
 export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspetor) {
+  const [aba, setAba] = useState<"detalhes" | "conversa">("detalhes");
+  const item = video ? { tipo: "videos" as const, id: video.id } : canal ? { tipo: "canais" as const, id: canal.id } : null;
   return (
     <Area nome="Inspetor" classe="inspetor" semTopo={semTopo}>
-      {video ? <EtapasDoVideo video={video} canal={canal} /> : canal ? <DetalhesDoCanal canal={canal} estilos={estilos} /> : (
+      {item ? (
+        <div className="video-monitor">
+          <nav className="abas-monitor" role="tablist">
+            <button role="tab" aria-selected={aba === "detalhes"} onClick={() => setAba("detalhes")}>{video ? "Etapas" : "Canal"}</button>
+            <button role="tab" aria-selected={aba === "conversa"} onClick={() => setAba("conversa")}>
+              <MessageCircle size={13} /> Conversa
+            </button>
+          </nav>
+          {aba === "conversa" ? <ConversaDoItem item={item.tipo} id={item.id} />
+            : video ? <EtapasDoVideo video={video} canal={canal} aoConversar={() => setAba("conversa")} />
+            : canal && <DetalhesDoCanal canal={canal} estilos={estilos} />}
+        </div>
+      ) : (
         <div className="vazio">
           <ListChecks size={32} />
-          <span>As etapas, aprovações e perguntas do item escolhido aparecem aqui.</span>
+          <span>As etapas, aprovações e a conversa com o Claude do item escolhido aparecem aqui.</span>
         </div>
       )}
     </Area>
@@ -265,7 +281,7 @@ function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }
   );
 }
 
-function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) {
+function EtapasDoVideo({ video, canal, aoConversar }: { video: Video; canal: Canal | null; aoConversar: () => void }) {
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [erro, setErro] = useState("");
   const [reprovando, setReprovando] = useState<Etapa | null>(null);
@@ -333,6 +349,9 @@ function EtapasDoVideo({ video, canal }: { video: Video; canal: Canal | null }) 
                     <button className="botao" onClick={() => setReprovando(e)}>
                       <X size={14} /> {e.chave === "ajustes" ? "Pedir ajuste" : e.chave === "metricas" ? "Pedir outra proposta" : "Reprovar"}
                     </button>
+                    <button className="botao" onClick={aoConversar} title="Tire dúvidas com o Claude e peça a correção pela conversa">
+                      <MessageCircle size={14} /> Conversar
+                    </button>
                   </>
                 )}
                 {e.chave === "roteiro" && (
@@ -382,72 +401,6 @@ function Reprovar({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
           <button type="submit" className="botao principal" disabled={!comentario.trim()}>{etapa.chave === "ajustes" ? "Pedir ajuste" : "Reprovar"}</button>
         </div>
       </form>
-    </Janela>
-  );
-}
-
-/** Com "varias", cada clique liga ou desliga a opção; a resposta vai como "A; B". */
-function alternarOpcao(atual: string, opcao: string) {
-  const escolhidas = atual ? atual.split("; ") : [];
-  return (escolhidas.includes(opcao) ? escolhidas.filter((x) => x !== opcao) : [...escolhidas, opcao]).join("; ");
-}
-
-/** As perguntas do Claude no formato das rodadas: pergunta, opções e a recomendação já marcada. */
-function ResponderPerguntas({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
-  const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
-  const [respostas, setRespostas] = useState<Record<string, string>>({});
-  const [erro, setErro] = useState("");
-
-  useEffect(() => {
-    api.GET("/api/etapas/{etapa_id}/perguntas", { params: { path: { etapa_id: etapa.id } } }).then(({ data, error }) => {
-      if (error || !data) { setErro(mensagemDeErro(error)); return; }
-      setPerguntas(data.perguntas);
-      setRespostas(Object.fromEntries(data.perguntas.map((p) => [p.id, p.recomendacao])));
-    });
-  }, [etapa.id]);
-
-  const enviar = async (aceitarTodas: boolean) => {
-    const { error } = await api.POST("/api/etapas/{etapa_id}/responder", {
-      params: { path: { etapa_id: etapa.id } },
-      body: aceitarTodas ? { aceitar_recomendacoes: true } : { respostas },
-    });
-    if (error) setErro(mensagemDeErro(error));
-    else aoFechar();
-  };
-  const responder = (id: string, valor: string) => setRespostas((r) => ({ ...r, [id]: valor }));
-
-  return (
-    <Janela titulo={`O Claude perguntou: ${etapa.nome}`} aoFechar={aoFechar} larga>
-      <div className="perguntas">
-        {perguntas.map((p) => (
-          <fieldset key={p.id} className="pergunta">
-            <legend><span className="numero">{p.id}</span> {p.titulo}</legend>
-            <p>{p.texto}</p>
-            {p.opcoes?.length ? (
-              <div className="opcoes" role="radiogroup">
-                {p.opcoes.map((o) => (
-                  <button key={o} type="button" role={p.varias ? "checkbox" : "radio"} className="voz"
-                          aria-checked={p.varias ? (respostas[p.id] ?? "").split("; ").includes(o) : respostas[p.id] === o}
-                          onClick={() => responder(p.id, p.varias ? alternarOpcao(respostas[p.id] ?? "", o) : o)}>
-                    {o}{o === p.recomendacao && <small className="recomendado"> recomendado</small>}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <textarea className="entrada area-texto" rows={3} value={respostas[p.id] ?? ""} onChange={(e) => responder(p.id, e.target.value)} />
-            )}
-            <p className="dica">➡️ Recomendação: {p.recomendacao}</p>
-          </fieldset>
-        ))}
-      </div>
-      {erro && <p className="erro-texto">{erro}</p>}
-      <div className="acoes">
-        <button className="botao" onClick={aoFechar}>Depois</button>
-        <button className="botao" onClick={() => enviar(false)} disabled={!perguntas.length}>Enviar respostas</button>
-        <button className="botao principal" onClick={() => enviar(true)} disabled={!perguntas.length}>
-          <Check size={14} /> Sim, aceitar todas as recomendações
-        </button>
-      </div>
     </Janela>
   );
 }

@@ -1121,6 +1121,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/conversa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversa Do Video */
+        get: operations["conversa_do_video_api_videos__video_id__conversa_get"];
+        put?: never;
+        /** Mandar No Video */
+        post: operations["mandar_no_video_api_videos__video_id__conversa_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/conversa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversa Do Canal */
+        get: operations["conversa_do_canal_api_canais__canal_id__conversa_get"];
+        put?: never;
+        /** Mandar No Canal */
+        post: operations["mandar_no_canal_api_canais__canal_id__conversa_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -1344,6 +1380,19 @@ export interface components {
             /** Nome */
             nome: string;
         };
+        /** Conversa */
+        Conversa: {
+            /** Mensagens */
+            mensagens: components["schemas"]["Mensagem"][];
+            /** Respondendo */
+            respondendo: boolean;
+            /** Ocupada */
+            ocupada: boolean;
+            etapa_esperando: components["schemas"]["EtapaDaConversa"] | null;
+            /** Corrigiveis */
+            corrigiveis: components["schemas"]["EtapaDaConversa"][];
+            etapa_perguntando: components["schemas"]["EtapaDaConversa"] | null;
+        };
         /** Cota */
         Cota: {
             /** Usado */
@@ -1447,6 +1496,17 @@ export interface components {
             comentario?: string | null;
             /** Mensagem */
             mensagem?: string | null;
+        };
+        /** EtapaDaConversa */
+        EtapaDaConversa: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Nome */
+            nome: string;
+            /** Estado */
+            estado: string;
         };
         /** Evento */
         Evento: {
@@ -1583,6 +1643,33 @@ export interface components {
             link_do_winget: string;
             /** Programas */
             programas: components["schemas"]["SituacaoDoPrograma"][];
+        };
+        /** Mensagem */
+        Mensagem: {
+            /**
+             * Quem
+             * @enum {string}
+             */
+            quem: "voce" | "claude" | "painel";
+            /**
+             * Tipo
+             * @default mensagem
+             * @enum {string}
+             */
+            tipo?: "mensagem" | "pedido" | "perguntas" | "respostas";
+            /** Texto */
+            texto: string;
+            /** Em */
+            em?: string | null;
+            /** Etapa */
+            etapa?: string | null;
+        };
+        /** MensagemNova */
+        MensagemNova: {
+            /** Texto */
+            texto: string;
+            /** Etapa Id */
+            etapa_id?: number | null;
         };
         /** MetricasDoVideo */
         MetricasDoVideo: {
@@ -2086,6 +2173,14 @@ export interface components {
         };
         /** Ok */
         servidor__rotas__contas__Ok: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok?: boolean;
+        };
+        /** Ok */
+        servidor__rotas__conversa__Ok: {
             /**
              * Ok
              * @default true
@@ -4314,6 +4409,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Apagado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversa_do_video_api_videos__video_id__conversa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mandar_no_video_api_videos__video_id__conversa_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MensagemNova"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__conversa__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversa_do_canal_api_canais__canal_id__conversa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mandar_no_canal_api_canais__canal_id__conversa_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MensagemNova"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__conversa__Ok"];
                 };
             };
             /** @description Validation Error */
