@@ -2,6 +2,7 @@ import { ChevronDown, Folder, FolderOpen, FolderPlus, Plus, RefreshCw, Volume2 }
 import { useCallback, useEffect, useRef, useState } from "react";
 import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Nicho, type Perfil, type Voz } from "../api/cliente";
 import { Area, IconeDoFormato, Janela, NOME_DO_FORMATO, type Formato } from "./Basicos";
+import { TrazerRomaEmMapas } from "./TrazerRomaEmMapas";
 
 type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; aoSelecionar: (c: Canal | null) => void };
 
@@ -62,6 +63,7 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
             )}
           </div>
         ))}
+        <TrazerRomaEmMapas perfil={perfil} aoTrazer={carregar} />
       </div>
       {novoNicho && <NovoNicho perfil={perfil} aoFechar={() => setNovoNicho(false)} aoCriar={() => { setNovoNicho(false); carregar(); }} />}
       {novoCanalEm && (

@@ -156,7 +156,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .situacao.aviso { color: var(--aviso); border-color: var(--aviso); }
 
 /* ------------------------------------------------------------ árvore do estúdio */
-.arvore { padding: 6px; }
+.arvore { padding: 6px; display: flex; flex-direction: column; }
+.arvore > .vazio { height: auto; flex: 1; }  /* o estado vazio fica no meio e o cartão de trazer, embaixo */
 .linha-arvore { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 0 6px;
   border: 0; border-radius: var(--raio); background: none; text-align: left; cursor: pointer; }
 .linha-arvore:hover { background: var(--elevado); }
@@ -316,3 +317,5 @@ select.entrada { appearance: auto; }
 .campo-topo .rotulo { flex: 1; }
 .lembretes { margin: 0; padding-left: 18px; color: var(--aviso); display: grid; gap: 4px; }
 a.botao { text-decoration: none; justify-self: start; }
+.cartao-migracao { margin: auto 8px 8px; padding: 10px; display: grid; gap: 6px; border: 1px dashed var(--borda-forte); border-radius: var(--raio); background: var(--fundo); }
+.cartao-migracao .botao { justify-self: start; }

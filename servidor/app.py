@@ -142,6 +142,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.fila import Fila
     from servidor.rotas import contas as rotas_contas
     from servidor.rotas import estudio, perfis, videos
+    from servidor.rotas import migracao as rotas_migracao
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
 
@@ -217,6 +218,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(videos.rotas(ctx))
     app.include_router(rotas_contas.rotas(ctx))
     app.include_router(rotas_programas.rotas(ctx))
+    app.include_router(rotas_migracao.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():

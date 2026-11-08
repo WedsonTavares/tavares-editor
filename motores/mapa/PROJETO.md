@@ -15,7 +15,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `id`: S01, S02, S03... (na ordem).
 - `texto`: a frase como aparece na legenda (números em algarismos: "3 meses").
 - `fala`: a mesma frase como a voz lê (números por extenso: "três meses").
-- `camera`: [longitude, latitude, zoom]. Zoom 1 mostra o Mediterrâneo inteiro; 2,4 aproxima a Itália. O mapa cobre de -14 a 46 de longitude e de 0 a 72 de latitude.
+- `camera`: [longitude, latitude, zoom]. Zoom 1 mostra o Mediterrâneo inteiro; 2,4 aproxima a Itália. O zoom vai de 0,95 a 8 (acima de 6 a imagem já perde um pouco de nitidez). O mapa cobre de -14 a 46 de longitude e de 0 a 72 de latitude. A primeira cena precisa de câmera; numa cena sem `camera`, a câmera fica onde estava na cena anterior.
 - `elementos`: o que aparece na cena (lista abaixo).
 
 ## Quando cada elemento aparece (campos `em` e `ate`)
@@ -85,7 +85,7 @@ Texto preso a um ponto do mapa (`pos` [longitude, latitude]; `desloc` em pixels)
 
 ### seta
 
-Seta animada de um ponto a outro do mapa; `curva` entre -0,5 e 0,5.
+Seta animada de um ponto a outro do mapa; `curva` entre -0,5 e 0,5. `de` e `para` também aceitam um ponto da tela, `{"x": 840, "y": 1150}`, para apontar algo que não está no mapa (um cartão, um gráfico). A régua só aceita pontos do mapa.
 
 ```json
 {"tipo": "seta", "de": [14.2, 37.45], "para": [12.29, 41.75], "em": ":sicilia+0.2", "cor": "#c8962e", "larg": 10, "curva": -0.2}

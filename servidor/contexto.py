@@ -24,6 +24,18 @@ def anexar(pasta: Path, texto: str) -> None:
         f.write(f"- {_agora()}: {texto}\n")
 
 
+def acrescentar_secao(pasta: Path, titulo: str, corpo: str) -> None:
+    """Uma seção fixa (resultados, pautas) antes do Registro: o registro continua no fim, onde as etapas anexam."""
+    arq = pasta / ARQUIVO
+    texto = arq.read_text(encoding="utf-8")
+    secao = f"## {titulo}\n\n{corpo.strip()}\n\n"
+    if "## Registro" in texto:
+        texto = texto.replace("## Registro", secao + "## Registro", 1)
+    else:
+        texto = texto.rstrip("\n") + "\n\n" + secao
+    arq.write_text(texto, encoding="utf-8")
+
+
 def marca(pasta: Path) -> tuple[int, int] | None:
     """Tamanho e data do arquivo, para saber se o Claude atualizou o contexto."""
     arq = pasta / ARQUIVO

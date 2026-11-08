@@ -748,6 +748,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/trazer-roma-em-mapas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Situacao */
+        get: operations["situacao_api_perfis__perfil_id__trazer_roma_em_mapas_get"];
+        put?: never;
+        /** Trazer */
+        post: operations["trazer_api_perfis__perfil_id__trazer_roma_em_mapas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sistema/escolher-pasta": {
         parameters: {
             query?: never;
@@ -1098,6 +1116,11 @@ export interface components {
             /** Pasta */
             pasta: string;
         };
+        /** PedidoDeMigracao */
+        PedidoDeMigracao: {
+            /** Origem */
+            origem: string;
+        };
         /** PedidoDePasta */
         PedidoDePasta: {
             /** Sugestao */
@@ -1185,12 +1208,36 @@ export interface components {
              */
             aceitar_recomendacoes?: boolean;
         };
+        /** ResultadoDaMigracao */
+        ResultadoDaMigracao: {
+            /** Canal Id */
+            canal_id: number;
+            /** Video Id */
+            video_id: number;
+            /** Arquivos */
+            arquivos: number;
+            /** Pasta */
+            pasta: string;
+            /** Relatorio */
+            relatorio: string;
+        };
         /** SituacaoDaFila */
         SituacaoDaFila: {
             /** Pausada */
             pausada: boolean;
             /** Itens */
             itens: components["schemas"]["ItemDaFila"][];
+        };
+        /** SituacaoDaMigracao */
+        SituacaoDaMigracao: {
+            /** Feita */
+            feita: boolean;
+            /** Trazido Em */
+            trazido_em?: string | null;
+            /** Relatorio */
+            relatorio?: string | null;
+            /** Sugestao */
+            sugestao?: string | null;
         };
         /** SituacaoDoPrograma */
         SituacaoDoPrograma: {
@@ -2693,6 +2740,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["servidor__rotas__programas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    situacao_api_perfis__perfil_id__trazer_roma_em_mapas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDaMigracao"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trazer_api_perfis__perfil_id__trazer_roma_em_mapas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeMigracao"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoDaMigracao"];
                 };
             };
             /** @description Validation Error */

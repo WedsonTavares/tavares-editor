@@ -54,3 +54,30 @@ def test_refazer_a_montagem_guarda_o_video_anterior(tmp_path):
 
         esperar(c, video, 9, "concluida")
         assert list((Path(video["pasta"]) / "versoes").rglob("*.mp4"))
+
+
+def test_o_projeto_do_short_01_publicado_passa_como_o_motor_aceita(tmp_path):
+    """Cena sem câmera continua a anterior e o zoom chega a 6,5: o Short 01 foi renderizado assim."""
+    import json
+    raiz = Path(__file__).resolve().parents[2]
+    projeto = json.loads((raiz / "referencia" / "canal2-roma-em-mapas" / "Short 01 - Piratas" / "projeto.json").read_text(encoding="utf-8"))
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto), motores=MotorFalso())
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        esperar(c, video, 7, "esperando_aprovacao")
+
+
+@pytest.mark.parametrize("mudar, achado", [
+    (lambda p: p["cenas"][0].pop("camera"), "primeira cena"),
+    (lambda p: p["cenas"][1].update(camera=[12.7, 41.3, 0.5]), "zoom"),
+    (lambda p: p["cenas"][1].update(camera=[12.7, 41.3, 9]), "zoom"),
+])
+def test_camera_que_o_motor_nao_desenha_e_recusada(tmp_path, mudar, achado):
+    projeto = copy.deepcopy(PROJETO_MAPA)
+    mudar(projeto)
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto), motores=MotorFalso())
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        assert achado in esperar(c, video, 7, "falhou")["mensagem"]

@@ -14,3 +14,5 @@
 - [ ] A etapa 5 grava 15 pautas, e a aprovação 2 escolhe quais viram vídeo.
 - [ ] "Criar vídeo desta pauta" cria a pasta numerada do vídeo, com a pauta como entrada do roteiro.
 - [ ] Os pedidos são versionados e citam a skill fabrica-videos-dark e o método da Fábrica de Nichos.
+
+**Nota (tarefa 15):** o Roma em Mapas já chega com `pautas.json` na pasta do canal: lista de `{numero, titulo, original, views_do_original, tema, notas, aprovada}`. As pautas desta tarefa devem usar o mesmo arquivo.

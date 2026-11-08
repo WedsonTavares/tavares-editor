@@ -1923,6 +1923,98 @@
         }
       }
     },
+    "/api/perfis/{perfil_id}/trazer-roma-em-mapas": {
+      "get": {
+        "tags": [
+          "migracao"
+        ],
+        "summary": "Situacao",
+        "operationId": "situacao_api_perfis__perfil_id__trazer_roma_em_mapas_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDaMigracao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "migracao"
+        ],
+        "summary": "Trazer",
+        "operationId": "trazer_api_perfis__perfil_id__trazer_roma_em_mapas_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeMigracao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDaMigracao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sistema/escolher-pasta": {
       "post": {
         "tags": [
@@ -2815,6 +2907,19 @@
         ],
         "title": "PastaSugerida"
       },
+      "PedidoDeMigracao": {
+        "properties": {
+          "origem": {
+            "type": "string",
+            "title": "Origem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "origem"
+        ],
+        "title": "PedidoDeMigracao"
+      },
       "PedidoDePasta": {
         "properties": {
           "sugestao": {
@@ -3016,6 +3121,39 @@
         "type": "object",
         "title": "Respostas"
       },
+      "ResultadoDaMigracao": {
+        "properties": {
+          "canal_id": {
+            "type": "integer",
+            "title": "Canal Id"
+          },
+          "video_id": {
+            "type": "integer",
+            "title": "Video Id"
+          },
+          "arquivos": {
+            "type": "integer",
+            "title": "Arquivos"
+          },
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          },
+          "relatorio": {
+            "type": "string",
+            "title": "Relatorio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canal_id",
+          "video_id",
+          "arquivos",
+          "pasta",
+          "relatorio"
+        ],
+        "title": "ResultadoDaMigracao"
+      },
       "SituacaoDaFila": {
         "properties": {
           "pausada": {
@@ -3036,6 +3174,52 @@
           "itens"
         ],
         "title": "SituacaoDaFila"
+      },
+      "SituacaoDaMigracao": {
+        "properties": {
+          "feita": {
+            "type": "boolean",
+            "title": "Feita"
+          },
+          "trazido_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trazido Em"
+          },
+          "relatorio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relatorio"
+          },
+          "sugestao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sugestao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feita"
+        ],
+        "title": "SituacaoDaMigracao"
       },
       "SituacaoDoPrograma": {
         "properties": {

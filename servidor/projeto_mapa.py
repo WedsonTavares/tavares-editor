@@ -15,12 +15,17 @@ class Elemento(BaseModel):
     tipo: TIPOS
 
 
+# O mapa base tem 3888x6091 px (3 vezes o zoom 1). Abaixo de 0,95 a tela passaria da borda do mapa; acima de 8 a
+# imagem amplia mais de 2,6 vezes e perde nitidez. O Short 01 publicado chegou a 6,5.
+ZOOM_MINIMO, ZOOM_MAXIMO = 0.95, 8
+
+
 class Cena(BaseModel):
     model_config = ConfigDict(extra="allow")
     id: str
     texto: str
     fala: str | None = None
-    camera: tuple[float, float, float]
+    camera: tuple[float, float, float] | None = None  # sem câmera, a cena continua a da anterior (como o motor faz)
     elementos: list[Elemento] = []
 
     @field_validator("texto")
@@ -33,11 +38,13 @@ class Cena(BaseModel):
     @field_validator("camera")
     @classmethod
     def camera_no_mapa(cls, v):
+        if v is None:
+            return v
         lon, lat, zoom = v
         if not (-14 <= lon <= 46 and 0 <= lat <= 72):
             raise ValueError(f"câmera fora do mapa ({lon}, {lat}); o mapa vai de -14 a 46 de longitude e de 0 a 72 de latitude")
-        if not 0.5 <= zoom <= 6:
-            raise ValueError(f"zoom {zoom} fora do intervalo de 0,5 a 6")
+        if not ZOOM_MINIMO <= zoom <= ZOOM_MAXIMO:
+            raise ValueError(f"zoom {zoom} fora do intervalo de {ZOOM_MINIMO} a {ZOOM_MAXIMO}".replace(".", ","))
         return v
 
 
@@ -53,6 +60,8 @@ class ProjetoMapa(BaseModel):
             raise ValueError("o projeto não tem cenas")
         if len({c.id for c in v}) != len(v):
             raise ValueError("há cenas com o mesmo id")
+        if v[0].camera is None:
+            raise ValueError("a primeira cena precisa de camera: [longitude, latitude, zoom]")
         return v
 
 
@@ -71,6 +80,11 @@ CAMPOS_DE_TEMPO = ("em", "ate", "queda")
 
 def _numeros(valor, quantos: int) -> bool:
     return isinstance(valor, (list, tuple)) and len(valor) == quantos and all(isinstance(v, (int, float)) for v in valor)
+
+
+def _posicao(v, na_tela: bool) -> bool:
+    """[longitude, latitude] no mapa ou, onde o motor aceita, {"x": ..., "y": ...} na tela."""
+    return _numeros(v, 2) or (na_tela and isinstance(v, dict) and _numeros([v.get("x"), v.get("y")], 2))
 
 
 def _conferir_elementos(projeto: dict) -> list[str]:
@@ -94,11 +108,12 @@ def _conferir_elementos(projeto: dict) -> list[str]:
             problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
         if (cor := no.get("cor")) is not None and not (isinstance(cor, str) and COR.match(cor)):
             problemas.append(f"{onde}: cor '{cor}' (use #RRGGBB)")
-        if "pos" in no and not (_numeros(no["pos"], 2) or (isinstance(no["pos"], dict) and _numeros([no["pos"].get("x"), no["pos"].get("y")], 2))):
+        if "pos" in no and not _posicao(no["pos"], na_tela=True):
             problemas.append(f"{onde}: pos '{no['pos']}' (use [longitude, latitude] ou {{\"x\": ..., \"y\": ...}})")
-        for campo in ("de", "para"):
-            if campo in no and no.get("tipo") in ("seta", "regua") and not _numeros(no[campo], 2):
-                problemas.append(f"{onde}: {campo} '{no[campo]}' (use [longitude, latitude])")
+        for campo in ("de", "para"):  # a seta aceita ponto do mapa ou da tela; a régua, só do mapa (como o motor)
+            if campo in no and no.get("tipo") in ("seta", "regua") and not _posicao(no[campo], na_tela=no.get("tipo") == "seta"):
+                dica = "[longitude, latitude] ou {\"x\": ..., \"y\": ...}" if no.get("tipo") == "seta" else "[longitude, latitude]"
+                problemas.append(f"{onde}: {campo} '{no[campo]}' (use {dica})")
         for campo in CAMPOS_DE_TEMPO:
             if isinstance(ref := no.get(campo), str) and (m := REFERENCIA_DE_CENA.match(ref)) and m.group(1) not in ids:
                 problemas.append(f"{onde}: {campo} '{ref}' aponta para a cena {m.group(1)}, que não existe")
