@@ -109,15 +109,15 @@ export default function App() {
   };
 
   /** O aviso "pergunta esperando" da barra abre o vídeo: o Inspetor mostra a Conversa com as perguntas (tarefa 29). */
-  const abrirVideo = async (canalId: number, videoId: number) => {
+  const abrirVideo = async (canalId: number, videoId: number | null) => {  // sem vídeo: a pergunta é de uma etapa do canal
     if (!perfil) return;
     const [{ data: estudio }, { data: videos }] = await Promise.all([
       api.GET("/api/perfis/{perfil_id}/estudio", { params: { path: { perfil_id: perfil.id } } }),
       api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canalId } } }),
     ]);
     const c = estudio?.nichos.flatMap((n) => n.canais ?? []).find((x) => x.id === canalId);
-    const v = videos?.find((x) => x.id === videoId);
-    if (c && v) { setCanal(c); setVideo(v); }
+    const v = videos?.find((x) => x.id === videoId) ?? null;
+    if (c && (v || videoId === null)) { setCanal(c); setVideo(v); }
   };
 
   if (desligado) return <PainelDesligado />;
@@ -142,7 +142,7 @@ export default function App() {
       <Divisoria area="div-fila" orientacao="horizontal" rotulo="Altura da Fila"
                  aoArrastar={(e) => layout.arrastar("fila", e)} aoTeclar={(e) => layout.teclado("fila", e)}
                  aoRestaurar={() => layout.restaurar("fila")} />
-      <Fila fila={fila} />
+      <Fila fila={fila} video={video} canal={canal} />
       {confirmarFechar && (
         <Dialogo
           titulo={ativos ? `Tem ${ativos} ${ativos === 1 ? "item" : "itens"} na fila. Pausar e fechar?` : "Fechar o painel?"}

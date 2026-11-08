@@ -311,6 +311,7 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
   const [avisoVoz, setAvisoVoz] = useState("");
   const [voz, setVoz] = useState("");
   const [erro, setErro] = useState("");
+  const [estudar, setEstudar] = useState(true);
   const audio = useRef<HTMLAudioElement>(null);
 
   const carregarVozes = useCallback(async () => {
@@ -347,7 +348,7 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
     if (!v) return;
     const { data, error } = await api.POST("/api/nichos/{nicho_id}/canais", {
       params: { path: { nicho_id: nicho.id } },
-      body: { nome, canal_modelo: modelo, formato, estilo, voz: v },
+      body: { nome, canal_modelo: modelo, formato, estilo, voz: v, estudar },
     });
     if (error || !data) setErro(mensagemDeErro(error));
     else aoCriar(data);
@@ -430,6 +431,10 @@ function NovoCanal({ nicho, estilos, sugestao, aoFechar, aoCriar }: {
           )}
           <audio ref={audio} hidden />
         </div>
+        <label className="marcador">
+          <input type="checkbox" checked={estudar} onChange={(e) => setEstudar(e.target.checked)} />
+          Estudar o canal modelo agora: o micropúblico e o formato (etapas 3 e 4) entram na fila
+        </label>
         {erro && <p className="erro-texto">{erro}</p>}
         <div className="acoes">
           <button type="button" className="botao" onClick={aoFechar}>Cancelar</button>

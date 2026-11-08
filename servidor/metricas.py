@@ -35,6 +35,18 @@ def gravar_publicacao(pasta: Path, **campos) -> dict:
     return dados
 
 
+def validado_em(pasta: Path):
+    """Quando o vídeo foi marcado como validado na etapa 12 (a regra dos 30 dias da skill do canal), ou None."""
+    from datetime import datetime
+    p = ler_publicacao(pasta)
+    if p.get("decisao") != "validou" or not p.get("decidido_em"):
+        return None
+    try:
+        return datetime.fromisoformat(p["decidido_em"])
+    except ValueError:
+        return None
+
+
 FORA_DO_PAINEL = "youtube-fora-do-painel.json"  # na pasta do canal: o que está no YouTube e não veio do painel
 
 

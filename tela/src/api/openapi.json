@@ -491,6 +491,156 @@
         }
       }
     },
+    "/api/canais/{canal_id}/pautas/{numero}": {
+      "put": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Decidir Pauta",
+        "description": "A aprovação 2 (tarefa 13), pauta por pauta.",
+        "operationId": "decidir_pauta_api_canais__canal_id__pautas__numero__put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Numero"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisaoDaPauta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/etapas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Etapas Do Canal",
+        "operationId": "etapas_do_canal_api_canais__canal_id__etapas_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Etapa"
+                  },
+                  "title": "Response Etapas Do Canal Api Canais  Canal Id  Etapas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/skill": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Skill",
+        "operationId": "ver_skill_api_canais__canal_id__skill_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillDoCanal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/pautas": {
       "get": {
         "tags": [
@@ -3709,6 +3859,11 @@
           },
           "voz": {
             "$ref": "#/components/schemas/Voz"
+          },
+          "estudar": {
+            "type": "boolean",
+            "title": "Estudar",
+            "default": false
           }
         },
         "type": "object",
@@ -4054,6 +4209,19 @@
           "validou"
         ],
         "title": "Decisao"
+      },
+      "DecisaoDaPauta": {
+        "properties": {
+          "aprovada": {
+            "type": "boolean",
+            "title": "Aprovada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aprovada"
+        ],
+        "title": "DecisaoDaPauta"
       },
       "DoStudio": {
         "properties": {
@@ -4510,12 +4678,23 @@
             "title": "Trabalho"
           },
           "video_id": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Video Id"
           },
           "video": {
             "type": "string",
             "title": "Video"
+          },
+          "canal_id": {
+            "type": "integer",
+            "title": "Canal Id"
           },
           "canal": {
             "type": "string",
@@ -4566,6 +4745,7 @@
           "trabalho",
           "video_id",
           "video",
+          "canal_id",
           "canal",
           "perfil",
           "criado_em",
@@ -5446,6 +5626,18 @@
             "type": "array",
             "title": "A Conferir"
           },
+          "aprovada": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovada",
+            "default": true
+          },
           "video_id": {
             "anyOf": [
               {
@@ -5639,7 +5831,14 @@
             "title": "Etapa"
           },
           "video_id": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Video Id"
           },
           "video": {
@@ -6204,6 +6403,46 @@
           "cota"
         ],
         "title": "SituacaoDoYouTube"
+      },
+      "SkillDoCanal": {
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "title": "Versao"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "revisar": {
+            "type": "boolean",
+            "title": "Revisar"
+          },
+          "dias": {
+            "type": "integer",
+            "title": "Dias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "versao",
+          "texto",
+          "data",
+          "revisar",
+          "dias"
+        ],
+        "title": "SkillDoCanal"
       },
       "SoNoYouTube": {
         "properties": {

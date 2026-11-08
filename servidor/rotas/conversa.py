@@ -79,7 +79,7 @@ def rotas(ctx) -> APIRouter:
     def ver(alvo: Alvo) -> Conversa:
         # primeiro o "respondendo", depois as mensagens: a resposta é gravada antes de ele virar falso
         respondendo, ocupada = ctx.conversas.respondendo(alvo), ctx.conversas.ocupada()
-        etapas = ctx.etapas.do_video(alvo.id) if alvo.tipo == "videos" else []
+        etapas = ctx.etapas.do_video(alvo.id) if alvo.tipo == "videos" else ctx.etapas.do_canal(alvo.id)
         resumo = lambda e: EtapaDaConversa(id=e["id"], numero=e["numero"], nome=e["nome"], estado=e["estado"])  # noqa: E731
         primeira = lambda estado: next((resumo(e) for e in etapas if e["estado"] == estado), None)  # noqa: E731
         return Conversa(mensagens=[Mensagem(**m) for m in mensagens.ler(alvo.pasta)], respondendo=respondendo,
@@ -94,8 +94,9 @@ def rotas(ctx) -> APIRouter:
             if nova.etapa_id is None:
                 ctx.conversas.perguntar(alvo, nova.texto)
             else:
-                if alvo.tipo != "videos" or nova.etapa_id not in {e["id"] for e in ctx.etapas.do_video(alvo.id)}:
-                    raise HTTPException(404, "Essa etapa não é deste vídeo.")
+                daqui = ctx.etapas.do_video(alvo.id) if alvo.tipo == "videos" else ctx.etapas.do_canal(alvo.id)
+                if nova.etapa_id not in {e["id"] for e in daqui}:
+                    raise HTTPException(404, "Essa etapa não é deste vídeo." if alvo.tipo == "videos" else "Essa etapa não é deste canal.")
                 ctx.conversas.pedir_correcao(alvo, nova.etapa_id, nova.texto)
         except ConversaOcupada as e:
             raise HTTPException(409, e.mensagem) from e

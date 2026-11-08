@@ -40,9 +40,9 @@ export function situacaoDoBloco(i: ItemDaFila, ehOUltimo: boolean, pausada: bool
       return { texto: `${quem} parou no limite do Claude. ${i.mensagem ?? ""} Volta sozinha quando uma conta liberar, `
         + (pausada ? "mas só com a fila andando: clique em Retomar." : "com a fila andando."), tom: "aviso" };
     case "esperando_resposta":
-      return { texto: `O Claude fez perguntas em ${quem}. Responda na Conversa do vídeo, no Inspetor (ela abre sozinha quando o vídeo está aberto).`, tom: "aviso" };
+      return { texto: `O Claude fez perguntas em ${quem}. Responda na Conversa do ${i.video_id == null ? "canal" : "vídeo"}, no Inspetor (ela abre sozinha quando ele está aberto).`, tom: "aviso" };
     case "esperando_aprovacao":
-      return { texto: `${quem} está pronto para você conferir. Aprove ou peça correção no Inspetor do vídeo.`, tom: "aviso" };
+      return { texto: `${quem} está pronto para você conferir. Aprove ou peça correção no Inspetor do ${i.video_id == null ? "canal" : "vídeo"}.`, tom: "aviso" };
     case "desatualizada":
       return { texto: `${quem} foi feito, mas uma etapa anterior mudou depois. Rode de novo no Inspetor.`, tom: "aviso" };
     case "na_fila": case "rodando":

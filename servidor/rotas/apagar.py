@@ -32,6 +32,7 @@ def rotas(ctx) -> APIRouter:
     def tirar_do_banco(con, nichos: list[int], canais: list[int], videos: list[int]) -> None:
         marcas = lambda ids: ",".join("?" * len(ids)) or "NULL"  # noqa: E731
         etapas = [e["id"] for e in con.execute(f"SELECT id FROM etapa WHERE alvo_tipo = 'video' AND alvo_id IN ({marcas(videos)})", videos)]
+        etapas += [e["id"] for e in con.execute(f"SELECT id FROM etapa WHERE alvo_tipo = 'canal' AND alvo_id IN ({marcas(canais)})", canais)]
         rodando = con.execute(f"SELECT e.nome FROM item_fila i JOIN etapa e ON e.id = i.etapa_id WHERE i.estado = 'rodando' "
                               f"AND i.etapa_id IN ({marcas(etapas)})", etapas).fetchone()
         if rodando:

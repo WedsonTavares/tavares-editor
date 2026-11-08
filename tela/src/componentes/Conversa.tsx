@@ -51,7 +51,9 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
   }, [item, id]);
   useEffect(() => { setConversa(null); setTexto(""); setErro(""); setEtapaDoPedido(null); carregar(); }, [carregar]);
   useAoVivo(["conversa"], (e) => { if (e.dados.alvo === item && e.dados.id === id) carregar(); });
-  useAoVivo(["etapa"], (e) => { if (item === "videos" && e.dados.alvo_tipo === "video" && e.dados.alvo_id === id) carregar(); });
+  useAoVivo(["etapa"], (e) => {  // as etapas deste vídeo, ou as do canal (3 a 5)
+    if (e.dados.alvo_tipo === (item === "videos" ? "video" : "canal") && e.dados.alvo_id === id) carregar();
+  });
 
   const quantas = conversa?.mensagens.length ?? 0;
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [quantas, conversa?.respondendo]);

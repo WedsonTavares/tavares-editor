@@ -11,9 +11,10 @@ import re
 from pathlib import Path
 
 from servidor import contexto, pautas
-from servidor.ytdlp import YtdlpFalhou, YtdlpParado, entradas
+from servidor.ytdlp import YtdlpFalhou, YtdlpParado, entradas, url_da_busca
 
 ARQUIVO = "original.md"
+PASTA_DO_MODELO = "modelo"  # na pasta do canal: as legendas dos vídeos mais vistos do canal modelo (etapa 4, tarefa 13)
 LIMITE_DA_ABA = 300
 _TAMANHO_MINIMO_PARA_CONTER = 15
 _SOM = re.compile(r"\[(?:music|música|musica|applause|aplausos|laughter|risos|sound|som)[^\]]*\]", re.IGNORECASE)
@@ -127,3 +128,104 @@ def _escrever(pasta: Path, achado: dict, modelo: str, texto: str) -> None:
         f"Canal modelo: {modelo}. Link: {achado['link']}" + (f" ({', '.join(numeros)})" if numeros else "") + ".\n\n"
         "## O que o original conta (legenda do YouTube, na ordem)\n\n"
         f"{texto}\n", encoding="utf-8")
+
+
+def _aba_do_formato(ytdlp, modelo: str, formato: str, limite: int) -> tuple[list[dict], str]:
+    """Os vídeos da aba do formato do canal (Shorts no Vertical, vídeos no Longo), ou da outra se essa não existir."""
+    shorts, videos = abas_do_modelo(modelo)
+    falha = None
+    for aba in ([shorts, videos] if formato == "vertical" else [videos, shorts]):
+        try:
+            lista = entradas(ytdlp.json(aba, limite))
+        except YtdlpParado:
+            raise
+        except YtdlpFalhou as e:
+            falha = e
+            continue
+        for v in lista:
+            v["link"] = f"https://www.youtube.com/shorts/{v['id']}" if aba == shorts else f"https://www.youtube.com/watch?v={v['id']}"
+        if lista:
+            return lista, aba
+    if falha:
+        raise falha
+    return [], ""
+
+
+def _views(v: dict) -> str:
+    return f"{v['views']:,}".replace(",", ".") if v.get("views") else "?"
+
+
+def legendas_do_modelo(ytdlp, modelo: str, formato: str, destino: Path, registrar, quantos: int = 6) -> list[str]:
+    """Etapa 4: a legenda dos vídeos mais vistos do canal modelo, um arquivo por vídeo, e o índice da aba com as views.
+    Devolve os nomes dos arquivos gravados (sem legenda, o vídeo fica de fora)."""
+    registrar(f"Lendo os vídeos do canal modelo {modelo}.")
+    try:
+        lista, aba = _aba_do_formato(ytdlp, modelo, formato, LIMITE_DA_ABA)
+    except YtdlpFalhou as e:
+        registrar(f"Não consegui ler o canal modelo: {e}")
+        return []
+    destino.mkdir(parents=True, exist_ok=True)
+    mais_vistos = sorted(lista, key=lambda v: v.get("views") or 0, reverse=True)
+    (destino / "INDICE.md").write_text(f"# Canal modelo {modelo}: os vídeos por views ({aba})\n\n" + "\n".join(
+        f"- {_views(v)} views: {v['titulo']} ({v['link']})" for v in mais_vistos[:60]) + "\n", encoding="utf-8")
+    gravados = []
+    for n, v in enumerate(mais_vistos[:quantos], start=1):
+        try:
+            vtt = ytdlp.legenda(v["link"])
+        except YtdlpParado:
+            raise
+        except YtdlpFalhou as e:
+            registrar(f"Sem a legenda de \"{v['titulo']}\": {e}")
+            continue
+        if not vtt or not (texto := texto_da_legenda(vtt)):
+            continue
+        nome = f"{n:02d} - {re.sub(r'[^\w ]', '', v['titulo'])[:60].strip()}.md"
+        (destino / nome).write_text(f"# {v['titulo']}\n\n{_views(v)} views. Link: {v['link']}.\n\n{texto}\n", encoding="utf-8")
+        gravados.append(nome)
+        registrar(f"Legenda de \"{v['titulo']}\" ({_views(v)} views).")
+    return gravados
+
+
+SHORTS_DA_SEMANA = "EgQIAxAJ"  # filtro da busca do YouTube: Shorts enviados esta semana (o da mineração é o do mês)
+RECENTES = "recentes.md"
+
+
+def legendas_ja_baixadas(destino: Path) -> list[str]:
+    return sorted(a.name for a in destino.glob("[0-9][0-9] - *.md")) if destino.is_dir() else []
+
+
+def ler_recentes(destino: Path) -> str:
+    try:
+        return (destino / RECENTES).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def recentes_do_modelo(ytdlp, modelo: str, formato: str, destino: Path, registrar, nicho: str = "", quantos: int = 30) -> str:
+    """Etapa 5, antes de cada lote: os últimos vídeos do canal modelo com as views de hoje (a aba vem do mais novo) e,
+    no Vertical, os Shorts do nicho que mais deram views nesta semana (busca do YouTube). Grava em modelo/recentes.md."""
+    partes = []
+    registrar(f"Conferindo o que o canal modelo {modelo} postou por último.")
+    try:
+        lista, _aba = _aba_do_formato(ytdlp, modelo, formato, quantos)
+        if lista:
+            partes.append(f"Os vídeos mais recentes de {modelo}, do mais novo ao mais antigo:\n"
+                          + "\n".join(f"- {_views(v)} views: {v['titulo']}" for v in lista[:quantos]))
+    except YtdlpFalhou as e:
+        registrar(f"Não consegui ler o canal modelo: {e}")
+    if nicho and formato == "vertical":
+        registrar(f'Conferindo os Shorts de "{nicho}" desta semana.')
+        try:
+            achados = sorted(entradas(ytdlp.json(url_da_busca(nicho, SHORTS_DA_SEMANA), 40)), key=lambda v: v.get("views") or 0, reverse=True)
+            if achados:
+                partes.append(f'Os Shorts de "{nicho}" desta semana que mais deram views:\n'
+                              + "\n".join(f"- {_views(v)} views: {v['titulo']} ({v.get('canal') or 'canal?'})" for v in achados[:15]))
+        except YtdlpParado:
+            raise
+        except YtdlpFalhou as e:
+            registrar(f"Não consegui a busca da semana: {e}")
+    texto = "\n\n".join(partes)
+    if texto:
+        destino.mkdir(parents=True, exist_ok=True)
+        (destino / RECENTES).write_text(f"# Antes do lote de pautas\n\n{texto}\n", encoding="utf-8")
+    return texto

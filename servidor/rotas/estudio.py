@@ -70,6 +70,7 @@ class CanalNovo(BaseModel):
     formato: Formato
     estilo: str
     voz: Voz
+    estudar: bool = False  # tarefa 13: o micropúblico e o formato do canal modelo (etapas 3 e 4) já entram na fila
 
     @field_validator("nome")
     @classmethod
@@ -198,11 +199,14 @@ def rotas(ctx) -> APIRouter:
             if not nicho:
                 raise HTTPException(404, "Nicho não encontrado.")
             try:
-                canal_id, numero, pasta = novo_canal(con, nicho["id"], Path(nicho["pasta"]), novo.model_dump())
+                canal_id, numero, pasta = novo_canal(con, nicho["id"], Path(nicho["pasta"]), novo.model_dump(exclude={"estudar"}))
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
-            return Canal(id=canal_id, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,
-                         formato=novo.formato, estilo=novo.estilo, voz=novo.voz)
+            ctx.etapas.criar_do_canal(con, canal_id)
+        if novo.estudar:  # a 4 entra sozinha quando a 3 terminar
+            ctx.etapas.rodar(next(e["id"] for e in ctx.etapas.do_canal(canal_id) if e["numero"] == 3))
+        return Canal(id=canal_id, numero=numero, nome=novo.nome, pasta=str(pasta), canal_modelo=novo.canal_modelo,
+                     formato=novo.formato, estilo=novo.estilo, voz=novo.voz)
 
     @r.get("/estilos", response_model=list[Estilo])
     def listar_estilos():

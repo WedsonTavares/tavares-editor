@@ -12,10 +12,13 @@ import os
 import re
 import threading
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 ARQUIVO = "pautas.json"
+NOVAS = "pautas-novas.json"   # o lote que a etapa 5 escreve; o painel numera e junta ao pautas.json, para a aprovação 2
 PAUTA_DO_VIDEO = "pauta.md"
+MAXIMO_NO_LOTE = 20
 TAMANHO_DO_TITULO = 120
 _A_CONFERIR = re.compile(r"^\s*[-*]?\s*A conferir[^:]*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
 _TEXTOS = ("titulo", "original", "views_do_original", "tema", "notas")
@@ -23,6 +26,14 @@ _TRAVA = threading.Lock()
 
 
 class PautaNaoAchada(Exception):
+    pass
+
+
+class PautaNaoAprovada(Exception):
+    pass
+
+
+class PautasInvalidas(Exception):
     pass
 
 
@@ -48,8 +59,9 @@ def _texto(valor) -> str | None:
 
 
 def ler(pasta_canal: Path) -> list[dict]:
-    """As pautas aprovadas do canal, na ordem do número. Sem arquivo, com ele quebrado ou com campo de tipo estranho,
-    fica só o que dá para usar."""
+    """As pautas do canal, na ordem do número: as aprovadas e as que esperam a aprovação 2 ("aprovada": null). As
+    descartadas ficam de fora. Pauta sem o campo conta como aprovada (as que vieram do Roma em Mapas). Sem arquivo,
+    com ele quebrado ou com campo de tipo estranho, fica só o que dá para usar."""
     try:
         dados = json.loads((pasta_canal / ARQUIVO).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -58,10 +70,19 @@ def ler(pasta_canal: Path) -> list[dict]:
     for p in dados if isinstance(dados, list) else []:
         if not (isinstance(p, dict) and isinstance(p.get("numero"), int) and p.get("titulo")) or p.get("aprovada") is False:
             continue
-        pauta = {**p, **{k: _texto(p.get(k)) for k in _TEXTOS}}
+        pauta = {**p, **{k: _texto(p.get(k)) for k in _TEXTOS}, "aprovada": p.get("aprovada", True)}
         pauta["titulo"] = " ".join(pauta["titulo"].split())[:TAMANHO_DO_TITULO]
         pautas.append(pauta)
     return sorted(pautas, key=lambda p: p["numero"])
+
+
+def descartadas(pasta_canal: Path) -> list[dict]:
+    """As pautas que você descartou na aprovação 2: o próximo lote não as propõe de novo."""
+    try:
+        dados = json.loads((pasta_canal / ARQUIVO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [p for p in dados if isinstance(dados, list) and isinstance(p, dict) and p.get("aprovada") is False and p.get("titulo")]
 
 
 def video_da_pauta(pauta: dict, videos: dict[int, str]) -> int | None:
@@ -83,18 +104,76 @@ def pauta_livre(pasta_canal: Path, numero: int, videos: dict[int, str]) -> dict:
         raise PautaNaoAchada(numero)
     if (feito := video_da_pauta(pauta, videos)) is not None:
         raise PautaJaFeita(feito)
+    if pauta["aprovada"] is not True:
+        raise PautaNaoAprovada(numero)
     return pauta
 
 
-def marcar_video(pasta_canal: Path, numero: int, video_id: int, pasta_video: Path) -> None:
+def _mudar(pasta_canal: Path, numero: int, **campos) -> bool:
     arq = pasta_canal / ARQUIVO
     dados = json.loads(arq.read_text(encoding="utf-8"))
+    achou = False
     for p in dados:
         if isinstance(p, dict) and p.get("numero") == numero:
-            p["video_id"], p["video_pasta"] = video_id, str(pasta_video)
+            p.update(campos)
+            achou = True
+    _gravar(arq, dados)
+    return achou
+
+
+def _gravar(arq: Path, dados: list) -> None:
     temp = arq.with_suffix(".tmp")
     temp.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, arq)
+
+
+def marcar_video(pasta_canal: Path, numero: int, video_id: int, pasta_video: Path) -> None:
+    _mudar(pasta_canal, numero, video_id=video_id, video_pasta=str(pasta_video))
+
+
+def decidir(pasta_canal: Path, numero: int, aprovada: bool) -> None:
+    """A aprovação 2, pauta por pauta: aprovada vira vídeo com um clique; descartada sai da lista (fica no arquivo)."""
+    with uma_de_cada_vez():
+        if not (pasta_canal / ARQUIVO).exists() or not _mudar(pasta_canal, numero, aprovada=aprovada):
+            raise PautaNaoAchada(numero)
+
+
+def receber_novas(pasta_canal: Path, ultimo_video: int) -> int:
+    """Junta o lote da etapa 5 ao pautas.json, numerado depois da última pauta e do último vídeo, esperando a aprovação 2.
+    Devolve quantas entraram."""
+    arq_novas = pasta_canal / NOVAS
+    try:
+        bruto = json.loads(arq_novas.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise PautasInvalidas("O Claude não entregou o pautas-novas.json. Veja o log e rode de novo.") from None
+    except ValueError as e:
+        raise PautasInvalidas(f"O pautas-novas.json não é um JSON válido ({e}). Rode de novo.") from None
+    lote = bruto.get("pautas") if isinstance(bruto, dict) else None
+    if not isinstance(lote, list) or not lote:
+        raise PautasInvalidas('O pautas-novas.json precisa da lista "pautas". Rode de novo.')
+    validas = [p for p in lote if isinstance(p, dict) and isinstance(p.get("titulo"), str) and p["titulo"].strip()][:MAXIMO_NO_LOTE]
+    if not validas:
+        raise PautasInvalidas("Nenhuma pauta do lote tem título. Rode de novo.")
+    with uma_de_cada_vez():
+        arq = pasta_canal / ARQUIVO
+        try:
+            dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
+        except ValueError:
+            dados = None
+        if not isinstance(dados, list):  # quebrado: regravar apagaria as pautas aprovadas e as já feitas
+            raise PautasInvalidas("O pautas.json do canal não dá para ler, e o lote novo não foi juntado a ele para não "
+                                  "apagar nada. Confira o arquivo na pasta do canal (o lote ficou em pautas-novas.json).")
+        # o lote novo substitui as pendentes do anterior (o que viraliza muda rápido); aprovadas e feitas ficam
+        dados = [p for p in dados if not (isinstance(p, dict) and "aprovada" in p and p["aprovada"] is None)]
+        numeros = [p["numero"] for p in dados if isinstance(p, dict) and isinstance(p.get("numero"), int)]
+        proximo = max(numeros + [ultimo_video], default=0) + 1
+        hoje = datetime.now().isoformat(timespec="minutes")
+        for n, p in enumerate(validas):
+            dados.append({"numero": proximo + n, **{k: _texto(p.get(k)) for k in _TEXTOS},
+                          "titulo": " ".join(p["titulo"].split())[:TAMANHO_DO_TITULO], "aprovada": None, "lote": hoje})
+        _gravar(arq, dados)
+        arq_novas.unlink()
+    return len(validas)
 
 
 def do_video(pasta_canal: Path, pasta_video: Path) -> dict | None:

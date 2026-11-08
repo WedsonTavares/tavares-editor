@@ -238,6 +238,25 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "micropublico":  # etapa 3 (tarefa 13): o público brasileiro do tema
+            (pedido.pasta / "micropublico.md").write_text("# Micropúblico\n\nHomens de 25 a 44 que gostam de história.\n", encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Micropúblico estudado.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-micro")
+        if cenario == "formato":  # etapa 4: a skill do canal a partir das legendas do canal modelo
+            (pedido.pasta / "skill").mkdir(exist_ok=True)
+            (pedido.pasta / "skill" / "rascunho.md").write_text(
+                "## Roteiro\n\n- Pergunta no título e número no primeiro segundo.\n\n## Visual\n\n- Mapa ilustrado.\n", encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Formato dissecado.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-formato")
+        if cenario == "pautas":  # etapa 5: 15 pautas para a aprovação 2
+            novas = [{"titulo": f"Pauta nova {n}", "original": f"Original {n}", "views_do_original": f"{n}00 mil",
+                      "tema": f"Tema {n}", "notas": f"- Fato {n}.\n- A conferir antes de gravar: a data {n}."} for n in range(1, 16)]
+            (pedido.pasta / "pautas-novas.json").write_text(json.dumps({"pautas": novas}, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- 15 pautas propostas.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-pautas")
         if cenario == "responde":  # a Conversa: responde lendo os arquivos, sem mudar nada
             return ResultadoClaude(ok=True, sessao="sessao-conversa", texto="O gancho usa o número 1.000 navios no primeiro segundo.")
         if cenario == "nao_instalado":

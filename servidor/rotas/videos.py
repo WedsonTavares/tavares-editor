@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, metricas, original, pautas
+from servidor import contexto, metricas, original, pautas, skill_do_canal
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
@@ -44,6 +44,18 @@ class Video(BaseModel):
     publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
 
 
+class DecisaoDaPauta(BaseModel):
+    aprovada: bool
+
+
+class SkillDoCanal(BaseModel):
+    versao: int
+    texto: str
+    data: str | None
+    revisar: bool   # decisão Q36: mais de 30 dias sem vídeo validado desde a versão em uso
+    dias: int
+
+
 class Pauta(BaseModel):
     numero: int
     titulo: str
@@ -52,6 +64,7 @@ class Pauta(BaseModel):
     tema: str | None = None
     notas: str | None = None
     a_conferir: list[str]
+    aprovada: bool | None = True      # None: esperando a aprovação 2 (as do lote da etapa 5)
     video_id: int | None = None       # o vídeo que já saiu desta pauta
     numero_ocupado_por: str | None = None  # outro vídeo do canal já usa o número desta pauta (o novo sai com o próximo)
 
@@ -110,7 +123,7 @@ class Respostas(BaseModel):
 class PerguntaPendente(BaseModel):
     etapa_id: int
     etapa: str
-    video_id: int
+    video_id: int | None   # None: pergunta numa etapa do canal
     video: str
     canal_id: int   # para a barra abrir o vídeo com um clique
     canal: str
@@ -124,8 +137,9 @@ class ItemDaFila(BaseModel):
     etapa: str
     numero: int
     trabalho: str
-    video_id: int
-    video: str
+    video_id: int | None        # None: etapa do canal (3 a 5)
+    video: str                  # o título do vídeo, ou o nome do canal na etapa do canal
+    canal_id: int
     canal: str
     perfil: str
     criado_em: str
@@ -159,6 +173,12 @@ def _recusa(e: EtapaRecusada) -> HTTPException:
     return HTTPException(e.status, e.mensagem)
 
 
+# o item da fila com o vídeo dele, ou com o canal (etapas 3 a 5): a etapa do canal não tem vídeo
+DO_ITEM_COM_O_ALVO = (" FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
+                      " LEFT JOIN video v ON e.alvo_tipo = 'video' AND v.id = e.alvo_id"
+                      " JOIN canal c ON c.id = CASE e.alvo_tipo WHEN 'video' THEN v.canal_id WHEN 'canal' THEN e.alvo_id END")
+
+
 def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api", tags=["videos"])
 
@@ -179,6 +199,8 @@ def rotas(ctx) -> APIRouter:
             return pautas.pauta_livre(Path(canal["pasta"]), numero, {v["id"]: v["pasta"] for v in videos_do_canal(canal["id"])})
         except pautas.PautaNaoAchada:
             raise HTTPException(404, f"O canal não tem a pauta {numero:02d}.") from None
+        except pautas.PautaNaoAprovada:
+            raise HTTPException(409, f"Aprove a pauta {numero:02d} antes de criar o vídeo dela.") from None
         except pautas.PautaJaFeita as e:
             with ctx.banco.conexao() as con:
                 v = con.execute("SELECT numero FROM video WHERE id = ?", (e.video_id,)).fetchone()
@@ -221,6 +243,34 @@ def rotas(ctx) -> APIRouter:
     def listar_videos(canal_id: int):
         return [situacao_do_video(v) for v in videos_do_canal(canal_id)]
 
+    @r.put("/canais/{canal_id}/pautas/{numero}", response_model=Ok)
+    def decidir_pauta(canal_id: int, numero: int, decisao: DecisaoDaPauta):
+        """A aprovação 2 (tarefa 13), pauta por pauta."""
+        try:
+            pautas.decidir(Path(canal_ou_404(canal_id)["pasta"]), numero, decisao.aprovada)
+        except pautas.PautaNaoAchada:
+            raise HTTPException(404, f"O canal não tem a pauta {numero:02d}.") from None
+        return Ok()
+
+    @r.get("/canais/{canal_id}/etapas", response_model=list[Etapa])
+    def etapas_do_canal(canal_id: int):
+        try:
+            return ctx.etapas.do_canal(canal_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.get("/canais/{canal_id}/skill", response_model=SkillDoCanal)
+    def ver_skill(canal_id: int):
+        canal = canal_ou_404(canal_id)
+        pasta = Path(canal["pasta"])
+        em_uso = skill_do_canal.atual(pasta)
+        if not em_uso:
+            raise HTTPException(404, "O canal ainda não tem skill: ela nasce na etapa 4 (Dissecar formato).")
+        validacoes = [d for v in videos_do_canal(canal_id) if (d := metricas.validado_em(Path(v["pasta"])))]
+        revisar, dias = skill_do_canal.revisar(pasta, validacoes)
+        feitas = skill_do_canal.historico(pasta)
+        return SkillDoCanal(versao=em_uso[0], texto=em_uso[1], data=feitas[-1]["data"] if feitas else None, revisar=revisar, dias=dias)
+
     @r.get("/canais/{canal_id}/pautas", response_model=list[Pauta])
     def listar_pautas(canal_id: int):
         canal = canal_ou_404(canal_id)
@@ -229,7 +279,7 @@ def rotas(ctx) -> APIRouter:
         lista = []
         for p in pautas.ler(Path(canal["pasta"])):
             feito = pautas.video_da_pauta(p, pastas)
-            lista.append(Pauta(**{k: p.get(k) for k in ("numero", "titulo", "original", "views_do_original", "tema", "notas")},
+            lista.append(Pauta(**{k: p.get(k) for k in ("numero", "titulo", "original", "views_do_original", "tema", "notas", "aprovada")},
                                a_conferir=pautas.a_conferir(p), video_id=feito,
                                numero_ocupado_por=None if feito else por_numero.get(p["numero"])))
         return lista
@@ -470,10 +520,11 @@ def rotas(ctx) -> APIRouter:
     def perguntas_pendentes(perfil_id: int | None = None):
         with ctx.banco.conexao() as con:
             linhas = con.execute(
-                "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, v.titulo AS video, c.id AS canal_id, c.nome AS canal,"
-                " n.perfil_id"
-                " FROM etapa e JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
-                " JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
+                "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, COALESCE(v.titulo, c.nome) AS video, c.id AS canal_id,"
+                " c.nome AS canal, n.perfil_id FROM etapa e"
+                " LEFT JOIN video v ON e.alvo_tipo = 'video' AND v.id = e.alvo_id"
+                " JOIN canal c ON c.id = CASE WHEN e.alvo_tipo = 'video' THEN v.canal_id ELSE e.alvo_id END"
+                " JOIN nicho n ON n.id = c.nicho_id"
                 " WHERE e.estado = 'esperando_resposta' ORDER BY e.atualizada_em").fetchall()
         return [PerguntaPendente(**dict(l)) for l in linhas if perfil_id is None or l["perfil_id"] == perfil_id]
 
@@ -481,13 +532,15 @@ def rotas(ctx) -> APIRouter:
     @r.get("/fila", response_model=SituacaoDaFila)
     def ver_fila():
         with ctx.banco.conexao() as con:
+            # o que espera e o que roda, mais a rodada mais nova de cada etapa (a falha antiga sai quando a etapa roda de novo)
             linhas = con.execute(
-                "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, v.id AS video_id, v.titulo AS video,"
-                " c.nome AS canal, p.nome AS perfil, i.criado_em, i.terminado_em, e.estado AS etapa_estado, e.mensagem"
-                " FROM item_fila i JOIN etapa e ON e.id = i.etapa_id JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
-                " JOIN canal c ON c.id = v.canal_id JOIN perfil p ON p.id = i.perfil_id"
-                " WHERE i.estado IN ('na_fila', 'rodando')"
-                "    OR i.id IN (SELECT id FROM item_fila WHERE estado IN ('concluido', 'falhou') ORDER BY id DESC LIMIT 20)"
+                "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, v.id AS video_id, COALESCE(v.titulo, c.nome) AS video,"
+                " c.id AS canal_id, c.nome AS canal, p.nome AS perfil, i.criado_em, i.terminado_em, e.estado AS etapa_estado,"
+                " e.mensagem" + DO_ITEM_COM_O_ALVO +
+                " JOIN perfil p ON p.id = i.perfil_id"
+                " WHERE i.estado IN ('na_fila', 'rodando') OR (i.estado IN ('concluido', 'falhou')"
+                "   AND (i.estado = 'concluido' OR e.estado = 'falhou')"  # a falha sai quando a etapa sai do erro
+                "   AND i.id IN (SELECT MAX(id) AS id FROM item_fila GROUP BY etapa_id ORDER BY id DESC LIMIT 400))"
                 " ORDER BY i.id").fetchall()
         from servidor.etapas import POR_NUMERO
         itens = [ItemDaFila(**dict(l), trabalho=POR_NUMERO[l["numero"]].trabalho) for l in linhas]
@@ -515,8 +568,8 @@ def rotas(ctx) -> APIRouter:
     async def acompanhar(item_id: int):
         """Abre um terminal que segue o log do bloco ao vivo (pedido do Wedson: ver a IA trabalhando, como no chat)."""
         with ctx.banco.conexao() as con:
-            item = con.execute("SELECT i.log, e.nome AS etapa, v.titulo AS video FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
-                               " JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video' WHERE i.id = ?", (item_id,)).fetchone()
+            item = con.execute("SELECT i.log, e.nome AS etapa, COALESCE(v.titulo, c.nome) AS video" + DO_ITEM_COM_O_ALVO +
+                               " WHERE i.id = ?", (item_id,)).fetchone()
         if not item:
             raise HTTPException(404, "Item não encontrado na fila.")
         log = Path(item["log"]) if item["log"] else None

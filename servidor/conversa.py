@@ -100,7 +100,8 @@ class Conversas:
     def _anotar(self, alvo: Alvo) -> None:
         """As notas vão para o CONTEXTO.md, para as próximas etapas e outras contas saberem. Com uma etapa do vídeo
         rodando, esperam: ela confere se o Claude atualizou o CONTEXTO.md, e a fila grava as notas quando ela termina."""
-        if alvo.tipo == "videos" and any(e["estado"] == "rodando" for e in self.ctx.etapas.do_video(alvo.id)):
+        etapas = self.ctx.etapas.do_video(alvo.id) if alvo.tipo == "videos" else self.ctx.etapas.do_canal(alvo.id)
+        if any(e["estado"] == "rodando" for e in etapas):
             return
         mensagens.anotar_pendentes(alvo.pasta)
 
@@ -125,10 +126,11 @@ class Conversas:
             onde = f"{atual['nome']} ({atual['estado'].replace('_', ' ')})" if atual else "todas as etapas feitas"
             linhas.append(f"- {v['numero']:02d}. {v['titulo']}: {onde}")
         pastas = {v["id"]: v["pasta"] for v in videos}
-        para_fazer = [f"- pauta {p['numero']:02d}. {p['titulo']}" for p in pautas.ler(alvo.pasta)
-                      if pautas.video_da_pauta(p, pastas) is None]
+        para_fazer = [f"- pauta {p['numero']:02d}. {p['titulo']}{'' if p['aprovada'] else ' (a aprovar)'}"
+                      for p in pautas.ler(alvo.pasta) if pautas.video_da_pauta(p, pastas) is None]
         return ("Vídeos do canal no painel:\n" + ("\n".join(linhas) or "- nenhum ainda")
-                + "\n\nPautas aprovadas que ainda não viraram vídeo (pautas.json):\n" + ("\n".join(para_fazer) or "- nenhuma"))
+                + "\n\nPautas que ainda não viraram vídeo (pautas.json; as marcadas \"a aprovar\" esperam a aprovação 2):\n"
+                + ("\n".join(para_fazer) or "- nenhuma"))
 
     def parar(self) -> None:
         if self.claude is not self.ctx.claude:  # nos testes, o Claude falso é o mesmo da fila, que já para sozinho

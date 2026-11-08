@@ -58,6 +58,7 @@ class Definicao:
     refaz_ao_reprovar: bool = False  # reprovar com comentário já põe o ajuste na fila (vídeo final)
     pela_aba: str | None = None      # começa pela sua decisão nessa aba do vídeo: nunca roda sozinha
     sem_pedido: str | None = None    # a etapa não muda por pedido em texto (Conversa): o caminho certo
+    roda_sozinha: bool = True        # entra na fila quando a anterior termina (a 5 espera o seu clique, a cada lote)
 
 
 ETAPAS_DO_VIDEO = [
@@ -74,7 +75,13 @@ ETAPAS_DO_VIDEO = [
     Definicao(12, "metricas", "Métricas e decisão", True, "claude", (skill_do_canal.PROPOSTA,), refaz_ao_reprovar=True,
               pela_aba="Métricas"),
 ]
-POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO}
+# tarefa 13: as etapas que rodam no canal (as 1 e 2 são do nicho, na pesquisa de nichos)
+ETAPAS_DO_CANAL = [
+    Definicao(3, "micropublico", "Micropúblico", False, "claude", ("micropublico.md",)),
+    Definicao(4, "formato", "Dissecar formato", False, "claude", guardar_ao_rodar=False),  # a skill guarda as versões dela
+    Definicao(5, "pautas", "Pautas", True, "claude", guardar_ao_rodar=False, roda_sozinha=False),  # aprovação 2
+]
+POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO + ETAPAS_DO_CANAL}
 
 
 class EtapaRecusada(Exception):
@@ -113,7 +120,8 @@ class Etapas:
         self.executores: dict[str, Callable] = {"roteiro": self._executar_roteiro, "quadro-chave": self._executar_quadro_chave,
                                                 "narracao": self._executar_narracao, "montagem": self._executar_montagem,
                                                 "ajustes": self._executar_ajustes, "pacote": self._executar_pacote,
-                           "metricas": self._executar_metricas}
+                           "metricas": self._executar_metricas, "micropublico": self._executar_micropublico,
+                           "formato": self._executar_formato, "pautas": self._executar_pautas}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
@@ -132,6 +140,23 @@ class Etapas:
                                  (video_id,)).fetchone()
         return [self._para_a_tela(dict(l), estilo["estilo"] if estilo else "") for l in linhas]
 
+    def do_canal(self, canal_id: int) -> list[dict]:
+        """As etapas 3 a 5 do canal. Canal criado antes delas existirem ganha as etapas na primeira leitura."""
+        with self.ctx.banco.conexao() as con:
+            canal = con.execute("SELECT estilo FROM canal WHERE id = ?", (canal_id,)).fetchone()
+            if not canal:
+                raise EtapaRecusada("Canal não encontrado.", 404)
+            if not con.execute("SELECT 1 FROM etapa WHERE alvo_tipo = 'canal' AND alvo_id = ?", (canal_id,)).fetchone():
+                self.criar_do_canal(con, canal_id)
+            linhas = con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'canal' AND alvo_id = ? ORDER BY numero",
+                                 (canal_id,)).fetchall()
+        return [self._para_a_tela(dict(l), canal["estilo"]) for l in linhas]
+
+    def criar_do_canal(self, con, canal_id: int) -> None:
+        for d in ETAPAS_DO_CANAL:
+            con.execute("INSERT INTO etapa (alvo_tipo, alvo_id, numero, chave, nome, estado) VALUES ('canal', ?, ?, ?, ?, ?)",
+                        (canal_id, d.numero, d.chave, d.nome, "pronta" if d.numero == 3 else "bloqueada"))
+
     def atual(self, video_id: int) -> dict | None:
         """A primeira etapa do vídeo que ainda não terminou (None: todas feitas)."""
         return next((e for e in self.do_video(video_id) if e["estado"] != "concluida"), None)
@@ -146,6 +171,15 @@ class Etapas:
         if not e:
             raise EtapaRecusada("Etapa não encontrada.", 404)
         return dict(e)
+
+    def _alvo(self, con, etapa: dict) -> dict:
+        """O vídeo ou o canal da etapa, com as mesmas chaves (pasta, perfil, canal) para o que serve aos dois."""
+        if etapa["alvo_tipo"] != "canal":
+            return self._video(con, etapa["alvo_id"])
+        c = dict(con.execute(
+            "SELECT c.*, n.nome AS nicho_nome, n.perfil_id, p.nome AS perfil_nome FROM canal c JOIN nicho n ON n.id = c.nicho_id"
+            " JOIN perfil p ON p.id = n.perfil_id WHERE c.id = ?", (etapa["alvo_id"],)).fetchone())
+        return {**c, "canal_id": c["id"], "canal_nome": c["nome"], "canal_pasta": c["pasta"], "titulo": c["nome"]}
 
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
@@ -188,14 +222,14 @@ class Etapas:
             etapa = self._ler(con, etapa_id)
             if POR_NUMERO[etapa["numero"]].confirma_voz and not voz_confirmada:
                 raise EtapaRecusada("Confirme a voz da narração antes de rodar.")
-            video_da_etapa = self._video(con, etapa["alvo_id"])
+            video_da_etapa = self._alvo(con, etapa)
             if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
                 raise EtapaRecusada("Essa etapa chega numa próxima versão do painel.", 400)
             if etapa["chave"] == "metricas" and metricas.ler_publicacao(Path(video_da_etapa["pasta"])).get("decisao") != "validou":
                 raise EtapaRecusada(SEM_DECISAO, 400)
             if etapa["estado"] not in ("pronta", "falhou", "desatualizada", "esperando_resposta"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
-            video = self._video(con, etapa["alvo_id"])
+            video = self._alvo(con, etapa)
             log = Path(video["pasta"]) / "logs" / f"{etapa['numero']:02d}-{etapa['chave']}-{datetime.now():%Y%m%d-%H%M%S}.log"
             if not self._mudar(con, etapa, "na_fila", de=("pronta", "falhou", "desatualizada", "esperando_resposta"), mensagem=None):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} já está na fila.")
@@ -206,7 +240,7 @@ class Etapas:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] != "esperando_aprovacao":
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
-            video = self._video(con, etapa["alvo_id"])
+            video = self._alvo(con, etapa)
             pasta = Path(video["pasta"])
             if etapa["chave"] == "ajustes" and not self._tem_video_final(pasta):
                 # a parada foi da conferência da voz no meio do ajuste: as partes estão boas de ouvido; agora remonta
@@ -281,7 +315,7 @@ class Etapas:
         """A etapa seguinte entra na fila sozinha, se já roda no painel e não pede a confirmação da voz."""
         definicao = POR_NUMERO[proxima["numero"]] if proxima else None
         if (proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"])
-                and not definicao.confirma_voz and not definicao.pela_aba):
+                and not definicao.confirma_voz and not definicao.pela_aba and definicao.roda_sozinha):
             self.rodar(proxima["id"])
 
     def reprovar(self, etapa_id: int, comentario: str) -> None:
@@ -291,9 +325,9 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
             if not self._mudar(con, etapa, "pronta", de=("esperando_aprovacao",), comentario=comentario):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está mais esperando aprovação.")
-            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            pasta = Path(self._alvo(con, etapa)["pasta"])
             contexto.anexar(pasta, f"{etapa['nome']} reprovado. O que mudar: {comentario}")
-        self._na_conversa(pasta, etapa["alvo_id"], "voce", comentario, tipo="pedido", etapa=etapa["nome"])
+        self._na_conversa(pasta, etapa, "voce", comentario, tipo="pedido", etapa=etapa["nome"])
         if POR_NUMERO[etapa["numero"]].refaz_ao_reprovar:
             self.rodar(etapa_id)  # o pedido de ajuste já entra na fila
 
@@ -310,7 +344,7 @@ class Etapas:
         com o pedido junto (uma rodada só). Devolve o aviso para a conversa."""
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
-            estilo = self._video(con, etapa["alvo_id"])["estilo"]
+            estilo = self._alvo(con, etapa)["estilo"]
         d = POR_NUMERO[etapa["numero"]]
         if d.sem_pedido:
             raise EtapaRecusada(d.sem_pedido)
@@ -329,15 +363,15 @@ class Etapas:
                     "versoes/, e as etapas seguintes vão precisar rodar de novo.")
         return f"Pedido enviado: {etapa['nome']} voltou para a fila com a sua correção."
 
-    def _na_conversa(self, pasta: Path, video_id: int, quem: str, texto: str, **extra) -> None:
-        """A mensagem aparece na Conversa do vídeo (tarefa 26). Nunca derruba a etapa: se o disco falhar, segue."""
+    def _na_conversa(self, pasta: Path, de: dict, quem: str, texto: str, **extra) -> None:
+        """A mensagem aparece na Conversa do vídeo ou do canal da etapa `de` (tarefa 26). Nunca derruba a etapa."""
         if mensagens.acrescentar(pasta, quem, texto, **extra):
-            self.ctx.eventos.publicar("conversa", {"alvo": "videos", "id": video_id})
+            self.ctx.eventos.publicar("conversa", {"alvo": "canais" if de["alvo_tipo"] == "canal" else "videos", "id": de["alvo_id"]})
 
     def perguntas_da_etapa(self, etapa_id: int) -> perguntas.Perguntas:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
-            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            pasta = Path(self._alvo(con, etapa)["pasta"])
         if etapa["estado"] != "esperando_resposta":
             raise EtapaRecusada(f"A etapa {etapa['nome']} não tem perguntas esperando resposta.", 404)
         try:
@@ -351,7 +385,7 @@ class Etapas:
     def responder(self, etapa_id: int, respostas: dict[str, str], aceitar_recomendacoes: bool) -> int:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
-            video = self._video(con, etapa["alvo_id"])
+            video = self._alvo(con, etapa)
         pasta = Path(video["pasta"])
         try:
             pendentes = perguntas.pendentes(pasta, guardar_invalido=False)
@@ -372,7 +406,7 @@ class Etapas:
             perguntas.guardar_respostas(pasta, pendentes, respostas)
             contexto.anexar(pasta, f"Respostas de {video['perfil_nome']}: " +
                             "; ".join(f"{p.titulo}: {respostas[p.id]}" for p in pendentes.perguntas))
-        self._na_conversa(pasta, video["id"], "voce", "\n".join(f"{p.id}. {p.titulo}: {respostas[p.id]}"
+        self._na_conversa(pasta, etapa, "voce", "\n".join(f"{p.id}. {p.titulo}: {respostas[p.id]}"
                                                                 for p in pendentes.perguntas), tipo="respostas", etapa=etapa["nome"])
         return self.rodar(etapa_id)
 
@@ -382,7 +416,7 @@ class Etapas:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] not in ("concluida", "esperando_aprovacao", "falhou", "desatualizada", "esperando_resposta"):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não pode ser refeita agora.")
-            pasta = Path(self._video(con, etapa["alvo_id"])["pasta"])
+            pasta = Path(self._alvo(con, etapa)["pasta"])
             seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero > ?",
                                                       (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"])).fetchall()]
             rodando = next((s for s in seguintes if s["estado"] == "rodando"), None)
@@ -395,7 +429,7 @@ class Etapas:
             contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/."
                             + (f" O que mudar: {comentario}" if comentario else ""))
         if comentario:
-            self._na_conversa(pasta, etapa["alvo_id"], "voce", comentario, tipo="pedido", etapa=etapa["nome"])
+            self._na_conversa(pasta, etapa, "voce", comentario, tipo="pedido", etapa=etapa["nome"])
         if POR_NUMERO[etapa["numero"]].confirma_voz:
             return None  # a narração espera você confirmar a voz de novo
         return self.rodar(etapa_id)
@@ -496,7 +530,7 @@ class Etapas:
         """O que a Conversa deixou para o CONTEXTO.md enquanto a etapa rodava entra agora. Nunca derruba a fila."""
         try:
             with self.ctx.banco.conexao() as con:
-                pasta = Path(self._video(con, self._ler(con, etapa_id)["alvo_id"])["pasta"])
+                pasta = Path(self._alvo(con, self._ler(con, etapa_id))["pasta"])
             mensagens.anotar_pendentes(pasta)
         except Exception:  # noqa: BLE001 - a etapa sumiu no meio: não há o que anotar
             pass
@@ -504,7 +538,7 @@ class Etapas:
     def _executar_item(self, item: dict, cancelado: Callable[[], bool]) -> bool:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, item["etapa_id"])
-            video = self._video(con, etapa["alvo_id"])
+            video = self._alvo(con, etapa)
             if not self._mudar(con, etapa, "rodando", de=("na_fila",)):
                 return False  # saiu da fila antes de começar
         if not etapa["retomar"] and POR_NUMERO[etapa["numero"]].guardar_ao_rodar:
@@ -542,13 +576,14 @@ class Etapas:
                     return False
                 registrar(f"O Claude fez {e.quantas} pergunta(s) e está esperando a sua resposta.")
                 # primeiro o balão na Conversa, depois o estado: a tela recarrega já com o balão onde o formulário entra
-                self._na_conversa(Path(video["pasta"]), video["id"], "claude", "Parei com pergunta(s) para você:\n" + "\n".join(
+                self._na_conversa(Path(video["pasta"]), etapa, "claude", "Parei com pergunta(s) para você:\n" + "\n".join(
                     f"{q.id}. {q.titulo}: {q.texto} (recomendo: {q.recomendacao})" for q in e.pendentes.perguntas),
                     tipo="perguntas", etapa=etapa["nome"])
                 with self.ctx.banco.conexao() as con:
                     self._mudar(con, etapa, "esperando_resposta", sessao=e.sessao, retomar=0)
-                self.ctx.eventos.publicar("pergunta", {"etapa_id": etapa["id"], "video_id": video["id"],
-                                                       "video": video["titulo"], "quantas": e.quantas})
+                self.ctx.eventos.publicar("pergunta", {"etapa_id": etapa["id"], "quantas": e.quantas, "video": video["titulo"],
+                                                       "video_id": video["id"] if etapa["alvo_tipo"] == "video" else None,
+                                                       "canal_id": video["canal_id"]})
                 return True
             except (FalhaDaEtapa, ClaudeNaoInstalado) as e:
                 if cancelado():
@@ -748,7 +783,83 @@ class Etapas:
     def _exigir_contexto(pasta: Path, marca, oque: str) -> None:
         """Toda etapa do Claude atualiza o CONTEXTO.md: é o que garante a continuidade em outra conta ou sessão."""
         if contexto.marca(pasta) == marca:
-            raise FalhaDaEtapa(f"O Claude não atualizou o CONTEXTO.md do vídeo, então {oque} não conclui. Rode de novo.")
+            raise FalhaDaEtapa(f"O Claude não atualizou o CONTEXTO.md da pasta, então {oque} não conclui. Rode de novo.")
+
+    # -------------------------------------------------------------- etapas 3 a 5: o canal (tarefa 13)
+    def _pedido_do_canal(self, arquivo: str, etapa: dict, canal: dict, **extra) -> str:
+        """O pedido de uma etapa do canal, com o pedido de correção (reprovar ou Conversa) quando houver; ele vale uma vez."""
+        comentario = (f"\nA versão anterior desta etapa foi refeita a pedido de {canal['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
+                      if etapa["comentario"] else "")
+        return (PEDIDOS / arquivo).read_text(encoding="utf-8").format(
+            canal=canal["nome"], nicho=canal["nicho_nome"], formato=canal["formato"], estilo=canal["estilo"],
+            canal_modelo=canal["canal_modelo"], comentario=comentario, **extra)
+
+    def _pedido_atendido(self, etapa: dict) -> None:
+        if etapa["comentario"] and not POR_NUMERO[etapa["numero"]].aprovacao:  # com aprovação, o aprovar limpa
+            with self.ctx.banco.conexao() as con:
+                con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
+
+    def _executar_micropublico(self, etapa: dict, canal: dict, registrar) -> str | None:
+        pasta = Path(canal["pasta"])
+        marca = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, canal, self._pedido_do_canal("micropublico.md", etapa, canal), registrar)
+        if not (pasta / "micropublico.md").is_file():
+            raise FalhaDaEtapa("O Claude não entregou o micropublico.md. Veja o log e rode de novo.")
+        self._exigir_contexto(pasta, marca, "a etapa")
+        self._pedido_atendido(etapa)
+        registrar("Micropúblico estudado: micropublico.md, na pasta do canal.")
+        return resultado.sessao
+
+    def _executar_formato(self, etapa: dict, canal: dict, registrar) -> str | None:
+        pasta = Path(canal["pasta"])
+        rascunho = pasta / skill_do_canal.PASTA / skill_do_canal.RASCUNHO
+        if etapa["retomar"]:  # voltando de perguntas ou do limite: as legendas e o rascunho que já existem valem
+            estudados = original.legendas_ja_baixadas(pasta / original.PASTA_DO_MODELO)
+        else:
+            estudados = original.legendas_do_modelo(self.ctx.ytdlp, canal["canal_modelo"], canal["formato"],
+                                                    pasta / original.PASTA_DO_MODELO, registrar)
+            rascunho.unlink(missing_ok=True)
+        if not estudados:
+            raise FalhaDaEtapa("Não consegui a legenda de nenhum vídeo do canal modelo. Confira o canal modelo do canal e, "
+                               "se continuar, atualize o yt-dlp.")
+        marca = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, canal, self._pedido_do_canal(
+            "formato.md", etapa, canal, estudados="\n".join(f"- {original.PASTA_DO_MODELO}/{nome}" for nome in estudados)), registrar)
+        if not rascunho.is_file() or not rascunho.read_text(encoding="utf-8").strip():
+            raise FalhaDaEtapa("O Claude não entregou a skill do canal (skill/rascunho.md). Veja o log e rode de novo.")
+        self._exigir_contexto(pasta, marca, "a etapa")
+        versao = skill_do_canal.instalar(pasta, canal["nome"], rascunho.read_text(encoding="utf-8"),
+                                         f"estudo do canal modelo (etapa 4), com {len(estudados)} vídeos")
+        rascunho.unlink()
+        contexto.anexar(pasta, f"Skill do canal versão {versao} escrita na etapa 4, a partir de {len(estudados)} vídeos do canal modelo.")
+        self._pedido_atendido(etapa)
+        registrar(f"Skill do canal versão {versao} gravada em skill/SKILL.md.")
+        return resultado.sessao
+
+    def _executar_pautas(self, etapa: dict, canal: dict, registrar) -> str | None:
+        pasta = Path(canal["pasta"])
+        if etapa["retomar"]:  # voltando de perguntas ou do limite: o que já foi conferido e escrito vale
+            recentes = original.ler_recentes(pasta / original.PASTA_DO_MODELO)
+        else:
+            recentes = original.recentes_do_modelo(self.ctx.ytdlp, canal["canal_modelo"], canal["formato"],
+                                                   pasta / original.PASTA_DO_MODELO, registrar, nicho=canal["nicho_nome"])
+            (pasta / pautas.NOVAS).unlink(missing_ok=True)
+        with self.ctx.banco.conexao() as con:
+            videos = [dict(v) for v in con.execute("SELECT numero, titulo FROM video WHERE canal_id = ?", (canal["id"],))]
+        ja_tem = ([f"- {p['numero']:02d}. {p['titulo']}" for p in pautas.ler(pasta)]
+                  + [f"- {p['titulo']} (descartada)" for p in pautas.descartadas(pasta)]
+                  + [f"- vídeo {v['numero']:02d}. {v['titulo']}" for v in videos])
+        marca = contexto.marca(pasta)
+        resultado = self._rodar_claude(etapa, canal, self._pedido_do_canal(
+            "pautas.md", etapa, canal, recentes=recentes or "(não consegui ler os vídeos recentes do canal modelo desta vez)",
+            ja_tem="\n".join(ja_tem) or "- nenhuma ainda"), registrar)
+        self._exigir_contexto(pasta, marca, "a etapa")
+        try:
+            quantas = pautas.receber_novas(pasta, max((v["numero"] for v in videos), default=0))
+        except pautas.PautasInvalidas as e:
+            raise FalhaDaEtapa(str(e)) from e
+        registrar(f"{quantas} pautas novas esperando a sua aprovação, no Monitor do canal.")
+        return resultado.sessao
 
     def _executar_montagem(self, etapa: dict, video: dict, registrar) -> None:
         self._montar(Path(video["pasta"]), video, registrar)

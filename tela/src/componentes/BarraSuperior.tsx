@@ -41,7 +41,7 @@ function resumoDaFila(fila: SituacaoDaFila) {
 type Janela = "atualizar" | "programas" | "contas" | "youtube" | null;
 type Props = {
   perfil: Perfil; fila: SituacaoDaFila | null; escala: number; aoMudarEscala: (e: number) => void;
-  aoTrocarPerfil: () => void; aoFechar: () => void; aoAbrirVideo: (canalId: number, videoId: number) => void;
+  aoTrocarPerfil: () => void; aoFechar: () => void; aoAbrirVideo: (canalId: number, videoId: number | null) => void;
 };
 
 /** Menu de Configurações: o que não se usa toda hora sai da barra e fica aqui. */

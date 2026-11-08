@@ -1,0 +1,22 @@
+Você está na pasta de um canal do painel Tavares Editor (Fábrica de Vídeos Dark). Etapa 5: um lote de 15 pautas.
+
+Canal: {canal}, no nicho "{nicho}" ({formato}, estilo {estilo}). Canal gringo modelo: {canal_modelo}.
+
+Antes de começar, leia o CONTEXTO.md, o micropublico.md e a skill do canal (skill/SKILL.md) desta pasta. Siga a skill fabrica-videos-dark e o método da Fábrica de Nichos: modelar o que já deu certo no canal gringo, adaptado para o Brasil.
+{comentario}
+O que o canal modelo postou por último, com as views de hoje (o painel conferiu agora; está também em modelo/recentes.md):
+{recentes}
+
+O que este canal já tem (pautas e vídeos): não repita.
+{ja_tem}
+
+Tarefa: grave o arquivo pautas-novas.json nesta pasta com 15 pautas novas, neste formato:
+{{"pautas": [{{"titulo": "título em português, no padrão da skill", "original": "título do vídeo do canal modelo que ela modela (ou vazio)",
+              "views_do_original": "457 mil", "tema": "o assunto em uma linha",
+              "notas": "- os fatos que o roteiro vai contar, um por linha\n- A conferir antes de gravar: o que você não confirmou em fonte"}}]}}
+- Priorize o que mais cresceu nos últimos 7 dias e o que mais deu views no modelo, sem copiar o mesmo vídeo duas vezes.
+- Confira os fatos principais em fonte; o que não confirmar vai numa linha "A conferir antes de gravar: ...".
+- Passe os títulos pela skill humanizer.
+
+Ao terminar, acrescente ao CONTEXTO.md desta pasta, no formato do handoff, o critério do lote e o próximo passo (a sua aprovação das pautas).
+Não mexa em arquivos fora desta pasta.

@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 PASTA, ARQUIVO, HISTORICO, PROPOSTA = "skill", "SKILL.md", "historico.json", "skill-proposta.md"
+RASCUNHO = "rascunho.md"   # o que a etapa 4 escreve antes de o painel pôr em uso
+DIAS_PARA_REVISAR = 30     # decisão Q36: regra com mais de 30 dias sem vídeo validado vai para revisão
 
 
 def historico(canal: Path) -> list[dict]:
@@ -38,9 +40,34 @@ def separar(proposta: str) -> tuple[str, str]:
     return m.group(1).strip(), (proposta[:m.start()] + proposta[m.end():]).strip()
 
 
+def instalar(canal: Path, nome_do_canal: str, texto: str, origem: str) -> int:
+    """Põe em uso a skill que a etapa 4 escreveu (a primeira, ou uma nova ao rodar a etapa de novo). Devolve a versão."""
+    mudancas, corpo = separar(texto)
+    return _gravar(canal, nome_do_canal, corpo, mudancas, origem)
+
+
+def revisar(canal: Path, validacoes: list[datetime]) -> tuple[bool, int] | None:
+    """(precisa de revisão, dias desde a versão em uso ou a última validação, o que for mais novo). None: sem skill."""
+    if not atual(canal):
+        return None
+    feitas = historico(canal)
+    datas = [datetime.fromisoformat(feitas[-1]["data"])] if feitas else []
+    referencia = max(datas + validacoes, default=None)
+    if referencia is None:
+        return False, 0
+    dias = (datetime.now() - referencia).days
+    return dias > DIAS_PARA_REVISAR, dias
+
+
 def aplicar(canal: Path, nome_do_canal: str, pasta_do_video: Path, rotulo_do_video: str) -> int:
     """Põe a proposta aprovada em uso e guarda a anterior. Devolve a versão nova."""
     mudancas, corpo = separar((pasta_do_video / PROPOSTA).read_text(encoding="utf-8"))
+    versao = _gravar(canal, nome_do_canal, corpo, mudancas, f"vídeo {rotulo_do_video}")
+    (pasta_do_video / PROPOSTA).rename(pasta_do_video / f"skill-proposta-aprovada-v{versao:02d}.md")
+    return versao
+
+
+def _gravar(canal: Path, nome_do_canal: str, corpo: str, mudancas: str, origem: str) -> int:
     pasta = canal / PASTA
     (pasta / "versoes").mkdir(parents=True, exist_ok=True)
     anterior = atual(canal)
@@ -48,12 +75,11 @@ def aplicar(canal: Path, nome_do_canal: str, pasta_do_video: Path, rotulo_do_vid
     if anterior:
         shutil.copy2(pasta / ARQUIVO, pasta / "versoes" / f"v{anterior[0]:02d}.md")
     hoje = datetime.now()
-    (pasta / ARQUIVO).write_text(f"# Skill do canal {nome_do_canal}\n\nVersão {versao}, de {hoje:%d/%m/%Y}, a partir do vídeo "
-                                 f"{rotulo_do_video}.\n\n{corpo}\n", encoding="utf-8")
+    (pasta / ARQUIVO).write_text(f"# Skill do canal {nome_do_canal}\n\nVersão {versao}, de {hoje:%d/%m/%Y}, a partir do "
+                                 f"{origem}.\n\n{corpo}\n", encoding="utf-8")
     (pasta / HISTORICO).write_text(json.dumps(historico(canal) + [{
-        "versao": versao, "data": hoje.isoformat(timespec="minutes"), "video": rotulo_do_video, "mudancas": mudancas}],
+        "versao": versao, "data": hoje.isoformat(timespec="minutes"), "video": origem, "mudancas": mudancas}],
         ensure_ascii=False, indent=2), encoding="utf-8")
-    (pasta_do_video / PROPOSTA).rename(pasta_do_video / f"skill-proposta-aprovada-v{versao:02d}.md")
     return versao
 
 

@@ -179,6 +179,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/pautas/{numero}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decidir Pauta
+         * @description A aprovação 2 (tarefa 13), pauta por pauta.
+         */
+        put: operations["decidir_pauta_api_canais__canal_id__pautas__numero__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/etapas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etapas Do Canal */
+        get: operations["etapas_do_canal_api_canais__canal_id__etapas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Skill */
+        get: operations["ver_skill_api_canais__canal_id__skill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/pautas": {
         parameters: {
             query?: never;
@@ -1361,6 +1415,11 @@ export interface components {
             /** Estilo */
             estilo: string;
             voz: components["schemas"]["Voz"];
+            /**
+             * Estudar
+             * @default false
+             */
+            estudar?: boolean;
         };
         /** Candidato */
         Candidato: {
@@ -1468,6 +1527,11 @@ export interface components {
              * @default
              */
             porque?: string;
+        };
+        /** DecisaoDaPauta */
+        DecisaoDaPauta: {
+            /** Aprovada */
+            aprovada: boolean;
         };
         /** DoStudio */
         DoStudio: {
@@ -1625,9 +1689,11 @@ export interface components {
             /** Trabalho */
             trabalho: string;
             /** Video Id */
-            video_id: number;
+            video_id: number | null;
             /** Video */
             video: string;
+            /** Canal Id */
+            canal_id: number;
             /** Canal */
             canal: string;
             /** Perfil */
@@ -1894,6 +1960,11 @@ export interface components {
             notas?: string | null;
             /** A Conferir */
             a_conferir: string[];
+            /**
+             * Aprovada
+             * @default true
+             */
+            aprovada?: boolean | null;
             /** Video Id */
             video_id?: number | null;
             /** Numero Ocupado Por */
@@ -1968,7 +2039,7 @@ export interface components {
             /** Etapa */
             etapa: string;
             /** Video Id */
-            video_id: number;
+            video_id: number | null;
             /** Video */
             video: string;
             /** Canal Id */
@@ -2173,6 +2244,19 @@ export interface components {
             /** Chave */
             chave: string | null;
             cota: components["schemas"]["Cota"];
+        };
+        /** SkillDoCanal */
+        SkillDoCanal: {
+            /** Versao */
+            versao: number;
+            /** Texto */
+            texto: string;
+            /** Data */
+            data: string | null;
+            /** Revisar */
+            revisar: boolean;
+            /** Dias */
+            dias: number;
         };
         /** SoNoYouTube */
         SoNoYouTube: {
@@ -2677,6 +2761,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Video"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decidir_pauta_api_canais__canal_id__pautas__numero__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+                numero: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisaoDaPauta"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etapas_do_canal_api_canais__canal_id__etapas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Etapa"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_skill_api_canais__canal_id__skill_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillDoCanal"];
                 };
             };
             /** @description Validation Error */
