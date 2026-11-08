@@ -108,6 +108,18 @@ export default function App() {
     window.close();
   };
 
+  /** O aviso "pergunta esperando" da barra abre o vídeo: o Inspetor mostra a Conversa com as perguntas (tarefa 29). */
+  const abrirVideo = async (canalId: number, videoId: number) => {
+    if (!perfil) return;
+    const [{ data: estudio }, { data: videos }] = await Promise.all([
+      api.GET("/api/perfis/{perfil_id}/estudio", { params: { path: { perfil_id: perfil.id } } }),
+      api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canalId } } }),
+    ]);
+    const c = estudio?.nichos.flatMap((n) => n.canais ?? []).find((x) => x.id === canalId);
+    const v = videos?.find((x) => x.id === videoId);
+    if (c && v) { setCanal(c); setVideo(v); }
+  };
+
   if (desligado) return <PainelDesligado />;
   if (!perfil) return <QuemEstaUsando aoEscolher={escolher} />;
 
@@ -117,7 +129,7 @@ export default function App() {
       gridTemplateRows: `44px minmax(0, 1fr) 5px ${m.fila}px`,
     }}>
       <BarraSuperior perfil={perfil} fila={fila} escala={escala} aoMudarEscala={setEscala}
-                     aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} />
+                     aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} aoAbrirVideo={abrirVideo} />
       <Estudio perfil={perfil} estilos={estilos} selecionado={canal} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
       <Divisoria area="div-estudio" orientacao="vertical" rotulo="Largura do Estúdio"
                  aoArrastar={(e) => layout.arrastar("estudio", e)} aoTeclar={(e) => layout.teclado("estudio", e)}

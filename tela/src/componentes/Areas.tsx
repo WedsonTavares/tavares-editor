@@ -13,7 +13,6 @@ import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { ConversaDoItem } from "./Conversa";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
-import { ResponderPerguntas } from "./Perguntas";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -321,8 +320,27 @@ function rotuloDeAprovar(e: Etapa): string {
   return e.mensagem?.startsWith("Confira de ouvido") ? "Aprovar a narração e montar" : "Aprovar vídeo final";
 }
 
+/** Pergunta do Claude esperando resposta neste vídeo (pelas etapas dele): a aba Conversa ganha o aviso, e abre sozinha
+ *  quando ele pergunta. */
+function usePerguntaNoVideo(videoId: number | undefined, aoPerguntar: () => void) {
+  const [tem, setTem] = useState(false);
+  const atual = useRef(videoId);
+  atual.current = videoId;
+  const carregar = useCallback(async () => {
+    if (videoId === undefined) { setTem(false); return; }
+    const { data } = await api.GET("/api/videos/{video_id}/etapas", { params: { path: { video_id: videoId } } });
+    if (atual.current === videoId) setTem(!!data?.some((e) => e.estado === "esperando_resposta"));  // atrasada de outro vídeo não vale
+  }, [videoId]);
+  useEffect(() => { setTem(false); carregar(); }, [carregar]);
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === videoId) carregar(); });
+  useAoVivo(["pergunta"], (e) => { if (e.dados.video_id === videoId) { carregar(); aoPerguntar(); } });
+  return tem;
+}
+
 export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspetor) {
   const [aba, setAba] = useState<"detalhes" | "conversa">("detalhes");
+  const emAcao = useRef(false);  // uma janela aberta nas Etapas (reprovar, confirmar a voz): a aba não troca sozinha
+  const perguntaEsperando = usePerguntaNoVideo(video?.id, () => { if (!emAcao.current) setAba("conversa"); });
   const item = video ? { tipo: "videos" as const, id: video.id } : canal ? { tipo: "canais" as const, id: canal.id } : null;
   return (
     <Area nome="Inspetor" classe="inspetor" semTopo={semTopo}>
@@ -330,12 +348,14 @@ export function Inspetor({ canal, video, estilos, semTopo = false }: PropsInspet
         <div className="video-monitor">
           <nav className="abas-monitor" role="tablist">
             <button role="tab" aria-selected={aba === "detalhes"} onClick={() => setAba("detalhes")}>{video ? "Etapas" : "Canal"}</button>
-            <button role="tab" aria-selected={aba === "conversa"} onClick={() => setAba("conversa")}>
+            <button role="tab" aria-selected={aba === "conversa"} onClick={() => setAba("conversa")}
+                    title={perguntaEsperando ? "O Claude fez perguntas: responda na Conversa" : undefined}>
               <MessageCircle size={13} /> Conversa
+              {perguntaEsperando && <span className="ponto" aria-label="pergunta esperando" />}
             </button>
           </nav>
           {aba === "conversa" ? <ConversaDoItem item={item.tipo} id={item.id} />
-            : video ? <EtapasDoVideo video={video} canal={canal} aoConversar={() => setAba("conversa")} />
+            : video ? <EtapasDoVideo video={video} canal={canal} aoConversar={() => setAba("conversa")} emAcao={emAcao} />
             : canal && <DetalhesDoCanal canal={canal} estilos={estilos} />}
         </div>
       ) : (
@@ -374,12 +394,15 @@ function DetalhesDoCanal({ canal, estilos }: { canal: Canal; estilos: Estilo[] }
   );
 }
 
-function EtapasDoVideo({ video, canal, aoConversar }: { video: Video; canal: Canal | null; aoConversar: () => void }) {
+function EtapasDoVideo({ video, canal, aoConversar, emAcao }: {
+  video: Video; canal: Canal | null; aoConversar: () => void; emAcao: React.MutableRefObject<boolean>;
+}) {
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [erro, setErro] = useState("");
   const [reprovando, setReprovando] = useState<Etapa | null>(null);
-  const [respondendo, setRespondendo] = useState<Etapa | null>(null);
   const [narrando, setNarrando] = useState<Etapa | null>(null);
+  emAcao.current = !!(reprovando || narrando);
+  useEffect(() => () => { emAcao.current = false; }, [emAcao]);
 
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/etapas", { params: { path: { video_id: video.id } } });
@@ -431,7 +454,7 @@ function EtapasDoVideo({ video, canal, aoConversar }: { video: Video; canal: Can
                   <button className="botao principal" onClick={() => acao(e, "rodar")}><Play size={14} /> Rodar</button>
                 ))}
                 {e.estado === "esperando_resposta" && (
-                  <button className="botao principal" onClick={() => setRespondendo(e)}>
+                  <button className="botao principal" onClick={aoConversar} title="As perguntas ficam na Conversa do vídeo">
                     <MessageCircleQuestion size={14} /> Responder perguntas
                   </button>
                 )}
@@ -466,7 +489,6 @@ function EtapasDoVideo({ video, canal, aoConversar }: { video: Video; canal: Can
       </ol>
       {reprovando && <Reprovar etapa={reprovando} aoFechar={() => { setReprovando(null); carregar(); }} />}
       {narrando && <ConfirmarVoz etapa={narrando} canal={canal} aoFechar={() => { setNarrando(null); carregar(); }} />}
-      {respondendo && <ResponderPerguntas etapa={respondendo} aoFechar={() => { setRespondendo(null); carregar(); }} />}
     </div>
   );
 }

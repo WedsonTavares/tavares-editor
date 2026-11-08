@@ -1,8 +1,8 @@
-import { LoaderCircle, MessageCircleQuestion, SendHorizontal, Wrench } from "lucide-react";
+import { LoaderCircle, SendHorizontal, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, mensagemDeErro, type Conversa } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
-import { ResponderPerguntas } from "./Perguntas";
+import { FormularioDePerguntas } from "./Perguntas";
 
 type ItemDaConversa = "videos" | "canais";
 const TAMANHO_MAXIMO = 4000;  // o mesmo de servidor/mensagens.py
@@ -40,7 +40,6 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [etapaDoPedido, setEtapaDoPedido] = useState<number | null>(null);
-  const [perguntasAbertas, setPerguntasAbertas] = useState<{ id: number; nome: string } | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const atual = useRef(`${item}-${id}`);
   atual.current = `${item}-${id}`;
@@ -58,6 +57,16 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [quantas, conversa?.respondendo]);
 
   const esperando = conversa?.etapa_esperando, perguntando = conversa?.etapa_perguntando;
+  // as perguntas que esperam resposta viram o formulário ali mesmo, no balão em que o Claude perguntou (tarefa 29)
+  const balaoDasPerguntas = perguntando
+    ? (conversa?.mensagens ?? []).map((m, i) => (m.tipo === "perguntas" && m.etapa === perguntando.nome ? i : -1)).reduce((a, b) => Math.max(a, b), -1)
+    : -1;
+  const formulario = perguntando && (
+    <div className="mensagem de-claude perguntas-no-chat">
+      <span className="mensagem-quem">Claude · esperando a sua resposta em {perguntando.nome}</span>
+      <FormularioDePerguntas etapa={perguntando} aoResponder={carregar} />
+    </div>
+  );
   const corrigiveis = conversa?.corrigiveis ?? [];
   // a escolha do "Pedir correção": a que você marcou, senão a que espera aprovação, senão a última feita
   const escolhida = corrigiveis.find((e) => e.id === etapaDoPedido) ?? esperando ?? corrigiveis[corrigiveis.length - 1];
@@ -77,13 +86,6 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
   return (
     <div className="conversa">
       <div className="conversa-mensagens" aria-live="polite">
-        {perguntando && (
-          <div className="conversa-aviso">
-            <MessageCircleQuestion size={16} />
-            <span>O Claude parou no meio de <strong>{perguntando.nome}</strong> com perguntas para você.</span>
-            <button className="botao principal" onClick={() => setPerguntasAbertas(perguntando)}>Responder</button>
-          </div>
-        )}
         {quantas === 0 && !perguntando && (
           <p className="dica conversa-vazia">
             {item === "videos"
@@ -91,12 +93,13 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
               : "Pergunte sobre o canal: pautas, a skill do canal, o que deu certo nos vídeos. O Claude lê os arquivos da pasta do canal e responde, sem mudar nada."}
           </p>
         )}
-        {conversa?.mensagens.map((m, i) => (
+        {conversa?.mensagens.map((m, i) => i === balaoDasPerguntas ? <div key={i}>{formulario}</div> : (
           <div key={i} className={`mensagem de-${m.quem}`}>
             {m.quem !== "painel" && <span className="mensagem-quem">{rotulo(m)} · {hora(m.em)}</span>}
             <p>{m.texto}</p>
           </div>
         ))}
+        {balaoDasPerguntas < 0 && formulario}
         {conversa?.respondendo && (
           <div className="mensagem de-claude pensando"><LoaderCircle size={14} className="girando" /> O Claude está lendo os arquivos…</div>
         )}
@@ -112,7 +115,7 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
         {claudeOcupado && !conversa?.respondendo && <p className="dica">O Claude está respondendo outra conversa. Espere para perguntar.</p>}
         {erro && <p className="erro-texto">{erro}</p>}
         <textarea className="entrada area-texto" rows={3} value={texto} maxLength={TAMANHO_MAXIMO}
-                  placeholder={perguntando ? "As perguntas do Claude se respondem pelo botão Responder. Aqui, escreva outra coisa…"
+                  placeholder={perguntando ? "Responda às perguntas do Claude logo acima. Aqui, escreva outra coisa…"
                     : esperando ? `Uma dúvida, ou o que mudar em ${esperando.nome}…` : "Escreva para o Claude…"}
                   aria-label="Mensagem para o Claude" onChange={(e) => setTexto(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); mandar(false); } }} />
@@ -134,7 +137,6 @@ export function ConversaDoItem({ item, id }: { item: ItemDaConversa; id: number 
           </button>
         </div>
       </form>
-      {perguntasAbertas && <ResponderPerguntas etapa={perguntasAbertas} aoFechar={() => { setPerguntasAbertas(null); carregar(); }} />}
     </div>
   );
 }

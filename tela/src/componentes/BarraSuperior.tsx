@@ -41,7 +41,7 @@ function resumoDaFila(fila: SituacaoDaFila) {
 type Janela = "atualizar" | "programas" | "contas" | "youtube" | null;
 type Props = {
   perfil: Perfil; fila: SituacaoDaFila | null; escala: number; aoMudarEscala: (e: number) => void;
-  aoTrocarPerfil: () => void; aoFechar: () => void;
+  aoTrocarPerfil: () => void; aoFechar: () => void; aoAbrirVideo: (canalId: number, videoId: number) => void;
 };
 
 /** Menu de Configurações: o que não se usa toda hora sai da barra e fica aqui. */
@@ -90,7 +90,7 @@ function Configuracoes({ novidades, escala, aoMudarEscala, aoAbrir, aoTrocarPerf
   );
 }
 
-export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPerfil, aoFechar }: Props) {
+export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPerfil, aoFechar, aoAbrirVideo }: Props) {
   const voicestudio = useVoiceStudio();
   const perguntas = usePerguntasPendentes(perfil.id);
   const [janela, setJanela] = useState<Janela>(null);
@@ -114,9 +114,10 @@ export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPer
           </span>
         )}
         {perguntas.length > 0 && (
-          <span className="situacao aviso" title={perguntas.map((p) => `${p.etapa}: ${p.video} (${p.canal})`).join("\n")}>
+          <button className="situacao aviso clicavel" onClick={() => aoAbrirVideo(perguntas[0].canal_id, perguntas[0].video_id)}
+                  title={`Abre a Conversa do vídeo para responder.\n${perguntas.map((p) => `${p.etapa}: ${p.video} (${p.canal})`).join("\n")}`}>
             <MessageCircleQuestion size={14} /> <span className="texto">{perguntas.length === 1 ? "1 pergunta esperando" : `${perguntas.length} perguntas esperando`}</span>
-          </span>
+          </button>
         )}
         {fila && (
           <span className={placa ? "situacao ok" : "situacao"} title={placa ? `${placa.etapa} de ${placa.video} (${placa.perfil})` : "Nenhuma narração ou montagem rodando"}>

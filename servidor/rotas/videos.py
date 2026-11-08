@@ -112,6 +112,7 @@ class PerguntaPendente(BaseModel):
     etapa: str
     video_id: int
     video: str
+    canal_id: int   # para a barra abrir o vídeo com um clique
     canal: str
     perfil_id: int
 
@@ -469,7 +470,8 @@ def rotas(ctx) -> APIRouter:
     def perguntas_pendentes(perfil_id: int | None = None):
         with ctx.banco.conexao() as con:
             linhas = con.execute(
-                "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, v.titulo AS video, c.nome AS canal, n.perfil_id"
+                "SELECT e.id AS etapa_id, e.nome AS etapa, v.id AS video_id, v.titulo AS video, c.id AS canal_id, c.nome AS canal,"
+                " n.perfil_id"
                 " FROM etapa e JOIN video v ON v.id = e.alvo_id AND e.alvo_tipo = 'video'"
                 " JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
                 " WHERE e.estado = 'esperando_resposta' ORDER BY e.atualizada_em").fetchall()

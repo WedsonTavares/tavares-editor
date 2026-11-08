@@ -28,6 +28,7 @@ PEDIDOS = Path(__file__).resolve().parent / "pedidos"
 REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
+PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
                               "seguindo o pedido original. Releia o CONTEXTO.md se precisar.\n")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
@@ -538,13 +539,14 @@ class Etapas:
                 if cancelado():
                     return False
                 registrar(f"O Claude fez {e.quantas} pergunta(s) e está esperando a sua resposta.")
+                # primeiro o balão na Conversa, depois o estado: a tela recarrega já com o balão onde o formulário entra
+                self._na_conversa(Path(video["pasta"]), video["id"], "claude", "Parei com pergunta(s) para você:\n" + "\n".join(
+                    f"{q.id}. {q.titulo}: {q.texto} (recomendo: {q.recomendacao})" for q in e.pendentes.perguntas),
+                    tipo="perguntas", etapa=etapa["nome"])
                 with self.ctx.banco.conexao() as con:
                     self._mudar(con, etapa, "esperando_resposta", sessao=e.sessao, retomar=0)
                 self.ctx.eventos.publicar("pergunta", {"etapa_id": etapa["id"], "video_id": video["id"],
                                                        "video": video["titulo"], "quantas": e.quantas})
-                self._na_conversa(Path(video["pasta"]), video["id"], "claude", "Parei com pergunta(s) para você:\n" + "\n".join(
-                    f"{q.id}. {q.titulo}: {q.texto} (recomendo: {q.recomendacao})" for q in e.pendentes.perguntas),
-                    tipo="perguntas", etapa=etapa["nome"])
                 return True
             except (FalhaDaEtapa, ClaudeNaoInstalado) as e:
                 if cancelado():
@@ -598,7 +600,9 @@ class Etapas:
             ate = self.ctx.contas.bloquear(conta.id, resultado.renova_em, resultado.mensagem)
             registrar(f"A conta {conta.nome} bateu no limite de uso (libera {quando(ate)}). Seguindo na próxima conta.")
             if resultado.sessao and not pedido.so_leitura:  # a conversa só lê: a mesma pergunta, do zero, na próxima conta
-                pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DO_LIMITE + PROTOCOLO_DE_PERGUNTAS)
+                # só a etapa que pode perguntar recebe o caminho de perguntar (a pesquisa de nichos não lê perguntas.json)
+                volta = PROTOCOLO_NA_RETOMADA if PROTOCOLO_DE_PERGUNTAS in pedido.texto or PROTOCOLO_NA_RETOMADA in pedido.texto else ""
+                pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DO_LIMITE + volta)
 
     def retomar_esperando_conta(self) -> None:
         """Chamado pela fila quando está à toa: se alguma conta liberou, as etapas que esperavam voltam."""
@@ -637,7 +641,8 @@ class Etapas:
         elif etapa["retomar"] == 2 and etapa["sessao"]:
             sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DO_LIMITE
             registrar("Uma conta liberou: continuando a mesma sessão.")
-        pedido = PedidoClaude(pasta=pasta, texto=texto + PROTOCOLO_DE_PERGUNTAS, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao)
+        protocolo = PROTOCOLO_NA_RETOMADA if sessao else PROTOCOLO_DE_PERGUNTAS  # a rodada de perguntas já foi feita
+        pedido = PedidoClaude(pasta=pasta, texto=texto + protocolo, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao)
         resultado = self.rodar_no_rodizio(pedido, video["perfil_id"], registrar)
         if not resultado.ok:
             raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")

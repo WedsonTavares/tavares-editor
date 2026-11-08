@@ -1,7 +1,6 @@
-import { Check } from "lucide-react";
+import { Check, SendHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, mensagemDeErro, type Pergunta } from "../api/cliente";
-import { Janela } from "./Basicos";
 
 /** Com "varias", cada clique liga ou desliga a opção; a resposta vai como "A; B". */
 function alternarOpcao(atual: string, opcao: string) {
@@ -9,13 +8,18 @@ function alternarOpcao(atual: string, opcao: string) {
   return (escolhidas.includes(opcao) ? escolhidas.filter((x) => x !== opcao) : [...escolhidas, opcao]).join("; ");
 }
 
-/** As perguntas do Claude no formato das rodadas: pergunta, opções e a recomendação já marcada. */
-export function ResponderPerguntas({ etapa, aoFechar }: { etapa: { id: number; nome: string }; aoFechar: () => void }) {
+type Etapa = { id: number; nome: string };
+
+/** As perguntas do Claude no formato das rodadas: pergunta, opções e a recomendação já marcada. Ficam dentro da
+ *  Conversa (tarefa 29, pedido do Wedson: "tudo via chat"). */
+export function FormularioDePerguntas({ etapa, aoResponder }: { etapa: Etapa; aoResponder: () => void }) {
   const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
+    setPerguntas([]); setErro("");
     api.GET("/api/etapas/{etapa_id}/perguntas", { params: { path: { etapa_id: etapa.id } } }).then(({ data, error }) => {
       if (error || !data) { setErro(mensagemDeErro(error)); return; }
       setPerguntas(data.perguntas);
@@ -24,24 +28,26 @@ export function ResponderPerguntas({ etapa, aoFechar }: { etapa: { id: number; n
   }, [etapa.id]);
 
   const enviar = async (aceitarTodas: boolean) => {
+    setEnviando(true);
     const { error } = await api.POST("/api/etapas/{etapa_id}/responder", {
       params: { path: { etapa_id: etapa.id } },
       body: aceitarTodas ? { aceitar_recomendacoes: true } : { respostas },
     });
+    setEnviando(false);
     if (error) setErro(mensagemDeErro(error));
-    else aoFechar();
+    else aoResponder();
   };
   const responder = (id: string, valor: string) => setRespostas((r) => ({ ...r, [id]: valor }));
 
   return (
-    <Janela titulo={`O Claude perguntou: ${etapa.nome}`} aoFechar={aoFechar} larga>
+    <>
       <div className="perguntas">
         {perguntas.map((p) => (
           <fieldset key={p.id} className="pergunta">
             <legend><span className="numero">{p.id}</span> {p.titulo}</legend>
             <p>{p.texto}</p>
             {p.opcoes?.length ? (
-              <div className="opcoes" role="radiogroup">
+              <div className="opcoes" role="radiogroup" aria-label={p.titulo}>
                 {p.opcoes.map((o) => (
                   <button key={o} type="button" role={p.varias ? "checkbox" : "radio"} className="voz"
                           aria-checked={p.varias ? (respostas[p.id] ?? "").split("; ").includes(o) : respostas[p.id] === o}
@@ -51,20 +57,22 @@ export function ResponderPerguntas({ etapa, aoFechar }: { etapa: { id: number; n
                 ))}
               </div>
             ) : (
-              <textarea className="entrada area-texto" rows={3} value={respostas[p.id] ?? ""} onChange={(e) => responder(p.id, e.target.value)} />
+              <textarea className="entrada area-texto" rows={3} value={respostas[p.id] ?? ""} aria-label={p.titulo}
+                        onChange={(e) => responder(p.id, e.target.value)} />
             )}
-            <p className="dica">➡️ Recomendação: {p.recomendacao}</p>
+            <p className="dica">Recomendação: {p.recomendacao}</p>
           </fieldset>
         ))}
       </div>
       {erro && <p className="erro-texto">{erro}</p>}
       <div className="acoes">
-        <button className="botao" onClick={aoFechar}>Depois</button>
-        <button className="botao" onClick={() => enviar(false)} disabled={!perguntas.length}>Enviar respostas</button>
-        <button className="botao principal" onClick={() => enviar(true)} disabled={!perguntas.length}>
-          <Check size={14} /> Sim, aceitar todas as recomendações
+        <button className="botao" onClick={() => enviar(false)} disabled={!perguntas.length || enviando}>
+          <SendHorizontal size={14} /> Enviar respostas
+        </button>
+        <button className="botao principal" onClick={() => enviar(true)} disabled={!perguntas.length || enviando}>
+          <Check size={14} /> Aceitar todas as recomendações
         </button>
       </div>
-    </Janela>
+    </>
   );
 }

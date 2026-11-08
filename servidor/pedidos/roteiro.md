@@ -8,6 +8,8 @@ Contexto do canal (cópia do CONTEXTO.md do canal; os arquivos do canal que ele 
 {exemplo}
 Antes de começar, leia o CONTEXTO.md deste vídeo.
 {pauta}{original}{comentario}
+Antes de escrever, leia tudo e veja se ficou alguma escolha que é do Wedson (o gancho, o fecho, um fato a conferir que você não confirmou, a duração, o tom). No vídeo que segue um original (original.md), a história, o gancho e o fecho já vêm dele: não pergunte isso. Se ficou alguma escolha, pergunte primeiro, do jeito explicado no fim deste pedido.
+
 Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Siga a skill fabrica-videos-dark: as regras do canal, do formato e do estilo.
 - Confira em fonte os fatos históricos antes de escrever.

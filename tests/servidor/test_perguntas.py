@@ -172,3 +172,32 @@ def test_perguntas_pendentes_filtram_pelo_perfil(tmp_path):
         outro = c.post("/api/perfis", json={"nome": "Dini", "pasta_estudio": str(tmp_path / "dini")}).json()
 
         assert c.get("/api/perguntas-pendentes", params={"perfil_id": outro["id"]}).json() == []
+
+
+def test_o_roteiro_pergunta_antes_de_decidir_o_que_e_do_wedson(painel):
+    """Pedido do Wedson em 08/11: "seria interessante se as perguntas fossem sendo feitas pela IA durante a criação pra não
+    ter dúvidas, tudo via chat". O pedido do roteiro manda perguntar antes de escrever, numa rodada só e com recomendação."""
+    video = criar_video(painel.cliente, criar_canal(painel.cliente, painel.raiz))
+    rodar_roteiro(painel.cliente, video)
+    esperar(painel.cliente, video, 6, "esperando_aprovacao")
+
+    pedido = painel.claude.chamadas[0].texto
+    assert "Antes de escrever" in pedido and "pergunte" in pedido
+    assert "até 4 perguntas" in pedido and "recomendacao" in pedido
+
+
+def test_a_pergunta_ja_esta_no_chat_quando_a_etapa_espera_a_resposta_e_a_retomada_nao_pergunta_de_novo(tmp_path):
+    from servidor.etapas import PROTOCOLO_DE_PERGUNTAS, PROTOCOLO_NA_RETOMADA
+    claude = ClaudeFalso(cenarios=["pergunta", "escreve"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperando = esperar(c, video, 6, "esperando_resposta")
+        conversa = c.get(f"/api/videos/{video['id']}/conversa").json()
+        c.post(f"/api/etapas/{esperando['id']}/responder", json={"aceitar_recomendacoes": True})
+        esperar(c, video, 6, "esperando_aprovacao")
+
+    assert [m["tipo"] for m in conversa["mensagens"]] == ["perguntas"]
+    retomada = claude.chamadas[1].texto
+    assert PROTOCOLO_NA_RETOMADA in retomada and PROTOCOLO_DE_PERGUNTAS not in retomada

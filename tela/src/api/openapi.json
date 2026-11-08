@@ -5603,6 +5603,10 @@
             "type": "string",
             "title": "Video"
           },
+          "canal_id": {
+            "type": "integer",
+            "title": "Canal Id"
+          },
           "canal": {
             "type": "string",
             "title": "Canal"
@@ -5618,6 +5622,7 @@
           "etapa",
           "video_id",
           "video",
+          "canal_id",
           "canal",
           "perfil_id"
         ],

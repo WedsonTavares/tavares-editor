@@ -54,7 +54,7 @@ def test_sem_achar_o_original_o_roteiro_segue_so_com_a_pauta(tmp_path):
         original = c.get(f"/api/videos/{video['id']}/original")
 
     assert not (Path(video["pasta"]) / "original.md").exists()
-    assert "original.md" not in claude.chamadas[0].texto
+    assert "mesma história" not in claude.chamadas[0].texto
     assert "Não achei o original" in (Path(video["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
     assert original.status_code == 404
 

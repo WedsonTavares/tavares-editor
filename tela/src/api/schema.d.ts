@@ -1951,6 +1951,8 @@ export interface components {
             video_id: number;
             /** Video */
             video: string;
+            /** Canal Id */
+            canal_id: number;
             /** Canal */
             canal: string;
             /** Perfil Id */
