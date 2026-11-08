@@ -89,7 +89,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - O humanizer passa também nas tags.
      - 218 testes; o caminho do vídeo foi conferido de novo com o motor de verdade.
      - Ficaram como estão, por julgamento: as pastas `versoes/` e `musica/` criadas fora do módulo Estúdio, o link do Studio aberto pelo navegador, e as strings de etapa repetidas na tela.
-   - Próximas tarefas: 15 (migração do Roma em Mapas) e 17 (Atualizar). Com elas dá para fazer o Short 02 inteiro pelo painel no pcprincipal (tarefa 19).
+   - Feitas em 08/11: **15** (trazer o Roma em Mapas: cartão no Estúdio, cópia conferida por hash com relatório no canal, origem intacta, Short 01 pronto com pacote e métricas, pautas 02 a 06 em `pautas.json`, resultados e regra de capa no `CONTEXTO.md` do canal) e **17** (botão Atualizar: mostra os commits novos, só avança, para com mudança local, commit só no PC ou etapa rodando; a abertura seguinte prepara bibliotecas e tela pelo `--preparar`).
+     - Achado na 15: o `projeto.json` real do Short 01 não passava na validação do painel. Agora ela segue o motor (cena sem câmera continua a anterior, zoom de 0,95 a 8, seta com ponto da tela).
+     - 245 testes. A 15 e a 17 foram conferidas no Chrome (o cartão e o Atualizar com um GitHub de mentira).
+   - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
    - Ambiente de desenvolvimento: `.venv` com `pip install -e ".[dev]"` e `pnpm --dir tela install`. Este Linux não tem FFmpeg, e os testes usam o do `imageio-ffmpeg`.

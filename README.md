@@ -12,13 +12,14 @@ Versão 1 em construção. As 25 tarefas estão em [.scratch/tavares-editor/issu
 
 | Já funciona | Próximo |
 | --- | --- |
-| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Trazer o Roma em Mapas para o painel (15) |
-| Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | Botão Atualizar pelo GitHub (17) |
-| Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | Conferência no Windows e o Short 02 feito pelo painel (19) |
+| Motores do mapa ilustrado e do documentário, com progresso, quadro-chave e modo de teste (tarefa 01) | Conferência no Windows e o Short 02 feito pelo painel (19) |
+| Servidor seguro, perfis, layout de editor, nichos e canais numerados, vozes com Ouvir (02, 03) | |
+| Vídeo, fila única, roteiro pelo Claude Code, aprovar, reprovar, refazer, contexto por pasta (04) | |
 | Perguntas do Claude na tela; as três contas do Claude em rodízio (05, 06) | Mineração, pautas, métricas e o estilo documentário (11 a 14) |
 | Quadro-chave do mapa; narração conferida parte por parte; montagem (07, 08) | Vídeo a partir do seu material (20 a 25) |
 | Conferência do vídeo final e Pedir ajuste; pacote de publicação (09, 10) | |
 | Instalador do Windows e a tela Programas (16) | |
+| Trazer o Roma em Mapas para o painel (15) e o botão Atualizar pelo GitHub (17) | |
 
 ## Instalar no Windows
 
@@ -46,6 +47,8 @@ Se o Windows disser que não conhece o `winget`, instale o Instalador de Aplicat
 - Para desligar: botão "Fechar painel" ou fechar a janela. O servidor desliga sozinho uns 20 segundos depois.
 - O botão **Programas**, na barra de cima do painel, mostra a versão de cada programa e instala o que faltar, sempre com a sua confirmação.
 - O VoiceStudio é instalado à parte. O painel só conversa com ele quando ele está aberto, com "Motor pronto".
+- **Trazer o Roma em Mapas** (uma vez só): no Estúdio, o cartão "Trazer o Roma em Mapas" pede a pasta `Videos Dark Tavares` e copia o Short 01 publicado e as pautas 02 a 06. A pasta de lá não muda.
+- **Atualizar:** quando há versão nova no GitHub, o botão **Atualizar** da barra de cima fica destacado. Ele mostra o que mudou e, se você aplicar, pede para fechar e abrir o painel. Na abertura seguinte, a janela do atalho prepara só o que mudou (pode levar um ou dois minutos).
 
 ## Desenvolver no Linux
 

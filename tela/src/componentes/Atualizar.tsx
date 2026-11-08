@@ -18,6 +18,7 @@ export function Atualizar({ novidades, aoProcurar, aoFecharPainel, aoFechar }: {
     if (error) { setErro(mensagemDeErro(error)); return; }
     setErro("");
     setAplicada(data);
+    aoProcurar();  // o botão da barra deixa de avisar
   };
 
   if (aplicada) {
