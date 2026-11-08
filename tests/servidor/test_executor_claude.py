@@ -1,5 +1,6 @@
 """O executor de verdade do Claude Code, com um `claude` de mentira que registra como foi chamado."""
 import json
+import os
 import stat
 from pathlib import Path
 
@@ -22,6 +23,9 @@ print(json.dumps({{"type": "result", "is_error": {erro}, "result": {texto!r}, "s
 
 @pytest.fixture
 def claude(tmp_path):
+    if os.name == "nt":
+        pytest.skip("o claude de mentira é um script com shebang (só no Linux)")
+
     def montar(erro=False, texto="Limite de uso atingido"):
         registro = tmp_path / "registro.json"
         exe = tmp_path / "claude"

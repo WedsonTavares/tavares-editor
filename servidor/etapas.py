@@ -60,6 +60,7 @@ class Definicao:
     pela_aba: str | None = None      # começa pela sua decisão nessa aba do vídeo: nunca roda sozinha
     sem_pedido: str | None = None    # a etapa não muda por pedido em texto (Conversa): o caminho certo
     roda_sozinha: bool = True        # entra na fila quando a anterior termina (a 5 espera o seu clique, a cada lote)
+    rotulo: str | None = None        # como aparece na tela (as do meu material: 6M a 9M)
 
 
 ETAPAS_DO_VIDEO = [
@@ -82,7 +83,20 @@ ETAPAS_DO_CANAL = [
     Definicao(4, "formato", "Dissecar formato", False, "claude", guardar_ao_rodar=False),  # a skill guarda as versões dela
     Definicao(5, "pautas", "Pautas", True, "claude", guardar_ao_rodar=False, roda_sozinha=False),  # aprovação 2
 ]
-POR_NUMERO = {d.numero: d for d in ETAPAS_DO_VIDEO + ETAPAS_DO_CANAL}
+# tarefa 20: o vídeo feito com o meu material tem as etapas 6M a 9M, com os mesmos números das 6 a 9 do vídeo de pauta
+# (a fila libera a seguinte pelo número), então cada etapa é achada pela chave, que é única
+ETAPAS_DO_MATERIAL = [
+    Definicao(6, "material", "Material", False, "voz", rotulo="6M"),
+    Definicao(7, "decupagem", "Decupagem", True, "claude", ("roteiro-de-edicao.json",), rotulo="7M"),
+    Definicao(8, "quadro-chave-material", "Quadro-chave", True, "render", ("quadro-chave",), rotulo="8M"),
+    Definicao(9, "montagem-material", "Montagem", False, "render", guardar_ao_rodar=False, rotulo="9M"),
+]
+POR_CHAVE = {d.chave: d for d in ETAPAS_DO_VIDEO + ETAPAS_DO_CANAL + ETAPAS_DO_MATERIAL}
+
+
+def etapas_do_jeito(jeito: str) -> list[Definicao]:
+    """As etapas do vídeo: de pauta (6 a 12) ou com o meu material (6M a 9M, e depois as 10 a 12 de sempre)."""
+    return ETAPAS_DO_MATERIAL + [d for d in ETAPAS_DO_VIDEO if d.numero >= 10] if jeito == "material" else ETAPAS_DO_VIDEO
 
 
 class EtapaRecusada(Exception):
@@ -163,8 +177,9 @@ class Etapas:
         return next((e for e in self.do_video(video_id) if e["estado"] != "concluida"), None)
 
     def _para_a_tela(self, e: dict, estilo: str) -> dict:
-        d = POR_NUMERO[e["numero"]]
-        return {**e, "aprovacao": d.aprovacao, "trabalho": d.trabalho, "confirma_voz": d.confirma_voz, "pela_aba": d.pela_aba,
+        d = POR_CHAVE[e["chave"]]
+        return {**e, "rotulo": d.rotulo or str(d.numero), "aprovacao": d.aprovacao, "trabalho": d.trabalho,
+                "confirma_voz": d.confirma_voz, "pela_aba": d.pela_aba,
                 "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo)}
 
     def _ler(self, con, etapa_id: int) -> dict:
@@ -213,15 +228,15 @@ class Etapas:
             elif etapa["numero"] == ate + 1:
                 self._mudar(con, etapa, "pronta")
 
-    def criar_do_video(self, con, video_id: int) -> None:
-        for d in ETAPAS_DO_VIDEO:
+    def criar_do_video(self, con, video_id: int, jeito: str = "pauta") -> None:
+        for d in etapas_do_jeito(jeito):
             con.execute("INSERT INTO etapa (alvo_tipo, alvo_id, numero, chave, nome, estado) VALUES ('video', ?, ?, ?, ?, ?)",
                         (video_id, d.numero, d.chave, d.nome, "pronta" if d.numero == 6 else "bloqueada"))
 
     def rodar(self, etapa_id: int, voz_confirmada: bool = False) -> int:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
-            if POR_NUMERO[etapa["numero"]].confirma_voz and not voz_confirmada:
+            if POR_CHAVE[etapa["chave"]].confirma_voz and not voz_confirmada:
                 raise EtapaRecusada("Confirme a voz da narração antes de rodar.")
             video_da_etapa = self._alvo(con, etapa)
             if etapa["chave"] not in self.executores or not self.suportada(etapa["chave"], video_da_etapa["estilo"]):
@@ -314,7 +329,7 @@ class Etapas:
 
     def _rodar_a_seguinte(self, proxima: dict | None, video: dict) -> None:
         """A etapa seguinte entra na fila sozinha, se já roda no painel e não pede a confirmação da voz."""
-        definicao = POR_NUMERO[proxima["numero"]] if proxima else None
+        definicao = POR_CHAVE[proxima["chave"]] if proxima else None
         if (proxima and proxima["chave"] in self.executores and self.suportada(proxima["chave"], video["estilo"])
                 and not definicao.confirma_voz and not definicao.pela_aba and definicao.roda_sozinha):
             self.rodar(proxima["id"])
@@ -329,12 +344,12 @@ class Etapas:
             pasta = Path(self._alvo(con, etapa)["pasta"])
             contexto.anexar(pasta, f"{etapa['nome']} reprovado. O que mudar: {comentario}")
         self._na_conversa(pasta, etapa, "voce", comentario, tipo="pedido", etapa=etapa["nome"])
-        if POR_NUMERO[etapa["numero"]].refaz_ao_reprovar:
+        if POR_CHAVE[etapa["chave"]].refaz_ao_reprovar:
             self.rodar(etapa_id)  # o pedido de ajuste já entra na fila
 
     def corrigivel(self, etapa: dict) -> bool:
         """A etapa aceita agora um pedido de correção em texto (Conversa): esperando aprovação ou já feita."""
-        d = POR_NUMERO[etapa["numero"]]
+        d = POR_CHAVE[etapa["chave"]]
         if d.sem_pedido or not etapa.get("disponivel", True):
             return False
         return etapa["estado"] == "esperando_aprovacao" or (
@@ -346,7 +361,7 @@ class Etapas:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
             estilo = self._alvo(con, etapa)["estilo"]
-        d = POR_NUMERO[etapa["numero"]]
+        d = POR_CHAVE[etapa["chave"]]
         if d.sem_pedido:
             raise EtapaRecusada(d.sem_pedido)
         if not self.corrigivel(self._para_a_tela(etapa, estilo)):
@@ -431,9 +446,33 @@ class Etapas:
                             + (f" O que mudar: {comentario}" if comentario else ""))
         if comentario:
             self._na_conversa(pasta, etapa, "voce", comentario, tipo="pedido", etapa=etapa["nome"])
-        if POR_NUMERO[etapa["numero"]].confirma_voz:
+        if POR_CHAVE[etapa["chave"]].confirma_voz:
             return None  # a narração espera você confirmar a voz de novo
         return self.rodar(etapa_id)
+
+    def roteiro_a_mao(self, video_id: int, texto: str) -> None:
+        """Pedido do Wedson em 08/11: o roteiro escrito ou corrigido na tela. O anterior vai para versoes/, o Roteiro volta
+        a esperar a sua aprovação e o que veio depois dele (feito com o roteiro antigo) fica para rodar de novo."""
+        texto = texto.strip()
+        if not texto:
+            raise EtapaRecusada("O roteiro está vazio.", 400)
+        with self.ctx.banco.conexao() as con:
+            etapa = self._etapa_do_video(con, video_id, "roteiro")
+            if etapa["estado"] in ("na_fila", "rodando", "esperando_conta"):
+                raise EtapaRecusada("O Claude está trabalhando no roteiro agora. Espere terminar (ou tire da fila) para editar.")
+            video = self._video(con, video_id)
+            pasta = Path(video["pasta"])
+            if (pasta / "roteiro.md").exists():
+                self._guardar_versao(pasta, etapa)
+            seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero > ?",
+                                                      (video_id, etapa["numero"])).fetchall()]
+            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
+                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de mudar o roteiro.")
+            (pasta / "roteiro.md").write_text(texto + "\n", encoding="utf-8")
+            self._invalidar_seguintes(con, seguintes)
+            self._mudar(con, etapa, "esperando_aprovacao", comentario=None, retomar=0,
+                        mensagem="Roteiro escrito à mão: confira e aprove para seguir.")
+            contexto.anexar(pasta, f"Roteiro escrito à mão por {video['perfil_nome']}, na tela; o anterior ficou em versoes/.")
 
     def _invalidar_seguintes(self, con, seguintes: list[dict]) -> None:
         """O que veio depois foi feito com a saída velha: concluídas ficam desatualizadas, as outras voltam a bloqueadas."""
@@ -451,7 +490,7 @@ class Etapas:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
             video = self._video(con, etapa["alvo_id"])
-        if not POR_NUMERO[etapa["numero"]].confirma_voz:
+        if not POR_CHAVE[etapa["chave"]].confirma_voz:
             raise EtapaRecusada("Esta etapa não usa voz.", 400)
         if etapa["estado"] not in ("pronta", "falhou", "desatualizada"):
             raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
@@ -489,7 +528,7 @@ class Etapas:
 
     def _guardar_versao(self, pasta: Path, etapa: dict) -> None:
         destino = pasta / "versoes" / f"{etapa['numero']:02d}-{etapa['chave']}-v{etapa['versao']}-{datetime.now():%Y%m%d-%H%M%S}"
-        for nome in POR_NUMERO[etapa["numero"]].saidas:
+        for nome in POR_CHAVE[etapa["chave"]].saidas:
             if (pasta / nome).exists():
                 destino.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(pasta / nome), str(destino / nome))
@@ -542,7 +581,7 @@ class Etapas:
             video = self._alvo(con, etapa)
             if not self._mudar(con, etapa, "rodando", de=("na_fila",)):
                 return False  # saiu da fila antes de começar
-        if not etapa["retomar"] and POR_NUMERO[etapa["numero"]].guardar_ao_rodar:
+        if not etapa["retomar"] and POR_CHAVE[etapa["chave"]].guardar_ao_rodar:
             self._guardar_versao(Path(video["pasta"]), etapa)  # rodar de novo nunca aceita a saída anterior
         self._progresso = lambda ev: self.ctx.eventos.publicar("progresso", {
             "item": item["id"], **{k: ev[k] for k in ("fase", "feito", "total", "falta_s") if k in ev}})
@@ -602,7 +641,7 @@ class Etapas:
                 with self.ctx.banco.conexao() as con:
                     self._mudar(con, etapa, "falhou", mensagem=f"Erro inesperado: {e}", retomar=0, sessao=None)
                 return False
-        definicao = POR_NUMERO[etapa["numero"]]
+        definicao = POR_CHAVE[etapa["chave"]]
         with self.ctx.banco.conexao() as con:
             if definicao.aprovacao:
                 self._mudar(con, etapa, "esperando_aprovacao", sessao=sessao, retomar=0)
@@ -805,7 +844,7 @@ class Etapas:
             canal_modelo=canal["canal_modelo"], comentario=comentario, **extra)
 
     def _pedido_atendido(self, etapa: dict) -> None:
-        if etapa["comentario"] and not POR_NUMERO[etapa["numero"]].aprovacao:  # com aprovação, o aprovar limpa
+        if etapa["comentario"] and not POR_CHAVE[etapa["chave"]].aprovacao:  # com aprovação, o aprovar limpa
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
 

@@ -1,7 +1,7 @@
 import { Bookmark, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, ClipboardCopy, ExternalLink, FileText, Film, FolderOpen, ListChecks, LoaderCircle, MessageCircle, MessageCircleQuestion, Pause, Play, Plus, RotateCcw, ScrollText, SquareTerminal, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia,
+  abrirPasta, api, doisDigitos, mensagemDeErro, token, urlDeMidia,
   type Canal, type Estilo, type Etapa, type ItemDaFila, type Pauta, type SituacaoDaFila, type Video,
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -439,23 +439,59 @@ function ConferenciaDoVideo({ video, versao }: { video: Video; versao: number })
 /** Um texto da pasta do vídeo no Monitor: o roteiro ou a legenda do original do canal modelo (tarefa 28), para comparar. */
 function TextoDoVideo({ video, qual }: { video: Video; qual: "roteiro" | "original" }) {
   const [texto, setTexto] = useState<string | null>(null);
+  const [rascunho, setRascunho] = useState<string | null>(null);  // editando o roteiro na tela (pedido do Wedson em 08/11)
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
   const carregar = useCallback(async () => {
     const { data, response } = qual === "roteiro"
       ? await api.GET("/api/videos/{video_id}/roteiro", { params: { path: { video_id: video.id } }, parseAs: "text" })
       : await api.GET("/api/videos/{video_id}/original", { params: { path: { video_id: video.id } }, parseAs: "text" });
     setTexto(response.ok ? (data as unknown as string) : null);
   }, [video.id, qual]);
-  useEffect(() => { setTexto(null); carregar(); }, [carregar]);
-  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_id === video.id) carregar(); });
+  useEffect(() => { setTexto(null); setRascunho(null); setErro(""); carregar(); }, [carregar]);
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_id === video.id && rascunho === null) carregar(); });
 
+  const salvar = async () => {
+    if (rascunho === null) return;
+    setSalvando(true); setErro("");
+    const r = await fetch(`/api/videos/${video.id}/roteiro`, {
+      method: "PUT", headers: { "X-Tavares-Token": token, "Content-Type": "text/plain; charset=utf-8" }, body: rascunho });
+    setSalvando(false);
+    if (!r.ok) { setErro(mensagemDeErro(await r.json().catch(() => undefined))); return; }
+    setRascunho(null);
+    carregar();
+  };
+
+  if (qual === "roteiro" && rascunho !== null) {
+    return (
+      <div className="area-corpo editor-de-roteiro">
+        <p className="dica">Ao salvar, a versão anterior vai para versoes/ e o Roteiro volta a esperar a sua aprovação. O que já rodou
+          depois dele (feito com o roteiro antigo) fica para rodar de novo.</p>
+        <textarea className="entrada area-texto" value={rascunho} onChange={(e) => setRascunho(e.target.value)} autoFocus
+                  aria-label="Roteiro" spellCheck />
+        {erro && <p className="erro-texto">{erro}</p>}
+        <div className="acoes">
+          <button className="botao" onClick={() => { setRascunho(null); setErro(""); }} disabled={salvando}>Cancelar</button>
+          <button className="botao principal" onClick={salvar} disabled={salvando || !rascunho.trim()}><Check size={14} /> Salvar roteiro</button>
+        </div>
+      </div>
+    );
+  }
   return texto ? (
-    <div className="area-corpo documento"><pre>{texto}</pre></div>
+    <div className="area-corpo documento">
+      {qual === "roteiro" && (
+        <div className="linha"><button className="botao" onClick={() => setRascunho(texto)} title="Corrigir o roteiro aqui mesmo">
+          <FileText size={14} /> Editar</button></div>
+      )}
+      <pre>{texto}</pre>
+    </div>
   ) : (
     <div className="vazio">
       <ScrollText size={40} />
       <strong>{doisDigitos(video.numero)} · {video.titulo}</strong>
-      <span>{qual === "roteiro" ? "O roteiro aparece aqui quando a etapa Roteiro terminar. Rode a etapa no Inspetor."
+      <span>{qual === "roteiro" ? "O roteiro aparece aqui quando a etapa Roteiro terminar. Rode a etapa no Inspetor, ou escreva o seu."
         : "O original do canal modelo aparece aqui quando o roteiro de um vídeo criado de uma pauta roda: o painel acha o vídeo de lá pelo título e guarda a legenda."}</span>
+      {qual === "roteiro" && <button className="botao" onClick={() => setRascunho("")}><FileText size={14} /> Escrever o meu roteiro</button>}
     </div>
   );
 }

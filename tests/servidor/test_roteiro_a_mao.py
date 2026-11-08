@@ -1,0 +1,77 @@
+"""Pedido do Wedson em 08/11: editar o roteiro na própria tela (corrigir o do Claude ou pôr o seu)."""
+from pathlib import Path
+
+from tests.servidor.apoio import ClaudeFalso, cliente, montar
+from tests.servidor.test_fila_e_roteiro import criar_canal, criar_video, esperar, etapa, rodar_roteiro
+
+
+def test_escrever_o_proprio_roteiro_antes_do_claude(tmp_path):
+    app, *_ = montar(tmp_path)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        r = c.put(f"/api/videos/{video['id']}/roteiro", content="# Meu roteiro\n\nEm 67 a.C., Roma passava fome.".encode())
+        roteiro = etapa(c, video, 6)
+        texto = c.get(f"/api/videos/{video['id']}/roteiro").text
+
+    assert r.status_code == 200, r.text
+    assert roteiro["estado"] == "esperando_aprovacao" and "à mão" in roteiro["mensagem"]
+    assert "Roma passava fome" in texto
+    assert "Roteiro escrito à mão" in (Path(video["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
+
+
+def test_editar_o_roteiro_aprovado_guarda_o_anterior_e_pede_para_refazer_o_resto(tmp_path):
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"]))
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        esperar(c, video, 7, "esperando_aprovacao")
+        r = c.put(f"/api/videos/{video['id']}/roteiro", content="# Roteiro corrigido\n\nCom a minha fala.".encode())
+        roteiro, quadro = etapa(c, video, 6), etapa(c, video, 7)
+
+    pasta = Path(video["pasta"])
+    assert r.status_code == 200, r.text
+    assert roteiro["estado"] == "esperando_aprovacao"
+    assert quadro["estado"] == "desatualizada"  # foi feito com o roteiro antigo
+    assert "Roteiro corrigido" in (pasta / "roteiro.md").read_text(encoding="utf-8")
+    assert any("Texto do roteiro." in a.read_text(encoding="utf-8") for a in pasta.glob("versoes/*/roteiro.md"))
+
+
+def test_nao_edita_com_o_roteiro_rodando_nem_vazio(tmp_path):
+    claude = ClaudeFalso(cenarios=["lento"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        vazio = c.put(f"/api/videos/{video['id']}/roteiro", content=b"   ")
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "rodando")
+        rodando = c.put(f"/api/videos/{video['id']}/roteiro", content=b"# Outro")
+        claude.liberar.set()
+
+    assert vazio.status_code == 400
+    assert rodando.status_code == 409
+
+
+def test_video_com_o_meu_material_nasce_com_as_pastas_e_as_etapas_6m_a_9m(tmp_path):
+    """Tarefa 20, a base: o jeito "material" (o envio e a etapa 6M chegam depois)."""
+    from servidor import material
+    app, *_ = montar(tmp_path)
+    with cliente(app) as c:
+        canal = criar_canal(c, tmp_path)
+        r = c.post(f"/api/canais/{canal['id']}/videos", json={"titulo": "Minha gravação", "jeito": "material"})
+        video = r.json()
+        etapas = c.get(f"/api/videos/{video['id']}/etapas").json()
+
+    pasta = Path(video["pasta"])
+    assert r.status_code == 201, r.text
+    assert all((pasta / "material" / t).is_dir() for t in material.TIPOS)
+    assert [(e["rotulo"], e["nome"]) for e in etapas] == [
+        ("6M", "Material"), ("7M", "Decupagem"), ("8M", "Quadro-chave"), ("9M", "Montagem"),
+        ("10", "Ajustes e vídeo final"), ("11", "Pacote de publicação"), ("12", "Métricas e decisão")]
+    # o nome repetido ganha número e nada é sobrescrito; o que veio pelo Explorer aparece na lista
+    material.guardar(pasta, "audios", "fala.wav", [b"um"])
+    material.guardar(pasta, "audios", "fala.wav", [b"dois"])
+    (pasta / "material" / "fotos" / "mapa.jpg").write_bytes(b"\xff\xd8")
+    nomes = [(m["tipo"], m["nome"]) for m in material.listar(pasta)]
+    assert nomes == [("audios", "fala (2).wav"), ("audios", "fala.wav"), ("fotos", "mapa.jpg")]
+    assert (pasta / "material" / "audios" / "fala.wav").read_bytes() == b"um"

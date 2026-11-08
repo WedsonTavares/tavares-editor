@@ -65,6 +65,17 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 - Buscar com região EUA e Brasil: trazem canais diferentes. Excesso de chamadas ao `player` dispara o bloqueio "confirme que não é um robô".
 - Para o painel, o plano é usar a YouTube Data API v3 (chave gratuita) com yt-dlp de reserva.
 
+## Pedido de like (regra do Wedson, 08/11)
+
+- Todo vídeo pede o like uma vez, no lugar oportuno: logo depois do primeiro momento de valor (a virada ou o número que surpreende), quando quem assiste acabou de ganhar alguma coisa.
+    - Nunca nos primeiros 3 segundos de um Short nem no primeiro minuto de um Longo (é o gancho), e nunca no fecho.
+    - No Longo com mais de 8 minutos, pode pedir mais uma vez perto do meio, junto com o convite para se inscrever.
+- Jeito 1, a transição falada: uma frase curta, de até 12 palavras, que liga uma parte à outra sem parar a história. Por exemplo: "Se isso já te surpreendeu, deixa o like, porque agora piora." ou "Deixa o like e vem ver como ele resolveu."
+- Jeito 2, o botão na tela: um botão de like animado (polegar, cerca de 1 segundo) no mesmo instante da frase, sem tapar o assunto principal.
+    - No mapa e no documentário, o motor ainda não tem esse elemento (pendência anotada no HANDOFF). Até lá, vale só a transição falada.
+- No roteiro, a frase do like fica escrita no ponto exato, como parte da fala. No quadro-chave e no projeto, quando o estilo tiver o botão, ele entra sincronizado com essa frase.
+- Passa pelo humanizer como o resto: soa como quem conta a história, não como anúncio.
+
 ## Painel Tavares Editor
 
 - Ver `Tavares Editor/HANDOFF.md` e `Tavares Editor/docs/perguntas-rodada-1.md`. Seguir o fluxo do mattpocock/skills: grilling → to-spec → to-tickets → implement com tdd → code-review.

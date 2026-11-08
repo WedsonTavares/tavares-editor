@@ -1,15 +1,15 @@
 # Tavares Editor
 
-Painel local que produz os vídeos da Fábrica de Vídeos Dark de ponta a ponta. Roda no Windows do Wedson (pcprincipal, RTX 4070 Ti SUPER) e é desenvolvido no Linux.
+Painel local que produz os vídeos da Fábrica de Vídeos Dark de ponta a ponta. Roda no Windows do Wedson (pcprincipal, RTX 4070 Ti SUPER). Foi desenvolvido no Linux até 08/11/2026 e daí em diante também no próprio pcprincipal.
 
 - Responda sempre em português do Brasil.
-- Comece por `HANDOFF.md` (histórico) e `docs/decisoes.md` (decisões confirmadas). A especificação está em `.scratch/tavares-editor/spec.md` e as tarefas em `.scratch/tavares-editor/issues/`.
+- Comece por `HANDOFF.md` (histórico) e `docs/decisoes.md` (decisões confirmadas). No Windows (pcprincipal), leia também `docs/continuar-no-windows.md`: ambiente, comandos, diferenças entre Linux e Windows e as pendências. A especificação está em `.scratch/tavares-editor/spec.md` e as tarefas em `.scratch/tavares-editor/issues/`.
 - Regras do Wedson: perguntar antes de publicar, gastar dinheiro, apagar arquivos ou fazer algo sem volta. Nada roda sozinho nem liga com o Windows. O vídeo sai em 1080p, com NVENC em qualidade alta. Todo texto publicado passa pelo `humanizer`.
 - Fluxo de desenvolvimento (mattpocock/skills): `to-tickets` → `implement` com `tdd` → `code-review`.
 
 ## Git
 
-- Remote por SSH: `git@github.com:WedsonTavares/tavares-editor.git`. O `gh` desta máquina está logado em outra conta (`tavareswedson81-hub`), sem acesso; use o `git`.
+- No Linux: remote por SSH, `git@github.com:WedsonTavares/tavares-editor.git`; o `gh` de lá está logado em outra conta (`tavareswedson81-hub`), sem acesso, então use o `git`. No Windows: o `git push` normal, pelo Git Credential Manager (o mesmo login do botão Atualizar).
 - Commits sem a linha de coautor.
 - Confirmar com o Wedson antes de cada push.
 

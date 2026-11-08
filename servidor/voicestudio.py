@@ -42,6 +42,29 @@ class VoiceStudioLocal:
         return [{"id": v["id"], "nome": v.get("name") or v["id"], "idioma": v.get("language")}
                 for v in json.loads(dados)]
 
+    def transcrever_palavras(self, arquivo) -> dict:
+        """A transcrição com o tempo de cada palavra (tarefa 20: as falas do meu material, para a decupagem).
+        Devolve {"texto": ..., "palavras": [{"palavra", "inicio", "fim"}]}."""
+        import uuid
+        limite = uuid.uuid4().hex
+        partes = []
+        for nome, valor in (("model", "whisper-1"), ("language", "pt"), ("response_format", "verbose_json"),
+                            ("timestamp_granularities[]", "word"), ("timestamp_granularities[]", "segment")):
+            partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="{nome}"\r\n\r\n{valor}\r\n'.encode())
+        partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="file"; filename="material.wav"\r\n'
+                      "Content-Type: audio/wav\r\n\r\n".encode() + arquivo.read_bytes() + b"\r\n")
+        partes.append(f"--{limite}--\r\n".encode())
+        pedido = urllib.request.Request(self.url + "/v1/audio/transcriptions", data=b"".join(partes),
+                                        headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
+        try:
+            with self._abridor.open(pedido, timeout=3600) as r:
+                bruto = json.loads(r.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise VoiceStudioFechado() from e
+        palavras = [{"palavra": (w.get("word") or "").strip(), "inicio": float(w.get("start", 0)), "fim": float(w.get("end", 0))}
+                    for w in bruto.get("words") or [] if (w.get("word") or "").strip()]
+        return {"texto": bruto.get("text", ""), "palavras": palavras}
+
     def transcrever(self, arquivo) -> str:
         """Transcreve o áudio sem receber o texto esperado: é a conferência da narração (a voz leu o que devia?)."""
         import uuid

@@ -12,6 +12,7 @@ Antes de escrever, leia tudo e veja se ficou alguma escolha que é do Wedson (o 
 
 Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Siga a skill fabrica-videos-dark: as regras do canal, do formato e do estilo.
+- Encaixe o pedido de like como manda a skill fabrica-videos-dark (seção "Pedido de like"): uma frase curta de transição, no ponto certo, escrita na fala.
 - Confira em fonte os fatos históricos antes de escrever.
 - Números e datas da fala vão por extenso.
 - Passe o texto final pela skill humanizer.

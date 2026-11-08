@@ -296,7 +296,11 @@ export interface paths {
         };
         /** Ler Roteiro */
         get: operations["ler_roteiro_api_videos__video_id__roteiro_get"];
-        put?: never;
+        /**
+         * Escrever Roteiro
+         * @description O roteiro escrito ou corrigido na tela (texto puro no corpo).
+         */
+        put: operations["escrever_roteiro_api_videos__video_id__roteiro_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1618,6 +1622,11 @@ export interface components {
             id: number;
             /** Numero */
             numero: number;
+            /**
+             * Rotulo
+             * @default
+             */
+            rotulo?: string;
             /** Chave */
             chave: string;
             /** Nome */
@@ -2372,9 +2381,9 @@ export interface components {
             /**
              * Jeito
              * @default pauta
-             * @constant
+             * @enum {string}
              */
-            jeito?: "pauta";
+            jeito?: "pauta" | "material";
         };
         /** Voz */
         Voz: {
@@ -3019,6 +3028,37 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escrever_roteiro_api_videos__video_id__roteiro_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
                 };
             };
             /** @description Validation Error */

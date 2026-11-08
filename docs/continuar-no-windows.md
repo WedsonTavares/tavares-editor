@@ -1,0 +1,111 @@
+# Continuar o desenvolvimento no Windows (pcprincipal)
+
+Guia para o Wedson e para o Claude Code que for aberto no pcprincipal, a partir de 08/11/2026. Até aqui o painel foi desenvolvido num Linux e só rodou de verdade no Windows. Daqui em diante, os ajustes podem ser feitos direto no Windows, onde ficam o VoiceStudio, a placa NVIDIA, o FFmpeg de verdade e os vídeos.
+
+Leia junto: `HANDOFF.md` (histórico e estado de cada tarefa), `docs/decisoes.md` (o que foi decidido com o Wedson) e `CLAUDE.md` (as regras).
+
+## Onde está cada coisa no pcprincipal
+
+| O quê | Onde |
+| --- | --- |
+| O painel (um clone do GitHub feito pelo `INSTALAR.bat`) | `C:\Users\wedso\Desktop\Tavares Editor` |
+| Os vídeos (o estúdio do perfil do Wedson) | `C:\Users\wedso\Desktop\Videos Dark Tavares` |
+| Banco, contas do Claude e chave do YouTube (fora do Git) | `C:\Users\wedso\Desktop\Tavares Editor\dados\` |
+| Python do painel | `C:\Users\wedso\Desktop\Tavares Editor\.venv\Scripts\python.exe` |
+
+## Como trabalhar no código
+
+Abra a pasta do painel no VS Code com o Claude Code. Antes de mexer:
+
+1. Feche o painel (botão Fechar). O servidor roda a partir dessa pasta.
+2. `git pull` para trazer o que veio do Linux.
+
+Depois de mexer: rode os testes, faça o commit e o `git push`. O botão **Atualizar** do painel para quando há mudança local sem commit, de propósito, para não perder nada. Com tudo commitado e enviado, ele não tem o que trazer e segue normal.
+
+## Preparar o ambiente de desenvolvimento (uma vez)
+
+No PowerShell, na pasta do painel:
+
+```powershell
+cd "$env:USERPROFILE\Desktop\Tavares Editor"
+git config core.hooksPath .githooks
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+npx --yes pnpm@12.18.0 --dir tela install
+```
+
+- O `.[dev]` traz o pytest, o httpx e um FFmpeg embutido para os testes.
+- O `core.hooksPath` liga a trava que barra chave e token no commit (AIza…, sk-ant-…).
+- O pnpm vai pelo `npx`, na mesma versão que o instalador usa (12.18.0), sem instalar nada a mais.
+
+## Rodar
+
+| O quê | Comando (na pasta do painel) |
+| --- | --- |
+| Todos os testes (uns 3 minutos) | `.\.venv\Scripts\python.exe -m pytest -q` |
+| Os testes de um arquivo | `.\.venv\Scripts\python.exe -m pytest -q tests\servidor\test_documentario.py` |
+| Compilar a tela | `npx --yes pnpm@12.18.0 --dir tela build` |
+| Depois de mudar uma rota da API | `.\.venv\Scripts\python.exe -m servidor.openapi` e depois `npx --yes pnpm@12.18.0 --dir tela tipos` (o teste `test_contrato` cobra isso) |
+| Abrir o painel | o atalho Tavares Editor, ou `ABRIR_PAINEL.bat` |
+| Um motor sozinho, sem VoiceStudio e pela CPU | `.\.venv\Scripts\python.exe motores\mapa\mapa_shorts.py "<pasta do vídeo>" --teste` (ver `motores/README.md`) |
+
+No Windows, uns dez testes são pulados de propósito, com o motivo na saída. Eles usam programas de mentira escritos como script de Linux (com `#!` e `chmod`) e rodam só no Linux. O resto tem de passar.
+
+## As regras continuam as mesmas
+
+- Responder em português do Brasil.
+- Perguntar antes de publicar, gastar dinheiro, apagar arquivo ou fazer algo sem volta. Nada roda sozinho nem liga com o Windows.
+- Fluxo de desenvolvimento: teste primeiro (`tdd`), depois a revisão em dois eixos (`code-review`: padrões e spec), e só então o commit.
+- Commits sem a linha `Co-Authored-By`.
+- Push: no Linux foi por SSH com a conta WedsonTavares. No Windows, o `git push` normal usa o Git Credential Manager, o mesmo login do botão Atualizar.
+- Os testes nunca chamam o Claude de verdade: usam o `ClaudeFalso` de `tests/servidor/apoio.py`.
+- Todo texto que vai ser publicado passa pela skill `humanizer`.
+- Ao fim de cada etapa importante, atualizar o `HANDOFF.md` e a tarefa em `.scratch/tavares-editor/issues/`.
+
+## Diferenças entre Linux e Windows que já deram problema
+
+1. **Opções de processo.** No Windows, "grupo próprio" e "sem janela" mexem os dois em `creationflags`. Repetidos no `Popen`, dão `got multiple values for keyword argument 'creationflags'`, e o roteiro do Short 02 caiu assim. Para juntar as duas, use `servidor/processos.py: juntar(...)`.
+2. **`cmd /c start`.** O primeiro argumento entre aspas é o título da janela. Sem espaço, o Python não põe as aspas e o `start` tenta abrir o título como programa. Por isso os títulos têm espaço ("Claude Code", "Acompanhar ao vivo").
+3. **Arquivos de lote e PowerShell.** O `.bat` tem de ter quebra de linha CRLF e só ASCII na parte do cmd. O `.ps1` precisa de BOM para o PowerShell 5 ler os acentos. `tests/servidor/test_arquivos_do_windows.py` confere os dois.
+4. **Caminhos.** Têm espaço e acento ("Área de trabalho", "Videos Dark Tavares"). Use `Path` sempre, nunca monte caminho com `/` na mão.
+5. **Lixeira e junções.** Apagar manda para a Lixeira (`servidor/sistema.py`). As skills chegam a cada conta do Claude por junção (`mklink /J`).
+6. **Placa de vídeo.** O NVENC só existe no pcprincipal; no Linux tudo sai pela CPU. A conferência do vídeo final acusa a queda para a CPU pelo log ("CPU" no mapa, "processador (libx264)" no documentário).
+7. **yt-dlp.** Precisa estar atualizado e precisa do Deno. A versão de abril de 2024 devolve a aba de Shorts vazia. Com a de outubro de 2026, a busca do original do Short 02 no @MapExtraa funcionou (achou o `T28kXhmtyfo`).
+8. **FFmpeg.** O do winget (Gyan.FFmpeg) traz o ffprobe. O painel mede a mídia pelo `ffmpeg -i`, que funciona sem o ffprobe.
+
+## Estado das tarefas em 08/11/2026
+
+- **Feitas e enviadas:** 01 a 17, 26 a 29, a 13 (etapas do canal) e a 14 (documentário). Além delas:
+    - Fila por vídeo, com X para tirar bloco e "Acompanhar ao vivo".
+    - Tempo exato no player, com marcas.
+    - Roteiro editado na tela.
+    - Regra do pedido de like na skill.
+- **A 19:** é a conferência no pcprincipal, com o Wedson. A lista está em `.scratch/tavares-editor/issues/19-*.md`.
+- **A 20 (vídeo com o meu material) está começada.** Já existe:
+    - o jeito `material` na API, que cria `material/` com as cinco subpastas;
+    - as etapas 6M a 9M, com rótulo, e depois as 10 a 12;
+    - `servidor/material.py` (guardar sem sobrescrever, listar, medir pelo FFmpeg, transcrever com o tempo de cada palavra);
+    - `VoiceStudioLocal.transcrever_palavras`;
+    - as etapas passaram a ser achadas pela chave (`POR_CHAVE`), não mais pelo número.
+
+  Falta:
+    - a rota de envio (`PUT /api/videos/{id}/material/{tipo}/{nome}`, com o corpo em streaming e sem depender do python-multipart);
+    - a rota que lista e a que serve cada arquivo;
+    - o executor da etapa 6M (`Etapas._executar_material`, chamando `material.medir_e_transcrever`);
+    - o `transcrever_palavras` no `VoiceStudioFalso` dos testes;
+    - a escolha "a partir do meu material" na tela do canal e a aba Material no Monitor (campos de arrastar por tipo, a lista com a duração e "Abrir pasta").
+- **Por fazer:** 21 (motor de edição, que precisa do OpenCV), 22 (decupagem), 23 (quadro-chave e montagem do material), 24 (cortes verticais e as 3 versões de gancho), 25 (banco de assets) e 18 (Edit Labs, que precisa do Higgsfield).
+
+## Pendências e problemas que o Wedson relatou
+
+1. **Narração com erros e duplicações (Short 02, 08/11).** Investigar no pcprincipal, com o áudio de verdade. Está na tarefa 30.
+2. **A IA está engessada e a Conversa não muda regra.** A Conversa só lê, por decisão da tarefa 26: ela não grava arquivo nenhum. O comportamento do Claude das etapas vem de três lugares:
+    - `servidor/pedidos/*.md`, o pedido de cada etapa;
+    - `skills/fabrica-videos-dark/SKILL.md`, a skill que as contas enxergam pela junção;
+    - a skill do canal, em `<canal>/skill/SKILL.md`.
+
+   Para mudar uma regra hoje, edite um desses arquivos e faça o commit. A tarefa 32 é a Conversa propor a mudança de regra, que entra com a sua aprovação.
+3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. Falta o botão de like na tela nos motores (tarefa 31).
+4. **O link do canal Roma em Mapas no Placar.** O `UCWposIAGHtUgYGr7cTgX3vg` que estava na migração é do Map Extra, o canal modelo. A abertura do painel desfaz essa ligação. Cole o endereço do seu canal no Placar do canal.
+5. **Short 02.** Fazer do começo ao fim pelo painel e marcar a lista da tarefa 19.
+6. **Etapa 5.** Os números do dia pela API do YouTube, com a chave do perfil. Hoje a conferência antes do lote usa o yt-dlp.
+7. **Teste intermitente.** `test_contas::test_conta_que_libera_sozinha_devolve_a_etapa_para_a_fila` às vezes falha por tempo. Rodado de novo, passa.

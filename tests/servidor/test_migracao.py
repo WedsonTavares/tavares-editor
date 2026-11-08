@@ -1,6 +1,7 @@
 """Trazer o Roma em Mapas (tarefa 15): o Short 01 pronto e as pautas 02 a 06 vêm da pasta Videos Dark Tavares, que fica intacta."""
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -219,6 +220,7 @@ def test_o_mp4_trazido_e_o_publicado_e_nao_o_primeiro_da_pasta(painel, origem):
     assert (video / "Short01_Piratas.mp4").read_bytes() == (short / "Short01_Piratas.mp4").read_bytes()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="chmod 0 não trava a leitura no Windows")
 def test_arquivo_travado_no_meio_nao_deixa_nada_pela_metade_e_da_para_tentar_de_novo(painel, origem):
     perfil = criar_perfil(painel)
     travado = origem / "Canal 2 - Roma em Mapas" / "Short 01 - Piratas" / "audio" / "S02.wav"

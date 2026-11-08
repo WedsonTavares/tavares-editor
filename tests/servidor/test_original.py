@@ -1,12 +1,18 @@
 """Tarefa 28: o roteiro conta a mesma história do vídeo original do canal modelo (pedido do Wedson em 08/11:
 "a história deve ser a mesma, mesmo que com outras palavras e tradução; visualmente pode ser mais flexível")."""
+import os
 import time
 from pathlib import Path
+
+import pytest
 
 from servidor.original import texto_da_legenda
 from tests.servidor.apoio import ClaudeFalso, YtdlpFalso, cliente, montar
 from tests.servidor.test_fila_e_roteiro import criar_video, esperar
 from tests.servidor.test_pautas import canal_com_pautas
+
+
+so_no_linux = pytest.mark.skipif(os.name == "nt", reason="usa um programa de mentira em script com shebang (só no Linux)")
 
 
 def criar_da_pauta(c, canal, numero=2) -> dict:
@@ -127,6 +133,7 @@ else:
 """
 
 
+@so_no_linux
 def test_o_yt_dlp_de_verdade_pega_a_legenda_sem_baixar_o_video(tmp_path):
     import json
     import stat
@@ -146,6 +153,7 @@ def test_o_yt_dlp_de_verdade_pega_a_legenda_sem_baixar_o_video(tmp_path):
     assert "--skip-download" in args and "--write-auto-subs" in args and args[-1].endswith("l4gos000001")
 
 
+@so_no_linux
 def test_legenda_que_chegou_vale_mesmo_com_o_yt_dlp_saindo_com_erro(tmp_path):
     import stat
     from servidor.ytdlp import YtdlpDeVerdade

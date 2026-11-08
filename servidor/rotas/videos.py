@@ -2,12 +2,12 @@
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, metricas, original, pautas, skill_do_canal
+from servidor import contexto, material, metricas, original, pautas, skill_do_canal
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
@@ -19,7 +19,7 @@ class VideoNovo(BaseModel):
     titulo: str = ""
     pauta: int | None = None   # o número da pauta do canal (pautas.json): o título e os fatos vêm dela
     comecar: bool = False      # já põe o roteiro na fila (o botão "Criar e começar")
-    jeito: Literal["pauta"] = "pauta"  # "material" chega na tarefa 20
+    jeito: Literal["pauta", "material"] = "pauta"  # tarefa 20: "material" é o vídeo feito com as suas gravações
 
     @field_validator("titulo")
     @classmethod
@@ -72,6 +72,7 @@ class Pauta(BaseModel):
 class Etapa(BaseModel):
     id: int
     numero: int
+    rotulo: str = ""  # como aparece na tela (as do meu material: 6M a 9M)
     chave: str
     nome: str
     estado: str
@@ -219,7 +220,9 @@ def rotas(ctx) -> APIRouter:
                                                          numero_da_pauta=pauta["numero"] if pauta else None)
                 except ERROS_DE_PASTA as e:
                     raise erro_de_pasta(e) from e
-                ctx.etapas.criar_do_video(con, video_id)
+                ctx.etapas.criar_do_video(con, video_id, novo.jeito)
+                if novo.jeito == "material":
+                    material.criar_pastas(pasta)
                 if pauta:
                     pautas.escrever_no_video(pasta, pauta)
                     contexto.anexar(pasta, f"Vídeo criado da pauta {pauta['numero']:02d} do canal: os fatos e o que "
@@ -296,6 +299,18 @@ def rotas(ctx) -> APIRouter:
         if not arq or not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não tem roteiro.")
         return arq.read_text(encoding="utf-8")
+
+    @r.put("/videos/{video_id}/roteiro", response_model=Ok)
+    async def escrever_roteiro(video_id: int, request: Request):
+        """O roteiro escrito ou corrigido na tela (texto puro no corpo)."""
+        corpo = await request.body()
+        if len(corpo) > 200_000:
+            raise HTTPException(400, "O roteiro passou de 200 mil caracteres.")
+        try:
+            await run_in_threadpool(ctx.etapas.roteiro_a_mao, video_id, corpo.decode("utf-8", errors="replace"))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+        return Ok()
 
     @r.get("/videos/{video_id}/original", response_class=PlainTextResponse)
     def ler_original(video_id: int):
@@ -538,7 +553,7 @@ def rotas(ctx) -> APIRouter:
         with ctx.banco.conexao() as con:
             # o que espera e o que roda, mais a rodada mais nova de cada etapa (a falha antiga sai quando a etapa roda de novo)
             linhas = con.execute(
-                "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, v.id AS video_id, COALESCE(v.titulo, c.nome) AS video,"
+                "SELECT i.id, i.estado, i.etapa_id, e.nome AS etapa, e.numero, e.chave, v.id AS video_id, COALESCE(v.titulo, c.nome) AS video,"
                 " c.id AS canal_id, c.nome AS canal, p.nome AS perfil, i.criado_em, i.terminado_em, e.estado AS etapa_estado,"
                 " e.mensagem" + DO_ITEM_COM_O_ALVO +
                 " JOIN perfil p ON p.id = i.perfil_id"
@@ -546,8 +561,8 @@ def rotas(ctx) -> APIRouter:
                 "   AND (i.estado = 'concluido' OR e.estado = 'falhou')"  # a falha sai quando a etapa sai do erro
                 "   AND i.id IN (SELECT MAX(id) AS id FROM item_fila GROUP BY etapa_id ORDER BY id DESC LIMIT 400))"
                 " ORDER BY i.id").fetchall()
-        from servidor.etapas import POR_NUMERO
-        itens = [ItemDaFila(**dict(l), trabalho=POR_NUMERO[l["numero"]].trabalho) for l in linhas]
+        from servidor.etapas import POR_CHAVE
+        itens = [ItemDaFila(**dict(l), trabalho=POR_CHAVE[l["chave"]].trabalho) for l in linhas]
         return SituacaoDaFila(pausada=ctx.fila.pausada, itens=itens)
 
     @r.post("/fila/pausar", response_model=Ok)

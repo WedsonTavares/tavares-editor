@@ -459,3 +459,8 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .marca-de-tempo button { border: 0; background: none; color: var(--texto); cursor: pointer; padding: 2px 6px; font: inherit; }
 .marca-de-tempo button:hover { background: var(--painel); }
 .marca-de-tempo button + button { padding: 2px 4px; color: var(--texto-2); }
+
+/* ------------------------------------------------------------ o roteiro editado na tela (pedido do Wedson em 08/11) */
+.editor-de-roteiro { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 8px; min-height: 0; height: 100%; }
+.editor-de-roteiro textarea { min-height: 300px; height: 100%; font: inherit; line-height: 1.6; resize: none; }
+.documento .linha { margin-bottom: 8px; }

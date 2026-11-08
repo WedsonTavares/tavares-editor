@@ -1,5 +1,6 @@
 """Botão Atualizar (tarefa 17): mostra o que mudou no GitHub antes, só avança sem mesclar à força e não toca no estúdio."""
 import hashlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -192,6 +193,7 @@ def test_sem_internet_avisa_sem_quebrar(tmp_path, repos):
     assert novidades["disponivel"] is False and "GitHub" in novidades["erro"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="o git parado é um script sh (só no Linux)")
 def test_git_que_nao_responde_vira_aviso_e_nao_erro(tmp_path):
     painel = tmp_path / "painel"
     (painel / ".git").mkdir(parents=True)
