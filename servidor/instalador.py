@@ -222,7 +222,9 @@ class Instalador:
         return ok
 
     def _compilar_tela(self, estado: EstadoDoPainel, npx: str) -> bool:
-        ok = (self.executar([npx, "--yes", PNPM, "install", "--frozen-lockfile"], estado.tela) == 0
+        # o pnpm 12 sai com erro por ignorar o script do esbuild, que a tela não precisa para compilar
+        ok = (self.executar([npx, "--yes", PNPM, "install", "--frozen-lockfile", "--config.strict-dep-builds=false"],
+                            estado.tela) == 0
               and self.executar([npx, "--yes", PNPM, "run", "build"], estado.tela) == 0)
         if ok:
             estado.marcar_tela()

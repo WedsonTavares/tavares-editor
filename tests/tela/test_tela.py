@@ -10,7 +10,8 @@ pytestmark = [pytest.mark.lento, pytest.mark.skipif(not shutil.which("pnpm"), re
 
 
 def pnpm(*args):
-    return subprocess.run(["pnpm", "--dir", str(TELA), *args], capture_output=True, text=True, encoding="utf-8")
+    # o caminho completo: no Windows o pnpm é um .cmd, que o subprocess não acha só pelo nome
+    return subprocess.run([shutil.which("pnpm"), "--dir", str(TELA), *args], capture_output=True, text=True, encoding="utf-8")
 
 
 def test_os_tipos_da_tela_saem_do_contrato_atual(tmp_path):

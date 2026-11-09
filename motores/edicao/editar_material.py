@@ -184,7 +184,9 @@ def rastrear_rosto(arquivo: Path, inicio: float, dur: float, largura: int, altur
                        capture_output=True)
     if r.returncode != 0:
         return []
-    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    detector = detector_de_rosto(cv2)
+    if detector is None:
+        return None
     amostras, tentativas = [], len(r.stdout) // (w * h)
     for i in range(tentativas):
         cinza = np.frombuffer(r.stdout, np.uint8, w * h, i * w * h).reshape(h, w)
@@ -193,6 +195,29 @@ def rastrear_rosto(arquivo: Path, inicio: float, dur: float, largura: int, altur
             x, y, rw, rh = max(rostos, key=lambda q: q[2] * q[3])
             amostras.append((round(i * passo + passo / 2, 3), (x + rw / 2) / w, (y + rh / 2) / h))
     return amostras if len(amostras) >= max(2, tentativas * 0.3) else []  # rosto em poucos pontos: melhor o centro
+
+
+_DETECTOR = None
+
+
+def detector_de_rosto(cv2):
+    """O detector de rosto do OpenCV, lido pela memória. Pelo caminho, o OpenCV não abre o arquivo no Windows quando a
+    pasta tem acento (o usuário "José", a "Área de Trabalho", a pasta "Códigos"): o corte vertical quebrava. Sem detector,
+    o enquadramento fica no centro, com aviso."""
+    global _DETECTOR
+    if _DETECTOR is None:
+        try:
+            xml = (Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml").read_text(encoding="utf-8")
+            arquivo = cv2.FileStorage(xml, cv2.FILE_STORAGE_READ | cv2.FILE_STORAGE_MEMORY)
+            detector = cv2.CascadeClassifier()
+            if not detector.read(arquivo.getFirstTopLevelNode()) or detector.empty():
+                raise ValueError("o detector veio vazio")
+            _DETECTOR = detector
+        except Exception as e:  # noqa: BLE001 - sem o detector, o corte fica no centro, mas o vídeo sai
+            progresso("aviso", mensagem="O detector de rosto do OpenCV não carregou; o enquadramento vertical fica no centro.")
+            log(f"Aviso: o detector de rosto não carregou ({e}); o enquadramento vertical fica no centro.")
+            return None
+    return _DETECTOR
 
 
 def suavizar(amostras: list[tuple]) -> list[tuple[float, float]]:

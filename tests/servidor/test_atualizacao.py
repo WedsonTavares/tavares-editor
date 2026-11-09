@@ -38,11 +38,11 @@ class Repos:
         self.painel = tmp_path / "pcprincipal" / "Tavares Editor"
         git(tmp_path, "clone", "-q", str(self.origem), str(self.painel))
         # o painel instalado: ambiente, tela compilada e o estúdio com trabalho do Wedson
-        (self.painel / ".venv" / "bin").mkdir(parents=True)
-        (self.painel / ".venv" / "bin" / "python").write_text("", encoding="utf-8")
         (self.painel / "tela" / "dist").mkdir(parents=True)
         (self.painel / "tela" / "dist" / "index.html").write_text("<html>", encoding="utf-8")
         estado = EstadoDoPainel(self.painel)
+        estado.python.parent.mkdir(parents=True)  # .venv/bin/python no Linux, .venv\Scripts\python.exe no Windows
+        estado.python.write_text("", encoding="utf-8")
         estado.marcar_ambiente()
         estado.marcar_tela()
         (self.painel / "estudio" / "Wedson" / "Roma").mkdir(parents=True)

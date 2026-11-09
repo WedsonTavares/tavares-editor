@@ -125,6 +125,7 @@ def test_o_limite_semanal_do_claude_e_reconhecido_com_dia_e_fuso(tmp_path, claud
     assert resultado.limite is True and resultado.renova_em == esperado
 
 
+@pytest.mark.skipif(os.name == "nt", reason="o claude de mentira é um script com shebang (só no Linux)")
 def test_o_aviso_de_limite_do_claude_vale_mesmo_com_texto_novo(tmp_path):
     exe = tmp_path / "claude"
     exe.write_text("""#!/usr/bin/env python3

@@ -30,12 +30,12 @@ No PowerShell, na pasta do painel:
 cd "$env:USERPROFILE\Desktop\Tavares Editor"
 git config core.hooksPath .githooks
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-npx --yes pnpm@12.18.0 --dir tela install
+npx --yes pnpm@12.18.0 --dir tela install --config.strict-dep-builds=false
 ```
 
 - O `.[dev]` traz o pytest, o httpx e um FFmpeg embutido para os testes.
 - O `core.hooksPath` liga a trava que barra chave e token no commit (AIza…, sk-ant-…).
-- O pnpm vai pelo `npx`, na mesma versão que o instalador usa (12.18.0), sem instalar nada a mais.
+- O pnpm vai pelo `npx`, na mesma versão que o instalador usa (12.18.0), sem instalar nada a mais. Sem o `--config.strict-dep-builds=false`, o pnpm 12 sai com erro ("Ignored build scripts: esbuild"), mas a tela compila sem esse script. O instalador e o Atualizar usam a mesma opção desde 09/11; antes, a recompilação da tela pela abertura podia falhar quando um commit mudasse a tela.
 
 ## Rodar
 
@@ -103,5 +103,5 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 5. **Short 02.** Fazer do começo ao fim pelo painel e marcar a lista da tarefa 19.
 6. **Etapa 5.** Os números do dia pela API do YouTube, com a chave do perfil. Hoje a conferência antes do lote usa o yt-dlp.
 7. **Qualidade do vídeo (tarefas 33 a 37, 09/11).** Feitas: a IA confere o desenho cena por cena, os desenhos novos (área, linha, lupa, corte e 71 ícones), a narração em blocos e a skill sem instrução velha no caminho. Faltam duas decisões do Wedson: rodar a etapa 4 no canal Roma em Mapas (a skill do canal) e deixar o yt-dlp usar o login do navegador para baixar o vídeo original (o YouTube pede "confirme que não é um robô" neste PC).
-8. **Pasta de desenvolvimento com acento.** No clone em "Códigos Wedson Tavares", 5 testes do motor de edição falham: o OpenCV não abre o arquivo de detecção de rosto quando o caminho tem acento. No painel instalado (`Desktop\Tavares Editor`) não acontece, mas um perfil do Windows com acento quebraria o corte vertical que segue o rosto.
+8. **Caminho com acento (resolvido em 09/11).** O OpenCV não abria o detector de rosto num caminho com acento (o clone em "Códigos Wedson Tavares", um usuário "José"), e o corte vertical que segue o rosto quebrava. Agora o motor de edição lê o detector pela memória; sem ele, o corte fica no centro, com aviso. Também foram corrigidos três testes que só funcionavam no Linux (a tela pelo pnpm, o Python do painel de mentira no Atualizar, o claude de mentira com shebang).
 9. **Teste intermitente.** `test_contas::test_conta_que_libera_sozinha_devolve_a_etapa_para_a_fila` às vezes falha por tempo. Rodado de novo, passa.

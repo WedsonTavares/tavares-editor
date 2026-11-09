@@ -173,7 +173,8 @@ def test_prepara_o_painel_e_cria_o_atalho(tmp_path, raiz):
     nomes = [" ".join(c) for c in inst.executor.comandos]
     assert any(c.endswith("-m venv .venv") for c in nomes)
     assert any("-m pip install" in c and c.endswith("-e .") for c in nomes)
-    assert "npx --yes pnpm@12.18.0 install --frozen-lockfile" in nomes
+    # o pnpm 12 sai com erro por ignorar o script do esbuild, que a tela não precisa para compilar (09/11, no pcprincipal)
+    assert "npx --yes pnpm@12.18.0 install --frozen-lockfile --config.strict-dep-builds=false" in nomes
     assert "npx --yes pnpm@12.18.0 run build" in nomes
     trava = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=raiz, capture_output=True, text=True).stdout.strip()
     assert trava == ".githooks"
