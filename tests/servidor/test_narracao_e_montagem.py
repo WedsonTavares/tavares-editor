@@ -63,6 +63,62 @@ def test_voicestudio_fechado_falha_a_narracao_com_o_aviso(tmp_path):
         assert "Abra o VoiceStudio" in esperar(c, video, 8, "falhou")["mensagem"]
 
 
+def test_voz_com_texto_da_amostra_errado_para_antes_de_narrar(tmp_path):
+    """09/11, Short 03: o texto da amostra do perfil trazia "por uma frota portuguesa", que a amostra não fala, e a voz
+    leu isso no começo de 24 das 30 partes. Refazer a parte não adianta: o painel avisa antes de gerar."""
+    app, motor, _ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        vs = app.state.voicestudio_falso
+        vs.textos_da_amostra["a1b2c3d4"] = "Era a maior frota portuguesa jamais organizada por uma frota portuguesa."
+        vs.transcricoes_da_amostra["a1b2c3d4"] = {"duracao": 3.6, "palavras": [
+            {"palavra": p, "inicio": i, "fim": f} for p, i, f in (
+                ("Era", 0.1, 0.4), ("a", 0.4, 0.5), ("maior", 0.5, 0.9), ("frota", 0.9, 1.4), ("portuguesa", 1.4, 2.1),
+                ("jamais", 2.1, 2.6), ("organizada", 2.6, 3.6), ("por", 3.6, 3.6), ("uma", 3.6, 3.6),
+                ("frota", 3.6, 3.6), ("portuguesa.", 3.6, 3.6))]}
+
+        confirmar(c, video)
+
+        mensagem = esperar(c, video, 8, "falhou")["mensagem"]
+        assert '"Dini"' in mensagem and '"por uma frota portuguesa."' in mensagem and "VoiceStudio" in mensagem
+        assert not [ch for ch in motor.chamadas if "--narracao" in ch[2]]
+        assert not (Path(video["pasta"]) / "audio" / "S01.wav").exists()
+
+
+def test_a_narracao_sai_em_portugues_mesmo_com_a_voz_marcada_em_outro_idioma(tmp_path):
+    """O perfil "IA" estava marcado como English no VoiceStudio, e o Short 02 foi narrado assim. A Fábrica narra em
+    português do Brasil: o idioma do perfil não decide."""
+    import json
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+
+        confirmar(c, video, voz={**DINI, "idioma": "English"})
+
+        esperar(c, video, 8, "concluida")
+        projeto = json.loads((Path(video["pasta"]) / "projeto.json").read_text(encoding="utf-8"))
+        assert projeto["voz"]["idioma"] == "pt"
+
+
+def test_refazer_parte_de_projeto_narrado_em_ingles_volta_ao_portugues(tmp_path):
+    import json
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video = ate_a_narracao(c, tmp_path)
+        confirmar(c, video)
+        esperar(c, video, 8, "concluida")
+        esperar(c, video, 10, "esperando_aprovacao")
+        arquivo = Path(video["pasta"]) / "projeto.json"
+        projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+        projeto["voz"]["idioma"] = "English"  # como ficou o projeto do Short 02
+        arquivo.write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+
+        assert c.post(f"/api/videos/{video['id']}/narracao/S02/refazer").status_code == 200
+
+        esperar(c, video, 8, "concluida")
+        assert json.loads(arquivo.read_text(encoding="utf-8"))["voz"]["idioma"] == "pt"
+
+
 def test_refazer_uma_parte_gera_so_ela_de_novo(tmp_path):
     app, motor, _ = painel_completo(tmp_path)
     with cliente(app) as c:

@@ -67,6 +67,22 @@ class VoiceStudioFalso:
         return b"RIFF-amostra-" + voz_id.encode(), "audio/wav"
 
     transcricao_quebrada: bool = False
+    textos_da_amostra: dict = field(default_factory=dict)        # voz -> o texto da amostra no perfil (sem texto: "")
+    transcricoes_da_amostra: dict = field(default_factory=dict)  # voz -> o que a amostra fala, com o tempo de cada palavra
+
+    def texto_da_amostra(self, voz_id: str) -> str:
+        if not self.ligado:
+            from servidor.voicestudio import VoiceStudioFechado
+            raise VoiceStudioFechado()
+        return self.textos_da_amostra.get(voz_id, "")
+
+    def transcrever_amostra(self, voz_id: str) -> dict:
+        from servidor.voicestudio import VoiceStudioFechado, VozNaoEncontrada
+        if not self.ligado:
+            raise VoiceStudioFechado()
+        if voz_id not in self.transcricoes_da_amostra:
+            raise VozNaoEncontrada(voz_id)
+        return self.transcricoes_da_amostra[voz_id]
 
     def transcrever(self, arquivo: Path) -> str:
         """Transcreve sem saber o texto esperado: devolve o que a "voz" de mentira leu."""

@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (banco_de_assets, conferencia, contexto, derivados, material, mensagens, metricas, original, pacote, pautas, perguntas,
-                      projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
+from servidor import (amostra_da_voz, banco_de_assets, conferencia, contexto, derivados, material, mensagens, metricas, original, pacote,
+                      pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
-from servidor.voicestudio import VoiceStudioFechado
+from servidor.voicestudio import IDIOMA_DA_NARRACAO, VoiceStudioFechado, VozNaoEncontrada
 from servidor.contas import PADRAO, SemContaComLogin, SemContaLivre, quando
 from servidor.nomes import nome_de_pasta
 
@@ -588,7 +588,7 @@ class Etapas:
         if not arquivo.exists():
             raise EtapaRecusada("Falta o projeto de cenas. Refaça o quadro-chave.", 400)
         projeto = json.loads(arquivo.read_text(encoding="utf-8"))
-        projeto["voz"] = {**projeto.get("voz", {}), "perfil": voz["id"], "nome": voz["nome"], "idioma": voz.get("idioma") or "pt"}
+        projeto["voz"] = {**projeto.get("voz", {}), "perfil": voz["id"], "nome": voz["nome"], "idioma": IDIOMA_DA_NARRACAO}
         arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         contexto.anexar(Path(video["pasta"]), f"Voz da narração confirmada: {voz['nome']}.")
         return self.rodar(etapa_id, voz_confirmada=True)
@@ -925,6 +925,8 @@ class Etapas:
     def _narrar_e_conferir(self, pasta: Path, registrar) -> None:
         """Narra as cenas sem áudio (ou com áudio de outra fala ou outra voz) e confere todas.
         O que não passa é refeito uma vez; o que continuar ruim, ou não puder ser transcrito, vai para você ouvir."""
+        voz = self._voz_em_portugues(pasta, registrar)
+        self._conferir_amostra_da_voz(voz, registrar)
         projeto, _motor = self._projeto_para_conferir(pasta)
         if (velhas := conferencia.audio_velho(pasta, projeto)):
             registrar(f"Áudio gravado com outra fala ou outra voz em {', '.join(velhas)}: narrando de novo.")
@@ -942,6 +944,37 @@ class Etapas:
                                "; ".join(f"{p.cena} ({', '.join(p.motivos)})" for p in pendentes) +
                                ". Refaça a parte ou aprove se estiver boa.")
         registrar("Narração pronta e conferida: todas as partes batem com o texto.")
+
+    @staticmethod
+    def _voz_em_portugues(pasta: Path, registrar) -> dict:
+        """A voz do projeto, com o idioma da narração: o projeto feito com o idioma do perfil (o Short 02 foi narrado
+        como English) volta ao português antes de narrar."""
+        arquivo = pasta / "projeto.json"
+        projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+        voz = projeto.get("voz") or {}
+        if voz and voz.get("idioma") != IDIOMA_DA_NARRACAO:
+            registrar(f"A voz estava no idioma {voz.get('idioma') or 'sem idioma'}; a narração sai em português do Brasil.")
+            voz = projeto["voz"] = {**voz, "idioma": IDIOMA_DA_NARRACAO}
+            arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return voz
+
+    def _conferir_amostra_da_voz(self, voz: dict, registrar) -> None:
+        """O texto da amostra no perfil tem de ser o que a amostra fala: o que sobra, a voz lê no começo de cada parte
+        (Short 03, 09/11). Refazer a parte não resolve, então a narração nem começa."""
+        if not voz.get("perfil"):
+            return
+        try:
+            texto = self.ctx.voicestudio.texto_da_amostra(voz["perfil"])
+            if not texto.strip():
+                return
+            registrar("Conferindo a amostra da voz: o texto do perfil tem de ser o que ela fala...")
+            transcricao = self.ctx.voicestudio.transcrever_amostra(voz["perfil"])
+        except VozNaoEncontrada:
+            return  # voz sem amostra (feita por descrição): não há o que conferir
+        except VoiceStudioFechado as e:
+            raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
+        if (trechos := amostra_da_voz.sobra(texto, transcricao)):
+            raise FalhaDaEtapa(amostra_da_voz.aviso(voz.get("nome") or voz["perfil"], trechos))
 
     @staticmethod
     def _trazer_musica_do_canal(pasta: Path, video: dict, registrar) -> None:
@@ -1427,7 +1460,7 @@ class Etapas:
     @staticmethod
     def _voz_do_canal(video: dict) -> dict:
         return {"perfil": video["voz_id"], "nome": video["voz_nome"], "modelo": "omnivoice",
-                "idioma": video["voz_idioma"] or "pt", "velocidade": 1.0, "num_step": 32}
+                "idioma": IDIOMA_DA_NARRACAO, "velocidade": 1.0, "num_step": 32}
 
     def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])

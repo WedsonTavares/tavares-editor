@@ -91,7 +91,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 
 ## Pendências e problemas que o Wedson relatou
 
-1. **Narração com erros e duplicações (Short 02, 08/11).** Tarefa 30. A parte que dá para fazer sem o áudio de verdade foi feita: a conferência acusa palavra repetida, o quadro-chave e os ajustes avisam a fala repetida entre cenas ou seções, e o roteiro com linha, parágrafo ou trecho repetido chega com o aviso de onde está. Falta ouvir no pcprincipal e confirmar a causa.
+1. **Narração com erros e duplicações (Short 02, 08/11; Short 03, 09/11).** Tarefa 30. Causa achada em 09/11: o texto da amostra do perfil de voz "IA top" trazia palavras que a amostra não fala, e o perfil "IA" estava como English. O painel agora confere a amostra antes de narrar e narra sempre em português. Falta corrigir o texto da amostra da "IA top" no VoiceStudio e refazer as partes do Short 03 (ver a tarefa 30).
 2. **A IA está engessada e a Conversa não mudava regra.** Resolvido pela tarefa 32: peça na Conversa ("toda vez faça X"). O Claude propõe a regra e ela entra só com o seu Aprovar: a do canal numa versão nova da skill do canal, a da Fábrica em `skills/fabrica-videos-dark/regras-aprovadas.md` (fora do Git). O comportamento do Claude das etapas continua vindo de:
     - `servidor/pedidos/*.md`, o pedido de cada etapa;
     - `skills/fabrica-videos-dark/SKILL.md` e as regras aprovadas ao lado dela;
