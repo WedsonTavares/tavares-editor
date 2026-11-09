@@ -161,3 +161,30 @@ def test_ajuste_do_documentario_que_repete_a_fala_avisa_no_video_final(tmp_path)
         final = esperar(c, video, 10, "esperando_aprovacao", limite=10)
 
     assert "Vídeo final conferido" in final["mensagem"] and "seções" in final["mensagem"] and "duas vezes" in final["mensagem"]
+
+
+def test_o_botao_de_like_do_projeto_e_conferido_antes_de_montar(tmp_path):
+    """Tarefa 31: o "curtir" do documentário aponta para uma seção que existe e para uma palavra da narração dela
+    (sem acento nem maiúscula, como o motor procura); fora disso, o painel recusa antes de baixar ou narrar."""
+    import json
+
+    import pytest
+
+    from servidor import projeto_documentario
+    (tmp_path / "narracao").mkdir()
+    (tmp_path / "narracao" / "01.txt").write_text("Se isso já te surpreendeu, deixa o like, porque agora piora.", encoding="utf-8")
+
+    def com(curtir):
+        (tmp_path / "projeto.json").write_text(json.dumps({
+            "titulo": "Piratas", "capa": {"imagem": "Pompeu.jpg", "linha1": "PIRATAS"},
+            "secoes": [{"id": "01", "titulo": "Abertura", "texto": "narracao/01.txt", "imagens": ["Pompeu.jpg"]}],
+            "tipos_das_imagens": {"Pompeu.jpg": "pintura"}, "curtir": curtir}), encoding="utf-8")
+        return projeto_documentario.validar_e_completar(tmp_path, "pintura", None, "01_Piratas.mp4")
+
+    assert com({"secao": "01", "em": "Like"})["curtir"]["em"] == "Like"
+    assert com({"secao": "01", "em": "surpreendeu"})  # sem acento, como o motor compara
+    for errado, aviso in (({"secao": "02", "em": "like"}, "seção 02, que não existe"),
+                          ({"secao": "01", "em": "curte"}, "não está na narração da seção 01"),
+                          ({"secao": "01", "em": "like", "x": 3}, "curtir")):
+        with pytest.raises(projeto_documentario.ProjetoInvalido, match=aviso):
+            com(errado)

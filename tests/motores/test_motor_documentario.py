@@ -69,3 +69,42 @@ def test_sem_projeto_sai_com_evento_de_erro(tmp_path, ambiente):
     assert r.returncode != 0
     erro = eventos(r.stdout)[-1]
     assert erro["fase"] == "erro" and "projeto.json" in erro["mensagem"]
+
+
+def test_o_botao_de_like_entra_na_palavra_com_o_clique_e_o_som(documentario_minimo, ambiente):
+    """Tarefa 31: o "curtir" do projeto põe o botão de like no instante da palavra, no canto de baixo à direita (sem tapar
+    o assunto), com o pop da entrada e o tique do clique; o resto do vídeo fica igual."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from PIL import ImageChops
+    sem = documentario_minimo.parent / "sem-botao"
+    shutil.copytree(documentario_minimo, sem)
+    projeto = json.loads((documentario_minimo / "projeto.json").read_text(encoding="utf-8"))
+    projeto["curtir"] = {"secao": "01", "em": "Palavras"}
+    (documentario_minimo / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+    for pasta in (documentario_minimo, sem):
+        r = rodar(MOTOR_DOC, [pasta, "--teste", "--rapido"], ambiente)
+        assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    t = json.loads((documentario_minimo / "_teste" / "_montagem" / "curtir.json").read_text(encoding="utf-8"))["t"]
+
+    def quadro(pasta, quando):
+        destino = pasta / f"q{quando:.2f}.png"
+        subprocess.run(["ffmpeg", "-y", "-ss", f"{quando:.3f}", "-i", str(pasta / "_teste" / "teste_longo_rapido.mp4"),
+                        "-frames:v", "1", str(destino)], env=ambiente, capture_output=True, check=True)
+        return Image.open(destino).convert("RGB")
+
+    def pico(pasta, de, ate):
+        r = subprocess.run(["ffmpeg", "-ss", f"{de:.3f}", "-t", f"{ate - de:.3f}", "-i", str(pasta / "_teste" / "teste_longo_rapido.mp4"),
+                            "-vn", "-af", "volumedetect", "-f", "null", "-"], env=ambiente, capture_output=True, text=True)
+        return float(re.search(r"max_volume: (-?[\d.]+|-inf) dB", r.stderr).group(1).replace("-inf", "-200"))
+
+    assert 2.0 < t < 4.0  # "palavras" fica pelo meio da fala de uns 6 segundos
+    for quando in (t + 0.3, t + 1.0):  # antes e depois do clique
+        diferenca = ImageChops.difference(quadro(documentario_minimo, quando), quadro(sem, quando)).convert("L")
+        marcado = diferenca.point(lambda v: 255 if v > 40 else 0).getbbox()
+        assert marcado is not None and marcado[0] > 1280 * 0.6 and marcado[1] > 720 * 0.5, marcado  # só no canto de baixo
+    assert ImageChops.difference(quadro(documentario_minimo, t - 0.6), quadro(sem, t - 0.6)).convert("L").point(
+        lambda v: 255 if v > 40 else 0).getbbox() is None  # antes da palavra, nada
+    assert pico(documentario_minimo, t, t + 0.9) > -40 > pico(sem, t, t + 0.9)  # o pop e o tique (a narração de teste é muda)

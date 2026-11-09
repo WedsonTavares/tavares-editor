@@ -12,7 +12,7 @@ import unicodedata
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 LIMITE_POR_PARTE = 4000
 FORMATO = {"largura": 1920, "altura": 1080, "fps": 30}
@@ -53,12 +53,22 @@ class Secao(BaseModel):
         return str(caminho)
 
 
+class Curtir(BaseModel):
+    """Tarefa 31: o botão de like, na palavra do like da narração de uma seção (o motor acha o instante dela)."""
+    model_config = ConfigDict(extra="forbid")
+    secao: str
+    em: str = Field(min_length=1)
+    texto: str | None = Field(default=None, max_length=20)
+    cor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
 class ProjetoDocumentario(BaseModel):
     model_config = ConfigDict(extra="allow")
     titulo: str
     capa: Capa
     secoes: list[Secao]
     tipos_das_imagens: dict[str, Literal["pintura", "gravura", "foto"]]
+    curtir: Curtir | None = None
 
     @field_validator("secoes")
     @classmethod
@@ -102,6 +112,8 @@ def validar_e_completar(pasta: Path, tipo_do_canal: str, voz: dict | None, arqui
         elif len(texto) > LIMITE_POR_PARTE:
             problemas.append(f"a narração da seção {secao['id']} tem {len(texto):,} caracteres (o máximo é 4.000 por parte; "
                              "divida em duas seções)".replace(",", "."))
+    if (curtir := bruto.get("curtir")):
+        problemas += _problemas_do_curtir(pasta, bruto["secoes"], curtir)
     if problemas:
         raise ProjetoInvalido("O projeto.json não serve para o motor do documentário: " + "; ".join(problemas[:4]) + ".")
     tipos = bruto["tipos_das_imagens"]
@@ -115,6 +127,25 @@ def validar_e_completar(pasta: Path, tipo_do_canal: str, voz: dict | None, arqui
         projeto["voz"] = {**bruto.get("voz", {}), **voz}
     arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return projeto
+
+
+def _palavras(texto: str) -> list[str]:
+    """Como o motor compara: sem acento, sem maiúscula, sem pontuação."""
+    return re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower())
+
+
+def _problemas_do_curtir(pasta: Path, secoes: list[dict], curtir: dict) -> list[str]:
+    secao = next((s for s in secoes if s["id"] == curtir["secao"]), None)
+    if secao is None:
+        return [f"o botão de like (\"curtir\") aponta para a seção {curtir['secao']}, que não existe"]
+    try:
+        ditas, alvo = _palavras(_texto(pasta, secao)), _palavras(curtir["em"])
+    except OSError:
+        return []  # a seção sem texto já está na lista
+    if not alvo or not any(ditas[i:i + len(alvo)] == alvo for i in range(len(ditas))):
+        return [f"a palavra do botão de like (\"{curtir['em']}\") não está na narração da seção {secao['id']}; "
+                "use a palavra como está no texto"]
+    return []
 
 
 def como_cenas(pasta: Path, projeto: dict) -> dict:

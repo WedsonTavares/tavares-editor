@@ -87,7 +87,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 - **A 23 (quadro-chave e montagem do material, 8M e 9M) está feita no Linux.** O vídeo com o meu material vai do envio ao pacote pelo painel. Falta conferir no pcprincipal com uma gravação sua (tarefa 19).
 - **A 24 (cortes verticais e versões de gancho) está feita no Linux**: os filhos verticais de um Longo do meu material e as 3 versões de gancho de um vídeo aprovado, com o placar comparando.
 - **A 25 (banco de assets do perfil) está feita no Linux**: o ícone de imagens no Estúdio abre o banco.
-- **Por fazer:** 18 (Edit Labs, que precisa do Higgsfield, pago: só com a sua decisão) e o botão de like no documentário (parte da 31).
+- **Por fazer:** 18 (Edit Labs, que precisa do Higgsfield, pago: só com a sua decisão).
 
 ## Pendências e problemas que o Wedson relatou
 
@@ -98,7 +98,7 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
     - a skill do canal, em `<canal>/skill/SKILL.md`.
 
    Mudar um pedido de etapa ainda é editar o arquivo e fazer o commit. Ainda não há tela para ver e tirar regras: a do canal volta pela versão anterior em `<canal>/skill/versoes/`, e a geral sai apagando a linha em `regras-aprovadas.md`.
-3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. No mapa, o botão na tela é o elemento `curtir` do motor (tarefa 31, em `motores/mapa/PROJETO.md`). No documentário o botão ainda falta, e lá vale só a transição falada.
+3. **Pedido de like.** A regra está na skill (seção "Pedido de like"): uma transição falada curta logo depois do primeiro momento de valor. No mapa, o botão na tela é o elemento `curtir` do motor (tarefa 31, em `motores/mapa/PROJETO.md`). No documentário, é o campo `curtir` do projeto.json, com a palavra do like da narração.
 4. **O link do canal Roma em Mapas no Placar.** O `UCWposIAGHtUgYGr7cTgX3vg` que estava na migração é do Map Extra, o canal modelo. A abertura do painel desfaz essa ligação. Cole o endereço do seu canal no Placar do canal.
 5. **Short 02.** Fazer do começo ao fim pelo painel e marcar a lista da tarefa 19.
 6. **Etapa 5.** Os números do dia pela API do YouTube, com a chave do perfil. Hoje a conferência antes do lote usa o yt-dlp.

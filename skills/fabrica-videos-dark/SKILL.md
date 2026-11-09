@@ -74,7 +74,7 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 - Jeito 1, a transição falada: uma frase curta, de até 12 palavras, que liga uma parte à outra sem parar a história. Por exemplo: "Se isso já te surpreendeu, deixa o like, porque agora piora." ou "Deixa o like e vem ver como ele resolveu."
 - Jeito 2, o botão na tela: um botão de like animado (polegar, menos de 2 segundos) no mesmo instante da frase, sem tapar o assunto principal.
     - No mapa, é o elemento `curtir` do motor (ver `Tavares Editor/motores/mapa/PROJETO.md`), com `em` na palavra do like.
-    - No documentário, o motor ainda não tem o botão (pendência na tarefa 31). Lá vale só a transição falada.
+    - No documentário, é o campo `curtir` do projeto.json (`{"secao": "03", "em": "like"}`), com `em` na palavra do like como está na narração da seção. O motor põe o botão no instante da palavra, no canto de baixo à direita, acima da legenda.
 - No roteiro, a frase do like fica escrita no ponto exato, como parte da fala. No quadro-chave e no projeto, quando o estilo tiver o botão, ele entra sincronizado com essa frase.
 - Passa pelo humanizer como o resto: soa como quem conta a história, não como anúncio.
 

@@ -14,6 +14,7 @@ Tarefa: faça o ajuste mexendo só no necessário no projeto.json (imagens, capa
 - Imagem nova: do Wikimedia Commons, do tipo {tipo_imagem}, com o nome exato do arquivo e marcada em "tipos_das_imagens".
 - Seção cuja fala muda é narrada de novo; as outras ficam como estão. Até 4.000 caracteres por seção.
 - Não repita numa seção o que outra já fala: a voz diria duas vezes (o painel confere e avisa).
+- Se o projeto tem "curtir" (o botão de like), ele aponta para a palavra do like na narração de uma seção: se a fala mudar, mantenha a palavra ou atualize o "curtir".
 - Não escreva "formato", "voz" nem "arquivo_saida".
 
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que mudou e por quê.

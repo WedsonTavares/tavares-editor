@@ -16,12 +16,16 @@ Uso:
   python montar_video.py "pasta do vídeo" --progresso-json além do log, eventos "@@ {json}" para o painel
 Sem a pasta, usa a pasta atual.
 
+O botão de like (opcional): "curtir": {"secao": "03", "em": "like"} no projeto.json, com "em" a palavra do like como está
+na narração da seção. Entra no instante da palavra (o tempo vem da transcrição do VoiceStudio; sem ele, é estimado).
+
 Precisa de: Python 3.9+, FFmpeg instalado (o ffprobe é opcional) e Pillow (pip install pillow).
 """
 import argparse
 import concurrent.futures as cf
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -36,6 +40,8 @@ from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent
 FONTE_PAINEL = MOTOR.parent / "mapa" / "fontes" / "Montserrat-Black.ttf"  # fonte que vem com o painel
+POLEGAR = MOTOR.parent / "mapa" / "assets" / "icones" / "thumb-up.png"  # o do botão de like (game-icons.net, CC BY 3.0)
+SONS = MOTOR.parent / "mapa" / "assets" / "sfx"  # o pop da entrada e o tique do clique, os mesmos do mapa
 UA = "FabricaDeNichos-MontagemDeVideo/1.0 (uso pessoal)"
 API = "https://commons.wikimedia.org/w/api.php"
 AUDIO_EXT = (".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac", ".opus")
@@ -550,23 +556,161 @@ MOVIMENTOS = [
 
 
 def render_clip(job):
-    still, out, frames, mov, W, H, fps, enc, fade_in, fade_out = job
+    still, out, frames, mov, W, H, fps, enc, fade_in, fade_out, botao = job
     if out.exists() and out.stat().st_size > 0:
         return out
     z, x, y = (s.format(F=max(frames - 1, 1)) for s in MOVIMENTOS[mov])
     vf = f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={fps},format=yuv420p"
     dur = frames / fps
+    fades = ""
     if fade_in:
-        vf += ",fade=t=in:st=0:d=1"
+        fades += ",fade=t=in:st=0:d=1"
     if fade_out:
-        vf += f",fade=t=out:st={max(dur - 2, 0):.3f}:d=2"
+        fades += f",fade=t=out:st={max(dur - 2, 0):.3f}:d=2"
     tmp = out.with_name(out.stem + ".parcial.mp4")
-    run(["ffmpeg", "-y", "-i", still, "-vf", vf, "-frames:v", frames, "-r", fps] + enc + ["-an", tmp])
+    if botao is None:
+        run(["ffmpeg", "-y", "-i", still, "-vf", vf + fades, "-frames:v", frames, "-r", fps] + enc + ["-an", tmp])
+    else:  # o botão de like por cima: os quadros dele a partir do quadro `desloc` da cena (negativo: veio da cena anterior)
+        quadros, desloc, bx, by = botao
+        entrada = (["-itsoffset", f"{desloc / fps:.4f}"] if desloc >= 0 else ["-start_number", str(-desloc)]) \
+            + ["-framerate", fps, "-i", quadros / "%03d.png"]
+        fc = f"[0:v]{vf}[base];[1:v]format=rgba[b];[base][b]overlay={bx}:{by}:eof_action=pass,format=yuv420p{fades}[v]"
+        run(["ffmpeg", "-y", "-i", still] + entrada + ["-filter_complex", fc, "-map", "[v]", "-frames:v", frames, "-r", fps]
+            + enc + ["-an", tmp])
     tmp.replace(out)
     return out
 
 
-def montar_video(cfg, args, build, pasta_img, duracoes):
+# ---------------------------------------------------------------- o botão de like (tarefa 31)
+# No projeto: "curtir": {"secao": "03", "em": "like"}, com `em` a palavra do like como está na narração dessa seção.
+# O botão entra no começo da palavra, com um pop, leva um clique (afunda, volta e fica vermelho, com o som de "tique")
+# e sai: o mesmo do elemento `curtir` do mapa, no canto de baixo à direita, acima da legenda, sem tapar o assunto.
+CURTIR_DUR, CURTIR_ENTRA, CURTIR_SAI, CURTIR_CLIQUE, CURTIR_APERTO = 1.6, 0.25, 0.25, 0.55, 0.3
+CREME = "#fff4dc"
+
+
+def _sem_acento(texto):
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def _palavras(texto):
+    return re.findall(r"[a-z0-9]+", _sem_acento(texto))
+
+
+def tempo_da_palavra(res, em):
+    """O início, em segundos, da primeira vez que a palavra (ou as palavras) de `em` aparece na transcrição."""
+    alvo = _palavras(em)
+    ditas = [(_palavras(w.get("word") or ""), w.get("start")) for w in res.get("words") or []]
+    ditas = [(p[0], t) for p, t in ditas if p and t is not None]
+    for i in range(len(ditas) - len(alvo) + 1):
+        if alvo and [p for p, _ in ditas[i:i + len(alvo)]] == alvo:
+            return float(ditas[i][1])
+    return None
+
+
+def instante_do_like(cfg, duracoes, build):
+    """Em que segundo do vídeo o botão entra, ou None sem botão. O tempo é o da palavra na transcrição do VoiceStudio (a
+    mesma das legendas); sem ele, uma estimativa pela posição da palavra no texto. Fica guardado em _montagem."""
+    c = cfg.get("curtir")
+    if not c:
+        return None
+    ids = [s["id"] for s in cfg["secoes"]]
+    if c.get("secao") not in ids:
+        log(f"Aviso: o botão de like aponta para a seção {c.get('secao')}, que não existe. O vídeo sai sem o botão.")
+        return None
+    i = ids.index(c["secao"])
+    sec, inicio = cfg["secoes"][i], sum(duracoes[:i])
+    texto = (BASE / sec["texto"]).read_text(encoding="utf-8")
+    alvo = " ".join(_palavras(c.get("em", "")))
+    achou = re.search(rf"(?<![a-z0-9]){re.escape(alvo)}(?![a-z0-9])", " ".join(_palavras(texto))) if alvo else None
+    if not achou:
+        log(f"Aviso: a palavra do like (\"{c.get('em', '')}\") não está na narração da seção {sec['id']}. O vídeo sai sem o botão.")
+        return None
+    modo, achados = achar_audios(cfg)
+    audio = achados[sec["id"]] if modo == "secoes" else None
+    chave = hashlib.md5(json.dumps([c, str(audio), audio.stat().st_size if audio else 0,
+                                    audio.stat().st_mtime_ns if audio else 0, round(duracoes[i], 3)]).encode()).hexdigest()
+    guardado = build / "curtir.json"
+    limite = max(0.0, sum(duracoes) - CURTIR_DUR - 0.1)  # o botão inteiro antes do fim do vídeo
+    try:
+        anterior = json.loads(guardado.read_text(encoding="utf-8"))
+        if anterior.get("chave") == chave:
+            return min(inicio + float(anterior["t"]), limite)
+    except (OSError, ValueError, KeyError):
+        pass
+    t = None
+    if audio and not TESTE:
+        try:
+            vs_request("/health", timeout=5)
+            t = tempo_da_palavra(transcrever(audio, vocabulario(texto)), c["em"])
+        except Exception:  # noqa: BLE001 - sem VoiceStudio, vale a estimativa
+            t = None
+    if t is None:
+        fala = duration(audio) if audio else duracoes[i]
+        t = fala * achou.start() / max(len(" ".join(_palavras(texto))), 1)
+        log("Botão de like: instante estimado pela posição da palavra no texto"
+            + ("" if TESTE else " (com o VoiceStudio aberto, ele usa o tempo exato da palavra)") + ".")
+    guardado.write_text(json.dumps({"chave": chave, "t": t}), encoding="utf-8")
+    return min(inicio + t, limite)
+
+
+def quadros_do_botao(cfg, build, W, H, fps):
+    """Os quadros do botão, em PNG com transparência, e onde colar (x, y). Ficam guardados para a retomada."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    c = cfg["curtir"]
+    texto, cor = str(c.get("texto") or "CURTIR")[:20], c.get("cor") or "#a8261f"
+    assinatura = hashlib.md5(json.dumps([texto, cor, W, H, fps, CURTIR_DUR]).encode()).hexdigest()[:8]
+    pasta = build / f"curtir_{assinatura}"
+    n = round(CURTIR_DUR * fps)
+    e = H / 1080
+    fonte = ImageFont.truetype(str(FONTE_PAINEL), max(12, round(44 * e)))
+    mascara = Image.open(POLEGAR).convert("L")
+    lado = round(56 * e)
+    mascara = mascara.resize((lado, max(1, round(mascara.height * lado / mascara.width))), Image.LANCZOS)
+    l, t, r, b = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), texto, font=fonte, anchor="lt")
+    pad = 20 * e
+    h = round(max(mascara.height, b - t) + 2 * pad)
+    w = round(pad + mascara.width + pad * 0.6 + (r - l) + pad * 1.4)
+    sombra = round(8 * e)
+
+    def pilula(apertado):
+        im = Image.new("RGBA", (w + 3 * sombra, h + 3 * sombra), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((sombra * 1.6, sombra * 2.2, w + sombra * 1.6, h + sombra * 2.2), h / 2, fill=(20, 14, 10, 120))
+        im = im.filter(ImageFilter.GaussianBlur(sombra * 0.6))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((sombra, sombra, w + sombra, h + sombra), h / 2, fill=cor if apertado else "#2e2219",
+                            outline=CREME, width=max(2, round(4 * e)))
+        im.paste(CREME if apertado else "#c8962e", (round(sombra + pad), round(sombra + (h - mascara.height) / 2)), mascara)
+        d.text((sombra + pad + mascara.width + pad * 0.6 - l, sombra + (h - (b - t)) / 2 - t), texto, font=fonte, fill=CREME,
+               anchor="lt")
+        return im
+
+    normal, apertado = pilula(False), pilula(True)
+    tela = (round(normal.width * 1.2), round(normal.height * 1.2))
+    x, y = W - tela[0] - round(48 * e), round(H * 0.80) - tela[1]  # canto de baixo à direita, acima da legenda
+    if pasta.is_dir() and len(list(pasta.glob("*.png"))) == n:
+        return pasta, n, (x, y)
+    pasta.mkdir(parents=True, exist_ok=True)
+    for i in range(n):
+        tq = i / fps
+        k = 1 + (min(tq / CURTIR_ENTRA, 1.0) - 1) ** 2 * ((2.2 + 1) * (min(tq / CURTIR_ENTRA, 1.0) - 1) + 2.2)  # entra com pop
+        alfa = 1 - min(max((tq - (CURTIR_DUR - CURTIR_SAI)) / CURTIR_SAI, 0.0), 1.0)
+        kc = (tq - CURTIR_CLIQUE) / CURTIR_APERTO
+        if 0 <= kc <= 1:  # afunda na primeira metade do clique e passa um pouco do tamanho na volta
+            k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+        quadro = Image.new("RGBA", tela, (0, 0, 0, 0))
+        if k > 0.02 and alfa > 0.02:
+            im = apertado if tq >= CURTIR_CLIQUE else normal
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BILINEAR)
+            if alfa < 0.999:
+                im.putalpha(im.getchannel("A").point(lambda v: int(v * alfa)))
+            quadro.alpha_composite(im, ((tela[0] - im.width) // 2, (tela[1] - im.height) // 2))
+        quadro.save(pasta / f"{i:03d}.png")
+    return pasta, n, (x, y)
+
+
+def montar_video(cfg, args, build, pasta_img, duracoes, curtir=None):
     W, H, fps = cfg["formato"]["largura"], cfg["formato"]["altura"], cfg["formato"]["fps"]
     if args.rapido:
         W, H, fps = 1280, 720, 24
@@ -592,6 +736,11 @@ def montar_video(cfg, args, build, pasta_img, duracoes):
     spi = float(cfg.get("segundos_por_imagem", 18))
     jobs, inicio, cap = [], 0.0, []
     total_frames = round(sum(duracoes) * fps)
+    botao = None
+    if curtir is not None:
+        quadros, n_botao, (bx, by) = quadros_do_botao(cfg, build, W, H, fps)
+        f0 = max(0, round(curtir * fps))
+        botao = (quadros, f0, n_botao, bx, by)
     n = 0
     for si, (sec, D) in enumerate(zip(cfg["secoes"], duracoes)):
         imgs = [t for t in sec["imagens"] if (pasta_img / slug(t)).exists()]
@@ -609,8 +758,12 @@ def montar_video(cfg, args, build, pasta_img, duracoes):
             preparar_still(pasta_img / slug(t), still, W2, H2)
             mov = n % len(MOVIMENTOS)
             primeiro, ultimo = n == 0, (si == len(duracoes) - 1 and k == slots - 1)
-            nome = f"{n:04d}_{Path(slug(t)).stem[:30]}_{frames}f_m{mov}{'_in' if primeiro else ''}{'_out' if ultimo else ''}.mp4"
-            jobs.append((still, clips / nome, frames, mov, W, H, fps, enc, primeiro, ultimo))
+            nome = f"{n:04d}_{Path(slug(t)).stem[:30]}_{frames}f_m{mov}{'_in' if primeiro else ''}{'_out' if ultimo else ''}"
+            neste = None
+            if botao and botao[1] < ini + frames and botao[1] + botao[2] > ini:  # o botão cruza esta cena
+                neste = (botao[0], botao[1] - ini, botao[3], botao[4])
+                nome += f"_curtir{botao[1] - ini}_{botao[0].name[-8:]}"
+            jobs.append((still, clips / f"{nome}.mp4", frames, mov, W, H, fps, enc, primeiro, ultimo, neste))
             n += 1
         inicio += D
 
@@ -632,24 +785,36 @@ def montar_video(cfg, args, build, pasta_img, duracoes):
     return sem_audio, cap, jobs, (W, H, fps)
 
 
-def mixar(cfg, args, sem_audio, narracao, total):
+def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     musicas = [p for p in (BASE / "musica").glob("*") if p.suffix.lower() in AUDIO_EXT] if (BASE / "musica").exists() else []
     saida = SAIDA / cfg.get("arquivo_saida", "video_final.mp4")
     if args.rapido:
         saida = saida.with_name(saida.stem + "_rapido.mp4")
     voz = "loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000"  # como o mapa: o vídeo final fica perto dos -14 LUFS do YouTube
     cmd = ["ffmpeg", "-y", "-i", sem_audio, "-i", narracao]
+    fc, falas, entrada = [f"[1:a]{voz}[voz]"], "[voz]", 2
+    sons = [(SONS / "pop.wav", curtir, 0.45), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if curtir is not None else []
+    sons = [s for s in sons if s[0].is_file()]
+    if sons:  # o pop da entrada do botão de like e o tique do clique, por cima da voz, sem mudar o volume dela
+        rotulos = []
+        for arq, quando, vol in sons:
+            cmd += ["-i", arq]
+            ms = round(quando * 1000)
+            fc.append(f"[{entrada}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay={ms}|{ms},volume={vol}[s{entrada}]")
+            rotulos.append(f"[s{entrada}]")
+            entrada += 1
+        fc.append(f"[voz]{''.join(rotulos)}amix=inputs={1 + len(rotulos)}:duration=first:dropout_transition=0:normalize=0[falas]")
+        falas = "[falas]"
     if musicas:
         vol = float(cfg.get("volume_musica", 0.12))
         cmd += ["-stream_loop", "-1", "-i", musicas[0]]
-        fc = (f"[1:a]{voz}[n];[2:a]volume={vol},afade=t=in:st=0:d=3,"
-              f"afade=t=out:st={max(total - 5, 0):.2f}:d=5[m];"
-              f"[n][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]")
-        cmd += ["-filter_complex", fc, "-map", "0:v", "-map", "[a]"]
+        fc.append(f"[{entrada}:a]volume={vol},afade=t=in:st=0:d=3,afade=t=out:st={max(total - 5, 0):.2f}:d=5[m]")
+        fc.append(f"{falas}[m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]")
         log(f"Música de fundo: {musicas[0].name}")
     else:
-        cmd += ["-af", voz, "-map", "0:v", "-map", "1:a"]
+        fc.append(f"{falas}anull[a]")
         log("Sem música de fundo (nenhum arquivo na pasta musica/).")
+    cmd += ["-filter_complex", ";".join(fc), "-map", "0:v", "-map", "[a]"]
     cmd += ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", saida]
     run(cmd)
     return saida
@@ -965,9 +1130,12 @@ def main():
     narracao, duracoes = preparar_narracao(cfg, build)
     total = sum(duracoes)
     log(f"Duração total: {ts(total)}")
-    sem_audio, cap, jobs, fmt = montar_video(cfg, args, build, pasta_img, duracoes)
+    curtir = instante_do_like(cfg, duracoes, build)
+    if curtir is not None:
+        log(f"Botão de like em {ts(curtir)}.")
+    sem_audio, cap, jobs, fmt = montar_video(cfg, args, build, pasta_img, duracoes, curtir)
     progresso("mixagem", mensagem="Juntando vídeo, narração e música")
-    saida = mixar(cfg, args, sem_audio, narracao, total)
+    saida = mixar(cfg, args, sem_audio, narracao, total, curtir)
     escrever_descricao(cfg, cap, creditos)
     try:
         exportar_premiere(cfg, args, jobs, fmt, narracao, total, cap)
