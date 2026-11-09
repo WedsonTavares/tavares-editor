@@ -10,7 +10,7 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -279,3 +279,51 @@ def palavras_do_trecho(pasta_video: Path, trecho: Trecho) -> list[dict]:
         if -0.05 <= ini < trecho.duracao - 0.05:
             dentro.append({"palavra": p["palavra"], "inicio": max(0.0, ini), "fim": min(fim, trecho.duracao)})
     return dentro
+
+
+class VideoFinal(NamedTuple):
+    final: Path      # o MP4 em 1080p
+    previa: Path     # a prévia rápida que o motor grava ao lado ("_rapido")
+    duracao: float   # quanto ele deve durar: a soma dos trechos
+
+
+def video_final(pasta_video: Path) -> VideoFinal:
+    """O vídeo final do meu material. Lê o roteiro sem conferir os arquivos: serve ao player e à conferência depois da
+    montagem. RoteiroInvalido se o roteiro estiver quebrado (editado à mão, por exemplo)."""
+    arq = pasta_video / ARQUIVO
+    try:
+        texto = arq.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise RoteiroInvalido(f"Não consegui ler o {ARQUIVO} como texto (UTF-8).") from e
+    roteiro = ler(texto)
+    final = pasta_video / roteiro.saida
+    return VideoFinal(final, final.with_name(final.stem + "_rapido.mp4"), roteiro.duracao)
+
+
+def saidas(pasta_video: Path) -> list[Path]:
+    """Tudo o que a montagem grava na pasta do vídeo: o que vai para versoes/ quando ela roda de novo."""
+    video = video_final(pasta_video)
+    return [video.final, video.previa, pasta_video / "timeline_premiere.xml", pasta_video / "timeline_premiere_rapido.xml"]
+
+
+def gravar_nome_do_video(pasta_video: Path, nome: str) -> None:
+    """O nome do MP4 é do painel, como no outro jeito ("01_Titulo.mp4"): fica gravado no roteiro, para o motor usar."""
+    arq = pasta_video / ARQUIVO
+    dados = json.loads(arq.read_text(encoding="utf-8"))
+    if dados.get("arquivo_saida") != nome:
+        dados["arquivo_saida"] = nome
+        arq.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def fala_em_ordem(pasta_video: Path) -> str:
+    """O que é dito no vídeo, trecho por trecho e com o tempo de cada um no vídeo final (o "roteiro" do meu material,
+    para o pacote de publicação e os capítulos)."""
+    roteiro = ler((pasta_video / ARQUIVO).read_text(encoding="utf-8"))
+    linhas, t = [], 0.0
+    for trecho in roteiro.trechos:
+        fala = " ".join(p["palavra"] for p in palavras_do_trecho(pasta_video, trecho))
+        descricao = fala or f"({'foto' if trecho.tipo == 'foto' else 'sem fala'}: {trecho.motivo or trecho.arquivo})"
+        marca = f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{int(t % 60):02d}" if t >= 3600 else f"{int(t // 60)}:{int(t % 60):02d}"
+        linhas.append(f"[{marca}] {descricao}")
+        t += trecho.duracao
+    return "\n".join(linhas)

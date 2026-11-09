@@ -17,6 +17,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 MOTORES = {
     "mapa": RAIZ / "motores" / "mapa" / "mapa_shorts.py",
     "documentario": RAIZ / "motores" / "documentario" / "montar_video.py",
+    "edicao": RAIZ / "motores" / "edicao" / "editar_material.py",  # tarefa 23: o meu material
 }
 
 

@@ -19,7 +19,7 @@ Tarefa: faça a decupagem e escreva o roteiro de edição no arquivo roteiro-de-
 - Em cada trecho que fica, diga em "motivo" por que ele fica.
 - Cenas de apoio: use as fotos e gravações do material onde a fala cita um lugar, uma coisa ou uma pessoa. Zoom de ênfase só nos pontos fortes, sem exagero.
 - Música: se houver uma em material/musicas, use com volume baixo, para não cobrir a fala.
-- Legenda: deixe o padrão ("legenda": true). Só troque o estilo se {quem} pedir, e só o que foi pedido (ver "legenda" na referência).
+- Legenda: deixe o padrão ("legenda": true), a não ser que a skill do canal defina a legenda do canal (aí use o estilo dela). Fora isso, só troque o estilo se {quem} pedir, e só o que foi pedido (ver "legenda" na referência).
 {verticais}
 - Use só arquivos que estão em material/ e tempos dentro da duração de cada um.
 

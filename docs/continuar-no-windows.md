@@ -84,7 +84,8 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 - **A 20 (vídeo com o meu material) está feita:** o botão "Com o meu material" no canal, a aba Material (campos de arrastar por tipo, lista, "Abrir pasta"), o envio em streaming e a etapa 6M (mede e transcreve as falas pelo VoiceStudio). A 7M em diante depende das tarefas 21 a 23.
 - **A 21 (motor de edição) está feita:** `motores/edicao/editar_material.py`. O OpenCV entrou no `pyproject.toml`: o botão Atualizar refaz o ambiente Python e instala sozinho. Para testar à mão: `.\.venv\Scripts\python.exe motores\edicao\editar_material.py "<pasta>" --teste`.
 - **A 22 (decupagem, etapa 7M) está feita**, com a aba Decupagem e a opção de cortes verticais (no Longo).
-- **Por fazer:** 23 (quadro-chave e montagem do material), 24 (cortes verticais e as 3 versões de gancho), 25 (banco de assets) e 18 (Edit Labs, que precisa do Higgsfield).
+- **A 23 (quadro-chave e montagem do material, 8M e 9M) está feita no Linux.** O vídeo com o meu material vai do envio ao pacote pelo painel. Falta conferir no pcprincipal com uma gravação sua (tarefa 19).
+- **Por fazer:** 24 (cortes verticais e as 3 versões de gancho), 25 (banco de assets) e 18 (Edit Labs, que precisa do Higgsfield).
 
 ## Pendências e problemas que o Wedson relatou
 

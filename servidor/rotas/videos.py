@@ -417,12 +417,23 @@ def rotas(ctx) -> APIRouter:
     def ver_video(video_id: int, previa: bool = False):
         """O MP4 do vídeo (ou da prévia), com avançar e voltar no player."""
         import json
-        pasta = video_ou_404(video_id)
+        from servidor import roteiro_de_edicao
+        linha = linha_do_video(video_id)
+        pasta = Path(linha["pasta"])
         arq = pasta / "projeto.json"
-        if not arq.exists():
+        if linha["jeito"] == "material":  # o meu material (tarefa 23): o vídeo vem do roteiro de edição
+            if not (pasta / roteiro_de_edicao.ARQUIVO).exists():
+                raise HTTPException(404, "Este vídeo ainda não foi montado.")
+            try:
+                final, rapida, _duracao = roteiro_de_edicao.video_final(pasta)
+            except roteiro_de_edicao.RoteiroInvalido as e:
+                raise HTTPException(409, str(e)) from e
+            nome, video = final.name, rapida if previa else final
+        elif not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não foi montado.")
-        nome = json.loads(arq.read_text(encoding="utf-8")).get("arquivo_saida", "")
-        video = pasta / saidas_do_video(nome)[1 if previa else 0]
+        else:
+            nome = json.loads(arq.read_text(encoding="utf-8")).get("arquivo_saida", "")
+            video = pasta / saidas_do_video(nome)[1 if previa else 0]
         if not nome or not video.is_file():
             raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
         return FileResponse(video, media_type="video/mp4")

@@ -14,7 +14,7 @@ A skill do canal em uso (versão {versao}):
 
 {skill}
 
-Antes de começar, leia o CONTEXTO.md deste vídeo, o roteiro.md e, se houver, o projeto.json e o pacote.json.
+Antes de começar, leia o CONTEXTO.md deste vídeo, o roteiro.md e, se houver, o projeto.json e o pacote.json. No vídeo feito com o material do próprio perfil, no lugar do roteiro.md e do projeto.json estão o roteiro-de-edicao.json e as falas em material/transcricoes/.
 
 Tarefa: escreva o arquivo skill-proposta.md nesta pasta com a skill do canal inteira, já atualizada com o que este vídeo mostrou que funciona.
 - Comece pela seção "## O que muda", com 2 a 6 itens: o que entra, o que sai e o que muda, cada um com o porquê tirado dos números acima.

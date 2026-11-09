@@ -78,7 +78,7 @@ class ConferenteDeVideo:
         itens.append(Item("Áudio", tem_audio, "presente" if tem_audio else "o vídeo está sem áudio"))
         if duracao_esperada:
             itens.append(Item("Duração", abs(duracao - duracao_esperada) <= 1.5,
-                              f"{duracao:.1f} s (a narração pede uns {duracao_esperada:.1f} s)"))
+                              f"{duracao:.1f} s (o esperado é uns {duracao_esperada:.1f} s)"))
         else:
             itens.append(Item("Duração", duracao > 0, f"{duracao:.1f} s"))
         if tem_audio:

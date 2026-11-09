@@ -59,7 +59,7 @@ def test_reprovar_refaz_com_o_pedido_e_guarda_a_versao_anterior(tmp_path):
         esperar(c, video, 7, "esperando_aprovacao", limite=15)
         aprovada = c.post(f"/api/etapas/{espera['id']}/aprovar")
 
-        assert aprovada.status_code == 200 and etapa(c, video, 8)["estado"] == "pronta"  # libera o quadro-chave
+        assert aprovada.status_code == 200 and etapa(c, video, 8)["estado"] != "bloqueada"  # libera o quadro-chave
     assert "Comece pela foto do Coliseu." in claude.chamadas[-1].texto
     assert list((Path(video["pasta"]) / "versoes").rglob("roteiro-de-edicao.json"))
 

@@ -36,6 +36,11 @@ CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio d
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
 
 
+def nome_do_mp4(video: dict) -> str:
+    """O nome do vídeo final, igual nos três jeitos: "01_Titulo.mp4"."""
+    return f"{video['numero']:02d}_{nome_de_arquivo(video['titulo'])}.mp4"
+
+
 def nome_de_arquivo(titulo: str) -> str:
     """Título do vídeo como nome de arquivo: sem acento, espaço nem pontuação."""
     import unicodedata
@@ -136,6 +141,16 @@ class ClaudePerguntou(Exception):
         self.sessao, self.quantas, self.pendentes = sessao, len(pendentes.perguntas), pendentes
 
 
+def _com_log(registrar) -> tuple[Callable[[str], None], list[str]]:
+    """Um registrar que também guarda as linhas: o log da remontagem vai para a conferência do vídeo."""
+    linhas: list[str] = []
+
+    def anotar(texto: str) -> None:
+        linhas.append(texto)
+        registrar(texto)
+    return anotar, linhas
+
+
 class Etapas:
     def __init__(self, ctx):
         self.ctx = ctx
@@ -144,7 +159,9 @@ class Etapas:
                                                 "ajustes": self._executar_ajustes, "pacote": self._executar_pacote,
                            "metricas": self._executar_metricas, "micropublico": self._executar_micropublico,
                            "formato": self._executar_formato, "pautas": self._executar_pautas,
-                           "material": self._executar_material, "decupagem": self._executar_decupagem}
+                           "material": self._executar_material, "decupagem": self._executar_decupagem,
+                           "quadro-chave-material": self._executar_quadro_chave_material,
+                           "montagem-material": self._executar_montagem_material}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
@@ -266,7 +283,7 @@ class Etapas:
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está esperando aprovação.")
             video = self._alvo(con, etapa)
             pasta = Path(video["pasta"])
-            if etapa["chave"] == "ajustes" and not self._tem_video_final(pasta):
+            if etapa["chave"] == "ajustes" and not self._tem_video_final(video):
                 # a parada foi da conferência da voz no meio do ajuste: as partes estão boas de ouvido; agora remonta
                 if not self._mudar(con, etapa, "pronta", de=("esperando_aprovacao",), mensagem=None):
                     raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
@@ -331,7 +348,13 @@ class Etapas:
             contexto.anexar(pasta, "Proposta de skill do canal descartada.")
 
     @staticmethod
-    def _tem_video_final(pasta: Path) -> bool:
+    def _tem_video_final(video: dict) -> bool:
+        pasta = Path(video["pasta"])
+        if video.get("jeito") == "material":
+            try:
+                return roteiro_de_edicao.video_final(pasta).final.exists()
+            except roteiro_de_edicao.RoteiroInvalido:
+                return False  # roteiro quebrado: a etapa roda de novo e mostra o erro
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         return (pasta / projeto["arquivo_saida"]).exists()
 
@@ -769,10 +792,10 @@ class Etapas:
     def _ao_motor(self, registrar):
         """Eventos do motor: o andamento vai para a Fila; mensagens e avisos, para o log."""
         def receber(ev: dict) -> None:
-            if ev.get("fase") in ("quadros", "cenas") and ev.get("total"):
+            if ev.get("fase") in ("quadros", "cenas", "trechos") and ev.get("total"):  # trechos: o motor de edição
                 self._progresso(ev)
                 if ev["feito"] in (ev["total"],) or ev["feito"] % max(1, ev["total"] // 10) == 0:
-                    registrar(f"{ev['feito']}/{ev['total']} quadros" + (f", falta ~{ev['falta_s'] // 60} min" if ev.get("falta_s") else ""))
+                    registrar(f"{ev['feito']}/{ev['total']} {ev['fase']}" + (f", falta ~{ev['falta_s'] // 60} min" if ev.get("falta_s") else ""))
             elif ev.get("fase") == "aviso":
                 registrar("Aviso: " + ev.get("mensagem", ""))
             elif ev.get("mensagem"):
@@ -979,14 +1002,21 @@ class Etapas:
     def _executar_pacote(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])
         roteiro = pasta / "roteiro.md"
+        do_material = video.get("jeito") == "material"
+        if do_material:  # o meu material não tem roteiro.md: vai a fala de cada trecho, com o tempo no vídeo final
+            texto_do_roteiro = roteiro_de_edicao.fala_em_ordem(pasta)
+        else:
+            texto_do_roteiro = roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)"
+        capitulos = ("os tempos [m:ss] da fala de cada trecho, agrupando os trechos do mesmo assunto" if do_material
+                     else "as seções do roteiro")  # "a partir d" + "os tempos..." ou "as seções..."
         extra = ("\n- Formato Vertical: termine a descrição com #shorts e duas hashtags do tema." if video["formato"] == "vertical"
-                 else "\n- Formato Longo: inclua os capítulos (00:00 Título) a partir das seções do roteiro.")
+                 else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.")
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
             contexto_canal=self._contexto_do_canal(video), extra_formato=extra,
-            roteiro=roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)",
+            roteiro=texto_do_roteiro,
             comentario=(f"\nO pacote anterior foi refeito a pedido de {video['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
                         if etapa["comentario"] else ""))
         marca = contexto.marca(pasta)
@@ -1064,12 +1094,122 @@ class Etapas:
                   "Esperando a sua aprovação.")
         return resultado.sessao
 
+    # -------------------------------------------------------------- etapas 8M e 9M: quadro-chave e montagem (tarefa 23)
+    def _executar_quadro_chave_material(self, etapa: dict, video: dict, registrar) -> str | None:
+        """O motor de edição desenha o começo, o meio e o fim do vídeo, com a legenda e as cenas de apoio. Com um pedido
+        de correção, o Claude muda antes no roteiro de edição só o que foi pedido."""
+        pasta = Path(video["pasta"])
+        sessao = None
+        if etapa["comentario"]:
+            sessao, _guardado = self._editar_roteiro_pelo_pedido(etapa, video, registrar, "viu o quadro-chave", "08M-correcao")
+        try:
+            roteiro_de_edicao.validar(pasta)
+        except roteiro_de_edicao.RoteiroInvalido as e:
+            raise FalhaDaEtapa(str(e)) from e
+        roteiro_de_edicao.gravar_nome_do_video(pasta, nome_do_mp4(video))
+        registrar("Desenhando os quadros do começo, do meio e do fim pelo motor de edição...")
+        motor = self.ctx.motores.rodar("edicao", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE], self._ao_motor(registrar))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        if len(list((pasta / "quadro-chave").glob("*.png"))) < 3:
+            raise FalhaDaEtapa("O motor não desenhou os três quadros. Veja o log.")
+        registrar("Quadro-chave pronto; esperando a sua aprovação.")
+        return sessao
+
+    def _executar_montagem_material(self, etapa: dict, video: dict, registrar) -> None:
+        self._montar_material(Path(video["pasta"]), video, registrar)
+
+    def _montar_material(self, pasta: Path, video: dict, registrar) -> None:
+        """A prévia rápida (para o ritmo) e o vídeo final em 1080p, com a timeline do Premiere ao lado. Interrompida, a
+        montagem continua de onde parou: a prévia desta mesma montagem fica, e o motor aproveita os trechos já montados
+        em _montagem/edicao/."""
+        final, previa, _duracao = roteiro_de_edicao.video_final(pasta)
+        roteiro = pasta / roteiro_de_edicao.ARQUIVO
+        continua = not final.exists() and previa.exists() and previa.stat().st_mtime >= roteiro.stat().st_mtime
+        anteriores = [] if continua else [p for p in roteiro_de_edicao.saidas(pasta) if p.exists()]
+        if anteriores:
+            destino = self._pasta_de_versao(pasta, "09M-montagem")
+            for a in anteriores:
+                shutil.move(str(a), str(destino / a.name))
+            registrar("O vídeo anterior foi guardado em versoes/.")
+        if continua:
+            registrar("A prévia desta montagem já estava pronta: continuando pelo vídeo final.")
+        else:
+            registrar("Prévia rápida (metade da resolução) para conferir o ritmo...")
+            rapida = self.ctx.motores.rodar("edicao", pasta, ["--rapido"], self._ao_motor(registrar))
+            if not rapida.ok:
+                raise FalhaDaEtapa(rapida.mensagem)
+            self.ctx.eventos.publicar("previa", {"video_id": video["id"]})
+        registrar("Montando o vídeo final em 1080p com a NVIDIA (NVENC)...")
+        pronto = self.ctx.motores.rodar("edicao", pasta, [], self._ao_motor(registrar))
+        if not pronto.ok:
+            raise FalhaDaEtapa(pronto.mensagem)
+        if not final.exists():
+            raise FalhaDaEtapa(f"O motor terminou, mas o {final.name} não apareceu na pasta. Veja o log e rode de novo.")
+        registrar(f"Vídeo pronto: {final.name}, com a timeline do Premiere ao lado.")
+
+    def _ajustes_material(self, etapa: dict, video: dict, registrar) -> str | None:
+        """Como no outro jeito: o pedido de ajuste vale uma vez. O Claude edita o roteiro de edição (só o que foi pedido),
+        o motor remonta aproveitando os trechos que não mudaram, e o vídeo final é conferido."""
+        pasta = Path(video["pasta"])
+        sessao = None
+        if etapa["comentario"]:
+            sessao, guardado = self._editar_roteiro_pelo_pedido(etapa, video, registrar, "assistiu ao vídeo final", "10-ajuste")
+            for saida in roteiro_de_edicao.saidas(pasta):
+                if saida.exists():
+                    shutil.move(str(saida), str(guardado / saida.name))
+            registrar("O vídeo anterior foi guardado em versoes/. Montando de novo...")
+        log_da_montagem = None
+        if not roteiro_de_edicao.video_final(pasta).final.exists():
+            anotar, linhas = _com_log(registrar)  # o aviso de CPU da remontagem vai para a conferência
+            self._montar_material(pasta, video, anotar)
+            log_da_montagem = "\n".join(linhas)
+        try:
+            self._conferir_video(video, registrar, log_da_montagem)
+        except PrecisaOuvir as e:  # a parada para você assistir leva a sessão do ajuste (reprovar depois continua dela)
+            raise PrecisaOuvir(str(e), sessao=e.sessao or sessao) from e
+        return sessao
+
+    def _editar_roteiro_pelo_pedido(self, etapa: dict, video: dict, registrar, momento: str, rotulo: str) -> tuple[str | None, Path]:
+        """O Claude muda no roteiro de edição só o que foi pedido (na 8M ou no ajuste). O roteiro anterior vai para
+        versoes/ e volta se o Claude estragar; voltando de perguntas ou do limite, vale a cópia guardada antes (não a do
+        roteiro já meio editado). Feito, o pedido sai da etapa (fica no CONTEXTO.md) e a versão sobe. Devolve a sessão e
+        a pasta da versão guardada."""
+        pasta = Path(video["pasta"])
+        arquivo = pasta / roteiro_de_edicao.ARQUIVO
+        prefixo = f"{rotulo}-v{etapa['versao']}"
+        guardados = sorted((pasta / "versoes").glob(f"{prefixo}-*"), key=lambda p: p.stat().st_mtime)
+        if etapa["retomar"] and guardados and (guardados[-1] / arquivo.name).exists():
+            guardar = guardados[-1]
+        else:
+            guardar = self._pasta_de_versao(pasta, prefixo)
+            shutil.copy2(arquivo, guardar / arquivo.name)
+        texto = (PEDIDOS / "ajustes-material.md").read_text(encoding="utf-8").format(
+            quem=video["perfil_nome"], canal=video["canal_nome"], titulo=video["titulo"], comentario=etapa["comentario"],
+            momento=momento, contexto_canal=self._contexto_do_canal(video), referencia=REFERENCIA_DA_EDICAO.read_text(encoding="utf-8"))
+        marca = contexto.marca(pasta)
+        sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
+        try:
+            self._exigir_contexto(pasta, marca, "a correção")
+            if (roteiro := roteiro_de_edicao.validar(pasta)).formato != video["formato"]:
+                raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o canal é {video['formato']}.")
+        except (roteiro_de_edicao.RoteiroInvalido, FalhaDaEtapa) as e:
+            shutil.copy2(guardar / arquivo.name, arquivo)
+            raise FalhaDaEtapa(f"{e} O roteiro anterior voltou; peça de novo.") from e
+        roteiro_de_edicao.gravar_nome_do_video(pasta, nome_do_mp4(video))
+        registrar("Roteiro de edição mudado conforme o pedido.")
+        with self.ctx.banco.conexao() as con:
+            con.execute("UPDATE etapa SET comentario = NULL, versao = versao + 1 WHERE id = ?", (etapa["id"],))
+        return sessao, guardar
+
     # -------------------------------------------------------------- etapa 10: ajustes e vídeo final
     def _executar_ajustes(self, etapa: dict, video: dict, registrar) -> str | None:
         """Com pedido de ajuste, o Claude mexe no projeto e o pedido é dado por feito. Depois, sempre: narra o que ficou
         sem áudio (ou com áudio de outra fala), remonta se o vídeo saiu da pasta e confere o vídeo final.
         Rodar de novo, depois de uma falha ou de você ouvir uma parte, continua daí, sem pedir o mesmo ajuste outra vez."""
         pasta = Path(video["pasta"])
+        if video.get("jeito") == "material":
+            return self._ajustes_material(etapa, video, registrar)
         if video["estilo"] == "documentario":
             return self._ajustes_documentario(etapa, video, registrar)
         sessao = self._aplicar_ajuste(etapa, video, registrar) if etapa["comentario"] else None
@@ -1089,12 +1229,7 @@ class Etapas:
                 self._narrar_e_conferir(pasta, registrar)
             log_da_montagem = None
             if not (pasta / projeto["arquivo_saida"]).exists():
-                linhas: list[str] = []
-
-                def anotar(texto: str) -> None:  # o aviso de CPU da remontagem vai para a conferência
-                    linhas.append(texto)
-                    registrar(texto)
-
+                anotar, linhas = _com_log(registrar)  # o aviso de CPU da remontagem vai para a conferência
                 montar(pasta, video, anotar)
                 log_da_montagem = "\n".join(linhas)
             self._conferir_video(video, registrar, log_da_montagem)
@@ -1134,16 +1269,20 @@ class Etapas:
     def _conferir_video(self, video: dict, registrar, log_da_montagem: str | None = None) -> None:
         """Sem log (não remontou aqui), vale o log da etapa Montagem: é nele que está o aviso de CPU, se houve."""
         pasta = Path(video["pasta"])
-        projeto, _motor = self._projeto_para_conferir(pasta)
+        if video.get("jeito") == "material":  # o meu material: o vídeo dura o que os trechos do roteiro de edição somam
+            arquivo, _previa, duracao = roteiro_de_edicao.video_final(pasta)
+            montagem = "montagem-material"  # o log da 9M (o aviso de CPU vem dele)
+        else:
+            projeto, _motor = self._projeto_para_conferir(pasta)
+            arquivo, duracao, montagem = pasta / projeto["arquivo_saida"], conferencia.duracao_da_narracao(pasta, projeto), "montagem"
         if log_da_montagem is None:
             with self.ctx.banco.conexao() as con:
                 log = con.execute("SELECT i.log FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
-                                  " WHERE e.alvo_tipo = 'video' AND e.alvo_id = ? AND e.chave = 'montagem' ORDER BY i.id DESC LIMIT 1",
-                                  (video["id"],)).fetchone()
+                                  " WHERE e.alvo_tipo = 'video' AND e.alvo_id = ? AND e.chave = ? ORDER BY i.id DESC LIMIT 1",
+                                  (video["id"], montagem)).fetchone()
             log_da_montagem = Path(log["log"]).read_text(encoding="utf-8") if log and Path(log["log"]).exists() else ""
         registrar("Conferindo o vídeo final: volume, pico, quadros pretos, sincronia, resolução e codificação...")
-        relatorio = self.ctx.conferente.conferir(pasta / projeto["arquivo_saida"], video["formato"],
-                                                 conferencia.duracao_da_narracao(pasta, projeto), log_da_montagem)
+        relatorio = self.ctx.conferente.conferir(arquivo, video["formato"], duracao, log_da_montagem)
         (pasta / "conferencia-video.json").write_text(json.dumps(relatorio.para_json(), ensure_ascii=False, indent=2), encoding="utf-8")
         for i in relatorio.itens:
             registrar(f"{'ok' if i.ok else 'ATENÇÃO'} · {i.nome}: {i.detalhe}")
@@ -1216,7 +1355,7 @@ class Etapas:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
         voz = self._voz_do_canal(video)
         try:
-            validar_e_completar(pasta / "projeto.json", voz, f"{video['numero']:02d}_{nome_de_arquivo(video['titulo'])}.mp4")
+            validar_e_completar(pasta / "projeto.json", voz, nome_do_mp4(video))
         except ProjetoInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar("Projeto de cenas conferido. Desenhando os quadros do começo, do meio e do fim...")
@@ -1253,7 +1392,7 @@ class Etapas:
         self._exigir_contexto(pasta, antes, "a etapa")
         try:
             projeto_documentario.validar_e_completar(pasta, video["tipo_imagem"], self._voz_do_canal(video),
-                                                     f"{video['numero']:02d}_{nome_de_arquivo(video['titulo'])}.mp4")
+                                                     nome_do_mp4(video))
         except projeto_documentario.ProjetoInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar(f"Projeto conferido (só {video['tipo_imagem']}). Baixando as imagens do Wikimedia e montando a capa e a grade...")

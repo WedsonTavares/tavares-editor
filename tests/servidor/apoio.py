@@ -148,6 +148,7 @@ class MotorFalso:
     chamadas: list = field(default_factory=list)
     faltando: list = field(default_factory=list)  # documentário: imagens que "não baixaram" do Wikimedia
     narradas: list = field(default_factory=list)  # documentário: seções narradas, na ordem
+    falhar_no_final: int = 0  # motor de edição: quantas vezes o vídeo final cai (a prévia sai), como num painel fechado no meio
 
     def rodar(self, motor, pasta, args, ao_progresso):
         from servidor.motores import ResultadoMotor
@@ -157,6 +158,19 @@ class MotorFalso:
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")) if (pasta / "projeto.json").exists() else {}
         if motor == "documentario":
             return self._documentario(pasta, projeto, args, ao_progresso)
+        if motor == "edicao" and "--quadros" not in args:  # tarefa 23: o motor de edição do meu material
+            if not args and self.falhar_no_final:
+                self.falhar_no_final -= 1
+                return ResultadoMotor(ok=False, mensagem="O motor parou no meio do vídeo final.")
+            roteiro = json.loads((pasta / "roteiro-de-edicao.json").read_text(encoding="utf-8"))
+            nome = roteiro["arquivo_saida"]
+            if "--rapido" in args:
+                nome = nome.replace(".mp4", "_rapido.mp4")
+            ao_progresso({"fase": "trechos", "feito": 2, "total": 2})
+            (pasta / nome).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+            if "--rapido" not in args:
+                (pasta / "timeline_premiere.xml").write_text("<xmeml/>", encoding="utf-8")
+            return ResultadoMotor(ok=True, final={"fase": "pronto", "arquivo": str(pasta / nome)})
         if "--narracao" in args:
             for cena in projeto.get("cenas", []):
                 if not (pasta / "audio" / f"{cena['id']}.wav").exists():
