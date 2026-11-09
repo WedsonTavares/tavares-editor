@@ -13,6 +13,7 @@ import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { ConversaDoItem } from "./Conversa";
 import { DecupagemDoVideo } from "./Decupagem";
+import { VersoesDeGancho } from "./Ganchos";
 import { tempo } from "./Basicos";
 import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
@@ -169,7 +170,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
                 <span className="texto-cortado">{v.titulo}</span>
                 {v.relacao && v.pai_numero != null && (  /* tarefa 24: o corte vertical filho e a versão de gancho */
                   <span className="dica" title={v.relacao === "vertical" ? "Corte vertical: usa o material do vídeo de origem" : "Versão de gancho"}>
-                    {v.relacao === "vertical" ? "vertical" : "gancho"} de {doisDigitos(v.pai_numero)}
+                    {v.relacao === "vertical" ? "vertical" : `gancho ${v.variante ?? ""}`} de {doisDigitos(v.pai_numero)}
                   </span>
                 )}
                 <SituacaoDoVideo v={v} />
@@ -438,6 +439,7 @@ function PlayerDoVideo({ video }: { video: Video }) {
         </div>
         {qual === "final" && <ConferenciaDoVideo video={video} versao={versao} />}
       </div>
+      {qual === "final" && <VersoesDeGancho video={video} />}
     </div>
   );
 }

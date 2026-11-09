@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, material, metricas, original, pautas, skill_do_canal
+from servidor import contexto, derivados, material, metricas, original, pautas, skill_do_canal
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
@@ -42,6 +42,7 @@ class Video(BaseModel):
     jeito: str
     relacao: str | None = None        # tarefa 24: "vertical" (corte vertical filho) ou "gancho" (versão de gancho)
     pai_numero: int | None = None     # o número do vídeo de onde ele saiu
+    variante: str | None = None       # o corte ("V01") ou a letra do gancho ("A")
     etapa_atual: str | None = None    # a primeira etapa que ainda não terminou (None: todas feitas)
     estado_atual: str | None = None
     publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
@@ -195,7 +196,8 @@ def rotas(ctx) -> APIRouter:
 
     def videos_do_canal(canal_id: int) -> list[dict]:
         with ctx.banco.conexao() as con:
-            return [dict(l) for l in con.execute("SELECT v.id, v.numero, v.titulo, v.pasta, v.jeito, v.relacao, p.numero AS pai_numero"
+            return [dict(l) for l in con.execute("SELECT v.id, v.numero, v.titulo, v.pasta, v.jeito, v.relacao, v.variante,"
+                                                 " p.numero AS pai_numero"
                                                  " FROM video v LEFT JOIN video p ON p.id = v.pai_id WHERE v.canal_id = ?"
                                                  " ORDER BY v.numero", (canal_id,))]
 
@@ -442,6 +444,56 @@ def rotas(ctx) -> APIRouter:
         if not nome or not video.is_file():
             raise HTTPException(404, "A prévia ainda não está pronta." if previa else "O vídeo final ainda não está pronto.")
         return FileResponse(video, media_type="video/mp4")
+
+    # ------------------------------------------------------------------ tarefa 24: as versões de gancho
+    class VersaoDeGancho(BaseModel):
+        id: int
+        numero: int
+        titulo: str
+        gancho: str                     # "original", "A", "B" ou "C"
+        estado_atual: str | None = None
+        etapa_atual: str | None = None
+        visualizacoes: int | None = None
+        curtidas: int | None = None
+        comentarios: int | None = None
+        retencao: float | None = None
+        ctr: float | None = None
+        decisao: str | None = None      # a sua decisão na etapa 12 (validou ou não)
+
+    class VersoesDeGancho(BaseModel):
+        pode_criar: bool
+        motivo: str | None              # por que não dá agora (vídeo ainda não aprovado, já criadas, é uma versão)
+        versoes: list[VersaoDeGancho]   # o original primeiro; o placar compara as versões
+
+    class CriandoAsVersoes(BaseModel):
+        mensagem: str
+
+    def video_inteiro(video_id: int) -> dict:
+        if not (video := ctx.etapas.video(video_id)):
+            raise HTTPException(404, "Vídeo não encontrado.")
+        return video
+
+    @r.get("/videos/{video_id}/versoes-de-gancho", response_model=VersoesDeGancho)
+    def ver_versoes_de_gancho(video_id: int):
+        video = video_inteiro(video_id)
+        with ctx.banco.conexao() as con:
+            versoes = derivados.versoes_de_gancho(con, video_id)
+        linhas = []
+        for v in versoes:
+            atual, placar = ctx.etapas.atual(v["id"]), metricas.linha_do_placar(v)
+            linhas.append(VersaoDeGancho(**{k: placar[k] for k in ("visualizacoes", "curtidas", "comentarios", "retencao", "ctr",
+                                                                   "decisao")},
+                                         id=v["id"], numero=v["numero"], titulo=v["titulo"], gancho=v["variante"] or "original",
+                                         estado_atual=atual["estado"] if atual else None, etapa_atual=atual["nome"] if atual else None))
+        motivo = derivados.por_que_nao_da(ctx.etapas, video)
+        return VersoesDeGancho(pode_criar=motivo is None, motivo=motivo, versoes=linhas)
+
+    @r.post("/videos/{video_id}/versoes-de-gancho", response_model=CriandoAsVersoes, status_code=202)
+    def criar_versoes_de_gancho(video_id: int):
+        """Cria as 3 irmãs em segundo plano: a cópia de uma pasta grande não prende a tela. Elas aparecem na lista do canal."""
+        if (motivo := derivados.comecar_versoes_de_gancho(ctx.etapas, video_inteiro(video_id))):
+            raise HTTPException(409, motivo)
+        return CriandoAsVersoes(mensagem="Criando as 3 versões de gancho; elas entram na fila pela etapa 10.")
 
     # ------------------------------------------------------------------ tarefa 20: o meu material
     class ItemDoMaterial(BaseModel):

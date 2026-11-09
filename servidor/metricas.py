@@ -166,6 +166,8 @@ def placar(canal: dict, videos: list[dict]) -> dict:
     except (OSError, ValueError):
         fora = []
     return {"canal_youtube": canal.get("youtube_link"),
-            "testados": sum(1 for l in linhas if l["visualizacoes"] is not None or l["decisao"]),
+            # as versões de gancho (tarefa 24) testam o começo de um vídeo, não um vídeo novo: não contam na regra dos 10 a 15
+            "testados": sum(1 for v, l in zip(videos, linhas) if v.get("relacao") != "gancho"
+                            and (l["visualizacoes"] is not None or l["decisao"])),
             "meta": list(META), "regra": REGRA, "monetizacao": MONETIZACAO if canal["formato"] == "vertical" else None,
             "videos": linhas, "fora_do_painel": fora}

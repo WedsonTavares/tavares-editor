@@ -225,6 +225,17 @@ class Etapas:
             " JOIN perfil p ON p.id = n.perfil_id WHERE c.id = ?", (etapa["alvo_id"],)).fetchone())
         return {**c, "canal_id": c["id"], "canal_nome": c["nome"], "canal_pasta": c["pasta"], "titulo": c["nome"]}
 
+    def falhar(self, etapa_id: int, mensagem: str) -> None:
+        """A etapa falha com o motivo, fora da fila (a cópia de uma versão de gancho que não deu, por exemplo)."""
+        with self.ctx.banco.conexao() as con:
+            self._mudar(con, self._ler(con, etapa_id), "falhou", mensagem=mensagem)
+
+    def video(self, video_id: int) -> dict | None:
+        """O vídeo com o canal e o perfil (as mesmas chaves que as etapas recebem), ou None."""
+        with self.ctx.banco.conexao() as con:
+            existe = con.execute("SELECT 1 FROM video WHERE id = ?", (video_id,)).fetchone()
+            return self._video(con, video_id) if existe else None
+
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
@@ -1019,10 +1030,16 @@ class Etapas:
             texto_do_roteiro = roteiro_de_edicao.fala_em_ordem(pasta)
         else:
             texto_do_roteiro = roteiro.read_text(encoding="utf-8").strip() if roteiro.exists() else "(sem roteiro)"
+        if (pasta / derivados.PACOTE_DO_ORIGINAL).exists():  # tarefa 24: a versão de gancho publica com o título do original
+            extra_do_gancho = ("\n- Esta é uma versão de gancho: use o mesmo título, a mesma descrição e as mesmas tags do pacote do "
+                               f"original ({derivados.PACOTE_DO_ORIGINAL}), mudando só o que o começo novo pedir. O placar "
+                               "compara só o gancho.")
+        else:
+            extra_do_gancho = ""
         capitulos = ("os tempos [m:ss] da fala de cada trecho, agrupando os trechos do mesmo assunto" if do_material
                      else "as seções do roteiro")  # "a partir d" + "os tempos..." ou "as seções..."
         extra = ("\n- Formato Vertical: termine a descrição com #shorts e duas hashtags do tema." if video["formato"] == "vertical"
-                 else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.")
+                 else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(

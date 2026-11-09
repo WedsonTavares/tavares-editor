@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, formatarNumero as numero, mensagemDeErro, type Etapa, type MetricasDoVideo, type Video } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { ChaveDoYouTube } from "./ChaveDoYouTube";
+import { VersoesDeGancho } from "./Ganchos";
 
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -147,6 +148,7 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
 
       {erro && <p className="erro-texto">{erro}</p>}
       {chave && <ChaveDoYouTube perfilId={m.perfil_id} aoFechar={() => { setChave(false); carregar(); }} />}
+      <VersoesDeGancho video={video} />
     </div>
   );
 }

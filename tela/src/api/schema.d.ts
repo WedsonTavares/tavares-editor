@@ -450,6 +450,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/versoes-de-gancho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Versoes De Gancho */
+        get: operations["ver_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_get"];
+        put?: never;
+        /**
+         * Criar Versoes De Gancho
+         * @description Cria as 3 irmãs em segundo plano: a cópia de uma pasta grande não prende a tela. Elas aparecem na lista do canal.
+         */
+        post: operations["criar_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/material": {
         parameters: {
             query?: never;
@@ -1666,6 +1687,11 @@ export interface components {
             /** Zera Em */
             zera_em: string;
         };
+        /** CriandoAsVersoes */
+        CriandoAsVersoes: {
+            /** Mensagem */
+            mensagem: string;
+        };
         /** Decisao */
         Decisao: {
             /** Validou */
@@ -2578,6 +2604,42 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VersaoDeGancho */
+        VersaoDeGancho: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /** Gancho */
+            gancho: string;
+            /** Estado Atual */
+            estado_atual?: string | null;
+            /** Etapa Atual */
+            etapa_atual?: string | null;
+            /** Visualizacoes */
+            visualizacoes?: number | null;
+            /** Curtidas */
+            curtidas?: number | null;
+            /** Comentarios */
+            comentarios?: number | null;
+            /** Retencao */
+            retencao?: number | null;
+            /** Ctr */
+            ctr?: number | null;
+            /** Decisao */
+            decisao?: string | null;
+        };
+        /** VersoesDeGancho */
+        VersoesDeGancho: {
+            /** Pode Criar */
+            pode_criar: boolean;
+            /** Motivo */
+            motivo: string | null;
+            /** Versoes */
+            versoes: components["schemas"]["VersaoDeGancho"][];
+        };
         /** VerticalDaDecupagem */
         VerticalDaDecupagem: {
             /** Id */
@@ -2603,6 +2665,8 @@ export interface components {
             relacao?: string | null;
             /** Pai Numero */
             pai_numero?: number | null;
+            /** Variante */
+            variante?: string | null;
             /** Etapa Atual */
             etapa_atual?: string | null;
             /** Estado Atual */
@@ -3574,6 +3638,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersoesDeGancho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriandoAsVersoes"];
                 };
             };
             /** @description Validation Error */

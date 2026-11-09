@@ -1248,6 +1248,89 @@
         }
       }
     },
+    "/api/videos/{video_id}/versoes-de-gancho": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Versoes De Gancho",
+        "operationId": "ver_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersoesDeGancho"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Criar Versoes De Gancho",
+        "description": "Cria as 3 irmãs em segundo plano: a cópia de uma pasta grande não prende a tela. Elas aparecem na lista do canal.",
+        "operationId": "criar_versoes_de_gancho_api_videos__video_id__versoes_de_gancho_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriandoAsVersoes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/material": {
       "get": {
         "tags": [
@@ -4741,6 +4824,19 @@
         ],
         "title": "Cota"
       },
+      "CriandoAsVersoes": {
+        "properties": {
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensagem"
+        ],
+        "title": "CriandoAsVersoes"
+      },
       "Decisao": {
         "properties": {
           "validou": {
@@ -7470,6 +7566,155 @@
         ],
         "title": "ValidationError"
       },
+      "VersaoDeGancho": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "gancho": {
+            "type": "string",
+            "title": "Gancho"
+          },
+          "estado_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Atual"
+          },
+          "etapa_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Atual"
+          },
+          "visualizacoes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visualizacoes"
+          },
+          "curtidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curtidas"
+          },
+          "comentarios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comentarios"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retencao"
+          },
+          "ctr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctr"
+          },
+          "decisao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "titulo",
+          "gancho"
+        ],
+        "title": "VersaoDeGancho"
+      },
+      "VersoesDeGancho": {
+        "properties": {
+          "pode_criar": {
+            "type": "boolean",
+            "title": "Pode Criar"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "versoes": {
+            "items": {
+              "$ref": "#/components/schemas/VersaoDeGancho"
+            },
+            "type": "array",
+            "title": "Versoes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pode_criar",
+          "motivo",
+          "versoes"
+        ],
+        "title": "VersoesDeGancho"
+      },
       "VerticalDaDecupagem": {
         "properties": {
           "id": {
@@ -7539,6 +7784,17 @@
               }
             ],
             "title": "Pai Numero"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
           },
           "etapa_atual": {
             "anyOf": [
