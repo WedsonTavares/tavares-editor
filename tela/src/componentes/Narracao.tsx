@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Mic, RotateCcw, Volume2 } from "lucide-react";
+import { CircleAlert, CircleCheck, Mic, Pencil, RotateCcw, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, mensagemDeErro, urlDeMidia, type Canal, type Etapa, type ParteDaNarracao, type Video, type Voz } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -55,10 +55,15 @@ export function ConfirmarVoz({ etapa, canal, aoFechar }: { etapa: Etapa; canal: 
   );
 }
 
-/** As partes da narração: ouvir, ver o que a conferência achou e refazer só a parte errada. */
+/** As partes da narração: ouvir, ver o que a conferência achou, refazer só a parte errada ou trocar a frase dela
+ * (a palavra que a voz lê mal: a troca vale para a legenda e para o trecho do roteiro, e só aquela parte é narrada de novo). */
 export function PartesDaNarracao({ video }: { video: Video }) {
   const [partes, setPartes] = useState<ParteDaNarracao[]>([]);
   const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState<string[]>([]);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [rascunho, setRascunho] = useState("");
+  const [salvando, setSalvando] = useState(false);
   const carregar = useCallback(async () => {
     const { data } = await api.GET("/api/videos/{video_id}/narracao", { params: { path: { video_id: video.id } } });
     setPartes(data?.partes ?? []);
@@ -69,9 +74,26 @@ export function PartesDaNarracao({ video }: { video: Video }) {
   if (!partes.some((p) => p.pronta)) {
     return <div className="vazio"><Mic size={40} /><span>As partes da narração aparecem aqui quando a etapa Narração rodar.</span></div>;
   }
+  const salvarFrase = async (cena: string) => {
+    setSalvando(true);
+    const { data, error } = await api.POST("/api/videos/{video_id}/narracao/{cena}/fala",
+      { params: { path: { video_id: video.id, cena } }, body: { fala: rascunho } });
+    setSalvando(false);
+    if (error) { setErro(mensagemDeErro(error)); return; }
+    setErro("");
+    setEditando(null);
+    setAviso([
+      `Frase da ${cena} trocada; só ela vai ser narrada de novo. ` +
+        (data.roteiro ? "O roteiro mudou no mesmo trecho." : "O trecho não foi achado no roteiro: ele ficou como estava."),
+      ...(data.avisos ?? []),
+    ]);
+    carregar();
+  };
+
   return (
     <div className="area-corpo partes">
       {erro && <p className="erro-texto">{erro}</p>}
+      {aviso.length > 0 && aviso.map((a, i) => <p key={i} className={i === 0 ? "dica" : "aviso-texto"}>{a}</p>)}
       {partes.map((p) => (
         <div key={p.cena} className={p.conferida === false ? "parte conferir" : "parte"}>
           <div className="parte-topo">
@@ -80,13 +102,29 @@ export function PartesDaNarracao({ video }: { video: Video }) {
             {p.conferida === false && <span className="estado estado-esperando_aprovacao"><CircleAlert size={11} /> ouvir</span>}
             {p.duracao != null && <span className="dica numeros">{p.duracao.toLocaleString("pt-BR")} s</span>}
             <span className="espaco" />
+            <button className="botao" disabled={!p.pronta || editando === p.cena} onClick={() => {
+              setEditando(p.cena); setRascunho(p.fala || p.texto); setAviso([]);
+            }}><Pencil size={14} /> Trocar a frase</button>
             <button className="botao" disabled={!p.pronta} onClick={async () => {
               const { error } = await api.POST("/api/videos/{video_id}/narracao/{cena}/refazer", { params: { path: { video_id: video.id, cena: p.cena } } });
               setErro(error ? mensagemDeErro(error) : "");
               carregar();
             }}><RotateCcw size={14} /> Refazer esta parte</button>
           </div>
-          <p>{p.texto}</p>
+          {editando === p.cena ? (
+            <div className="troca-de-frase">
+              <p className="dica">Escreva como a voz deve ler (números por extenso). A legenda e o roteiro mudam junto; só esta parte é narrada de novo.</p>
+              <textarea className="entrada area-texto" rows={3} value={rascunho} autoFocus
+                onChange={(e) => setRascunho(e.target.value)} aria-label={`Frase da ${p.cena}`} />
+              <div className="acoes">
+                <button className="botao" onClick={() => setEditando(null)} disabled={salvando}>Cancelar</button>
+                <button className="botao principal" onClick={() => salvarFrase(p.cena)}
+                  disabled={salvando || !rascunho.trim() || rascunho.trim() === (p.fala || p.texto).trim()}>
+                  <RotateCcw size={14} /> Salvar e refazer
+                </button>
+              </div>
+            </div>
+          ) : <p>{p.texto}</p>}
           {(p.motivos ?? []).length > 0 && <p className="erro-texto">{(p.motivos ?? []).join("; ")}</p>}
           {p.conferida === false && p.transcrito && <p className="dica">A voz leu: “{p.transcrito}”</p>}
           {p.pronta && <audio controls preload="none" src={urlDeMidia(`/api/videos/${video.id}/narracao/${p.cena}.wav`)} />}

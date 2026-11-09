@@ -52,6 +52,26 @@ def test_nao_edita_com_o_roteiro_rodando_nem_vazio(tmp_path):
     assert rodando.status_code == 409
 
 
+def test_recusar_a_edicao_com_uma_etapa_seguinte_rodando_nao_some_com_o_roteiro(tmp_path):
+    """09/11, Short 03: o Wedson editou o roteiro com a narração rodando. O painel recusou, mas já tinha tirado o roteiro
+    da pasta (para versoes/), e a aba Roteiro ficou vazia. A recusa vem antes de mexer em qualquer arquivo."""
+    claude = ClaudeFalso(cenarios=["escreve", "lento"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        esperar(c, video, 7, "rodando")  # o quadro-chave trabalhando, como a narração no caso do Wedson
+
+        r = c.put(f"/api/videos/{video['id']}/roteiro", content=b"# Roteiro novo")
+        texto = c.get(f"/api/videos/{video['id']}/roteiro").text
+        claude.liberar.set()
+
+    assert r.status_code == 409 and "Quadro-chave" in r.json()["detail"]
+    assert "Texto do roteiro." in texto and "Roteiro novo" not in texto
+    assert not list((Path(video["pasta"]) / "versoes").rglob("roteiro.md"))
+
+
 def test_video_com_o_meu_material_nasce_com_as_pastas_e_as_etapas_6m_a_9m(tmp_path):
     """Tarefa 20, a base: o jeito "material" (o envio e a etapa 6M chegam depois)."""
     from servidor import material

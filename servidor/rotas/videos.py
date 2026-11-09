@@ -96,6 +96,7 @@ class VozConfirmada(BaseModel):
 class ParteDaNarracao(BaseModel):
     cena: str
     texto: str
+    fala: str = ""                  # o que a voz lê (números por extenso); a legenda é o "texto"
     pronta: bool
     duracao: float | None = None
     conferida: bool | None = None   # passou na conferência automática (None: ainda não conferida)
@@ -106,6 +107,16 @@ class ParteDaNarracao(BaseModel):
 
 class Narracao(BaseModel):
     partes: list[ParteDaNarracao]
+
+
+class NovaFala(BaseModel):
+    fala: str
+
+
+class FalaTrocada(BaseModel):
+    item: int
+    roteiro: bool                   # o trecho foi achado e trocado no roteiro.md
+    avisos: list[str] = []          # desenho que entrava na palavra trocada
 
 
 class Reprovacao(BaseModel):
@@ -399,7 +410,8 @@ def rotas(ctx) -> APIRouter:
                 except (wave.Error, EOFError):
                     pass
             c = conferidas.get(cena["id"])
-            partes.append(ParteDaNarracao(cena=cena["id"], texto=cena.get("texto", ""), pronta=audio.exists(), duracao=duracao,
+            partes.append(ParteDaNarracao(cena=cena["id"], texto=cena.get("texto", ""), fala=cena.get("fala") or cena.get("texto", ""),
+                                          pronta=audio.exists(), duracao=duracao,
                                           conferida=c.conferida if c and audio.exists() else None,
                                           nota=c.nota if c else None, motivos=c.motivos if c else [],
                                           transcrito=c.transcrito if c else None))
@@ -417,6 +429,14 @@ def rotas(ctx) -> APIRouter:
     def refazer_parte(video_id: int, cena: str):
         try:
             return Ok(item=ctx.etapas.refazer_parte_da_narracao(video_id, cena))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+
+    @r.post("/videos/{video_id}/narracao/{cena}/fala", response_model=FalaTrocada)
+    def trocar_fala(video_id: int, cena: str, corpo: NovaFala):
+        """Troca a frase da parte (fala, legenda e o trecho do roteiro) e narra de novo só ela."""
+        try:
+            return FalaTrocada(**ctx.etapas.trocar_fala_da_narracao(video_id, cena, corpo.fala))
         except EtapaRecusada as e:
             raise _recusa(e) from e
 

@@ -1381,6 +1381,68 @@
         }
       }
     },
+    "/api/videos/{video_id}/narracao/{cena}/fala": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Trocar Fala",
+        "description": "Troca a frase da parte (fala, legenda e o trecho do roteiro) e narra de novo só ela.",
+        "operationId": "trocar_fala_api_videos__video_id__narracao__cena__fala_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "cena",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cena"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaFala"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FalaTrocada"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/video": {
       "get": {
         "tags": [
@@ -5547,6 +5609,32 @@
         ],
         "title": "Eventos"
       },
+      "FalaTrocada": {
+        "properties": {
+          "item": {
+            "type": "integer",
+            "title": "Item"
+          },
+          "roteiro": {
+            "type": "boolean",
+            "title": "Roteiro"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "roteiro"
+        ],
+        "title": "FalaTrocada"
+      },
       "Filtro": {
         "properties": {
           "aprovado": {
@@ -6517,6 +6605,19 @@
         ],
         "title": "NichoNovo"
       },
+      "NovaFala": {
+        "properties": {
+          "fala": {
+            "type": "string",
+            "title": "Fala"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fala"
+        ],
+        "title": "NovaFala"
+      },
       "NovidadesDoPainel": {
         "properties": {
           "disponivel": {
@@ -6640,6 +6741,11 @@
           "texto": {
             "type": "string",
             "title": "Texto"
+          },
+          "fala": {
+            "type": "string",
+            "title": "Fala",
+            "default": ""
           },
           "pronta": {
             "type": "boolean",

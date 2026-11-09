@@ -119,6 +119,64 @@ def test_refazer_parte_de_projeto_narrado_em_ingles_volta_ao_portugues(tmp_path)
         assert json.loads(arquivo.read_text(encoding="utf-8"))["voz"]["idioma"] == "pt"
 
 
+def narrado_e_montado(c, tmp_path):
+    video = ate_a_narracao(c, tmp_path)
+    confirmar(c, video)
+    esperar(c, video, 8, "concluida")
+    esperar(c, video, 10, "esperando_aprovacao")
+    return video, Path(video["pasta"])
+
+
+def test_trocar_a_frase_de_uma_parte_refaz_so_ela_e_atualiza_legenda_e_roteiro(tmp_path):
+    """Pedido do Wedson (09/11, Short 03): a voz leu "ixam" no lugar de "içam"; ele troca a palavra ali mesmo, na aba
+    Narração, e só aquela parte é narrada de novo. A legenda guarda os algarismos e o roteiro muda no mesmo trecho."""
+    import json
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, pasta = narrado_e_montado(c, tmp_path)
+        (pasta / "roteiro.md").write_text("# Roteiro\n\nRoma tinha piratas no mar. Em três meses acabou.\n", encoding="utf-8")
+        s01 = pasta / "audio" / "S01.wav"
+        antes = s01.stat().st_mtime_ns
+
+        r = c.post(f"/api/videos/{video['id']}/narracao/S02/fala", json={"fala": "Em três meses terminou."})
+
+        assert r.status_code == 200, r.text
+        assert r.json()["roteiro"] is True and r.json()["avisos"] == []
+        esperar(c, video, 8, "concluida")
+        s02 = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))["cenas"][1]
+        assert (s02["fala"], s02["texto"]) == ("Em três meses terminou.", "Em 3 meses terminou.")
+        assert "Em três meses terminou." in (pasta / "roteiro.md").read_text(encoding="utf-8")
+        assert s01.stat().st_mtime_ns == antes  # só a S02 foi narrada de novo
+        assert list((pasta / "versoes").rglob("S02.wav")) and list((pasta / "versoes").rglob("roteiro.md"))
+        assert "terminou" in (pasta / "CONTEXTO.md").read_text(encoding="utf-8")
+        assert c.get(f"/api/videos/{video['id']}/narracao").json()["partes"][1]["fala"] == "Em três meses terminou."
+        assert etapa(c, video, 6)["estado"] == "concluida"  # o roteiro não volta para a aprovação
+        assert etapa(c, video, 9)["estado"] in ("desatualizada", "na_fila", "rodando", "concluida")
+
+
+def test_trocar_a_frase_avisa_o_desenho_que_perde_a_palavra_e_o_roteiro_sem_o_trecho(tmp_path):
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, _pasta = narrado_e_montado(c, tmp_path)
+
+        r = c.post(f"/api/videos/{video['id']}/narracao/S02/fala", json={"fala": "Em noventa dias acabou."})
+
+        assert r.status_code == 200, r.text
+        assert r.json()["roteiro"] is False  # o roteiro do teste não tem a frase: fica como está
+        assert len(r.json()["avisos"]) == 1 and ":meses" in r.json()["avisos"][0]
+
+
+def test_trocar_a_frase_recusa_o_que_nao_faz_sentido(tmp_path):
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, _pasta = narrado_e_montado(c, tmp_path)
+        url = f"/api/videos/{video['id']}/narracao/{{}}/fala"
+
+        assert c.post(url.format("S02"), json={"fala": "   "}).status_code == 400
+        assert c.post(url.format("S02"), json={"fala": "Em três meses acabou."}).status_code == 400  # igual
+        assert c.post(url.format("S09"), json={"fala": "Outra coisa."}).status_code == 404
+
+
 def test_refazer_uma_parte_gera_so_ela_de_novo(tmp_path):
     app, motor, _ = painel_completo(tmp_path)
     with cliente(app) as c:

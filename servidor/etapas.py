@@ -16,7 +16,8 @@ from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, conferencia, contexto, derivados, material, mensagens, metricas, original, pacote,
-                      pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
+                      pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal,
+                      troca_de_fala)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -552,12 +553,12 @@ class Etapas:
                 raise EtapaRecusada("O Claude está trabalhando no roteiro agora. Espere terminar (ou tire da fila) para editar.")
             video = self._video(con, video_id)
             pasta = Path(video["pasta"])
-            if (pasta / "roteiro.md").exists():
-                self._guardar_versao(pasta, etapa)
             seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero > ?",
                                                       (video_id, etapa["numero"])).fetchall()]
-            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
-                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de mudar o roteiro.")
+            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):  # antes de mexer em arquivo:
+                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de mudar o roteiro.")  # (Short 03, 09/11)
+            if (pasta / "roteiro.md").exists():
+                self._guardar_versao(pasta, etapa)
             (pasta / "roteiro.md").write_text(texto + "\n", encoding="utf-8")
             self._invalidar_seguintes(con, seguintes)
             repetidos = repeticao.repetido_no_roteiro(texto)
@@ -595,23 +596,76 @@ class Etapas:
         contexto.anexar(Path(video["pasta"]), f"Voz da narração confirmada: {voz['nome']}.")
         return self.rodar(etapa_id, voz_confirmada=True)
 
+    def _parte_que_pode_refazer(self, con, video_id: int, cena: str) -> tuple[dict, Path, list[dict]]:
+        """A etapa da narração, a pasta e as etapas seguintes, se dá para refazer a parte agora; senão, EtapaRecusada."""
+        etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'narracao'",
+                                 (video_id,)).fetchone() or {})
+        if not etapa:
+            raise EtapaRecusada("Vídeo não encontrado.", 404)
+        if etapa["estado"] not in ("concluida", "falhou", "desatualizada", "esperando_aprovacao"):
+            raise EtapaRecusada("Espere a narração terminar para refazer uma parte.")
+        pasta = Path(self._video(con, video_id)["pasta"])
+        audio = pasta / "audio" / f"{cena}.wav"
+        if "/" in cena or "\\" in cena or not audio.exists():
+            raise EtapaRecusada(f"Não achei a narração da cena {cena}.", 404)
+        seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero > ?",
+                                                  (video_id, etapa["numero"])).fetchall()]
+        if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
+            raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer a narração.")
+        return etapa, pasta, seguintes
+
+    def trocar_fala_da_narracao(self, video_id: int, cena: str, fala: str) -> dict:
+        """Pedido do Wedson (09/11): trocar a frase de uma parte na aba Narração. Muda a fala, a legenda (que guarda os
+        algarismos) e o trecho do roteiro, sem voltar o roteiro para a aprovação, e narra de novo só aquela parte. Avisa
+        o desenho que entrava na palavra trocada. Devolve {"item", "roteiro", "avisos"}."""
+        fala = " ".join(fala.split())
+        if not fala:
+            raise EtapaRecusada("Escreva a frase que a voz deve ler.", 400)
+        with self.ctx.banco.conexao() as con:
+            _etapa, pasta, _seguintes = self._parte_que_pode_refazer(con, video_id, cena)
+            quem = self._video(con, video_id)["perfil_nome"]
+        arquivo = pasta / "projeto.json"
+        projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+        avisos: list[str] = []
+        if "secoes" in projeto:  # o documentário narra por seção, com o texto em narracao/
+            secao = next((s for s in projeto["secoes"] if s["id"] == cena), None)
+            if secao is None:
+                raise EtapaRecusada(f"Não achei a seção {cena} no projeto.", 404)
+            texto_da_secao = pasta / secao["texto"]
+            antiga = texto_da_secao.read_text(encoding="utf-8").strip()
+        else:
+            dados = next((c for c in projeto["cenas"] if c["id"] == cena), None)
+            if dados is None:
+                raise EtapaRecusada(f"Não achei a cena {cena} no projeto.", 404)
+            antiga = dados.get("fala") or dados["texto"]
+        if fala == " ".join(antiga.split()):
+            raise EtapaRecusada("A frase está igual. Para narrar de novo sem mudar nada, use Refazer esta parte.", 400)
+        guardar = self._pasta_de_versao(pasta, f"08-fala-{cena}")
+        for nome in ("projeto.json", "roteiro.md"):
+            if (pasta / nome).exists():
+                shutil.copy2(pasta / nome, guardar / nome)
+        if "secoes" in projeto:
+            shutil.copy2(texto_da_secao, guardar / texto_da_secao.name)
+            texto_da_secao.write_text(fala + "\n", encoding="utf-8")
+        else:
+            dados["texto"] = troca_de_fala.texto_novo(dados["texto"], antiga, fala)
+            dados["fala"] = fala
+            arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            avisos = troca_de_fala.avisos_de_sincronia(projeto, cena)
+        roteiro = pasta / "roteiro.md"
+        novo = troca_de_fala.trocar_no_roteiro(roteiro.read_text(encoding="utf-8"), antiga, fala) if roteiro.exists() else None
+        if novo is not None:
+            roteiro.write_text(novo, encoding="utf-8")
+        contexto.anexar(pasta, f"Frase da cena {cena} trocada por {quem} na aba Narração: “{antiga}” virou “{fala}”. "
+                               + ("O roteiro mudou no mesmo trecho." if novo is not None else
+                                  "O trecho não foi achado no roteiro, que ficou como estava.")
+                               + f" Os arquivos anteriores ficaram em versoes/{guardar.name}.")
+        return {"item": self.refazer_parte_da_narracao(video_id, cena), "roteiro": novo is not None, "avisos": avisos}
+
     def refazer_parte_da_narracao(self, video_id: int, cena: str) -> int:
         """Gera de novo só a narração de uma cena: as outras partes ficam como estão."""
         with self.ctx.banco.conexao() as con:
-            etapa = dict(con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'narracao'",
-                                     (video_id,)).fetchone() or {})
-            if not etapa:
-                raise EtapaRecusada("Vídeo não encontrado.", 404)
-            if etapa["estado"] not in ("concluida", "falhou", "desatualizada", "esperando_aprovacao"):
-                raise EtapaRecusada("Espere a narração terminar para refazer uma parte.")
-            pasta = Path(self._video(con, video_id)["pasta"])
-            audio = pasta / "audio" / f"{cena}.wav"
-            if "/" in cena or "\\" in cena or not audio.exists():
-                raise EtapaRecusada(f"Não achei a narração da cena {cena}.", 404)
-            seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero > ?",
-                                                      (video_id, etapa["numero"])).fetchall()]
-            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
-                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer a narração.")
+            etapa, pasta, seguintes = self._parte_que_pode_refazer(con, video_id, cena)
             self._guardar_partes(pasta, [cena], f"08-narracao-{cena}")
             self._invalidar_seguintes(con, seguintes)
             self._mudar(con, etapa, "pronta")

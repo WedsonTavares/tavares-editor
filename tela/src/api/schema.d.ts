@@ -487,6 +487,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/narracao/{cena}/fala": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trocar Fala
+         * @description Troca a frase da parte (fala, legenda e o trecho do roteiro) e narra de novo só ela.
+         */
+        post: operations["trocar_fala_api_videos__video_id__narracao__cena__fala_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/video": {
         parameters: {
             query?: never;
@@ -1947,6 +1967,18 @@ export interface components {
             /** Ultimo */
             ultimo: number;
         };
+        /** FalaTrocada */
+        FalaTrocada: {
+            /** Item */
+            item: number;
+            /** Roteiro */
+            roteiro: boolean;
+            /**
+             * Avisos
+             * @default []
+             */
+            avisos?: string[];
+        };
         /** Filtro */
         Filtro: {
             /** Aprovado */
@@ -2228,6 +2260,11 @@ export interface components {
             /** Pasta Base */
             pasta_base?: string | null;
         };
+        /** NovaFala */
+        NovaFala: {
+            /** Fala */
+            fala: string;
+        };
         /** NovidadesDoPainel */
         NovidadesDoPainel: {
             /** Disponivel */
@@ -2273,6 +2310,11 @@ export interface components {
             cena: string;
             /** Texto */
             texto: string;
+            /**
+             * Fala
+             * @default
+             */
+            fala?: string;
             /** Pronta */
             pronta: boolean;
             /** Duracao */
@@ -3822,6 +3864,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trocar_fala_api_videos__video_id__narracao__cena__fala_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                cena: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaFala"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FalaTrocada"];
                 };
             };
             /** @description Validation Error */
