@@ -5,6 +5,29 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 
 # Fábrica de Vídeos Dark
 
+## Dentro do painel Tavares Editor (o que vale nas etapas)
+
+Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um vídeo do painel Tavares Editor"), vale isto, junto com todas as regras desta skill:
+
+- O pedido da etapa manda nas pastas e nos arquivos: trabalhe na pasta do vídeo (ou do canal). O CONTEXTO.md dessa pasta faz o papel do ANOTACOES.md: leia antes e escreva nele ao terminar. O ANOTACOES.md e a pasta principal ficam para a produção manual.
+- Quem roda narração, motores e montagem é o painel, pela fila. Não entregue .bat nem comandos de PowerShell: as seções marcadas "fora do painel" são da produção manual.
+- A voz é a que o Wedson confirma na etapa 8; o painel preenche a voz no projeto.
+- Perguntas: siga o jeito que o pedido da etapa explica (perguntas.json, uma rodada, com recomendação). "Trabalhar sem ficar perguntando" vale para o resto.
+
+## Qualidade do vídeo (pedido do Wedson em 09/11)
+
+"No fim o sistema deve cuspir um vídeo de boa qualidade, sincronizado, com as transições corretas, desenhos e coisas que façam sentido." Nenhuma regra desta skill sai por causa disso; elas se somam:
+
+- Desenho que faz sentido: cada cena mostra o assunto da fala (o lugar, a coisa, o número). No mapa, o lugar pequeno (lago, túnel, ponte, vale) vai numa lupa; o problema de relevo, num corte; lago, pântano e campo em área; túnel, canal, aqueduto e rota em linha. Ícone genérico só quando nada disso serve.
+- Recurso que falta pode vir da internet (pedido do Wedson em 09/11): ícone do game-icons.net ("autor/nome", o painel baixa), coordenadas de um contorno para área e linha, fatos e datas para conferir. Imagem de outro estilo não entra no mapa.
+- Um painel por vez, cada um saindo quando o assunto muda; nada cobre a legenda nem sai da tela.
+- Sincronia: cada elemento entra na palavra que fala dele.
+- Transições: a câmera viaja quando o lugar muda e fica parada quando não muda.
+- Abertura: o gancho na tela já na primeira palavra (a pergunta do título ou o número que surpreende), junto do lugar.
+- Fechamento: a última cena termina limpa, com o número ou a imagem final da história.
+- Depois de montar o projeto, o painel desenha todas as cenas em folhas e mede o que estraga o vídeo; confira as folhas e corrija antes da aprovação.
+- A voz: o perfil do VoiceStudio precisa ter o texto da amostra igual ao que a amostra fala, palavra por palavra. A palavra a mais vira fala a mais no começo de cada parte (tarefa 30).
+
 ## Onde fica tudo
 
 - PC de produção: Windows "pcprincipal", RTX 4070 Ti SUPER. Pasta principal: `C:\Users\wedso\Desktop\Videos Dark Tavares`.
@@ -60,7 +83,7 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 - `POST /v1/audio/speech` (JSON, compatível com OpenAI; input até 4096 caracteres) e `POST /v1/audio/transcriptions` (multipart, verbose_json, timestamp_granularities[]=word) para tempo de cada palavra.
 - O app salva as saídas em `%APPDATA%\OmniVoice\outputs`. `/export/record` só registra, não copia o arquivo.
 
-## Mineração (método que funcionou)
+## Mineração (método que funcionou; fora do painel)
 
 - API interna do YouTube (innertube) chamada de dentro do navegador: `/youtubei/v1/search` com params `EgQIBBAJ` (Shorts deste mês) e `EgIQCQ==` (Shorts), `/youtubei/v1/browse` com params `EgVhYm91dPIGBAoCEgA=` (sobre: data de criação, inscritos, país) e `EgZzaG9ydHPyBgUKA5oBAA==` (aba Shorts), `/oembed` para achar o canal de um Short.
 - Buscar com região EUA e Brasil: trazem canais diferentes. Excesso de chamadas ao `player` dispara o bloqueio "confirme que não é um robô".
@@ -82,7 +105,7 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 
 - Ver `Tavares Editor/HANDOFF.md` e `Tavares Editor/docs/perguntas-rodada-1.md`. Seguir o fluxo do mattpocock/skills: grilling → to-spec → to-tickets → implement com tdd → code-review.
 
-## Produção de cada vídeo
+## Produção de cada vídeo (fora do painel)
 
 - Criar a pasta nova copiando a estrutura da pasta do vídeo anterior, sempre com o `montar_video.py` mais novo: `.bat`, `projeto.json`, `narracao/`, `audio/`, `musica/`, `roteiro.md`, `LEIA-ME.md`.
 - Voz: VoiceStudio, perfil "IA" (`7de80535`, é a voz do Wedson), modelo omnivoice, idioma pt, num_step 32. O script gera a narração pela API local em http://127.0.0.1:3900; o VoiceStudio precisa estar aberto com "Motor pronto". A narração de 17 minutos levou uns 4 minutos para gerar.
@@ -91,7 +114,7 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
     - Se uma parte ficar com menos de 3 imagens, o script para e avisa; basta rodar de novo depois de uns minutos.
 - Música: arquivo na pasta `musica/` do vídeo.
 
-## Etapa de edição e montagem (regra do Wedson)
+## Etapa de edição e montagem (regra do Wedson; fora do painel)
 
 Quando chegar na edição ou montagem, não tentar rodar sozinho. Sempre colocar na conversa:
 
@@ -108,7 +131,7 @@ Quando chegar na edição ou montagem, não tentar rodar sozinho. Sempre colocar
 4. O que vai sair e onde: o vídeo `.mp4`, `capa.jpg`, `descricao_final.txt` e `timeline_premiere.xml`, todos na pasta do vídeo.
 5. Como abrir no Premiere: abrir o projeto em `concluido/` e ir em Arquivo > Importar > `timeline_premiere.xml`.
 
-## Acompanhar e conferir
+## Acompanhar e conferir (fora do painel)
 
 - Enquanto roda: contar arquivos em `audio/`, `imagens/` e `_montagem/` pelo terminal do Claude no PC, e olhar a janela do PowerShell por captura de tela (acesso só para ver, sem digitar).
 - Se parecer parado: ver na tela se há erro, pausa do Wikimedia, modo "Selecionar" ou comando esperando Enter, e avisar o Wedson na hora.

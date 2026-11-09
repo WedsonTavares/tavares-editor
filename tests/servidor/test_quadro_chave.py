@@ -37,8 +37,69 @@ def test_projeto_leva_a_voz_do_canal_e_o_motor_desenha_tres_quadros(tmp_path):
 
         projeto = json.loads((Path(video["pasta"]) / "projeto.json").read_text(encoding="utf-8"))
         assert projeto["voz"]["perfil"] == CANAL["voz"]["id"]
-        assert motor.chamadas[0][0] == "mapa" and "--quadros" in motor.chamadas[0][2]
+        assert [(m, a[0]) for m, _, a in motor.chamadas] == [("mapa", "--revisao"), ("mapa", "--quadros")]
         assert len(c.get(f"/api/videos/{video['id']}/quadros").json()["quadros"]) == 3
+
+
+PROBLEMA = {"tipo": "sobreposicao", "cena": "S02", "de": 3.0, "ate": 4.5,
+            "texto": "o cartão '30.000' (S02) aparece por cima da faixa '3 MESES' (S02)."}
+
+
+def test_a_ia_olha_o_que_desenhou_e_corrige_antes_da_aprovacao(tmp_path):
+    """Tarefa 33: no Short 03 três cartões ficaram empilhados até o fim. Antes de você aprovar, a IA recebe as folhas
+    com todas as cenas desenhadas e o que a conferência mediu, na mesma sessão, e corrige o projeto."""
+    motor = MotorFalso(problemas_do_desenho=[[PROBLEMA], []])
+    app, claude, _ = painel_do_mapa(tmp_path, motor=motor)
+    claude.revisoes = ["corrige"]
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        quadro = esperar(c, video, 7, "esperando_aprovacao")
+
+        revisao = claude.revisoes_feitas[0]
+        assert "quadro-chave/revisao/folha_01.jpg" in revisao.texto and PROBLEMA["texto"] in revisao.texto
+        assert "Read" in revisao.ferramentas and revisao.sessao == "sessao-1"
+        assert len(claude.revisoes_feitas) == 1  # corrigiu e a conferência não achou mais nada
+        assert [a[0] for _, _, a in motor.chamadas] == ["--revisao", "--revisao", "--quadros"]
+        projeto = json.loads((Path(video["pasta"]) / "projeto.json").read_text(encoding="utf-8"))
+        assert projeto["cenas"][1]["elementos"][0]["ate"] == ":acabou"
+        assert projeto["voz"]["perfil"] == CANAL["voz"]["id"]  # a revisão passa de novo pela validação do painel
+        assert "conferência do desenho" not in (quadro["mensagem"] or "")
+
+
+def test_o_que_a_revisao_nao_resolveu_vai_junto_do_pedido_de_aprovacao(tmp_path):
+    motor = MotorFalso(problemas_do_desenho=[[PROBLEMA], [PROBLEMA], [PROBLEMA], [PROBLEMA]])
+    app, claude, _ = painel_do_mapa(tmp_path, motor=motor)
+    claude.revisoes = ["corrige"]
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        quadro = esperar(c, video, 7, "esperando_aprovacao")
+
+        assert len(claude.revisoes_feitas) == 2  # duas rodadas, no máximo
+        assert "conferência do desenho" in quadro["mensagem"] and PROBLEMA["texto"] in quadro["mensagem"]
+
+
+def test_revisao_que_nao_muda_nada_nao_roda_de_novo(tmp_path):
+    motor = MotorFalso(problemas_do_desenho=[[PROBLEMA]])
+    app, claude, _ = painel_do_mapa(tmp_path, motor=motor)
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        quadro = esperar(c, video, 7, "esperando_aprovacao")
+
+        assert len(claude.revisoes_feitas) == 1
+        assert [a[0] for _, _, a in motor.chamadas] == ["--revisao", "--quadros"]
+        assert PROBLEMA["texto"] in quadro["mensagem"]
+
+
+def test_revisao_que_estraga_o_projeto_falha_com_o_erro(tmp_path):
+    app, claude, _ = painel_do_mapa(tmp_path)
+    claude.revisoes = ["estraga"]
+    with cliente(app) as c:
+        video = ate_o_quadro_chave(c, tmp_path)
+
+        assert "projeto.json" in esperar(c, video, 7, "falhou")["mensagem"]
 
 
 def test_os_quadros_abrem_na_tela(tmp_path):

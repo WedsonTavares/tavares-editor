@@ -166,6 +166,7 @@ class MotorFalso:
     narradas: list = field(default_factory=list)  # documentário: seções narradas, na ordem
     baixadas: list = field(default_factory=list)  # documentário: imagens "baixadas do Wikimedia" (sem as do banco)
     falhar_no_final: int = 0  # motor de edição: quantas vezes o vídeo final cai (a prévia sai), como num painel fechado no meio
+    problemas_do_desenho: list = field(default_factory=list)  # tarefa 33: o que cada --revisao acusa (uma lista por rodada)
 
     def rodar(self, motor, pasta, args, ao_progresso):
         from servidor.motores import ResultadoMotor
@@ -188,6 +189,15 @@ class MotorFalso:
             if "--rapido" not in args:
                 (pasta / "timeline_premiere.xml").write_text("<xmeml/>", encoding="utf-8")
             return ResultadoMotor(ok=True, final={"fase": "pronto", "arquivo": str(pasta / nome)})
+        if "--revisao" in args:  # tarefa 33: as folhas de contato e o relatório do desenho
+            destino = pasta / "quadro-chave" / "revisao"
+            destino.mkdir(parents=True, exist_ok=True)
+            (destino / "folha_01.jpg").write_bytes(b"\xff\xd8\xff\xe0")
+            problemas = self.problemas_do_desenho.pop(0) if self.problemas_do_desenho else []
+            (destino / "relatorio.json").write_text(json.dumps({
+                "duracao": 10.0, "cenas": len(projeto.get("cenas", [])), "folhas": ["folha_01.jpg"],
+                "problemas": problemas}, ensure_ascii=False), encoding="utf-8")
+            return ResultadoMotor(ok=True, final={"fase": "pronto"})
         if "--narracao" in args:
             for cena in projeto.get("cenas", []):
                 if not (pasta / "audio" / f"{cena['id']}.wav").exists():
@@ -275,6 +285,10 @@ class ClaudeFalso:
     cenarios: list = field(default_factory=lambda: ["escreve"])
     projeto: dict | None = None  # o projeto que o cenário "projeto" escreve (padrão: PROJETO_MAPA)
     resposta: str | None = None  # o que o cenário "responde" diz na Conversa (tarefa 32: a proposta de regra)
+    # tarefa 33: a revisão do desenho é uma conversa à parte (não conta na ordem dos cenários): "nada" não muda o projeto,
+    # "corrige" tira o cartão da S02 na palavra certa, "estraga" deixa o projeto sem cenas. O último se repete.
+    revisoes: list = field(default_factory=lambda: ["nada"])
+    revisoes_feitas: list = field(default_factory=list)
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
     parado: threading.Event = field(default_factory=threading.Event)
@@ -284,8 +298,23 @@ class ClaudeFalso:
         self.parado.set()
         self.liberar.set()
 
+    def _revisar(self, pedido):
+        from servidor.claude import ResultadoClaude
+        cenario = self.revisoes[min(len(self.revisoes_feitas), len(self.revisoes) - 1)]
+        self.revisoes_feitas.append(pedido)
+        arquivo = pedido.pasta / "projeto.json"
+        if cenario == "corrige":
+            projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+            projeto["cenas"][1]["elementos"][0]["ate"] = ":acabou"
+            arquivo.write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+        elif cenario == "estraga":
+            arquivo.write_text(json.dumps({"titulo": "sem cenas"}), encoding="utf-8")
+        return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-revisao")
+
     def rodar(self, pedido, ao_evento):
         from servidor.claude import ResultadoClaude
+        if "confira o que você desenhou" in pedido.texto:
+            return self._revisar(pedido)
         cenario = self.cenarios[min(len(self.chamadas), len(self.cenarios) - 1)]
         self.chamadas.append(pedido)
         ao_evento("Lendo o contexto do canal e do vídeo")
@@ -519,9 +548,25 @@ class YtdlpFalso:
         {"id": "l4gos000001", "title": "How did Rome turn two lakes into a navy base?", "view_count": 457000, "duration": 71},
     ])
     vtt: str | None = LEGENDA_DO_ORIGINAL
+    falha_no_video: bool = False  # tarefa 35: o download do vídeo original cai (a legenda chega)
+    videos_baixados: list = field(default_factory=list)
 
     def parar(self) -> None:
         pass
+
+    def video_baixo(self, url: str, destino: Path) -> Path:
+        """Tarefa 35: o vídeo original em resolução baixa (aqui, 6 s de barras coloridas, em pé como um Short)."""
+        import subprocess
+        from servidor.conferencia_video import achar_ffmpeg
+        from servidor.ytdlp import YtdlpFalhou
+        if self.falha_no_video:
+            raise YtdlpFalhou("O yt-dlp não conseguiu baixar o vídeo.")
+        self.videos_baixados.append(url)
+        destino.mkdir(parents=True, exist_ok=True)
+        saida = destino / "video.mp4"
+        subprocess.run([achar_ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=270x480:rate=10:duration=6",
+                        "-pix_fmt", "yuv420p", str(saida)], check=True, capture_output=True)
+        return saida
 
     def legenda(self, url: str) -> str | None:
         from servidor.ytdlp import YtdlpFalhou

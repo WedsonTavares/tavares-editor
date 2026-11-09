@@ -6,8 +6,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
+from servidor import icones_da_internet
+
 TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "icone", "seta", "regua",
-                "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir"]
+                "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir",
+                "area", "linha", "lupa", "corte"]  # tarefa 34
+DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
+ESTILOS_DE_AREA = {"agua", "lama", "campo", "regiao"}
+EVENTOS_DE_AREA = {"encolher", "crescer", "sumir"}
 
 
 class Elemento(BaseModel):
@@ -87,11 +93,67 @@ def _posicao(v, na_tela: bool) -> bool:
     return _numeros(v, 2) or (na_tela and isinstance(v, dict) and _numeros([v.get("x"), v.get("y")], 2))
 
 
-def _conferir_elementos(projeto: dict) -> list[str]:
+def _fracao(v) -> bool:
+    return isinstance(v, (int, float)) and 0 <= v <= 1
+
+
+def _desenho(no: dict, onde: str) -> list[str]:
+    """Tarefa 34: o que a área, a linha, a lupa e o corte precisam para o motor desenhar."""
+    tipo, problemas = no.get("tipo"), []
+    if tipo == "area":
+        pontos, elipse = no.get("pontos"), no.get("elipse")
+        if isinstance(elipse, dict):
+            raios = elipse.get("raios_km", [10, 6])
+            if not _numeros(elipse.get("centro"), 2):
+                problemas.append(f"{onde}: elipse sem centro [longitude, latitude]")
+            if not (_numeros(raios, 2) and all(r > 0 for r in raios)):
+                problemas.append(f"{onde}: raios_km '{raios}' (dois números maiores que zero, em km)")
+        elif not (isinstance(pontos, list) and len(pontos) >= 3 and all(_numeros(p, 2) for p in pontos)):
+            problemas.append(f"{onde}: a área precisa de pontos ou elipse (3 pontos [longitude, latitude] ou mais, ou "
+                             "{\"centro\": [lon, lat], \"raios_km\": [x, y]})")
+        if no.get("estilo", "agua") not in ESTILOS_DE_AREA:
+            problemas.append(f"{onde}: estilo '{no.get('estilo')}' (há: {', '.join(sorted(ESTILOS_DE_AREA))})")
+        for i, ev in enumerate(no.get("eventos") or []):
+            if not (isinstance(ev, dict) and ev.get("tipo") in EVENTOS_DE_AREA and isinstance(ev.get("em"), str)):
+                problemas.append(f"{onde}.eventos[{i}]: evento '{ev}' (tipo {', '.join(sorted(EVENTOS_DE_AREA))}, com \"em\")")
+    elif tipo == "linha":
+        pontos = no.get("pontos")
+        if not (isinstance(pontos, list) and len(pontos) >= 2 and all(_posicao(p, na_tela=True) for p in pontos)):
+            problemas.append(f"{onde}: a linha precisa de 2 pontos ou mais ([longitude, latitude] ou {{\"x\", \"y\"}})")
+    elif tipo == "lupa":
+        if not _numeros(no.get("centro"), 2):
+            problemas.append(f"{onde}: a lupa precisa do centro [longitude, latitude]")
+        km = no.get("km")
+        if not (isinstance(km, (int, float)) and 0 < km <= 2000):
+            problemas.append(f"{onde}: km '{km}' (a largura do detalhe, de lado a lado, em km)")
+        for i, filho in enumerate(no.get("elementos") or []):
+            if not isinstance(filho, dict) or filho.get("tipo") not in DENTRO_DA_LUPA:
+                problemas.append(f"{onde}.elementos[{i}]: '{filho.get('tipo') if isinstance(filho, dict) else filho}' não vai "
+                                 f"dentro da lupa (só {', '.join(sorted(DENTRO_DA_LUPA))})")
+    elif tipo == "corte":
+        relevo = no.get("relevo")
+        if not (isinstance(relevo, list) and len(relevo) >= 2 and all(_fracao(h) for h in relevo)):
+            problemas.append(f"{onde}: relevo '{relevo}' (2 alturas ou mais, de 0 a 1, da esquerda para a direita)")
+        for i, ag in enumerate(no.get("agua") or []):
+            ok = isinstance(ag, dict) and all(_fracao(ag.get(c, 0)) for c in ("de", "ate", "nivel"))
+            baixar = ag.get("baixar") if isinstance(ag, dict) else None
+            if not ok or (baixar is not None and not (isinstance(baixar, dict) and isinstance(baixar.get("em"), str)
+                                                     and _fracao(baixar.get("para", 0)))):
+                problemas.append(f"{onde}.agua[{i}]: use de, ate e nivel de 0 a 1 (e \"baixar\" com \"em\" e \"para\")")
+        tunel = no.get("tunel")
+        if tunel is not None and not (isinstance(tunel, dict) and all(
+                _numeros(tunel.get(c), 2) and all(_fracao(v) for v in tunel[c]) for c in ("de", "para"))):
+            problemas.append(f"{onde}: tunel precisa de \"de\" e \"para\" [x, y], de 0 a 1")
+    return problemas
+
+
+def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     """O que passaria pelo esquema e quebraria o motor: ícone, camada ou navio que não existem, cor ou posição
-    inválidas e referência de tempo para uma cena que não existe."""
+    inválidas e referência de tempo para uma cena que não existe. O ícone "autor/nome" vem da internet para a pasta do
+    vídeo (icones_da_internet) antes desta conferência."""
     ids = {c["id"] for c in projeto["cenas"]}
     problemas: list[str] = []
+    baixados = {p.stem.replace("--", "/") for p in (pasta / icones_da_internet.PASTA).glob("*.png")} if pasta else set()
 
     def olhar(no, onde: str) -> None:
         if isinstance(no, list):
@@ -100,8 +162,10 @@ def _conferir_elementos(projeto: dict) -> list[str]:
             return
         if not isinstance(no, dict):
             return
-        if (icone := no.get("icone")) is not None and icone not in ICONES:
-            problemas.append(f"{onde}: o ícone '{icone}' não existe")
+        problemas.extend(_desenho(no, onde))
+        if (icone := no.get("icone")) is not None and icone not in ICONES and icone not in baixados:
+            problemas.append(f"{onde}: o ícone '{icone}' não existe no game-icons.net" if icones_da_internet.da_internet(icone)
+                             else f"{onde}: o ícone '{icone}' não existe (use um da lista ou \"autor/nome\" do game-icons.net)")
         if no.get("tipo") == "territorio" and no.get("camada") not in CAMADAS:
             problemas.append(f"{onde}: a camada '{no.get('camada')}' não existe (há: {', '.join(sorted(CAMADAS))})")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:
@@ -150,7 +214,9 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str) -> dict:
         else:
             detalhe = str(e).splitlines()[0]
         raise ProjetoInvalido(f"O projeto.json não serve para o motor do mapa ({detalhe[:200]}).") from e
-    if (problemas := _conferir_elementos(bruto)):
+    if isinstance(bruto, dict):  # o ícone "autor/nome" que a IA achou no game-icons.net vem antes da conferência
+        icones_da_internet.trazer(arquivo.parent, bruto)
+    if (problemas := _conferir_elementos(bruto, arquivo.parent)):
         raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}

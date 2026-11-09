@@ -11,6 +11,9 @@ Uso:
   python mapa_shorts.py "pasta do short" --quadros 0.5,50%,fim
                                                     só desenha esses instantes em quadro-chave/*.png
                                                     (segundos, porcentagem da duração ou "fim"; sem VoiceStudio)
+  python mapa_shorts.py "pasta do short" --revisao  folhas de contato de todas as cenas e o relatório do que estraga
+                                                    o vídeo (painéis que se cobrem, palavra fora da fala, régua que não
+                                                    se lê, painel que não sai), em quadro-chave/revisao/
 
 Opções extras:
   --ate N            renderiza só os primeiros N segundos
@@ -27,7 +30,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 MOTOR = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(MOTOR, 'assets')
 FONTES = os.path.join(MOTOR, 'fontes')
-VOICESTUDIO = 'http://127.0.0.1:3900'
+VOICESTUDIO = os.environ.get('TAVARES_VOICESTUDIO', 'http://127.0.0.1:3900')  # os testes apontam para um de mentira
 
 W, H, FPS = 1080, 1920, 30
 ESCALA = 1.0  # 0.5 no modo rápido
@@ -117,7 +120,99 @@ def vs_request(path, payload=None, timeout=600, raw=None, headers=None):
     with opener.open(req, timeout=timeout) as r:
         return r.read()
 
+BLOCO_CENAS, BLOCO_CARACTERES = 4, 350  # tarefa 36: até quantas cenas seguidas saem numa síntese só
+MARGEM_DO_CORTE = 0.1                   # s de silêncio que cada cena cortada guarda antes e depois da fala
+
+def sintetizar(voz, texto):
+    return vs_request('/v1/audio/speech', {'model': voz.get('modelo', 'omnivoice'), 'input': texto, 'voice': voz['perfil'],
+                                           'response_format': 'wav', 'language': voz.get('idioma', 'pt'),
+                                           'speed': voz.get('velocidade', 1.0), 'num_step': voz.get('num_step', 32)})
+
+def blocos_de_cenas(cenas, faltam):
+    """As cenas sem áudio, seguidas, agrupadas em blocos (até BLOCO_CENAS cenas ou BLOCO_CARACTERES de fala)."""
+    ids = {c['id'] for c in faltam}
+    blocos, atual = [], []
+    for c in cenas:
+        if c['id'] not in ids:
+            if atual: blocos.append(atual); atual = []
+            continue
+        fala = c.get('fala', c['texto'])
+        if atual and (len(atual) >= BLOCO_CENAS or sum(len(x.get('fala', x['texto'])) for x in atual) + len(fala) > BLOCO_CARACTERES):
+            blocos.append(atual); atual = []
+        atual.append(c)
+    if atual:
+        blocos.append(atual)
+    return blocos
+
+def ler_wav(caminho):
+    with wave.open(caminho, 'rb') as w:
+        params = w.getparams(); dados = w.readframes(w.getnframes())
+    return params, dados
+
+def energia(dados, params, t0, t1, janela=0.01):
+    """(instante, energia) a cada 10 ms entre t0 e t1 (mono ou o primeiro canal)."""
+    import array
+    larg, canais, taxa = params.sampwidth, params.nchannels, params.framerate
+    if larg != 2:
+        return []
+    amostras = array.array('h'); amostras.frombytes(dados)
+    passo = max(1, int(taxa * janela)); out = []
+    i0, i1 = max(0, int(t0 * taxa)), min(len(amostras) // canais, int(t1 * taxa))
+    for i in range(i0, max(i0, i1 - passo) + 1, passo):
+        trecho = amostras[i * canais:(i + passo) * canais:canais]
+        out.append((i / taxa + janela / 2, sum(v * v for v in trecho) / max(1, len(trecho))))
+    return out
+
+def pontos_de_corte(falas, palavras, dados, params):
+    """Os instantes de corte entre as cenas de um bloco: no ponto mais silencioso entre a última palavra de uma cena e a
+    primeira da seguinte. None se a emenda não for segura (a palavra da emenda não apareceu na transcrição)."""
+    esperadas, de_qual = [], []
+    for i, fala in enumerate(falas):
+        for p in fala.split():
+            if norm(p):
+                esperadas.append(norm(p)); de_qual.append(i)
+    ouvidas = [(norm(w.get('word', '')), float(w.get('start', 0)), float(w.get('end', 0))) for w in palavras if norm(w.get('word', ''))]
+    casa = {}
+    for bl in difflib.SequenceMatcher(None, esperadas, [o[0] for o in ouvidas], autojunk=False).get_matching_blocks():
+        for k in range(bl.size):
+            casa[bl.a + k] = ouvidas[bl.b + k]
+    cortes = []
+    for i in range(len(falas) - 1):
+        ultima = max(j for j, q in enumerate(de_qual) if q == i)
+        primeira = min(j for j, q in enumerate(de_qual) if q == i + 1)
+        if ultima not in casa or primeira not in casa or casa[primeira][1] < casa[ultima][2]:
+            return None
+        a, b = casa[ultima][2], casa[primeira][1]
+        vale = energia(dados, params, a - 0.05, b + 0.05)
+        cortes.append(min(vale, key=lambda e: e[1])[0] if vale else (a + b) / 2)
+    return cortes
+
+def gravar_trecho(caminho, params, dados, t0, t1):
+    """O pedaço [t0, t1] do WAV, sem o silêncio além da margem nas pontas e com 10 ms de fade (o corte não estala)."""
+    import array
+    taxa, canais = params.framerate, params.nchannels
+    amostras = array.array('h'); amostras.frombytes(dados)
+    i0, i1 = int(t0 * taxa) * canais, min(len(amostras), int(t1 * taxa) * canais)
+    trecho = amostras[i0:i1]
+    limiar = max(200, max((abs(v) for v in trecho), default=0) * 0.03)
+    falados = [k for k in range(0, len(trecho), canais) if abs(trecho[k]) > limiar]
+    if falados:
+        m = int(MARGEM_DO_CORTE * taxa) * canais
+        trecho = trecho[max(0, falados[0] - m):min(len(trecho), falados[-1] + canais + m)]
+    fade = int(0.01 * taxa)
+    n = len(trecho) // canais
+    for k in range(min(fade, n)):
+        g = k / fade
+        for c in range(canais):
+            trecho[k * canais + c] = int(trecho[k * canais + c] * g)
+            trecho[(n - 1 - k) * canais + c] = int(trecho[(n - 1 - k) * canais + c] * g)
+    with wave.open(caminho, 'wb') as w:
+        w.setnchannels(canais); w.setsampwidth(params.sampwidth); w.setframerate(taxa)
+        w.writeframes(trecho.tobytes())
+
 def gerar_narracao(proj, pasta):
+    """Narra as cenas sem áudio. As seguidas saem em blocos (tarefa 36: a entonação continua de uma frase para a outra) e
+    são cortadas no silêncio entre uma e outra; sem um corte seguro, as do bloco saem uma a uma, como antes."""
     voz = proj['voz']
     os.makedirs(os.path.join(pasta, 'audio'), exist_ok=True)
     faltam = [c for c in proj['cenas'] if not os.path.exists(os.path.join(pasta, 'audio', c['id'] + '.wav'))]
@@ -127,16 +222,44 @@ def gerar_narracao(proj, pasta):
         vs_request('/health', timeout=8)
     except Exception:
         die('O VoiceStudio não está respondendo. Abra o VoiceStudio e espere aparecer "Motor pronto".')
-    for i, c in enumerate(faltam, 1):
-        log(f'Narração {c["id"]} ({i}/{len(faltam)})...')
-        progresso('narracao', feito=i - 1, total=len(faltam), mensagem=f'Narração {c["id"]}')
-        texto = c.get('fala', c['texto'])
-        audio = vs_request('/v1/audio/speech', {'model': voz.get('modelo', 'omnivoice'), 'input': texto, 'voice': voz['perfil'],
-                                                'response_format': 'wav', 'language': voz.get('idioma', 'pt'),
-                                                'speed': voz.get('velocidade', 1.0), 'num_step': voz.get('num_step', 32)})
+    feitas = 0
+    def gravar(c, audio):
+        nonlocal feitas
         tmp = os.path.join(pasta, 'audio', '_gerando.wav')
         open(tmp, 'wb').write(audio)
         os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
+        feitas += 1
+        progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {c["id"]}')
+    for bloco in blocos_de_cenas(proj['cenas'], faltam):
+        ids = ', '.join(c['id'] for c in bloco)
+        if len(bloco) > 1:
+            log(f'Narração {ids}, de uma vez...')
+            progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {ids}')
+            falas = [c.get('fala', c['texto']) for c in bloco]
+            arq = os.path.join(pasta, 'audio', '_bloco.wav')
+            try:
+                open(arq, 'wb').write(sintetizar(voz, ' '.join(falas)))
+                params, dados = ler_wav(arq)
+                cortes = pontos_de_corte(falas, transcrever(arq, ' '.join(falas)).get('words') or [], dados, params)
+            except Exception as e:  # noqa: BLE001 - sem o bloco, as cenas saem uma a uma
+                log(f'  aviso: o bloco {ids} não deu certo ({e}); narrando uma a uma')
+                cortes = None
+            if cortes is not None:
+                limites = [0.0] + cortes + [params.nframes / params.framerate]
+                for c, t0, t1 in zip(bloco, limites, limites[1:]):
+                    tmp = os.path.join(pasta, 'audio', '_gerando.wav')
+                    gravar_trecho(tmp, params, dados, t0, t1)
+                    os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
+                    feitas += 1
+                os.remove(arq)
+                progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {ids}')
+                continue
+            if os.path.exists(arq):
+                os.remove(arq)
+            log(f'  aviso: a emenda entre as cenas de {ids} não apareceu na transcrição; narrando uma a uma')
+        for c in bloco:
+            log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
+            gravar(c, sintetizar(voz, c.get('fala', c['texto'])))
     progresso('narracao', feito=len(faltam), total=len(faltam))
 
 def transcrever(path, prompt=''):
@@ -247,7 +370,9 @@ class Linha:
             for w, s, e in self.palavras[cid]:
                 if norm(w).startswith(alvo):
                     return s + off
-            log(f'  aviso: palavra "{palavra}" não achada na cena {cid}; usando o início da cena')
+            if (cid, ref) not in AVISOS_DE_TEMPO:
+                log(f'  aviso: palavra "{palavra}" não achada na cena {cid}; usando o início da cena')
+            AVISOS_DE_TEMPO.add((cid, ref))
         return self.inicio[cid] + off
 
 # ----------------------------------------------------------------- mapa
@@ -333,13 +458,24 @@ class Mapa:
 
 # ----------------------------------------------------------------- desenho
 _cache = {}
+_REG = None    # na revisão: lista de (elemento, caixa na tela) de tudo o que foi colado no quadro
+_ATUAL = None  # o elemento que está desenhando agora (ou 'legenda')
+AVISOS_DE_TEMPO = set()  # (cena, referência) de palavra que não existe na fala da cena
+ICONES_DO_VIDEO = None  # a pasta icones/ do vídeo: o que a IA trouxe do game-icons.net ("autor/nome")
+
+def arquivo_do_icone(nome):
+    """'galley' vem dos ícones do motor; 'delapouite/dig-hole', da pasta icones/ do vídeo (o painel baixou)."""
+    if '/' in nome and ICONES_DO_VIDEO:
+        return os.path.join(ICONES_DO_VIDEO, nome.replace('/', '--') + '.png')
+    return os.path.join(ASSETS, 'icones', nome + '.png')
+
 def adesivo(nome, tam, cor, contorno=(255, 255, 255), borda=None):
     """Ícone colorido com contorno branco e sombra (estilo adesivo)."""
     tam = int(round(tam))
     k = ('ad', nome, tam, tuple(hexcor(cor)), contorno, borda)
     if k in _cache:
         return _cache[k]
-    m = Image.open(os.path.join(ASSETS, 'icones', nome + '.png')).convert('L')
+    m = Image.open(arquivo_do_icone(nome)).convert('L')
     r = tam / max(m.size)
     m = m.resize((max(1, int(m.width * r)), max(1, int(m.height * r))), Image.LANCZOS)
     b = borda if borda is not None else max(2, int(tam * 0.07))
@@ -374,6 +510,11 @@ def navio_img(tipo, tam, alfa=1.0, espelho=False):
 def colar(dst, im, cx, cy, escala=1.0, alfa=1.0):
     if escala <= 0.01 or alfa <= 0.01:
         return
+    if _REG is not None and alfa > 0.5 and escala > 0.5:  # revisão (tarefa 33): onde cada elemento ocupa a tela
+        bb = im.getchannel('A').point(lambda v: 255 if v > 90 else 0).getbbox()  # só o que aparece, sem a sombra
+        if bb:
+            x0, y0 = cx - im.width * escala / 2, cy - im.height * escala / 2
+            _REG.append((_ATUAL, (x0 + bb[0] * escala, y0 + bb[1] * escala, x0 + bb[2] * escala, y0 + bb[3] * escala)))
     if abs(escala - 1) > 0.01:
         im = im.resize((max(1, int(im.width * escala)), max(1, int(im.height * escala))), Image.BILINEAR)
     if alfa < 0.999:
@@ -1026,9 +1167,402 @@ class Territorio(Elemento):
     """Camada do mapa (ex.: território romano). Tratada no fundo do quadro."""
     pass
 
+# ----------------------------------------------------------------- desenhos da tarefa 34: área, linha, lupa e corte
+TINTA = (46, 34, 25)            # o marrom do contorno da costa
+PAPEL = (243, 233, 207)         # o creme dos painéis
+AGUA = '#3f6f8f'
+ESTILOS_DE_AREA = {             # preenchimento, contorno, padrão por dentro
+    'agua': (AGUA, TINTA, 'ondas'), 'lama': ('#7a6a45', TINTA, 'pontos'), 'campo': ('#8fa052', TINTA, 'listras'),
+    'regiao': ('#a8261f', '#a8261f', None)}
+
+def km_em_graus(lat, dx_km, dy_km):
+    return dx_km / (111.32 * math.cos(math.radians(lat))), dy_km / 110.57
+
+def pontos_da_forma(s):
+    """[lon, lat] do contorno: "pontos" ou "elipse" {"centro", "raios_km", "angulo", "irregular"} (a margem de um lago
+    de verdade não é uma elipse: "irregular" de 0 a 0.3 entorta a borda, sempre do mesmo jeito para a mesma "semente")."""
+    if 'pontos' in s:
+        return [tuple(p) for p in s['pontos']]
+    e = s['elipse']
+    lon0, lat0 = e['centro']; rx, ry = e.get('raios_km', [10, 6]); ang = math.radians(e.get('angulo', 0))
+    irr = float(e.get('irregular', 0.12)); rnd = random.Random(s.get('semente', 3)); f1, f2 = rnd.random() * 6.3, rnd.random() * 6.3
+    pts = []
+    for i in range(72):
+        a = 2 * math.pi * i / 72
+        r = 1 + irr * (0.55 * math.sin(3 * a + f1) + 0.3 * math.sin(5 * a + f2) + 0.15 * math.sin(9 * a + f1 * 2))
+        x, y = rx * r * math.cos(a), ry * r * math.sin(a)
+        dlon, dlat = km_em_graus(lat0, x * math.cos(ang) - y * math.sin(ang), x * math.sin(ang) + y * math.cos(ang))
+        pts.append((lon0 + dlon, lat0 + dlat))
+    return pts
+
+def suavizar(pts, n=10):
+    """Catmull-Rom: a linha passa por todos os pontos, sem quinas (traço feito à mão)."""
+    if len(pts) < 3:
+        return list(pts)
+    out = []
+    ext = [pts[0]] + list(pts) + [pts[-1]]
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for k in range(n):
+            t = k / n; t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 +
+                                    (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in (0, 1)))
+    out.append(tuple(pts[-1]))
+    return out
+
+def recortar(pts, prog):
+    """O começo da linha até a fração `prog` do comprimento."""
+    if prog >= 1 or len(pts) < 2:
+        return list(pts)
+    comp = [0.0]
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        comp.append(comp[-1] + math.hypot(xb - xa, yb - ya))
+    alvo = comp[-1] * max(0.0, prog)
+    out = [pts[0]]
+    for i in range(1, len(pts)):
+        if comp[i] >= alvo:
+            k = (alvo - comp[i - 1]) / max(1e-6, comp[i] - comp[i - 1])
+            out.append((lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)))
+            return out
+        out.append(pts[i])
+    return out
+
+def tracos(pts, traco, vao, desloc=0.0):
+    """Os pedaços de uma linha tracejada (traço e vão em pixels); `desloc` anda com os traços (o fluxo da água)."""
+    segs, atual, pos = [], [], -(desloc % (traco + vao))
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        L = math.hypot(xb - xa, yb - ya)
+        if L < 0.5:
+            continue
+        s = 0.0
+        while s < L:
+            fase = (pos + s) % (traco + vao)
+            dentro = fase < traco
+            passo = min(L - s, (traco - fase) if dentro else (traco + vao - fase))
+            passo = max(passo, 0.5)
+            k0, k1 = s / L, min(1.0, (s + passo) / L)
+            p0 = (lerp(xa, xb, k0), lerp(ya, yb, k0)); p1 = (lerp(xa, xb, k1), lerp(ya, yb, k1))
+            if dentro:
+                if not atual:
+                    atual = [p0]
+                atual.append(p1)
+            elif atual:
+                segs.append(atual); atual = []
+            s += passo
+        pos += L
+    if atual:
+        segs.append(atual)
+    return [sg for sg in segs if len(sg) >= 2]
+
+def poligono(q, pts, preench, contorno=None, larg=0.0, alfa=1.0, padrao=None, brilho=False):
+    """Polígono macio (desenhado no dobro do tamanho e reduzido), com padrão por dentro e contorno."""
+    if len(pts) < 3 or alfa <= 0.01:
+        return
+    pad = int(larg + 6)
+    x0 = max(0, int(min(p[0] for p in pts)) - pad); y0 = max(0, int(min(p[1] for p in pts)) - pad)
+    x1 = min(q.width, int(max(p[0] for p in pts)) + pad); y1 = min(q.height, int(max(p[1] for p in pts)) + pad)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return
+    f = 2
+    pp = [((x - x0) * f, (y - y0) * f) for x, y in pts]
+    tam = ((x1 - x0) * f, (y1 - y0) * f)
+    mascara = Image.new('L', tam, 0); ImageDraw.Draw(mascara).polygon(pp, fill=255)
+    cor = hexcor(preench)
+    camada = Image.new('RGBA', tam, cor[:3] + (0,))
+    tinta = Image.new('RGBA', tam, (0, 0, 0, 0)); dt = ImageDraw.Draw(tinta)
+    escuro = tuple(int(v * 0.72) for v in cor[:3]) + (255,)
+    claro = tuple(min(255, int(v * 1.25) + 20) for v in cor[:3]) + (255,)
+    if padrao == 'listras':
+        for i in range(-tam[1], tam[0], int(S(22) * f)):
+            dt.line((i, 0, i + tam[1], tam[1]), fill=escuro, width=max(1, int(S(4) * f)))
+    elif padrao == 'pontos':
+        rnd = random.Random(7)
+        for _ in range(int(tam[0] * tam[1] / (S(26) * f) ** 2)):
+            x, y = rnd.uniform(0, tam[0]), rnd.uniform(0, tam[1]); r = S(3) * f
+            dt.ellipse((x - r, y - r, x + r, y + r), fill=escuro)
+    elif padrao == 'ondas':
+        passo = int(S(34) * f)
+        for j, y in enumerate(range(passo // 2, tam[1], passo)):
+            for x in range((j % 2) * passo, tam[0], passo * 2):
+                dt.arc((x, y - S(5) * f, x + S(22) * f, y + S(5) * f), 200, 340, fill=claro, width=max(1, int(S(2.5) * f)))
+    camada.putalpha(mascara)
+    base = Image.new('RGBA', tam, (0, 0, 0, 0)); base.alpha_composite(camada)
+    tinta.putalpha(ImageChops.multiply(tinta.getchannel('A'), mascara)); base.alpha_composite(tinta)
+    if brilho:  # a margem clara por dentro, como a água rasa da costa
+        interna = mascara.filter(ImageFilter.MinFilter(max(3, int(S(9) * f) | 1)))
+        borda = ImageChops.subtract(mascara, interna)
+        luz = Image.new('RGBA', tam, claro[:3] + (0,)); luz.putalpha(borda.point(lambda v: int(v * 0.55)))
+        base.alpha_composite(luz)
+    if contorno and larg > 0:
+        dc = ImageDraw.Draw(base)
+        dc.line(pp + [pp[0]], fill=hexcor(contorno), width=max(1, int(larg * f)), joint='curve')
+    base = base.resize((x1 - x0, y1 - y0), Image.LANCZOS)
+    if alfa < 0.999:
+        base.putalpha(base.getchannel('A').point(lambda v: int(v * alfa)))
+    q.alpha_composite(base, (x0, y0))
+
+class Area(Elemento):
+    """Lago, pântano, campo ou região desenhada no mapa ("pontos" [lon, lat] ou "elipse"), com os eventos
+    "encolher" (o lago que seca, rumo a um ponto), "crescer" e "sumir"."""
+    Z = 3.5
+    def preparar(self):
+        self.base = pontos_da_forma(self.s)
+        self.centro = (sum(p[0] for p in self.base) / len(self.base), sum(p[1] for p in self.base) / len(self.base))
+        self.eventos = [(dict(ev), self.L.tempo(ev['em'], self.cena)) for ev in self.s.get('eventos', [])]
+        self.entra = float(self.s.get('entrada', 0.8))
+        if self.s.get('som', 'whoosh'):
+            self.sfx.append((self.t0, self.s.get('som', 'whoosh'), 0.3))
+        for ev, te in self.eventos:
+            self.sfx.append((te, 'whoosh', 0.3))
+
+    def forma(self, t, proj):
+        esc, alfa, rumo = 1.0, 1.0, self.centro
+        for ev, te in self.eventos:
+            k = ease_in_out((t - te) / max(0.1, float(ev.get('dur', 1.5))))
+            if ev['tipo'] == 'encolher':
+                esc *= lerp(1.0, float(ev.get('para', 0.5)), k); rumo = tuple(ev.get('rumo', rumo))
+            elif ev['tipo'] == 'crescer':
+                esc *= lerp(1.0, float(ev.get('para', 1.5)), k); rumo = tuple(ev.get('rumo', rumo))
+            elif ev['tipo'] == 'sumir':
+                alfa *= 1 - k
+        ax, ay = proj(*rumo)
+        return [(ax + (x - ax) * esc, ay + (y - ay) * esc) for x, y in (proj(lon, lat) for lon, lat in self.base)], alfa
+
+    def desenhar(self, t, q, d, cx, cam):
+        kin = ease_out(self.k_in(t)); a = self.k_out(t) * clamp(kin * 1.5)
+        if a <= 0.01: return
+        pts, alfa = self.forma(t, lambda lon, lat: self.mapa.para_tela(cx, lon, lat))
+        if alfa * a <= 0.01: return
+        if kin < 1:  # entra crescendo do centro
+            cxs, cys = self.mapa.para_tela(cx, *self.centro); e = 0.6 + 0.4 * kin
+            pts = [(cxs + (x - cxs) * e, cys + (y - cys) * e) for x, y in pts]
+        estilo = ESTILOS_DE_AREA.get(self.s.get('estilo', 'agua'), ESTILOS_DE_AREA['agua'])
+        cor = self.s.get('cor', estilo[0])
+        regiao = self.s.get('estilo') == 'regiao'
+        poligono(q, pts, cor, self.s.get('contorno', estilo[1]), S(self.s.get('larg', 4)),
+                 a * alfa * (0.45 if regiao else 1.0), padrao=estilo[2], brilho=self.s.get('estilo', 'agua') == 'agua')
+
+class Traco(Elemento):
+    """Túnel, canal, aqueduto, estrada ou rota ("linha"), desenhada aos poucos pelos "pontos" (do mapa ou da tela).
+    "tracejada": por baixo da terra; "fluxo": {"em", "cor"} faz a água (ou a tropa) correr por ela."""
+    Z = 3.6
+    def preparar(self):
+        self.dur = float(self.s.get('dur', 1.4))
+        fl = self.s.get('fluxo')
+        self.t_fluxo = self.L.tempo(fl.get('em'), self.cena, self.t0 + self.dur) if fl else None
+        if self.s.get('som', 'whoosh'):
+            self.sfx.append((self.t0, self.s.get('som', 'whoosh'), 0.35))
+        if self.t_fluxo is not None:
+            self.sfx.append((self.t_fluxo, 'whoosh', 0.45))
+
+    def tela(self, cx):
+        pts = [(S(p['x']), S(p['y'])) if isinstance(p, dict) else self.mapa.para_tela(cx, p[0], p[1]) for p in self.s['pontos']]
+        return suavizar(pts) if self.s.get('suave', True) else pts
+
+    def desenhar(self, t, q, d, cx, cam):
+        prog = ease_in_out(clamp((t - self.t0) / self.dur)); a = self.k_out(t)
+        if prog <= 0 or a <= 0.01: return
+        pts = recortar(self.tela(cx), prog)
+        if len(pts) < 2: return
+        larg = S(self.s.get('larg', 10)); cor = hexcor(self.s.get('cor', '#2e2219'))
+        camada = Image.new('RGBA', q.size, (0, 0, 0, 0)); dd = ImageDraw.Draw(camada)
+        if self.s.get('tracejada'):
+            for sg in tracos(pts, S(26), S(16)):
+                dd.line(sg, fill=(255, 250, 238, 255), width=int(larg + S(5)), joint='curve')
+            for sg in tracos(pts, S(26), S(16)):
+                dd.line(sg, fill=cor, width=int(larg), joint='curve')
+        else:
+            dd.line([(x + S(3), y + S(4)) for x, y in pts], fill=(20, 14, 10, 90), width=int(larg), joint='curve')
+            dd.line(pts, fill=(255, 250, 238, 255), width=int(larg + S(6)), joint='curve')
+            dd.line(pts, fill=cor, width=int(larg), joint='curve')
+        if self.t_fluxo is not None and t >= self.t_fluxo and prog >= 1:
+            fl = self.s['fluxo']; kf = clamp((t - self.t_fluxo) / 0.4)
+            cf = hexcor(fl.get('cor', AGUA)); cf = cf[:3] + (int(255 * kf),)
+            for sg in tracos(pts, S(22), S(18), desloc=(t - self.t_fluxo) * S(fl.get('velocidade', 220))):
+                dd.line(sg, fill=cf, width=max(2, int(larg * 0.6)), joint='curve')
+        if self.s.get('ponta'):
+            (xa, ya), (xb, yb) = pts[-2], pts[-1]
+            ang = math.atan2(yb - ya, xb - xa); L = larg * 2.6
+            dd.polygon([(xb + math.cos(ang) * L * 0.5, yb + math.sin(ang) * L * 0.5), (xb + math.cos(ang + 2.5) * L, yb + math.sin(ang + 2.5) * L),
+                        (xb + math.cos(ang - 2.5) * L, yb + math.sin(ang - 2.5) * L)], fill=cor)
+        if a < 0.999:
+            camada.putalpha(camada.getchannel('A').point(lambda v: int(v * a)))
+        q.alpha_composite(camada)
+
+class MapaLocal:
+    """A projeção dentro da lupa: o "centro" no meio do círculo e "km" de lado a lado."""
+    def __init__(self, centro, km, lado):
+        self.lon0, self.lat0 = centro; self.lado = lado
+        self.px_km = lado / float(km)
+    def para_tela(self, _cx, lon, lat):
+        dx = (lon - self.lon0) * 111.32 * math.cos(math.radians(self.lat0)); dy = (lat - self.lat0) * 110.57
+        return self.lado / 2 + dx * self.px_km, self.lado / 2 - dy * self.px_km
+
+class Lupa(Elemento):
+    """O detalhe local que o mapa base não mostra (um lago, um túnel, uma ponte): um círculo de pergaminho ligado ao
+    ponto do mapa, com escala própria ("km" de lado a lado) e os elementos dele (área, linha, ícone, rótulo, seta, régua)."""
+    Z = 6
+    DENTRO = {'area': Area, 'linha': Traco, 'icone': Icone, 'rotulo': Rotulo, 'seta': Seta, 'regua': Regua}
+
+    def preparar(self):
+        self.raio = float(self.s.get('raio', 330))
+        self.local = MapaLocal(self.s['centro'], self.s.get('km', 40), int(S(self.raio * 2)))
+        self.filhos = []
+        for spec in self.s.get('elementos', []):
+            filho = self.DENTRO[spec['tipo']](spec, self.cena, self.L, self.local)
+            if 'em' not in spec:
+                filho.t0 = self.t0 + 0.3
+            if 'ate' not in spec and not spec.get('fica'):
+                filho.t1 = self.t1
+            self.filhos.append(filho)
+            self.sfx.extend(filho.sfx)
+        self.sfx.append((self.t0, 'whoosh', 0.45))
+
+    def desenhar(self, t, q, d, cx, cam):
+        global _REG
+        k = ease_back(self.k_in(t)); a = self.k_out(t)
+        if a <= 0.01: return
+        lado = self.local.lado
+        disco = Image.new('RGBA', (lado, lado), PAPEL + (255,))
+        dd = ImageDraw.Draw(disco)
+        for i in range(0, lado, int(S(48))):  # a quadrícula fraca do papel de mapa
+            dd.line((i, 0, i, lado), fill=(220, 206, 172, 255), width=1); dd.line((0, i, lado, i), fill=(220, 206, 172, 255), width=1)
+        guardado, _REG = _REG, None  # o que vai dentro da lupa não conta como elemento da tela na revisão
+        try:
+            for filho in sorted(self.filhos, key=lambda f: f.camada_z):
+                if filho.ativo(t):
+                    filho.desenhar(t, disco, ImageDraw.Draw(disco), None, cam)
+        finally:
+            _REG = guardado
+        if self.s.get('escala', True):  # a barra de escala, para dar a noção de tamanho
+            km = float(self.s.get('km', 40)); passo = next(v for v in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if v >= km / 5)
+            w = passo * self.local.px_km; x0 = lado / 2 - w / 2; y = lado - S(70)
+            dd = ImageDraw.Draw(disco)
+            dd.line((x0, y, x0 + w, y), fill=TINTA + (255,), width=int(S(6)))
+            for xx in (x0, x0 + w):
+                dd.line((xx, y - S(12), xx, y + S(12)), fill=TINTA + (255,), width=int(S(5)))
+            dd.text((lado / 2, y - S(26)), f'{passo:g} KM', font=fonte('texto', 26), fill=TINTA + (255,), anchor='mm')
+        chave = ('lupa', lado)
+        if chave not in _cache:  # o círculo macio (desenhado no dobro e reduzido), o mesmo em todos os quadros
+            mascara = Image.new('L', (lado * 2, lado * 2), 0)
+            ImageDraw.Draw(mascara).ellipse((0, 0, lado * 2 - 1, lado * 2 - 1), fill=255)
+            _cache[chave] = mascara.resize((lado, lado), Image.LANCZOS)
+        disco.putalpha(_cache[chave])
+        b = int(S(10)); sh = int(S(10))
+        moldura = Image.new('RGBA', (lado + 2 * b + 2 * sh, lado + 2 * b + 2 * sh), (0, 0, 0, 0))
+        dm = ImageDraw.Draw(moldura)
+        dm.ellipse((sh * 1.6, sh * 2, sh * 1.6 + lado + 2 * b, sh * 2 + lado + 2 * b), fill=(20, 14, 10, 120))
+        moldura = moldura.filter(ImageFilter.GaussianBlur(sh * 0.6)); dm = ImageDraw.Draw(moldura)
+        dm.ellipse((sh, sh, sh + lado + 2 * b, sh + lado + 2 * b), fill=TINTA + (255,))
+        moldura.alpha_composite(disco, (sh + b, sh + b))
+        if self.s.get('titulo'):
+            fx = faixa_img(self.s['titulo'], 40)
+            alto = Image.new('RGBA', (max(moldura.width, fx.width), moldura.height + fx.height // 2), (0, 0, 0, 0))
+            alto.alpha_composite(moldura, ((alto.width - moldura.width) // 2, fx.height // 2))
+            alto.alpha_composite(fx, ((alto.width - fx.width) // 2, 0))
+            moldura = alto
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 900)))
+        mx, my = self.mapa.para_tela(cx, *self.s['centro'])  # a ligação com o ponto do mapa
+        if 0 <= mx <= q.width and 0 <= my <= q.height and a * k > 0.3:
+            dl = ImageDraw.Draw(q)
+            r = S(14)
+            dl.line((mx, my, x, y), fill=(255, 250, 238, int(220 * a)), width=int(S(7)))
+            dl.line((mx, my, x, y), fill=TINTA + (int(255 * a),), width=int(S(3)))
+            dl.ellipse((mx - r, my - r, mx + r, my + r), outline=(255, 250, 238, int(255 * a)), width=int(S(6)))
+            dl.ellipse((mx - r, my - r, mx + r, my + r), outline=TINTA + (int(255 * a),), width=int(S(3)))
+        colar(q, moldura, x, y, 0.3 + 0.7 * k, a)
+
+def curva_do_relevo(alturas, n=120):
+    """A linha do chão do corte: as alturas (0 a 1) suavizadas da esquerda para a direita."""
+    pts = [(i / (len(alturas) - 1), float(h)) for i, h in enumerate(alturas)]
+    return suavizar(pts, max(2, n // max(1, len(pts) - 1)))
+
+class Corte(Elemento):
+    """O relevo visto de lado (o "corte" da montanha): chão, água com nível que baixa, túnel desenhado aos poucos com a
+    água correndo por ele, e rótulos. Coordenadas de 0 a 1: x da esquerda para a direita, y de baixo para cima."""
+    Z = 6
+    def preparar(self):
+        self.sfx.append((self.t0, 'faixa', 0.5))
+        tu = self.s.get('tunel')
+        self.t_tunel = self.L.tempo(tu.get('em'), self.cena, self.t0 + 0.6) if tu else None
+        self.t_fluxo = self.L.tempo(tu['fluxo'].get('em'), self.cena) if tu and tu.get('fluxo') else None
+        if self.t_tunel is not None:
+            self.sfx.append((self.t_tunel, 'whoosh', 0.4))
+        if self.t_fluxo is not None:
+            self.sfx.append((self.t_fluxo, 'whoosh', 0.5))
+        self.aguas = []
+        for ag in self.s.get('agua', []):
+            bx = ag.get('baixar')
+            tb = self.L.tempo(bx['em'], self.cena) if bx else None
+            self.aguas.append((ag, tb))
+        self.chao = curva_do_relevo(self.s['relevo'])
+        self.rotulos = [(r, self.L.tempo(r.get('em'), self.cena, self.t0 + 0.4)) for r in self.s.get('rotulos', [])]
+
+    def altura_em(self, x):
+        for (xa, ya), (xb, yb) in zip(self.chao, self.chao[1:]):
+            if xa <= x <= xb:
+                return lerp(ya, yb, (x - xa) / max(1e-6, xb - xa))
+        return self.chao[-1][1]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t)
+        if a <= 0.01: return
+        w, h = S(self.s.get('larg', 940)), S(self.s.get('alt', 560))
+        topo = S(70) if self.s.get('titulo') else S(26)
+        wx0, wy0, ww, wh = S(30), topo, w - S(60), h - topo - S(30)
+        im = Image.new('RGBA', (int(w + S(30)), int(h + S(30))), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((S(10), S(16), w + S(10), h + S(16)), S(26), fill=(20, 14, 10, 110))
+        im = im.filter(ImageFilter.GaussianBlur(S(8))); dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
+        if self.s.get('titulo'):
+            dd.text((w / 2, S(40)), self.s['titulo'], font=fonte('faixa', 40), fill=(120, 30, 24), anchor='mm')
+        janela = Image.new('RGBA', (int(ww), int(wh)), (226, 216, 186, 255))
+        dj = ImageDraw.Draw(janela)
+        P = lambda x, y: (x * ww, (1 - y) * wh)
+        for ag, tb in self.aguas:  # a água vem antes do chão: o chão cobre o que fica abaixo dele
+            nivel = float(ag.get('nivel', 0.4))
+            if tb is not None:
+                bx = ag['baixar']
+                nivel = lerp(nivel, float(bx.get('para', 0.2)), ease_in_out((t - tb) / max(0.1, float(bx.get('dur', 2.0)))))
+            x0, y0 = P(float(ag.get('de', 0)), nivel); x1, y1 = P(float(ag.get('ate', 0.3)), 0)
+            dj.rectangle((x0, y0, x1, y1), fill=hexcor(AGUA))
+            for yy in range(int(y0 + S(14)), int(y1), int(S(26))):
+                dj.line((x0 + S(10), yy, x1 - S(10), yy), fill=(120, 165, 190, 255), width=max(1, int(S(2))))
+        chao = [P(x, y) for x, y in self.chao]
+        dj.polygon(chao + [(ww, wh), (0, wh)], fill=(150, 108, 66, 255))
+        for desce, cor in ((0.12, (128, 90, 54, 255)), (0.26, (120, 84, 50, 255))):  # as camadas de rocha
+            dj.line([(x, y + desce * wh) for x, y in chao], fill=cor, width=int(S(4)), joint='curve')
+        dj.line(chao, fill=TINTA + (255,), width=int(S(5)), joint='curve')
+        tu = self.s.get('tunel')
+        if tu and self.t_tunel is not None and t >= self.t_tunel:
+            prog = ease_in_out((t - self.t_tunel) / max(0.1, float(tu.get('dur', 1.6))))
+            pts = recortar([P(*tu['de']), P(*tu['para'])], prog)
+            larg = S(tu.get('larg', 16))
+            dj.line(pts, fill=(30, 22, 16, 255), width=int(larg + S(6)))
+            dj.line(pts, fill=(70, 52, 36, 255), width=int(larg))
+            if self.t_fluxo is not None and t >= self.t_fluxo and prog >= 1:
+                for sg in tracos(pts, S(18), S(14), desloc=(t - self.t_fluxo) * S(200)):
+                    dj.line(sg, fill=hexcor(AGUA), width=max(2, int(larg * 0.6)))
+        for r, tr in self.rotulos:
+            kr = clamp((t - tr) / 0.35)
+            if kr <= 0: continue
+            px, py = P(float(r.get('x', 0.5)), float(r.get('y', 0.8)))
+            texto_contorno(dj, (px, py), r['texto'], fonte('texto', r.get('tam', 30)), cor=(255, 250, 238, int(255 * kr)),
+                           contorno=TINTA + (int(255 * kr),), larg=5)
+        mascara = Image.new('L', janela.size, 0)
+        ImageDraw.Draw(mascara).rounded_rectangle((0, 0, janela.width - 1, janela.height - 1), int(S(14)), fill=255)
+        janela.putalpha(mascara)
+        im.alpha_composite(janela, (int(wx0), int(wy0)))
+        dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((wx0, wy0, wx0 + ww, wy0 + wh), S(14), outline=TINTA + (255,), width=int(S(3)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
+        colar(q, im, x, y, 0.7 + 0.3 * k, a)
+
 TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'seta': Seta, 'regua': Regua,
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
-         'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir}
+         'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
+         'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte}
 
 # ----------------------------------------------------------------- composição
 class Video:
@@ -1120,6 +1654,31 @@ class Video:
             Video._vin = v
         return Video._vin
 
+    def medir(self, t):
+        """Revisão (tarefa 33): onde cada painel, ícone, rótulo e a legenda ocupam a tela no instante t, sem desenhar o
+        mapa. Devolve [(elemento ou 'legenda', caixa em pixels da tela)], com uma caixa por elemento."""
+        global _REG, _ATUAL
+        cam = self.camera(t); cx = self.mapa.caixa(cam)
+        tela = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(tela)
+        _REG = []
+        try:
+            for e in self.elems:
+                if e.s['tipo'] in PAINEIS + NO_MAPA and e.ativo(t):
+                    _ATUAL = e
+                    e.desenhar(t, tela, d, cx, cam)
+                    d = ImageDraw.Draw(tela)
+            _ATUAL = 'legenda'
+            self.legenda(t, tela)
+            registro = _REG
+        finally:
+            _REG, _ATUAL = None, None
+        caixas = {}
+        for dono, (x0, y0, x1, y1) in registro:
+            b = caixas.get(id(dono))
+            caixas[id(dono)] = (dono, (x0, y0, x1, y1) if b is None else
+                                (min(b[1][0], x0), min(b[1][1], y0), max(b[1][2], x1), max(b[1][3], y1)))
+        return [(dono, tuple(v / ESCALA for v in caixa)) for dono, caixa in caixas.values()], cx
+
     def legenda(self, t, q):
         if not self.proj.get('legendas', True):
             return
@@ -1176,6 +1735,8 @@ class Video:
             larg = [d.textlength(p, font=f) for p in palavras]; esp = d.textlength(' ', font=f)
             total = sum(larg) + esp * (len(palavras) - 1)
         x = S(540) - total / 2
+        if _REG is not None:
+            _REG.append(('legenda', (x - S(10), y - f.size * 0.75, x + total + S(10), y + f.size * 0.75)))
         k = ease_back(clamp((t - bloco[0][1] + 0.05) / 0.18), 2.0)
         for (w, s_, e), p, lw in zip(bloco, palavras, larg):
             atual = s_ - 0.03 <= t < e + 0.02
@@ -1197,8 +1758,9 @@ class Video:
 # ----------------------------------------------------------------- render paralelo
 _V = None
 def _init(proj, pasta, teste, escala):
-    global _V, ESCALA, W, H
+    global _V, ESCALA, W, H, ICONES_DO_VIDEO
     ESCALA = escala; W, H = int(1080 * escala), int(1920 * escala)
+    ICONES_DO_VIDEO = os.path.join(pasta, 'icones')  # cada processo do render paralelo precisa saber
     _V = Video(proj, Linha(proj, pasta, teste))
 
 def _render_faixa(args):
@@ -1299,6 +1861,196 @@ def desenhar_quadros(proj, pasta, spec):
     progresso('pronto', arquivo=destino, quadros=len(ts))
     log(f'Pronto: {len(ts)} quadros em {destino}')
 
+# ----------------------------------------------------------------- revisão (tarefa 33)
+PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa')
+NO_MAPA = ('icone', 'rotulo')
+TELA = (0, 0, 1080, 1920)
+COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
+COBRE_NO_MAPA = 0.35   # ícone ou rótulo embaixo (ou em cima) de outro elemento
+COBRE_LEGENDA = 0.08   # da caixa da legenda
+VISIVEL_MINIMO = 0.6   # o que mostra menos que isso da própria caixa saiu da tela
+REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
+CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
+PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
+PASSO_DA_MEDIDA = 0.5  # s
+ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
+FOLHA_COLUNAS, FOLHA_LINHAS, MINIATURA = 3, 2, (360, 640)
+
+def nome_do_elemento(e):
+    s = e.s
+    rot = s.get('texto') or s.get('nome') or s.get('titulo') or ((s.get('linhas') or [{}])[0].get('rotulo')) or s.get('icone') or ''
+    rot = ' '.join(str(rot).split())[:30]
+    nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
+             'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
+             'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua'}
+    return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
+
+def _inter(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0]); h = min(a[3], b[3]) - max(a[1], b[1])
+    return w * h if w > 0 and h > 0 else 0.0
+
+def _area(a):
+    return max(1.0, (a[2] - a[0]) * (a[3] - a[1]))
+
+def cena_em(linha, t):
+    atual = linha.ordem[0]
+    for cid in linha.ordem:
+        if t >= linha.inicio[cid]:
+            atual = cid
+    return atual
+
+def checar_instante(video, t):
+    """Os problemas do quadro no instante t: [(chave, tipo, cena, texto, [caixas], nomes)]. Quando `nomes` vem (um
+    conjunto), o texto é um modelo com {nomes}: o mesmo problema junta os elementos de vários instantes num aviso só."""
+    caixas, cx = video.medir(t)
+    leg = [b for dono, b in caixas if dono == 'legenda']
+    paineis = [(e, b) for e, b in caixas if e != 'legenda' and e.s['tipo'] in PAINEIS]
+    no_mapa = [(e, b) for e, b in caixas if e != 'legenda' and e.s['tipo'] in NO_MAPA]
+    achados = []
+    def novo_e_velho(a, b):
+        return (a, b) if (a.t0, a.cena) >= (b.t0, b.cena) else (b, a)
+    for i, (a, ba) in enumerate(paineis):
+        for b, bb in paineis[i + 1:]:
+            if _inter(ba, bb) > COBRE_PAINEL * min(_area(ba), _area(bb)):
+                n, v = novo_e_velho(a, b)
+                achados.append((('sobre', id(n), id(v)), 'sobreposicao', n.cena,
+                                f'{nome_do_elemento(n)} aparece por cima de {nome_do_elemento(v)}. Um painel por vez: tire o '
+                                f'anterior com "ate" antes deste entrar, ou ponha os dois em faixas diferentes da tela.', [ba, bb], None))
+    for i, (a, ba) in enumerate(no_mapa):
+        for b, bb in no_mapa[i + 1:]:
+            if _inter(ba, bb) > COBRE_NO_MAPA * min(_area(ba), _area(bb)):
+                n, _v = novo_e_velho(a, b)
+                achados.append((('mapa', n.cena), 'sobreposicao', n.cena,
+                                'Na cena ' + n.cena + ', {nomes} ficam um em cima do outro: espalhe ("pos", "desloc") ou mostre '
+                                'um de cada vez.', [ba, bb], {id(a): nome_do_elemento(a), id(b): nome_do_elemento(b)}))
+    for a, ba in paineis:
+        for b, bb in no_mapa:
+            if _inter(ba, bb) > COBRE_NO_MAPA * _area(bb):
+                achados.append((('esconde', id(a), b.cena), 'sobreposicao', b.cena,
+                                f'{nome_do_elemento(a)} esconde ' + '{nomes} na cena ' + b.cena + '. Tire o painel antes, ou '
+                                'ponha o que está no mapa fora da faixa do painel.', [ba, bb], {id(b): nome_do_elemento(b)}))
+    for a, ba in paineis + no_mapa:
+        for lb in leg:
+            if _inter(ba, lb) > COBRE_LEGENDA * _area(lb):
+                achados.append((('legenda', id(a)), 'legenda', a.cena,
+                                f'{nome_do_elemento(a)} cobre a legenda (a faixa de y 1330 a 1550 é dela).', [ba, lb], None))
+        visivel = _inter(ba, TELA) / _area(ba)
+        if visivel < VISIVEL_MINIMO:
+            achados.append((('fora', id(a)), 'fora_da_tela', a.cena,
+                            f'{nome_do_elemento(a)} está fora do enquadramento da câmera nesta cena.' if visivel <= 0.01 else
+                            f'{nome_do_elemento(a)} sai da tela (só {int(visivel * 100)}% aparece).', [ba], None))
+    if len(paineis) >= PAINEIS_DEMAIS:
+        cena = cena_em(video.L, t)
+        achados.append((('lotado', cena), 'lotado', cena,
+                        'Painéis demais na tela ao mesmo tempo na cena ' + cena + ': {nomes}. Deixe um de cada vez.',
+                        [b for _, b in paineis], {id(e): nome_do_elemento(e) for e, _ in paineis}))
+    for e in video.elems:
+        if e.s['tipo'] == 'regua' and e.ativo(t) and t >= e.t0 + e.s.get('dur', 1.2):
+            (x0, y0), (x1, y1) = video.mapa.para_tela(cx, *e.s['de']), video.mapa.para_tela(cx, *e.s['para'])
+            tam = math.hypot(x1 - x0, y1 - y0) / ESCALA
+            if tam < REGUA_MINIMA:
+                achados.append((('regua', id(e)), 'regua', e.cena,
+                                f"{nome_do_elemento(e)} tem {int(tam)} px na tela e não se lê: aproxime a câmera, ou mostre a "
+                                f"medida num cartão, numa lupa ou num corte.", [], None))
+    return achados
+
+def revisar(proj, pasta):
+    """Folhas de contato de todas as cenas e o relatório do que estraga o vídeo, em quadro-chave/revisao/."""
+    global ESCALA, W, H
+    ESCALA, W, H = 0.5, 540, 960  # basta para ver e medir, e sai rápido
+    linha = Linha(proj, pasta, teste=True)
+    video = Video(proj, linha)
+    destino = os.path.join(pasta, 'quadro-chave', 'revisao')
+    if os.path.isdir(destino):
+        shutil.rmtree(destino, ignore_errors=True)
+    os.makedirs(destino, exist_ok=True)
+    problemas = {}
+    def anotar(chave, tipo, cena, t, texto, nomes=None):
+        p = problemas.get(chave)
+        if p is None:
+            p = problemas[chave] = {'tipo': tipo, 'cena': cena, 'de': round(t, 1), 'ate': round(t, 1), 'texto': texto,
+                                    '_nomes': {}}
+        p['ate'] = round(t, 1)
+        p['_nomes'].update(nomes or {})
+    t = 0.0
+    while t < linha.total:
+        for chave, tipo, cena, texto, _caixas, nomes in checar_instante(video, t):
+            anotar(chave, tipo, cena, t, texto, nomes)
+        t += PASSO_DA_MEDIDA
+    for e in video.elems:
+        if e.s['tipo'] in PAINEIS and e.s['tipo'] != 'curtir':
+            cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < e.t1] or [e.cena]
+            n = len(set(cenas) | {e.cena})
+            if n >= CENAS_DEMAIS:
+                ultima = cenas[-1]
+                anotar(('demais', id(e)), 'fica_demais', e.cena, e.t0,
+                       f'{nome_do_elemento(e)} {"ficam" if e.s["tipo"] == "barras" else "fica"} na tela por {n} cenas ({e.cena} a {ultima}). Tire quando o assunto '
+                       f'mudar, com "ate" na palavra certa.')
+    # abertura e fechamento (pedido do Wedson): o gancho na tela nos primeiros segundos; o fim limpo e com algo da última cena
+    t, gancho = 0.0, False
+    while t <= min(ABERTURA_S, linha.total) and not gancho:
+        gancho = any(e != 'legenda' and e.s['tipo'] in PAINEIS for e, _ in video.medir(t)[0])
+        t += 0.25
+    if not gancho:
+        anotar(('abertura',), 'abertura', linha.ordem[0], 0.0,
+               f'Nos primeiros {int(ABERTURA_S)} segundos só aparece o mapa: ponha o gancho na tela logo na primeira '
+               'palavra (o título com a pergunta, ou o número que surpreende), junto do lugar de que a história fala.')
+    ultima = linha.ordem[-1]
+    t_fim = max(linha.inicio[ultima], linha.total - 0.2)
+    velhos = {id(e): nome_do_elemento(e) for e, _ in video.medir(t_fim)[0]
+              if e != 'legenda' and e.s['tipo'] in PAINEIS and e.cena != ultima}
+    if velhos:
+        anotar(('fechamento', 'velhos'), 'fechamento', ultima, t_fim,
+               'O vídeo termina com {nomes} de cenas anteriores na tela. A última cena tem de terminar limpa.', velhos)
+    if not any(e.cena == ultima for e in video.elems):
+        anotar(('fechamento', 'vazio'), 'fechamento', ultima, linha.inicio[ultima],
+               f'A última cena ({ultima}) não mostra nada dela: feche com o número ou a imagem final da história.')
+    for cid, ref in sorted(AVISOS_DE_TEMPO):
+        anotar(('palavra', cid, ref), 'palavra', cid, linha.inicio.get(cid, 0),
+               f'"{ref}" na cena {cid}: essa palavra não está no "texto" da cena, então o elemento entra no começo da cena, '
+               f'fora de sincronia. Use uma palavra que a cena fala.')
+    # folhas de contato: cada cena no meio e perto do fim, com o que a conferência acusa marcado em vermelho
+    momentos = []
+    for cid in linha.ordem:
+        a, b = linha.inicio[cid], linha.fim_cena(cid)
+        if b - a >= 1.6:
+            momentos.append((cid, a + (b - a) * 0.5))
+        momentos.append((cid, max(a, b - 0.3)))
+    por_folha = FOLHA_COLUNAS * FOLHA_LINHAS
+    mw, mh = MINIATURA; margem, faixa = 16, 44
+    rotulo = ImageFont.truetype(os.path.join(FONTES, 'Montserrat-ExtraBold.ttf'), 26)
+    folhas = []
+    for f0 in range(0, len(momentos), por_folha):
+        grupo = momentos[f0:f0 + por_folha]
+        folha = Image.new('RGB', (FOLHA_COLUNAS * mw + (FOLHA_COLUNAS + 1) * margem,
+                                  FOLHA_LINHAS * (mh + faixa) + (FOLHA_LINHAS + 1) * margem), (24, 18, 14))
+        df = ImageDraw.Draw(folha)
+        for i, (cid, tq) in enumerate(grupo):
+            progresso('quadros', feito=f0 + i, total=len(momentos))
+            mini = video.quadro(tq).resize((mw, mh), Image.LANCZOS)
+            dm = ImageDraw.Draw(mini)
+            esc = mw / 1080
+            for _ch, _tipo, _c, _txt, caixas, _nomes in checar_instante(video, tq):
+                for (x0, y0, x1, y1) in caixas:
+                    dm.rectangle((x0 * esc, y0 * esc, x1 * esc, y1 * esc), outline=(230, 30, 30), width=3)
+            col, lin = i % FOLHA_COLUNAS, i // FOLHA_COLUNAS
+            x = margem + col * (mw + margem); y = margem + lin * (mh + faixa + margem)
+            df.text((x, y + faixa / 2), f'{cid} · {tq:.1f} s'.replace('.', ','), font=rotulo, fill=(255, 214, 77), anchor='lm')
+            folha.paste(mini, (x, y + faixa))
+        nome = f'folha_{len(folhas) + 1:02d}.jpg'
+        folha.save(os.path.join(destino, nome), quality=85)
+        folhas.append(nome)
+    for p in problemas.values():
+        nomes = list(p.pop('_nomes').values())
+        if nomes:
+            p['texto'] = p['texto'].replace('{nomes}', ', '.join(nomes[:-1]) + ' e ' + nomes[-1] if len(nomes) > 1 else nomes[0])
+    lista = sorted(problemas.values(), key=lambda p: (p['de'], p['cena']))
+    json.dump({'duracao': round(linha.total, 1), 'cenas': len(linha.ordem), 'folhas': folhas, 'problemas': lista},
+              open(os.path.join(destino, 'relatorio.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    progresso('quadros', feito=len(momentos), total=len(momentos))
+    progresso('pronto', arquivo=destino, problemas=len(lista), folhas=len(folhas))
+    log(f'Revisão: {len(folhas)} folhas e {len(lista)} problemas em {destino}')
+
 def opcao(args, nome):
     if nome not in args:
         return None
@@ -1308,12 +2060,13 @@ def opcao(args, nome):
     return args[i + 1]
 
 def main():
-    global ESCALA, W, H, PROGRESSO
+    global ESCALA, W, H, PROGRESSO, ICONES_DO_VIDEO
     args = sys.argv[1:]
     if not args or args[0] in ('-h', '--help'):
         print(__doc__); sys.exit(0)
     PROGRESSO = '--progresso-json' in args
     pasta = os.path.abspath(args[0])
+    ICONES_DO_VIDEO = os.path.join(pasta, 'icones')
     rapido = '--rapido' in args; so_narr = '--narracao' in args; teste = '--teste' in args
     cpu = teste or '--cpu' in args
     ate = opcao(args, '--ate')
@@ -1328,6 +2081,8 @@ def main():
     spec_quadros = opcao(args, '--quadros')
     if spec_quadros:
         desenhar_quadros(proj, pasta, spec_quadros); return
+    if '--revisao' in args:
+        revisar(proj, pasta); return
     ff = ffmpeg_bin()
     trabalho = os.path.join(pasta, '_teste') if teste else pasta  # o teste nunca toca nos arquivos de verdade
     render = os.path.join(trabalho, '_render')

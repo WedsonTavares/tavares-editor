@@ -25,6 +25,28 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `"S03"`: no começo da cena S03; `"S03:fim"`: no fim dela; `"S03:rendem+1.0"`: 1 s depois da palavra "rendem" na cena S03.
 - `"fim"`: o fim do vídeo. Um número solto conta em segundos a partir do começo da cena.
 
+## Quanto tempo cada elemento fica
+
+- Sem `ate`, o elemento fica até o fim da cena dele. Com `"fica": true`, até o fim do vídeo: só para o que é fundo da história (território, frota, área, linha).
+- Painel (cartão, barras, gráfico, pergaminho, medalhão, título, faixa, corte, lupa) sai quando o assunto muda: `ate` na palavra em que a fala passa para outra coisa. Nunca `"ate": "fim"` num painel.
+
+## Layout da tela (1080x1920)
+
+- Título: y de 250 a 420. Faixa (manchete): y de 450 a 600.
+- Painéis: entre y 700 e 1250, **um de cada vez**. Para mostrar dois números juntos, use um cartão só com duas linhas.
+- A legenda é de y 1330 a 1550: nada fica ali. O botão `curtir` já fica logo acima dela.
+- Ícones e rótulos no mapa ficam onde o lugar está. Vários no mesmo ponto se escondem: espalhe com `desloc` ou mostre um de cada vez.
+- A câmera mostra o lugar de que a cena fala, perto o bastante para ver o que é desenhado. O que é pequeno demais para o mapa (um lago, um túnel, uma ponte) vai numa `lupa` ou num `corte`.
+
+## Abertura e fechamento
+
+- Abertura: o gancho aparece na primeira palavra (o título com a pergunta, ou o número que surpreende), junto do lugar no mapa. Nada de começo parado.
+- Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco.
+
+## A conferência do desenho
+
+Depois que o projeto fica pronto, o motor desenha cada cena em folhas de contato (`quadro-chave/revisao/folha_*.jpg`) e mede o que estraga o vídeo: painéis que se cobrem, ícones escondidos ou empilhados, o que cobre a legenda ou sai da tela, palavra de `em` que a cena não fala (o elemento entra fora de sincronia), régua curta demais para ler, painel que fica por muitas cenas, tela lotada, abertura parada e fechamento sujo. Você recebe as folhas e o relatório e corrige antes da aprovação.
+
 ## Elementos
 
 ### territorio
@@ -155,11 +177,71 @@ O botão de like (regra do pedido de like da skill): um por vídeo, na cena da f
 {"tipo": "curtir", "em": ":like"}
 ```
 
+### area
+
+Lago, pântano, campo ou o contorno de um lugar pequeno, desenhado no mapa. Por `elipse` (centro, `raios_km` [leste-oeste, norte-sul], `angulo` em graus, `irregular` de 0 a 0,3 para a margem não sair redonda demais) ou por `pontos` ([longitude, latitude], 3 ou mais). `estilo`: `agua` (padrão, com ondinhas), `lama`, `campo` (listras de plantação) ou `regiao` (cor translúcida). Eventos: `encolher` (com `para`, a fração do tamanho, e `rumo`, o ponto para onde ele recua), `crescer` e `sumir`, cada um com `em` e `dur`. Um lago de 16 km some no mapa da Itália: ele vai numa `lupa`.
+
+```json
+{"tipo": "area", "elipse": {"centro": [13.55, 41.98], "raios_km": [9, 6], "angulo": 10}, "em": ":lago", "fica": true,
+ "eventos": [{"tipo": "encolher", "em": "S14:encolhe", "para": 0.4, "dur": 2.0}, {"tipo": "sumir", "em": "S19:desaparece", "dur": 1.5}]}
+```
+
+### linha
+
+Túnel, canal, aqueduto, estrada ou rota, desenhada aos poucos (`dur`) pelos `pontos` (do mapa ou da tela, 2 ou mais; com 3 ou mais a linha sai curva, como feita à mão). `tracejada`: por baixo da terra (o túnel). `fluxo`: `{"em": ..., "cor": ...}` faz a água correr por ela. `ponta`: seta no fim. `cor` e `larg`.
+
+```json
+{"tipo": "linha", "pontos": [[13.44, 41.98], [13.40, 41.985], [13.36, 41.99]], "em": ":tunel", "dur": 1.6, "tracejada": true,
+ "fica": true, "fluxo": {"em": "S13:explode"}}
+```
+
+### lupa
+
+O detalhe que o mapa base não mostra (um lago, um túnel, uma ponte, uma batalha num vale): um círculo de pergaminho na tela, ligado ao ponto do mapa por um traço, com escala própria. `centro` [longitude, latitude] e `km` (a largura do detalhe, de lado a lado: 40 a 60 km para um lago como o Fucino). `pos` ou `y` na tela, `raio` em pixels (padrão 330), `titulo` (numa faixa em cima) e a barra de escala (`"escala": false` tira). Dentro dela vão `area`, `linha`, `icone`, `rotulo`, `seta` e `regua`, com as mesmas regras (as posições em longitude e latitude, na escala da lupa). Sem `em`, o que está dentro entra com a lupa; sem `ate`, sai com ela. É um painel: um por vez.
+
+```json
+{"tipo": "lupa", "centro": [13.55, 41.98], "km": 50, "y": 900, "titulo": "LAGO FUCINO", "em": ":fucino", "ate": "S08:fim",
+ "elementos": [{"tipo": "area", "elipse": {"centro": [13.55, 41.98], "raios_km": [9, 6]}},
+               {"tipo": "icone", "icone": "mountaintop", "pos": [13.40, 42.03], "tam": 80},
+               {"tipo": "linha", "pontos": [[13.44, 41.98], [13.36, 41.99]], "em": ":tunel", "tracejada": true},
+               {"tipo": "rotulo", "texto": "VALE DO LIRI", "pos": [13.30, 41.95]}]}
+```
+
+### corte
+
+O lugar visto de lado (o "corte" do terreno), para mostrar por que a água não sai, onde o túnel passa, a altura de uma muralha. Coordenadas de 0 a 1: x da esquerda para a direita, y de baixo para cima. `relevo`: as alturas do chão, da esquerda para a direita (2 ou mais). `agua`: trechos com `de`, `ate` e `nivel`, e `baixar` (`em`, `para`, `dur`) para o nível descer. `tunel`: `de` e `para` [x, y], `em`, `dur` e `fluxo` (`em`) para a água correr. `rotulos`: `x`, `y`, `texto` e `em`. `titulo`, `y` (padrão 960), `larg` e `alt`. É um painel: um por vez.
+
+```json
+{"tipo": "corte", "titulo": "A MONTANHA NO CAMINHO", "em": ":montanha", "ate": "S12:fim",
+ "relevo": [0.3, 0.32, 0.35, 0.6, 0.9, 0.85, 0.55, 0.25, 0.18],
+ "agua": [{"de": 0.0, "ate": 0.36, "nivel": 0.5, "baixar": {"em": "S13:explode", "para": 0.36, "dur": 2.0}}],
+ "tunel": {"de": [0.3, 0.37], "para": [0.86, 0.2], "em": "S09:tunel", "dur": 1.6, "fluxo": {"em": "S13:explode"}},
+ "rotulos": [{"x": 0.16, "y": 0.75, "texto": "LAGO"}, {"x": 0.55, "y": 0.97, "texto": "MONTE SALVIANO"}, {"x": 0.9, "y": 0.45, "texto": "VALE"}]}
+```
+
 ## Ícones disponíveis
 
-anchor, ancient-columns, aqueduct, arch-bridge, arrow-down, bread, campfire, caravel, castle, cavalry, centurion-helmet, chart, coins, cross-mark, crossed-swords, farmer, fire, galleon, galley, grain-bundle, greek-temple, handcuffed, hill-fort, hourglass, huts-village, laurels-trophy, mountains, person, pikeman, pirate-flag, plow, prisoner, quill-ink, roman-shield, roman-toga, scroll-unfurled, sea-cliff, sinking-ship, skull-crossed-bones, stone-bust, thumb-up, trireme, watchtower, wheat
+Por assunto (os nomes são os do game-icons.net):
+
+- Água e obras: water-drop, waves, water-splash, river, flood, swamp, dam, well, water-fountain, manual-water-pump, water-mill, aqueduct, full-wood-bucket, open-gate e medieval-gate (comportas), stone-bridge, arch-bridge, road.
+- Cavar e construir: cave-entrance e mountain-cave (a boca de um túnel), mining, dig-hole, war-pick, miner, mine-wagon, wheelbarrow, ladder, rope-coil, hammer-nails, stone-pile, stone-block, falling-rocks, brick-wall, stone-wall.
+- Relevo: mountains, mountaintop, volcano, sea-cliff.
+- Campo e comida: wheat, grain-bundle, field, sprout, plow, sickle, farmer, barn, carrot, potato, grapes, bread, meal, wine-glass, fishing-boat.
+- Doença e morte: fly (mosquito e febre), medicines, coffin, skull-crossed-bones.
+- Poder e gente: crown, laurel-crown, laurels-trophy, throne-king, stone-bust, roman-toga, person, meeple-army, round-table, scales, eagle-emblem.
+- Guerra: crossed-swords, roman-shield, centurion-helmet, spartan-helmet, pikeman, cavalry, hill-fort, castle, watchtower, bright-explosion, fire.
+- Mar: galley, trireme, galleon, caravel, sinking-ship, pirate-flag, anchor, lighthouse.
+- Tempo e lugar: hourglass, sundial, calendar, sun, moon, compass, treasure-map, scroll-unfurled, stone-tablet, quill-ink.
+- Outros: ancient-columns, ionic-column, greek-temple, temple-gate, obelisk, coins, coins-pile, elephant, camel, horse-head, huts-village, campfire, prisoner, handcuffed, chart, arrow-down, cross-mark, thumb-up.
+
+### Quando falta um recurso: a internet
+
+- Ícone que não está na lista: procure no game-icons.net (mais de 4.000, no mesmo estilo e na mesma licença CC BY 3.0) com a busca ou lendo o site, e escreva `"autor/nome"` como aparece no endereço do ícone, por exemplo `"icone": "delapouite/dig-hole"` (game-icons.net/1x1/delapouite/dig-hole.html). O painel baixa e guarda na pasta do vídeo; o nome que não existir lá volta como erro.
+- Contorno de lago, rio, costa ou região que você precisar desenhar com `area` ou `linha`: busque as coordenadas na internet (Wikipédia, OpenStreetMap, artigos) e use os pontos [longitude, latitude].
+- Foto, pintura ou imagem de outro estilo não entram no mapa: um estilo só.
 
 ## Limites
 
 - Só existe a camada de território `roma_67ac` (Roma em 67 a.C.). Se o vídeo precisar de outro território ou de uma região fora do mapa, pergunte ao Wedson antes (perguntas.json).
+- Lago, pântano, campo e o contorno de um lugar pequeno (um vale, uma cidade) não são território: desenhe com `area`, no mapa ou numa `lupa`.
 - Um estilo só do começo ao fim: nada de fotos ou outros estilos no meio.

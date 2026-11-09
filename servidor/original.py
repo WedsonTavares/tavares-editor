@@ -5,15 +5,25 @@ Antes do roteiro de um vídeo criado de uma pauta, o painel procura o original p
 do canal modelo, pelo yt-dlp, que só lê listas e legendas, sem baixar vídeo. A legenda vira texto corrido no original.md
 da pasta do vídeo, junto com o link e as views. Sem achar (ou com mais de um vídeo de título parecido, para não contar a
 história errada), o roteiro segue com a pauta, e o CONTEXTO.md registra por quê.
+
+Tarefa 35 (decisão do Wedson em 09/11: "ela pode acessar o vídeo original de referência"): o painel baixa também o vídeo,
+em resolução baixa, e tira um quadro por fala da legenda, em folhas com o tempo e a frase (original/folha_*.jpg). O roteiro
+vê o ritmo e o quadro-chave vê o que aparece em cada momento. O vídeo é só referência: nunca entra na montagem.
 """
 import html
 import re
+import subprocess
 from pathlib import Path
 
 from servidor import contexto, pautas
+from servidor.programas import SEM_JANELA
 from servidor.ytdlp import YtdlpFalhou, YtdlpParado, entradas, url_da_busca
 
 ARQUIVO = "original.md"
+PASTA_DOS_QUADROS = "original"
+FONTES = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "fontes"
+QUADROS_NO_MAXIMO = 48
+FOLHA_COLUNAS, FOLHA_LINHAS, MINIATURA = 4, 2, (270, 480)
 PASTA_DO_MODELO = "modelo"  # na pasta do canal: as legendas dos vídeos mais vistos do canal modelo (etapa 4, tarefa 13)
 LIMITE_DA_ABA = 300
 _TAMANHO_MINIMO_PARA_CONTER = 15
@@ -55,6 +65,133 @@ def texto_da_legenda(vtt: str) -> str:
                 linhas.append(linha)
     corrido = " ".join(linhas)
     return "\n".join(f.strip() for f in re.split(r"(?<=[.!?])\s+", corrido) if f.strip())
+
+
+def _segundos_vtt(texto: str) -> float:
+    partes = texto.strip().split(":")
+    return round(sum(float(p) * 60 ** i for i, p in enumerate(reversed(partes))), 3)
+
+
+def falas_com_tempo(vtt: str) -> list[tuple[float, float, str]]:
+    """(início, fim, frase) de cada fala da legenda. A automática repete a linha anterior enquanto rola: só entra o que é
+    novo em cada bloco."""
+    falas: list[tuple[float, float, str]] = []
+    anteriores: list[str] = []
+    for bloco in re.split(r"\n\s*\n", vtt.replace("\r\n", "\n")):
+        partes = bloco.strip().split("\n")
+        tempo = next((i for i, l in enumerate(partes) if "-->" in l), None)
+        if tempo is None:
+            continue
+        de, _, ate = partes[tempo].partition("-->")
+        linhas = []
+        for bruta in partes[tempo + 1:]:
+            linha = html.unescape(re.sub(r"<[^>]+>", "", bruta)).replace("\xa0", " ")
+            linha = " ".join(_SOM.sub(" ", linha).split())
+            if linha:
+                linhas.append(linha)
+        novas = [l for l in linhas if l not in anteriores]
+        if novas:
+            falas.append((_segundos_vtt(de), _segundos_vtt(ate.split()[0]), " ".join(novas)))
+        if linhas:
+            anteriores = linhas
+    return falas
+
+
+def _quebrar(texto: str, fonte, largura: int, linhas: int) -> list[str]:
+    from PIL import ImageDraw, Image
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
+    out, atual = [], ""
+    for palavra in texto.split():
+        teste = f"{atual} {palavra}".strip()
+        if d.textlength(teste, font=fonte) <= largura:
+            atual = teste
+        else:
+            out.append(atual); atual = palavra
+    out.append(atual)
+    if len(out) > linhas:  # o que não coube vira reticências no fim da última linha
+        out = out[:linhas]
+        out[-1] = out[-1].rsplit(" ", 1)[0] + " …"
+    return out
+
+
+def quadros_do_original(ytdlp, pasta: Path, link: str, vtt: str | None, registrar) -> list[str]:
+    """Baixa o vídeo original em resolução baixa e grava as folhas de contato: um quadro por fala (ou a cada 2 s, sem
+    legenda), com o tempo e a frase. Devolve os nomes das folhas."""
+    from PIL import Image, ImageDraw, ImageFont
+    from servidor.conferencia_video import achar_ffmpeg
+    ffmpeg = achar_ffmpeg()
+    if not ffmpeg:
+        raise YtdlpFalhou("O FFmpeg não está instalado: sem ele não dá para tirar os quadros do vídeo original.")
+    destino = pasta / PASTA_DOS_QUADROS
+    video = ytdlp.video_baixo(link, destino)
+    falas = falas_com_tempo(vtt or "")
+    if not falas:
+        r = subprocess.run([ffmpeg, "-hide_banner", "-i", str(video)], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", **SEM_JANELA)
+        m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr)
+        dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 60.0
+        falas = [(t, t + 2, "") for t in [i * 2.0 for i in range(int(dur // 2) + 1)]]
+    if len(falas) > QUADROS_NO_MAXIMO:  # Shorts têm umas 30 falas; um vídeo longo vira uma amostra espalhada
+        passo = len(falas) / QUADROS_NO_MAXIMO
+        falas = [falas[int(i * passo)] for i in range(QUADROS_NO_MAXIMO)]
+    for antiga in destino.glob("folha_*.jpg"):
+        antiga.unlink()
+    mw, mh = MINIATURA; margem, faixa = 12, 86
+    fonte_tempo = ImageFont.truetype(str(FONTES / "Montserrat-ExtraBold.ttf"), 22)
+    fonte_fala = ImageFont.truetype(str(FONTES / "Montserrat-SemiBold.ttf"), 17)
+    por_folha = FOLHA_COLUNAS * FOLHA_LINHAS
+    folhas = []
+    for f0 in range(0, len(falas), por_folha):
+        folha = Image.new("RGB", (FOLHA_COLUNAS * mw + (FOLHA_COLUNAS + 1) * margem,
+                                  FOLHA_LINHAS * (mh + faixa) + (FOLHA_LINHAS + 1) * margem), (24, 18, 14))
+        d = ImageDraw.Draw(folha)
+        for i, (de, ate, fala) in enumerate(falas[f0:f0 + por_folha]):
+            meio = (de + ate) / 2 if ate > de else de
+            quadro = destino / "_quadro.jpg"
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-ss", f"{meio:.2f}", "-i", str(video), "-frames:v", "1",
+                            str(quadro)], capture_output=True, **SEM_JANELA)
+            col, lin = i % FOLHA_COLUNAS, i // FOLHA_COLUNAS
+            x = margem + col * (mw + margem); y = margem + lin * (mh + faixa + margem)
+            if quadro.exists():
+                im = Image.open(quadro).convert("RGB")
+                im.thumbnail((mw, mh))
+                folha.paste(im, (x + (mw - im.width) // 2, y + (mh - im.height) // 2))
+                quadro.unlink()
+            d.text((x, y + mh + 6), f"{int(meio // 60)}:{meio % 60:04.1f}".replace(".", ","), font=fonte_tempo, fill=(255, 214, 77))
+            for j, linha in enumerate(_quebrar(fala, fonte_fala, mw, 3)):
+                d.text((x, y + mh + 32 + j * 18), linha, font=fonte_fala, fill=(240, 230, 210))
+        nome = f"folha_{len(folhas) + 1:02d}.jpg"
+        folha.save(destino / nome, quality=85)
+        folhas.append(nome)
+    texto = (pasta / ARQUIVO).read_text(encoding="utf-8")
+    marca = "## O vídeo original, quadro a quadro"
+    lista = ", ".join(f"{PASTA_DOS_QUADROS}/{n}" for n in folhas)
+    secao = (f"{marca}\n\nUm quadro por fala, com o tempo e a frase, em: {lista}. Abra com a ferramenta Read para ver o que o "
+             "original mostra em cada momento e o ritmo das trocas. É referência: o vídeo nunca entra na montagem.\n")
+    texto = texto.split(marca)[0].rstrip() + "\n\n" + secao
+    (pasta / ARQUIVO).write_text(texto, encoding="utf-8")
+    registrar(f"Vídeo original baixado como referência: {len(falas)} quadros em {len(folhas)} folha(s) em {PASTA_DOS_QUADROS}/.")
+    return folhas
+
+
+def folhas_do_original(pasta: Path) -> list[str]:
+    return sorted(p.name for p in (pasta / PASTA_DOS_QUADROS).glob("folha_*.jpg"))
+
+
+def garantir_quadros(ytdlp, pasta: Path, registrar) -> None:
+    """O vídeo que já tinha o original.md (de antes da tarefa 35) ganha as folhas. Nunca falha a etapa."""
+    arq = pasta / ARQUIVO
+    if not arq.exists() or folhas_do_original(pasta):
+        return
+    achado = re.search(r"Link: (https?://\S+?)(?:[\s(]|\.\s|\.$)", arq.read_text(encoding="utf-8"), re.MULTILINE)
+    if not achado:
+        return
+    try:
+        quadros_do_original(ytdlp, pasta, achado.group(1), ytdlp.legenda(achado.group(1)), registrar)
+    except YtdlpParado:
+        return
+    except Exception as e:  # noqa: BLE001 - a referência visual ajuda, mas nunca derruba a etapa
+        registrar(f"Não consegui baixar o vídeo original para a referência visual ({e}). A etapa segue com a legenda.")
 
 
 def achar(ytdlp, modelo: str, titulo: str) -> dict | None:
@@ -111,6 +248,12 @@ def buscar_para_o_video(ytdlp, pasta: Path, pasta_canal: Path, modelo: str, regi
         if achado and vtt and (texto := texto_da_legenda(vtt)):
             _escrever(pasta, achado, modelo, texto)
             registrar(f"Original achado ({achado['link']}): a legenda dele está em original.md.")
+            try:
+                quadros_do_original(ytdlp, pasta, achado["link"], vtt, registrar)
+            except YtdlpParado:
+                pass
+            except Exception as e:  # noqa: BLE001 - sem o vídeo, o roteiro segue com a legenda
+                registrar(f"Não consegui baixar o vídeo original para a referência visual ({e}). O roteiro segue com a legenda.")
             return
         motivo = "o vídeo não está nas abas do canal modelo" if not achado else "o vídeo não tem legenda em inglês"
     registrar(f"Não achei o original ({motivo}). O roteiro segue com a pauta.")

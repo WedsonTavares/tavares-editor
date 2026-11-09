@@ -30,6 +30,8 @@ PEDIDOS = Path(__file__).resolve().parent / "pedidos"
 REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
 REFERENCIA_DA_EDICAO = Path(__file__).resolve().parents[1] / "motores" / "edicao" / "ROTEIRO.md"  # tarefa 22: o formato do roteiro de edição
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
+RODADAS_DE_REVISAO = 2     # tarefa 33: quantas vezes a IA confere e corrige o desenho antes da aprovação
+PROBLEMAS_NO_PEDIDO = 40   # o resto fica no relatório, que ela pode abrir
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
@@ -1473,10 +1475,16 @@ class Etapas:
             raise FalhaDaEtapa("Falta o roteiro.md aprovado. Refaça a etapa Roteiro.")
         comentario = (f"\nO quadro-chave anterior foi reprovado. O que o Wedson pediu para mudar: {etapa['comentario']}\n"
                       if etapa["comentario"] else "")
+        original.garantir_quadros(self.ctx.ytdlp, pasta, registrar)  # tarefa 35: o vídeo de antes ganha as folhas
+        folhas = original.folhas_do_original(pasta)
+        visual = ("\n- O vídeo original está quadro a quadro em " + ", ".join(f"{original.PASTA_DOS_QUADROS}/{f}" for f in folhas) +
+                  " (um quadro por fala, com o tempo e a frase). Abra com a ferramenta Read e use como referência do que mostrar "
+                  "em cada momento e do ritmo das trocas; refaça no estilo do canal, com os elementos do motor, sem copiar imagem "
+                  "nem texto da tela.") if folhas else ""
         texto = (PEDIDOS / "quadro-chave-mapa.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
             comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
-            referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"))
+            referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual)
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         if contexto.marca(pasta) == antes:
@@ -1486,6 +1494,7 @@ class Etapas:
             validar_e_completar(pasta / "projeto.json", voz, nome_do_mp4(video))
         except ProjetoInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
+        sessao, restam = self._revisar_o_desenho(video, resultado.sessao, registrar)
         registrar("Projeto de cenas conferido. Desenhando os quadros do começo, do meio e do fim...")
         motor = self.ctx.motores.rodar("mapa", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE],
                                        lambda ev: registrar(ev.get("mensagem") or f"{ev.get('fase')}: {ev.get('feito', '')}/{ev.get('total', '')}"))
@@ -1493,11 +1502,65 @@ class Etapas:
             raise FalhaDaEtapa(motor.mensagem)
         if len(list((pasta / "quadro-chave").glob("*.png"))) < 3:
             raise FalhaDaEtapa("O motor não desenhou os três quadros. Veja o log.")
+        avisos = []
         if (aviso := self._aviso_de_fala_repetida(pasta, roteiro)):
-            raise PrecisaOuvir(f"Quadro-chave pronto, mas {aviso} Aprove assim ou peça correção dizendo onde cortar.",
-                               sessao=resultado.sessao)
+            avisos.append(f"{aviso} Aprove assim ou peça correção dizendo onde cortar.")
+        if restam:
+            avisos.append(f"a conferência do desenho ainda acha {len(restam)} problema(s) depois da revisão da IA: "
+                          + "; ".join(f"[{p.get('cena')}] {p.get('texto')}" for p in restam[:6])
+                          + (f" (e mais {len(restam) - 6} em quadro-chave/revisao/relatorio.json)" if len(restam) > 6 else "")
+                          + ". As folhas com todas as cenas estão em quadro-chave/revisao. Aprove assim ou peça correção.")
+        if avisos:
+            raise PrecisaOuvir("Quadro-chave pronto, mas " + " Além disso, ".join(avisos), sessao=sessao)
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
-        return resultado.sessao
+        return sessao
+
+    def _relatorio_do_desenho(self, pasta: Path, registrar) -> dict:
+        """Tarefa 33: o motor desenha todas as cenas em folhas de contato e mede o que estraga o vídeo."""
+        motor = self.ctx.motores.rodar("mapa", pasta, ["--revisao"], self._ao_motor(registrar))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        try:
+            return json.loads((pasta / "quadro-chave" / "revisao" / "relatorio.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise FalhaDaEtapa("O motor não entregou a revisão do desenho (quadro-chave/revisao/relatorio.json). Rode de novo.") from e
+
+    def _revisar_o_desenho(self, video: dict, sessao: str | None, registrar) -> tuple[str | None, list[dict]]:
+        """Tarefa 33: a IA olha as folhas com todas as cenas e o que a conferência mediu, na mesma sessão, e corrige o
+        projeto. A primeira rodada sempre acontece (a medida não vê desenho sem sentido); a segunda, só se ela mudou o
+        projeto e ainda há problema medido. Devolve a sessão e o que sobrou."""
+        pasta = Path(video["pasta"])
+        arquivo = pasta / "projeto.json"
+        relatorio = self._relatorio_do_desenho(pasta, registrar)
+        for rodada in range(1, RODADAS_DE_REVISAO + 1):
+            if rodada > 1 and not relatorio.get("problemas"):
+                break
+            problemas = relatorio.get("problemas") or []
+            registrar(f"Revisão do desenho, rodada {rodada}: a IA olha todas as cenas"
+                      + (f" e {len(problemas)} problema(s) medido(s)." if problemas else "; a medida não achou problema."))
+            lista = "\n".join(f"- [{p.get('cena')}, {p.get('de')} s] {p.get('texto')}" for p in problemas[:PROBLEMAS_NO_PEDIDO])
+            if len(problemas) > PROBLEMAS_NO_PEDIDO:
+                lista += f"\n- (e mais {len(problemas) - PROBLEMAS_NO_PEDIDO}: veja quadro-chave/revisao/relatorio.json)"
+            texto = (PEDIDOS / "revisao-do-desenho.md").read_text(encoding="utf-8").format(
+                rodada=rodada, rodadas=RODADAS_DE_REVISAO,
+                folhas="\n".join(f"- quadro-chave/revisao/{f}" for f in relatorio.get("folhas", [])),
+                problemas=lista or "- nada (mesmo assim, olhe as folhas: a medida não vê desenho sem sentido).")
+            antes = arquivo.read_bytes()
+            resultado = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                           sessao=sessao), video["perfil_id"], registrar)
+            if not resultado.ok:
+                raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro na revisão do desenho.")
+            sessao = resultado.sessao or sessao
+            if arquivo.read_bytes() == antes:
+                registrar("A IA conferiu o desenho e não precisou mudar nada.")
+                break
+            try:
+                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video))
+            except ProjetoInvalido as e:
+                raise FalhaDaEtapa(f"A revisão do desenho estragou o projeto: {e}") from e
+            registrar("A IA corrigiu o projeto de cenas; conferindo de novo.")
+            relatorio = self._relatorio_do_desenho(pasta, registrar)
+        return sessao, relatorio.get("problemas") or []
 
     # -------------------------------------------------------------- estilo documentário (tarefa 14)
     def _quadro_chave_documentario(self, etapa: dict, video: dict, registrar) -> str | None:

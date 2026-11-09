@@ -147,7 +147,7 @@ def test_montagem_entra_sozinha_e_gera_previa_e_video_final(tmp_path):
 
         esperar(c, video, 9, "concluida")
 
-        args = [a for (_, _, a) in motor.chamadas if "--quadros" not in a and "--narracao" not in a]
+        args = [a for (_, _, a) in motor.chamadas if not {"--quadros", "--narracao", "--revisao"} & set(a)]
         assert args[0] == ["--rapido"] and args[1] == []
         assert c.get(f"/api/videos/{video['id']}/video", params={"previa": True}).status_code == 200
         assert c.get(f"/api/videos/{video['id']}/video").status_code == 200

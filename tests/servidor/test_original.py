@@ -28,6 +28,48 @@ def test_a_legenda_automatica_vira_texto_corrido_sem_repeticao():
         "How did Rome turn two lakes into a navy base?\nIn 37 BC, Sextus Pompey & his fleet cut Rome's grain.")
 
 
+def test_as_falas_da_legenda_com_o_tempo_de_cada_uma():
+    """Tarefa 35: um quadro do vídeo original por fala; a legenda automática repete a linha anterior ao rolar."""
+    from servidor.original import falas_com_tempo
+    from tests.servidor.apoio import LEGENDA_DO_ORIGINAL
+
+    assert falas_com_tempo(LEGENDA_DO_ORIGINAL) == [
+        (0.0, 2.0, "How did Rome"), (2.01, 4.0, "turn two lakes into a navy base?"),
+        (4.0, 6.0, "In 37 BC, Sextus Pompey & his fleet cut Rome's grain.")]
+
+
+def test_o_roteiro_e_o_quadro_chave_veem_o_video_original_quadro_a_quadro(tmp_path):
+    """Decisão do Wedson em 09/11: a IA pode acessar o vídeo original. O painel baixa o vídeo em resolução baixa e tira
+    um quadro por fala, em folhas com o tempo e a frase; o roteiro e o quadro-chave mandam olhar."""
+    from PIL import Image
+    claude, ytdlp = ClaudeFalso(cenarios=["escreve", "projeto"]), YtdlpFalso()
+    app, *_ = montar(tmp_path, claude=claude, ytdlp=ytdlp)
+    with cliente(app) as c:
+        video = criar_da_pauta(c, canal_com_pautas(c, tmp_path))
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        esperar(c, video, 7, "esperando_aprovacao")
+
+    pasta = Path(video["pasta"])
+    folha = pasta / "original" / "folha_01.jpg"
+    assert folha.exists() and Image.open(folha).width > 500
+    assert ytdlp.videos_baixados == ["https://www.youtube.com/shorts/l4gos000001"]
+    assert "original/folha_01.jpg" in (pasta / "original.md").read_text(encoding="utf-8")
+    assert "original/folha" in claude.chamadas[0].texto  # o roteiro: o ritmo
+    assert "original/folha_01.jpg" in claude.chamadas[1].texto  # o quadro-chave: o que aparece em cada momento
+
+
+def test_sem_conseguir_baixar_o_video_original_o_roteiro_segue_com_a_legenda(tmp_path):
+    claude, ytdlp = ClaudeFalso(cenarios=["escreve"]), YtdlpFalso(falha_no_video=True)
+    app, *_ = montar(tmp_path, claude=claude, ytdlp=ytdlp)
+    with cliente(app) as c:
+        video = criar_da_pauta(c, canal_com_pautas(c, tmp_path))
+
+        esperar(c, video, 6, "esperando_aprovacao")
+
+    pasta = Path(video["pasta"])
+    assert (pasta / "original.md").exists() and not (pasta / "original" / "folha_01.jpg").exists()
+
+
 def test_o_cabecalho_do_youtube_fica_fora_e_fala_so_de_numero_fica():
     vtt = ("WEBVTT\nKind: captions\nLanguage: en\n\nStyle:\n::cue(c.colorCCCCCC) { color: rgb(204,204,204); }\n##\n\n"
            "1\n00:00:00.000 --> 00:00:01.000\nThey&nbsp;needed\n\n2\n00:00:01.000 --> 00:00:02.000\n300\n\n"

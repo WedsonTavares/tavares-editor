@@ -34,7 +34,7 @@ class YtdlpDeVerdade:
         self._trava = threading.Lock()
         self._parado = False
 
-    def _rodar(self, argumentos: list[str], exige_saida: bool = True) -> str:
+    def _rodar(self, argumentos: list[str], exige_saida: bool = True, timeout: int = 120) -> str:
         if self._parado:
             raise YtdlpParado("O painel está fechando.")
         exe = self.executavel or shutil.which("yt-dlp")
@@ -49,7 +49,7 @@ class YtdlpDeVerdade:
                     [exe, "--no-warnings", *argumentos],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
                     **juntar(GRUPO_PROPRIO, SEM_JANELA))
-                saida, erro = proc.communicate(timeout=120)
+                saida, erro = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
                 encerrar_arvore(proc)
                 raise YtdlpFalhou("O yt-dlp demorou demais para ler o YouTube.") from None
@@ -90,6 +90,17 @@ class YtdlpDeVerdade:
             if erro:
                 raise erro
             return None
+
+    def video_baixo(self, url: str, destino: Path) -> Path:
+        """Tarefa 35 (decisão do Wedson em 09/11): o vídeo original em resolução baixa (até 480p, sem áudio), só como
+        referência visual para a IA. Fica na pasta do vídeo e nunca entra na montagem."""
+        destino.mkdir(parents=True, exist_ok=True)
+        self._rodar(["--no-playlist", "-f", "bv*[height<=480][ext=mp4]/bv*[height<=480]/b[height<=480]/wv*/w",
+                     "-o", str(destino / "video.%(ext)s"), url], exige_saida=False, timeout=600)
+        baixado = next((a for a in sorted(destino.glob("video.*")) if a.suffix not in (".part", ".ytdl")), None)
+        if baixado is None:
+            raise YtdlpFalhou("O yt-dlp terminou sem baixar o vídeo original.")
+        return baixado
 
     def parar(self) -> None:
         """Só ao fechar o painel: o que está rodando para agora e nada novo começa."""
