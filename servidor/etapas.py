@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (conferencia, contexto, derivados, material, mensagens, metricas, original, pacote, pautas, perguntas,
+from servidor import (banco_de_assets, conferencia, contexto, derivados, material, mensagens, metricas, original, pacote, pautas, perguntas,
                       projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
@@ -165,8 +165,11 @@ class Etapas:
                            "montagem-material": self._executar_montagem_material}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
+        # tarefa 25: o que roda quando uma etapa sem aprovação termina (a montagem guarda os assets no banco do perfil)
+        self.ao_concluir = {"montagem": self._registrar_no_banco, "montagem-material": self._registrar_no_banco}
         # tarefa 24: o que roda depois da transação do Aprovar (cria os cortes verticais filhos e põe na fila)
-        self.depois_de_aprovar = {"decupagem": lambda video, pasta: derivados.criar_cortes_verticais(self, video, pasta)}
+        self.depois_de_aprovar = {"decupagem": lambda video, pasta: derivados.criar_cortes_verticais(self, video, pasta),
+                                  "ajustes": self._registrar_no_banco_ao_aprovar}  # tarefa 25
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
@@ -319,6 +322,43 @@ class Etapas:
             self._rodar_a_seguinte(proxima, video)
             if (depois := self.depois_de_aprovar.get(etapa["chave"])):  # fora da transação: cria vídeos e os põe na fila
                 depois(video, pasta)
+
+    # -------------------------------------------------------------- tarefa 25: o banco de assets do perfil
+    def _pasta_do_estudio(self, video: dict) -> Path:
+        with self.ctx.banco.conexao() as con:
+            return Path(con.execute("SELECT pasta_estudio FROM perfil WHERE id = ?", (video["perfil_id"],)).fetchone()[0])
+
+    def _registrar_no_banco(self, video: dict, registrar) -> None:
+        """Depois da montagem (e do ajuste aprovado): o que o vídeo usou entra no banco do perfil, ligado a ele."""
+        guardados = banco_de_assets.registrar_o_que_o_video_usou(self._pasta_do_estudio(video), video)
+        if guardados:
+            registrar(f"Guardados no banco do perfil: {', '.join(guardados[:6])}" + ("..." if len(guardados) > 6 else "") + ".")
+
+    def _registrar_no_banco_ao_aprovar(self, video: dict, pasta: Path) -> None:
+        """O ajuste aprovado pode ter trocado imagens: entram também. Nunca derruba o Aprovar."""
+        try:
+            self._registrar_no_banco(video, lambda _texto: None)
+        except Exception as e:  # noqa: BLE001 - o banco de assets é um extra
+            contexto.anexar(pasta, f"Aviso: o banco de assets do perfil não recebeu os assets do ajuste ({e}).")
+
+    def _banco_no_pedido(self, video: dict) -> str:
+        """As imagens do banco do tipo do canal, para o Claude preferir no quadro-chave e no ajuste do documentário."""
+        do_banco = banco_de_assets.imagens_do_banco_do_tipo(self._pasta_do_estudio(video), video["tipo_imagem"])
+        if not do_banco:
+            return ""
+        return ("\nBanco de imagens do perfil (já baixadas do Wikimedia, com a licença conferida, todas do tipo "
+                f"{video['tipo_imagem']}). Prefira estas quando servirem à cena, usando o nome exato do arquivo:\n"
+                + banco_de_assets.para_o_pedido(do_banco) + "\n")
+
+    def _trazer_do_banco(self, pasta: Path, video: dict, tipo_imagem: str, registrar) -> None:
+        """O que já está no banco não é baixado de novo. Se a cópia falhar, o motor baixa como sempre."""
+        try:
+            trazidas = banco_de_assets.trazer_para_o_documentario(pasta, self._pasta_do_estudio(video), tipo_imagem)
+        except OSError as e:
+            registrar(f"Aviso: não consegui trazer as imagens do banco do perfil ({e}); o motor baixa do Wikimedia.")
+            return
+        if trazidas:
+            registrar(f"Do banco do perfil, sem baixar de novo: {', '.join(trazidas[:6])}.")
 
     def _aprovar_skill(self, video: dict, pasta: Path) -> None:
         canal, rotulo = Path(video["canal_pasta"]), f"{video['numero']:02d} - {video['titulo']}"
@@ -647,6 +687,14 @@ class Etapas:
         except Exception:  # noqa: BLE001 - a etapa sumiu no meio: não há o que anotar
             pass
 
+    def _registrador(self, arq, item: dict) -> Callable[[str], None]:
+        """Cada linha vai para o arquivo de log na hora e para a tela (o evento "log" do item)."""
+        def registrar(texto: str) -> None:
+            arq.write(f"[{datetime.now():%H:%M:%S}] {texto}\n")
+            arq.flush()
+            self.ctx.eventos.publicar("log", {"item": item["id"], "texto": texto})
+        return registrar
+
     def _executar_item(self, item: dict, cancelado: Callable[[], bool]) -> bool:
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, item["etapa_id"])
@@ -660,11 +708,7 @@ class Etapas:
         log_path = Path(item["log"])
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(log_path, "a", encoding="utf-8") as arq:
-            def registrar(texto: str) -> None:
-                arq.write(f"[{datetime.now():%H:%M:%S}] {texto}\n")
-                arq.flush()
-                self.ctx.eventos.publicar("log", {"item": item["id"], "texto": texto})
-
+            registrar = self._registrador(arq, item)
             registrar(f"Começando: {etapa['nome']} de {video['titulo']}")
             try:
                 sessao = self.executores[etapa["chave"]](etapa, video, registrar)
@@ -724,6 +768,13 @@ class Etapas:
                 proxima = self._liberar_proxima(con, etapa)
         if not definicao.aprovacao and not cancelado():
             self._rodar_a_seguinte(proxima, video)
+        if not definicao.aprovacao and (depois := self.ao_concluir.get(etapa["chave"])):
+            with open(log_path, "a", encoding="utf-8") as arq:  # o log da etapa já fechou: abre de novo para anotar
+                anotar = self._registrador(arq, item)
+                try:
+                    depois(video, anotar)
+                except Exception as e:  # noqa: BLE001 - o banco de assets é um extra: a etapa feita não volta atrás por ele
+                    anotar(f"Aviso: não consegui guardar os assets no banco do perfil ({e}).")
         return True
 
     # -------------------------------------------------------------- Claude: pedido novo ou retomada
@@ -1048,9 +1099,24 @@ class Etapas:
             roteiro=texto_do_roteiro,
             comentario=(f"\nO pacote anterior foi refeito a pedido de {video['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
                         if etapa["comentario"] else ""))
+        estudio = self._pasta_do_estudio(video)
+        do_video = [i for i in banco_de_assets.ler(estudio) if any(v["id"] == video["id"] for v in i["videos"])]
+        if do_video:  # tarefa 25: o Claude etiqueta os assets deste vídeo, aproveitando esta rodada
+            texto += (f"\nOs assets deste vídeo no banco do perfil estão abaixo. Escreva {banco_de_assets.ETIQUETAS_DO_CLAUDE} nesta pasta, "
+                      "com {\"id\": [3 a 6 etiquetas curtas: o que aparece, o tema, a época, o lugar]}, para achar depois:\n"
+                      + banco_de_assets.para_o_pedido(do_video) + "\n")
         marca = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, marca, "a etapa")
+        etiquetas = pasta / banco_de_assets.ETIQUETAS_DO_CLAUDE
+        if etiquetas.exists():
+            try:
+                banco_de_assets.etiquetar(estudio, json.loads(etiquetas.read_text(encoding="utf-8")),
+                                          permitidos={i["id"] for i in do_video})
+            except banco_de_assets.IndiceIlegivel as e:
+                registrar(f"Aviso: {e}")
+            except (OSError, ValueError):
+                registrar("Aviso: as etiquetas do banco vieram num formato que o painel não entendeu.")
         try:
             pronto = pacote.ler(pasta)
         except pacote.PacoteInvalido as e:
@@ -1416,6 +1482,7 @@ class Etapas:
         texto = (PEDIDOS / "quadro-chave-documentario.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], tipo_imagem=video["tipo_imagem"],
             contexto_canal=self._contexto_do_canal(video), comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip())
+        texto += self._banco_no_pedido(video)  # tarefa 25: antes de baixar, o banco do perfil
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, antes, "a etapa")
@@ -1424,6 +1491,7 @@ class Etapas:
                                                      nome_do_mp4(video))
         except projeto_documentario.ProjetoInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
+        self._trazer_do_banco(pasta, video, video["tipo_imagem"], registrar)
         registrar(f"Projeto conferido (só {video['tipo_imagem']}). Baixando as imagens do Wikimedia e montando a capa e a grade...")
         motor = self.ctx.motores.rodar("documentario", pasta, ["--quadro-chave"], self._ao_motor(registrar))
         if not motor.ok:
@@ -1490,6 +1558,7 @@ class Etapas:
         texto = (PEDIDOS / "ajustes-documentario.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], tipo_imagem=video["tipo_imagem"],
             contexto_canal=self._contexto_do_canal(video), quem=video["perfil_nome"], comentario=etapa["comentario"])
+        texto += self._banco_no_pedido({**video, "tipo_imagem": antes.get("tipo_imagem") or video["tipo_imagem"]})
         marca = contexto.marca(pasta)
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:
@@ -1504,6 +1573,7 @@ class Etapas:
                 shutil.copytree(guardar / "narracao", pasta / "narracao")
             registrar("O projeto e a narração anteriores foram restaurados; o ajuste não foi aplicado.")
             raise FalhaDaEtapa(str(e)) from e
+        self._trazer_do_banco(pasta, video, antes.get("tipo_imagem") or video["tipo_imagem"], registrar)
         for nome in self._saidas_do_documentario(antes["arquivo_saida"]):
             if (pasta / nome).exists():
                 shutil.move(str(pasta / nome), str(guardar / nome))

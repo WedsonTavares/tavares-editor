@@ -505,3 +505,22 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .versoes-de-gancho h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 600; color: var(--texto-2); }
 .versoes-de-gancho .linha { align-items: flex-start; }
 .versoes-de-gancho .dica { flex: 1 1 260px; margin: 0; }
+
+/* tarefa 25: o banco de assets do perfil */
+.banco { display: grid; gap: 10px; min-height: 0; }
+.busca-banco { display: flex; align-items: center; gap: 6px; flex: 1 1 240px; }
+.busca-banco .entrada { flex: 1; }
+.abas-mini { display: flex; gap: 4px; }
+.abas-mini button { padding: 4px 10px; border-radius: var(--raio); border: 1px solid var(--borda); background: none; color: var(--texto-2); cursor: pointer; }
+.abas-mini button[aria-selected="true"] { border-color: var(--acento); color: var(--texto); }
+.banco-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; max-height: 65vh; overflow: auto; }
+.banco-item { margin: 0; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
+.banco-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--raio) - 2px); background: var(--fundo); }
+.banco-item figcaption { display: grid; gap: 3px; font-size: 12px; }
+.banco-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banco-musica { display: grid; justify-items: center; gap: 6px; padding: 10px 0; color: var(--texto-2); }
+.banco-musica audio { width: 100%; }
+.banco-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; }
+.banco-editar { display: flex; gap: 4px; align-items: center; }
+.banco-editar .entrada { flex: 1; min-width: 0; font-size: 12px; }
+.etiqueta { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--borda-forte); color: var(--texto-2); font-size: 11px; }

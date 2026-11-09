@@ -148,6 +148,7 @@ class MotorFalso:
     chamadas: list = field(default_factory=list)
     faltando: list = field(default_factory=list)  # documentário: imagens que "não baixaram" do Wikimedia
     narradas: list = field(default_factory=list)  # documentário: seções narradas, na ordem
+    baixadas: list = field(default_factory=list)  # documentário: imagens "baixadas do Wikimedia" (sem as do banco)
     falhar_no_final: int = 0  # motor de edição: quantas vezes o vídeo final cai (a prévia sai), como num painel fechado no meio
 
     def rodar(self, motor, pasta, args, ao_progresso):
@@ -205,6 +206,18 @@ class MotorFalso:
             destino.mkdir(exist_ok=True)
             for nome in ("capa.jpg", "grade.jpg"):
                 (destino / nome).write_bytes(b"\xff\xd8\xff\xe0")
+            # como o motor de verdade: as imagens em imagens/ e o crédito de cada uma em creditos.json (o que já está
+            # lá, vindo do banco do perfil, não é baixado de novo)
+            from servidor.projeto_documentario import arquivo_da_imagem, imagens_do_projeto
+            creditos = json.loads((pasta / "creditos.json").read_text(encoding="utf-8")) if (pasta / "creditos.json").exists() else {}
+            (pasta / "imagens").mkdir(exist_ok=True)
+            for nome in imagens_do_projeto(projeto):
+                if nome not in creditos:
+                    self.baixadas.append(nome)  # tarefa 25: o que veio do banco não entra aqui
+                    (pasta / "imagens" / arquivo_da_imagem(nome)).write_bytes(b"\xff\xd8\xff\xe0" + nome.encode())
+                    creditos[nome] = {"autor": "Autor de teste", "licenca": "CC BY-SA 4.0",
+                                      "pagina": f"https://commons.wikimedia.org/wiki/File:{nome}"}
+            (pasta / "creditos.json").write_text(json.dumps(creditos, ensure_ascii=False), encoding="utf-8")
             return ResultadoMotor(ok=True, final={"fase": "pronto", "faltando": list(self.faltando)})
         for secao in projeto.get("secoes", []):
             if not (pasta / "audio" / f"{secao['id']}.wav").exists():
@@ -279,6 +292,13 @@ class ClaudeFalso:
         if cenario == "pergunta_invalida":
             (pedido.pasta / "perguntas.json").write_text('{"perguntas": "isso não é uma lista"}', encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario == "pacote_com_etiquetas":  # tarefa 25: o Claude do pacote etiqueta os assets novos do banco
+            import re
+            achado = re.search(r"- (\w{12}): Pompeu\.jpg", pedido.texto)
+            if achado:
+                (pedido.pasta / "banco-etiquetas.json").write_text(json.dumps({achado.group(1): ["general romano", "retrato"]}),
+                                                                  encoding="utf-8")
+            cenario = "pacote"
         if cenario in ("pacote", "pacote_invalido"):
             titulo = "Como Roma acabou com os piratas em 3 meses?" if cenario == "pacote" else "x" * 130
             (pedido.pasta / "pacote.json").write_text(json.dumps({

@@ -111,6 +111,190 @@
         }
       }
     },
+    "/api/perfis/{perfil_id}/banco": {
+      "get": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Buscar No Banco",
+        "description": "Busca por etiqueta, tema, nome, origem, licença ou canal que usou (sem acento); vazio, o banco inteiro.",
+        "operationId": "buscar_no_banco_api_perfis__perfil_id__banco_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Busca"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetDoBanco"
+                  },
+                  "title": "Response Buscar No Banco Api Perfis  Perfil Id  Banco Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/banco/{asset_id}/etiquetas": {
+      "put": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Etiquetar No Banco",
+        "description": "A correção pela tela: as etiquetas do asset passam a ser estas.",
+        "operationId": "etiquetar_no_banco_api_perfis__perfil_id__banco__asset_id__etiquetas_put",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EtiquetasDoAsset"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDoBanco"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/perfis/{perfil_id}/banco/{asset_id}/arquivo": {
+      "get": {
+        "tags": [
+          "perfis"
+        ],
+        "summary": "Arquivo Do Banco",
+        "operationId": "arquivo_do_banco_api_perfis__perfil_id__banco__asset_id__arquivo_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Perfil Id"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/perfis/{perfil_id}/estudio": {
       "get": {
         "tags": [
@@ -4298,6 +4482,96 @@
         ],
         "title": "Apagado"
       },
+      "AssetDoBanco": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "origem": {
+            "type": "string",
+            "title": "Origem"
+          },
+          "licenca": {
+            "type": "string",
+            "title": "Licenca"
+          },
+          "autor": {
+            "type": "string",
+            "title": "Autor",
+            "default": ""
+          },
+          "pagina": {
+            "type": "string",
+            "title": "Pagina",
+            "default": ""
+          },
+          "tipo_imagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Imagem"
+          },
+          "apelidos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Apelidos",
+            "default": []
+          },
+          "etiquetas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Etiquetas"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/VideoDoAsset"
+            },
+            "type": "array",
+            "title": "Videos"
+          },
+          "adicionado_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adicionado Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "nome",
+          "origem",
+          "licenca",
+          "etiquetas",
+          "videos"
+        ],
+        "title": "AssetDoBanco",
+        "description": "Tarefa 25: um item do banco de assets do perfil."
+      },
       "AtualizacaoAplicada": {
         "properties": {
           "commits": {
@@ -5211,6 +5485,22 @@
           "estado"
         ],
         "title": "EtapaDaConversa"
+      },
+      "EtiquetasDoAsset": {
+        "properties": {
+          "etiquetas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Etiquetas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etiquetas"
+        ],
+        "title": "EtiquetasDoAsset"
       },
       "Evento": {
         "properties": {
@@ -7863,6 +8153,34 @@
           "link"
         ],
         "title": "VideoDeSucesso"
+      },
+      "VideoDoAsset": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "canal": {
+            "type": "string",
+            "title": "Canal",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "titulo"
+        ],
+        "title": "VideoDoAsset"
       },
       "VideoNovo": {
         "properties": {

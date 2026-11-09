@@ -1,4 +1,5 @@
-import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, History, Plus, RefreshCw, Search, Trash2, Volume2 } from "lucide-react";
+import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, History, Images, Plus, RefreshCw, Search, Trash2, Volume2 } from "lucide-react";
+import { BancoDeAssets } from "./BancoDeAssets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Estimativa, type Nicho, type Perfil,
          type SugestaoDeCanal, type Voz } from "../api/cliente";
@@ -16,6 +17,7 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
   const [novoCanalEm, setNovoCanalEm] = useState<Nicho | null>(null);
   const [sugestao, setSugestao] = useState<SugestaoDeCanal | null>(null);
   const [pesquisa, setPesquisa] = useState<number | null>(null);
+  const [banco, setBanco] = useState(false);  // tarefa 25: o banco de assets do perfil
   const [pesquisas, setPesquisas] = useState(false);
   const [apagando, setApagando] = useState<OQueApagar | null>(null);
   const [pesquisaNoNicho, setPesquisaNoNicho] = useState<Nicho | null>(null);
@@ -35,6 +37,7 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
   return (
     <Area nome="Estúdio" classe="estudio" extras={
       <span className="acoes-topo">
+        <button className="botao icone" title="Banco de assets do perfil: imagens, fotos e músicas já usadas" onClick={() => setBanco(true)}><Images size={15} /></button>
         <button className="botao icone" title="Pesquisas de nichos" onClick={() => setPesquisas(true)}><History size={15} /></button>
         <button className="botao icone" title="Nicho: escolher uma pasta que já existe ou criar um novo" onClick={() => setNovoNicho(true)}><FolderPlus size={15} /></button>
       </span>
@@ -90,6 +93,7 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
                                    aoApagado={() => { setApagando(null); if (apagando.tipo !== "video") aoSelecionar(null); carregar(); }} />}
       {pesquisaNoNicho && <PesquisarNoNicho nicho={pesquisaNoNicho} perfil={perfil} aoFechar={() => setPesquisaNoNicho(null)}
                                             aoPesquisar={(id) => { setPesquisaNoNicho(null); setPesquisa(id); }} />}
+      {banco && <BancoDeAssets perfil={perfil} aoFechar={() => setBanco(false)} />}
       {pesquisas && <ListaDePesquisas perfil={perfil} aoFechar={() => setPesquisas(false)} aoAbrir={(id) => { setPesquisas(false); setPesquisa(id); }} />}
       {pesquisa !== null && (
         <PesquisaDeNichos pesquisaId={pesquisa} nichos={nichos ?? []} aoFechar={() => setPesquisa(null)}

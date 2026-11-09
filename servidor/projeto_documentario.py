@@ -4,7 +4,11 @@ A trava de tipo único: toda imagem do projeto (a da capa e as das seções) vem
 (pintura, gravura ou foto) e tem de ser do tipo do canal. Misturar tipos foi o que reprovou o Vídeo 01.
 A narração de cada seção fica em narracao/*.txt, com até 4.000 caracteres (o limite do VoiceStudio por parte).
 """
+import hashlib
 import json
+import os
+import re
+import unicodedata
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -101,8 +105,7 @@ def validar_e_completar(pasta: Path, tipo_do_canal: str, voz: dict | None, arqui
     if problemas:
         raise ProjetoInvalido("O projeto.json não serve para o motor do documentário: " + "; ".join(problemas[:4]) + ".")
     tipos = bruto["tipos_das_imagens"]
-    todas = [bruto["capa"]["imagem"]] + [img for s in bruto["secoes"] for img in s["imagens"]]
-    fora = sorted({img for img in todas if tipos.get(img) != tipo_do_canal})
+    fora = sorted(img for img in imagens_do_projeto(bruto) if tipos.get(img) != tipo_do_canal)
     if fora:
         descricao = ", ".join(f"{img} ({tipos.get(img, 'sem tipo')})" for img in fora[:8])
         raise ProjetoInvalido(f"Trava do tipo único: o canal usa só {tipo_do_canal}, e estas imagens não são: {descricao}"
@@ -127,3 +130,20 @@ def como_cenas(pasta: Path, projeto: dict) -> dict:
             texto = ""
         cenas.append({"id": s["id"], "texto": texto, "fala": texto})
     return {**projeto, "cenas": cenas, "pausa_entre_cenas": pausa, "respiro_inicial": 0, "respiro_final": max(0.0, 2.5 - pausa)}
+
+
+def arquivo_da_imagem(nome: str) -> str:
+    """O nome com que o motor do documentário guarda a imagem em imagens/ (o mesmo `slug` de motores/documentario/
+    montar_video.py; um teste confere que os dois batem). O banco de assets usa para trazer uma imagem sem baixar."""
+    stem, ext = os.path.splitext(nome)
+    ascii_ = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()
+    s = re.sub(r"[^A-Za-z0-9]+", "_", ascii_).strip("_")[:60]
+    h = hashlib.md5(nome.encode("utf-8")).hexdigest()[:6]
+    ext = ext.lower() if ext.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".gif") else ".jpg"
+    return f"{s}_{h}{ext}"
+
+
+def imagens_do_projeto(projeto: dict) -> list[str]:
+    """Todas as imagens do projeto, sem repetir: a da capa primeiro, depois as das seções, na ordem."""
+    nomes = [projeto.get("capa", {}).get("imagem"), *(img for s in projeto.get("secoes", []) for img in s.get("imagens", []))]
+    return list(dict.fromkeys(n for n in nomes if n))

@@ -39,6 +39,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/perfis/{perfil_id}/banco": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar No Banco
+         * @description Busca por etiqueta, tema, nome, origem, licença ou canal que usou (sem acento); vazio, o banco inteiro.
+         */
+        get: operations["buscar_no_banco_api_perfis__perfil_id__banco_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perfis/{perfil_id}/banco/{asset_id}/etiquetas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Etiquetar No Banco
+         * @description A correção pela tela: as etiquetas do asset passam a ser estas.
+         */
+        put: operations["etiquetar_no_banco_api_perfis__perfil_id__banco__asset_id__etiquetas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/perfis/{perfil_id}/banco/{asset_id}/arquivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arquivo Do Banco */
+        get: operations["arquivo_do_banco_api_perfis__perfil_id__banco__asset_id__arquivo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/perfis/{perfil_id}/estudio": {
         parameters: {
             query?: never;
@@ -1511,6 +1568,45 @@ export interface components {
             /** Aviso */
             aviso?: string | null;
         };
+        /**
+         * AssetDoBanco
+         * @description Tarefa 25: um item do banco de assets do perfil.
+         */
+        AssetDoBanco: {
+            /** Id */
+            id: string;
+            /** Tipo */
+            tipo: string;
+            /** Nome */
+            nome: string;
+            /** Origem */
+            origem: string;
+            /** Licenca */
+            licenca: string;
+            /**
+             * Autor
+             * @default
+             */
+            autor?: string;
+            /**
+             * Pagina
+             * @default
+             */
+            pagina?: string;
+            /** Tipo Imagem */
+            tipo_imagem?: string | null;
+            /**
+             * Apelidos
+             * @default []
+             */
+            apelidos?: string[];
+            /** Etiquetas */
+            etiquetas: string[];
+            /** Videos */
+            videos: components["schemas"]["VideoDoAsset"][];
+            /** Adicionado Em */
+            adicionado_em?: string | null;
+        };
         /** AtualizacaoAplicada */
         AtualizacaoAplicada: {
             /** Commits */
@@ -1827,6 +1923,11 @@ export interface components {
             nome: string;
             /** Estado */
             estado: string;
+        };
+        /** EtiquetasDoAsset */
+        EtiquetasDoAsset: {
+            /** Etiquetas */
+            etiquetas: string[];
         };
         /** Evento */
         Evento: {
@@ -2686,6 +2787,20 @@ export interface components {
             /** Link */
             link: string;
         };
+        /** VideoDoAsset */
+        VideoDoAsset: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /**
+             * Canal
+             * @default
+             */
+            canal?: string;
+        };
         /** VideoNovo */
         VideoNovo: {
             /**
@@ -2853,6 +2968,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PastaSugerida"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_no_banco_api_perfis__perfil_id__banco_get: {
+        parameters: {
+            query?: {
+                busca?: string;
+                tipo?: string | null;
+            };
+            header?: never;
+            path: {
+                perfil_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDoBanco"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etiquetar_no_banco_api_perfis__perfil_id__banco__asset_id__etiquetas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EtiquetasDoAsset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDoBanco"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arquivo_do_banco_api_perfis__perfil_id__banco__asset_id__arquivo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                perfil_id: number;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

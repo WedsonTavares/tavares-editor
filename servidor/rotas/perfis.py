@@ -3,8 +3,10 @@ import sqlite3
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, field_validator
 
+from servidor import banco_de_assets
 from servidor.estudio import normalizar, preparar_estudio, se_sobrepoem
 from servidor.nomes import nome_de_pasta
 
@@ -48,6 +50,33 @@ class PastaSugerida(BaseModel):
     pasta: str
 
 
+class VideoDoAsset(BaseModel):
+    id: int
+    numero: int
+    titulo: str
+    canal: str = ""
+
+
+class AssetDoBanco(BaseModel):
+    """Tarefa 25: um item do banco de assets do perfil."""
+    id: str
+    tipo: str                  # imagem, foto ou musica
+    nome: str                  # o nome original (o do Wikimedia, ou o do arquivo do material)
+    origem: str
+    licenca: str
+    autor: str = ""
+    pagina: str = ""
+    tipo_imagem: str | None = None  # nas imagens do documentário: pintura, gravura ou foto (a trava do tipo único)
+    apelidos: list[str] = []        # outros nomes do mesmo arquivo
+    etiquetas: list[str]
+    videos: list[VideoDoAsset]  # os vídeos que usaram
+    adicionado_em: str | None = None
+
+
+class EtiquetasDoAsset(BaseModel):
+    etiquetas: list[str]
+
+
 def rotas(ctx) -> APIRouter:
     r = APIRouter(prefix="/api/perfis", tags=["perfis"])
 
@@ -78,5 +107,43 @@ def rotas(ctx) -> APIRouter:
     @r.get("/sugestao-de-pasta", response_model=PastaSugerida)
     def sugerir_pasta(nome: str):
         return PastaSugerida(pasta=str(ctx.sistema.area_de_trabalho() / "Tavares Editor" / "estudio" / nome_de_pasta(nome)))
+
+    # ------------------------------------------------------------------ tarefa 25: o banco de assets do perfil
+    def estudio_ou_404(perfil_id: int) -> Path:
+        with ctx.banco.conexao() as con:
+            perfil = con.execute("SELECT pasta_estudio FROM perfil WHERE id = ?", (perfil_id,)).fetchone()
+        if not perfil:
+            raise HTTPException(404, "Perfil não encontrado.")
+        return Path(perfil["pasta_estudio"])
+
+    @r.get("/{perfil_id}/banco", response_model=list[AssetDoBanco])
+    def buscar_no_banco(perfil_id: int, busca: str = "", tipo: str | None = None):
+        """Busca por etiqueta, tema, nome, origem, licença ou canal que usou (sem acento); vazio, o banco inteiro."""
+        try:
+            return [AssetDoBanco(**i) for i in banco_de_assets.buscar(estudio_ou_404(perfil_id), busca, tipo, estrito=True)]
+        except banco_de_assets.IndiceIlegivel as e:
+            raise HTTPException(409, str(e)) from e
+
+    @r.put("/{perfil_id}/banco/{asset_id}/etiquetas", response_model=AssetDoBanco)
+    def etiquetar_no_banco(perfil_id: int, asset_id: str, novas: EtiquetasDoAsset):
+        """A correção pela tela: as etiquetas do asset passam a ser estas."""
+        estudio = estudio_ou_404(perfil_id)
+        try:
+            banco_de_assets.etiquetar(estudio, {asset_id: novas.etiquetas}, trocar=True)
+            item = next((i for i in banco_de_assets.ler(estudio, estrito=True) if i["id"] == asset_id), None)
+        except banco_de_assets.IndiceIlegivel as e:
+            raise HTTPException(409, str(e)) from e
+        if not item:
+            raise HTTPException(404, "Esse asset não está mais no banco.")
+        return AssetDoBanco(**item)
+
+    @r.get("/{perfil_id}/banco/{asset_id}/arquivo")
+    def arquivo_do_banco(perfil_id: int, asset_id: str):
+        estudio = estudio_ou_404(perfil_id)
+        item = next((i for i in banco_de_assets.ler(estudio) if i["id"] == asset_id), None)
+        arquivo = banco_de_assets.arquivo(estudio, item) if item else None
+        if not arquivo or not arquivo.is_file():
+            raise HTTPException(404, "Esse asset não está mais no banco.")
+        return FileResponse(arquivo)
 
     return r
