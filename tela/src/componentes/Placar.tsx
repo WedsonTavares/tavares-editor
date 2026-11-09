@@ -63,12 +63,12 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
       {achado && <p className="dica">{achado}</p>}
       {erro && <p className="erro-texto">{erro}</p>}
       {placar.videos.length > 0 && (
-        <table className="tabela">
+        <div className="tabela-rolagem"><table className="tabela">
           <thead><tr><th>Vídeo</th><th>Views</th><th>Curtidas</th><th>Comentários</th><th>Retenção</th><th>Cliques</th><th>Decisão</th></tr></thead>
           <tbody>
             {placar.videos.map((v) => (
               <tr key={v.id}>
-                <td className="texto-cortado" title={v.lido_em ? `Lido em ${new Date(v.lido_em).toLocaleString("pt-BR")}` : "Ainda sem números"}>
+                <td className="texto-cortado titulo-tabela" title={v.lido_em ? `Lido em ${new Date(v.lido_em).toLocaleString("pt-BR")}` : "Ainda sem números"}>
                   <span className="numeros">{doisDigitos(v.numero)}</span> {v.titulo}
                 </td>
                 <td className="numeros">{numero(v.visualizacoes)}</td><td className="numeros">{numero(v.curtidas)}</td>
@@ -77,7 +77,7 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {placar.fora_do_painel.length > 0 && (
         <p className="dica">No YouTube, mas não no painel: {placar.fora_do_painel.map((f) => f.titulo).join("; ")}. Se algum for de um vídeo do painel, cole o link na aba Métricas dele.</p>

@@ -58,8 +58,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
   border: 1px solid var(--borda); background: var(--fundo); min-width: 0;
 }
 .entrada:focus { border-color: var(--azul); outline: none; }
-.linha { display: flex; gap: 8px; align-items: center; }
-.linha > .entrada { flex: 1; }
+.linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }  /* sem espaço, os botões descem */
+.linha > .entrada { flex: 1 1 220px; min-width: 0; }
+.linha > .botao { flex: none; }
 .erro-texto { color: var(--erro); font-size: 12px; }
 .dica { color: var(--texto-2); font-size: 12px; }
 
@@ -92,6 +93,8 @@ body.arrastando-coluna, body.arrastando-coluna * { cursor: col-resize !important
 body.arrastando-linha, body.arrastando-linha * { cursor: row-resize !important; user-select: none; }
 
 .area { display: grid; grid-template-rows: 32px minmax(0, 1fr); }
+/* o conteúdo de cada área encolhe com ela: sem isso, um título que não quebra linha ou uma tabela larga empurra o Monitor todo */
+.area > *, .videos > *, .secao-canal > *, .cartoes-video > *, .placar > * { min-width: 0; }
 .area-topo {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; overflow: hidden;
   padding: 0 10px 0 12px; border-bottom: 1px solid var(--borda);
@@ -243,7 +246,7 @@ select.entrada { appearance: auto; }
 @media (max-width: 720px) { .duas-colunas, .alternador { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------ tarefa 04: vídeos, etapas e fila */
-.videos { display: grid; gap: 12px; align-content: start; }
+.videos { display: grid; gap: 12px; align-content: start; container-type: inline-size; }
 .videos h3 { margin: 0; font-size: 15px; }
 .cartoes-video { display: grid; gap: 6px; }
 .cartao-video { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--raio);
@@ -376,6 +379,10 @@ a.botao { text-decoration: none; justify-self: start; }
 .tabela th { text-align: left; color: var(--texto-2); font-weight: 500; padding: 4px 8px; border-bottom: 1px solid var(--borda); }
 .tabela td { padding: 5px 8px; border-bottom: 1px solid var(--borda); max-width: 280px; }
 .tabela td.numeros { text-align: right; }
+/* o Placar cabe no Monitor estreito: o título usa o espaço que sobra e corta com "…"; se ainda não couber, rola de lado */
+.tabela-rolagem { overflow-x: auto; scrollbar-width: thin; }
+.tabela th, .tabela td.numeros { white-space: nowrap; }
+.tabela td.titulo-tabela { width: 100%; max-width: 0; min-width: 160px; }
 .entrada.curta { width: 80px; margin-left: 6px; }
 .log.proposta { white-space: pre-wrap; max-height: 40vh; }
 .passos { display: grid; gap: 10px; padding-left: 20px; margin: 0; }
@@ -452,6 +459,13 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .secao-canal .dica { margin: 0; }
 .situacao-video { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--texto-2); font-size: 12px; }
 .cartao-video > .estado { margin-left: auto; }
+/* Monitor estreito: a situação do vídeo desce para baixo do título, em vez de espremer o título até sumir */
+@container (max-width: 620px) {
+  .cartao-video { flex-wrap: wrap; row-gap: 4px; }
+  .cartao-video > .texto-cortado { flex: 1 1 calc(100% - 70px); }
+  .cartao-video > .situacao-video, .cartao-video > .estado { margin-left: 56px; }
+}
+
 .pautas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pauta { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--painel); }
 .pauta-topo { display: flex; align-items: baseline; gap: 10px; }
