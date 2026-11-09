@@ -1,0 +1,6 @@
+mundo.jpg (a textura do globo, tarefa 38) foi feita com os dados do Natural Earth, 1:50m, terra e lagos.
+
+Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.
+Os dados do Natural Earth são de domínio público.
+
+Para refazer a textura: scripts/gerar_mundo.py (o cabeçalho dele diz de onde baixar os dados).

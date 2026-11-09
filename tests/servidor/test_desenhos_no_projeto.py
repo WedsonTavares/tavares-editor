@@ -94,6 +94,37 @@ def test_nome_estranho_nao_vai_para_a_internet(tmp_path, internet, nome):
     assert internet == []
 
 
+def validar_cenas(tmp_path, cenas):
+    arquivo = tmp_path / "projeto.json"
+    arquivo.write_text(json.dumps({"titulo": "Globo", "cenas": cenas}, ensure_ascii=False), encoding="utf-8")
+    return validar_e_completar(arquivo, VOZ, "01_Globo.mp4")
+
+
+def cena(n, **extra):
+    return {"id": f"S{n:02d}", "texto": "Uma frase da cena.", "camera": [12.5, 41.9, 2.4], **extra}
+
+
+def test_globo_na_abertura_e_numa_viagem_passa(tmp_path):
+    """Tarefa 38: o globo da abertura e o do meio do vídeo, com cuidado e sem exagero (pedido do Wedson, 09/11)."""
+    projeto = validar_cenas(tmp_path, [cena(1, globo={"de": [-40, 10]}), cena(2), cena(3, globo={}), cena(4, globo=True)])
+
+    assert projeto["cenas"][0]["globo"] == {"de": [-40, 10]}
+
+
+@pytest.mark.parametrize("cenas, trecho", [
+    ([cena(1), {"id": "S02", "texto": "Sem câmera.", "globo": {}}], "camera"),
+    ([cena(1, globo={"de": [-200, 10]})], "de"),
+    ([cena(1, globo={"dur": 20})], "dur"),
+    ([cena(1, globo="sim")], "globo"),
+    ([cena(n, globo={}) for n in range(1, 5)], "no máximo 3"),
+])
+def test_globo_que_exagera_ou_quebraria_o_motor_e_barrado(tmp_path, cenas, trecho):
+    with pytest.raises(ProjetoInvalido) as e:
+        validar_cenas(tmp_path, cenas)
+
+    assert trecho in str(e.value)
+
+
 @pytest.mark.parametrize("elemento, trecho", [
     ({"tipo": "area"}, "pontos ou elipse"),
     ({"tipo": "area", "pontos": [[13.5, 42.0], [13.6, 42.0]]}, "pontos ou elipse"),

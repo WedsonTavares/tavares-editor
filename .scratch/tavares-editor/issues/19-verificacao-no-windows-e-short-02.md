@@ -9,15 +9,15 @@
 - [ ] Instalador rodado no pcprincipal, pedindo permissão item a item: os acentos aparecem certos na janela, cada winget termina, e o programa instalado aparece na lista sem precisar reabrir.
 - [ ] O instalador cria o atalho Tavares Editor (com o ícone da claquete) e rodar de novo não pergunta nada.
 - [ ] A tela Programas mostra as mesmas versões que o instalador, e o Instalar de um programa que falta funciona (o Windows pede permissão de administrador quando precisa).
-- [ ] As skills aparecem nas contas do Claude: `dir` na pasta de cada conta mostra `skills <JUNCTION>`, e o Claude da etapa segue a fabrica-videos-dark e o humanizer.
+- [x] As skills aparecem nas contas do Claude: `dir` na pasta de cada conta mostra `skills <JUNCTION>`, e o Claude da etapa segue a fabrica-videos-dark e o humanizer. (09/11: as três contas com `skills` e `projects` como junção; o CONTEXTO.md do Short 03 registra o humanizer)
 - [ ] O atalho abre o console minimizado e o Chrome em modo aplicativo (o Edge fica de reserva). "Fechar painel" e o X desligam o servidor.
 - [ ] A janela de pastas, "Abrir pasta", "Abrir no terminal" e "Abrir YouTube Studio" funcionam.
 - [ ] O PC não suspende durante a montagem.
-- [ ] VoiceStudio de verdade: lista de vozes, Ouvir e narração com a voz IA.
-- [ ] A montagem final usa NVENC (o log não traz o aviso de CPU).
-- [ ] "Atualizar" funciona com o login do GitHub pelo Git Credential Manager.
-- [ ] Short 01 trazido pela migração e aparecendo como vídeo pronto.
-- [ ] Short 02 feito pelo painel do roteiro ao pacote: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova.
+- [x] VoiceStudio de verdade: lista de vozes, Ouvir e narração com a voz IA. (09/11: Shorts 02 e 03 narrados pela voz de verdade; a conferência achou e o Wedson corrigiu o texto da amostra da "IA top")
+- [x] A montagem final usa NVENC (o log não traz o aviso de CPU). (09/11: "Codificação: NVENC (placa)" na conferência dos Shorts 02 e 03)
+- [x] "Atualizar" funciona com o login do GitHub pelo Git Credential Manager. (09/11: o Wedson atualizou pelo botão depois dos pushes do dia)
+- [x] Short 01 trazido pela migração e aparecendo como vídeo pronto. (09/11: `01 - Piratas` com o MP4, o pacote e as métricas)
+- [x] Short 02 feito pelo painel do roteiro ao pacote: quadro-chave, narração, montagem, aprovação final e pacote. O Wedson assiste e aprova. (09/11: o vídeo 03 tem o vídeo final e o pacote; o Short 03, vídeo 05, também)
 - [ ] Perfil da esposa criado, sem enxergar nada do perfil do Wedson.
 - [ ] Contas do Claude: "Entrar" em cada conta (Wedson, Wedson 81, Dini), `/login` no terminal, a conta aparece "Livre" com o e-mail. A pasta `projects` de cada conta é uma junção para a pasta de conversas compartilhada (`dir` mostra `<JUNCTION>`).
 - [ ] Rodízio de verdade: quando uma conta bate no limite numa etapa, a etapa continua na próxima, com a mesma sessão.

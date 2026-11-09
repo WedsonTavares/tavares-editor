@@ -10,7 +10,8 @@ Leia junto: `HANDOFF.md` (histórico e estado de cada tarefa), `docs/decisoes.md
 | --- | --- |
 | O painel (um clone do GitHub feito pelo `INSTALAR.bat`) | `C:\Users\wedso\Desktop\Tavares Editor` |
 | Os vídeos (o estúdio do perfil do Wedson) | `C:\Users\wedso\Desktop\Videos Dark Tavares` |
-| Banco, contas do Claude e chave do YouTube (fora do Git) | `C:\Users\wedso\Desktop\Tavares Editor\dados\` |
+| Banco, contas do Claude e chave do YouTube (fora do Git) | `%LOCALAPPDATA%\TavaresEditor` (`C:\Users\wedso\AppData\Local\TavaresEditor`) |
+| O código, para desenvolver (clone de trabalho do Claude Code) | `C:\Users\wedso\Desktop\Códigos Wedson Tavares\tavares-editor` |
 | Python do painel | `C:\Users\wedso\Desktop\Tavares Editor\.venv\Scripts\python.exe` |
 
 ## Como trabalhar no código

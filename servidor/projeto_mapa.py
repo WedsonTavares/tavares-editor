@@ -187,6 +187,35 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
 
     for c in projeto["cenas"]:
         olhar(c.get("elementos", []), f"cena {c['id']}")
+    problemas += _globos(projeto["cenas"])
+    return problemas
+
+
+GLOBOS_NO_MAXIMO = 3  # a abertura e duas viagens: o globo dá imersão, não vira o vídeo (pedido do Wedson, 09/11)
+
+
+def _globos(cenas: list[dict]) -> list[str]:
+    """Tarefa 38: a viagem pelo globo no começo da cena. Ela chega na câmera da própria cena."""
+    problemas, com_globo = [], 0
+    for c in cenas:
+        g = c.get("globo")
+        if g is None or g is False:
+            continue
+        com_globo += 1
+        onde = f"cena {c['id']}"
+        if g is not True and not isinstance(g, dict):
+            problemas.append(f"{onde}: globo '{g}' (use {{}} ou {{\"de\": [lon, lat], \"dur\": segundos}})")
+            continue
+        if c.get("camera") is None:
+            problemas.append(f"{onde}: a cena com globo precisa de camera (o lugar onde o globo chega)")
+        if isinstance(g, dict):
+            de, dur = g.get("de"), g.get("dur")
+            if de is not None and not (_numeros(de, 2) and -180 <= de[0] <= 180 and -90 <= de[1] <= 90):
+                problemas.append(f"{onde}: globo.de '{de}' (o ponto de onde o globo parte: [longitude, latitude])")
+            if dur is not None and not (isinstance(dur, (int, float)) and 1.5 <= dur <= 6):
+                problemas.append(f"{onde}: globo.dur '{dur}' (de 1,5 a 6 segundos)")
+    if com_globo > GLOBOS_NO_MAXIMO:
+        problemas.append(f"{com_globo} cenas com globo: no máximo {GLOBOS_NO_MAXIMO} (a abertura e as mudanças grandes de lugar)")
     return problemas
 
 

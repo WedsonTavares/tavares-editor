@@ -43,6 +43,22 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - Abertura: o gancho aparece na primeira palavra (o título com a pergunta, ou o número que surpreende), junto do lugar no mapa. Nada de começo parado.
 - Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco.
 
+## O globo (na cena)
+
+A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
+
+- Abertura: `"globo": {"de": [-40, 10]}` na primeira cena. A Terra inteira gira de `de` (o ponto que aparece no começo) até o lugar da história e aproxima. Sem `de`, ela parte um pouco a oeste do lugar.
+- Mudança grande de lugar no meio do vídeo: `"globo": {}` na cena que vai para o lugar novo. O mapa se afasta, gira e aproxima no lugar novo. Para lugar perto, quase não afasta.
+- `dur`: os segundos da viagem, de 1,5 a 6 (padrão 3,2). O resto da cena segue no mapa.
+- Sem exagero: no máximo 3 cenas com globo por vídeo, a abertura e as mudanças grandes de lugar. Lugar vizinho viaja pelo mapa, como sempre.
+- Enquanto o globo está na tela, só aparecem os painéis (título, faixa, cartão...) e a legenda; o que é preso ao mapa (ícone, rótulo, área, frota) aparece depois do mergulho. Na abertura, o título com a pergunta vai bem por cima da Terra girando.
+- O lugar de chegada é a `camera` da cena e precisa estar no mapa (de -14 a 46 de longitude e de 0 a 72 de latitude).
+
+```json
+{"id": "S01", "texto": "Como Roma secou um lago para plantar?", "camera": [13.3, 42.0, 3.0], "globo": {"de": [-40, 10]},
+ "elementos": [{"tipo": "titulo", "texto": "UM LAGO SEM SAÍDA", "em": ":roma", "y": 300}]}
+```
+
 ## A conferência do desenho
 
 Depois que o projeto fica pronto, o motor desenha cada cena em folhas de contato (`quadro-chave/revisao/folha_*.jpg`) e mede o que estraga o vídeo: painéis que se cobrem, ícones escondidos ou empilhados, o que cobre a legenda ou sai da tela, palavra de `em` que a cena não fala (o elemento entra fora de sincronia), régua curta demais para ler, painel que fica por muitas cenas, tela lotada, abertura parada e fechamento sujo. Você recebe as folhas e o relatório e corrige antes da aprovação.

@@ -1564,6 +1564,78 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
          'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte}
 
+# ----------------------------------------------------------------- globo (tarefa 38)
+try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
+    import numpy as np
+except ImportError:
+    np = None
+
+GLOBO_RAIO = 430           # px numa tela de 1080: a Terra inteira, com folga
+GLOBO_DUR = 3.2            # s: a duração padrão da viagem pelo globo
+GLOBO_LONGE = 40.0         # graus: de lugar a lugar mais perto que isso, o globo não afasta até a Terra inteira
+FUNDO_DO_GLOBO = (24, 18, 14)
+HALO = (230, 214, 170)
+_TEXTURA = None
+
+def textura_do_mundo():
+    """O mundo no estilo do mapa (assets/mundo.jpg, do Natural Earth, domínio público; ver scripts/gerar_mundo.py)."""
+    global _TEXTURA
+    if _TEXTURA is None:
+        _TEXTURA = np.asarray(Image.open(os.path.join(ASSETS, 'mundo.jpg')).convert('RGB'), dtype=np.float32)
+    return _TEXTURA
+
+def lonlat_xyz(lon, lat):
+    lo, la = math.radians(lon), math.radians(lat)
+    return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la))
+
+def entre_lugares(a, b, k):
+    """O ponto a uma fração k do caminho mais curto pela esfera (de a para b, em [lon, lat])."""
+    pa, pb = lonlat_xyz(*a[:2]), lonlat_xyz(*b[:2])
+    dot = clamp(sum(x * y for x, y in zip(pa, pb)), -1.0, 1.0)
+    om = math.acos(dot)
+    if om < 1e-6:
+        return b[0], b[1]
+    s = math.sin(om)
+    p = [math.sin((1 - k) * om) / s * x + math.sin(k * om) / s * y for x, y in zip(pa, pb)]
+    return math.degrees(math.atan2(p[1], p[0])), math.degrees(math.asin(clamp(p[2], -1.0, 1.0)))
+
+def distancia_graus(a, b):
+    pa, pb = lonlat_xyz(*a[:2]), lonlat_xyz(*b[:2])
+    return math.degrees(math.acos(clamp(sum(x * y for x, y in zip(pa, pb)), -1.0, 1.0)))
+
+def log_lerp(a, b, k):
+    return math.exp(lerp(math.log(a), math.log(b), k))
+
+def desenhar_globo(lon0, lat0, R, cxs, cys):
+    """A Terra em projeção ortográfica (como vista do espaço), centrada em lon0/lat0, com raio R e centro (cxs, cys) na
+    tela. Luz suave de cima à esquerda e a borda escurecendo, sem exagero. Devolve uma imagem RGBA do tamanho da tela."""
+    tex = textura_do_mundo(); Ht, Wt = tex.shape[:2]
+    saida = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    x0, x1 = max(0, int(cxs - R) - 1), min(W, int(cxs + R) + 2)
+    y0, y1 = max(0, int(cys - R) - 1), min(H, int(cys + R) + 2)
+    if x1 <= x0 or y1 <= y0:
+        return saida
+    ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    x = (xs + 0.5 - cxs) / R; y = (cys - ys - 0.5) / R
+    r2 = x * x + y * y
+    z = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
+    sf, cf = math.sin(math.radians(lat0)), math.cos(math.radians(lat0))
+    lat = np.degrees(np.arcsin(np.clip(z * sf + y * cf, -1.0, 1.0)))
+    lon = lon0 + np.degrees(np.arctan2(x, z * cf - y * sf))
+    u = ((lon + 180.0) % 360.0) / 360.0 * Wt - 0.5
+    v = np.clip((90.0 - lat) / 180.0 * Ht - 0.5, 0, Ht - 1.001)
+    u0 = np.floor(u).astype(np.int32); v0 = np.floor(v).astype(np.int32)
+    fu = (u - u0)[..., None]; fv = (v - v0)[..., None]
+    u0 %= Wt; u1 = (u0 + 1) % Wt; v1 = np.minimum(v0 + 1, Ht - 1)
+    cor = (tex[v0, u0] * (1 - fu) * (1 - fv) + tex[v0, u1] * fu * (1 - fv) +
+           tex[v1, u0] * (1 - fu) * fv + tex[v1, u1] * fu * fv)
+    luz = 0.80 + 0.20 * z + 0.08 * np.clip(-0.45 * x + 0.55 * y, -1, 1)  # a borda escurece; luz de cima à esquerda
+    rgb = np.clip(cor * luz[..., None], 0, 255)
+    alfa = np.clip((1.0 - np.sqrt(r2)) * R, 0.0, 1.0) * 255.0  # a borda lisa
+    rgba = np.dstack([rgb, alfa]).astype(np.uint8)
+    saida.paste(Image.fromarray(rgba, 'RGBA'), (x0, y0))
+    return saida
+
 # ----------------------------------------------------------------- composição
 class Video:
     def __init__(self, proj, linha):
@@ -1590,6 +1662,62 @@ class Video:
         if self.cams[0] is None:
             die('A primeira cena precisa de "camera": [lon, lat, zoom].')
         self.empurrao = float(proj.get('empurrao_camera', 0.035))
+        self.globos = {}  # tarefa 38: a viagem pelo globo no começo da cena (abertura ou mudança grande de lugar)
+        for i, c in enumerate(proj['cenas']):
+            g = c.get('globo')
+            if g is None or g is False:  # "globo": {} (sem opções) também vale
+                continue
+            if np is None:
+                log('  aviso: sem o numpy, a viagem pelo globo fica no mapa plano')
+                break
+            g = g if isinstance(g, dict) else {}
+            cid = c['id']; alvo = self.cams[i]
+            if 'de' in g:
+                origem, plano = (float(g['de'][0]), float(g['de'][1]), None), False
+            elif i > 0:
+                anterior = self.cams[i - 1]
+                origem, plano = (anterior[0], anterior[1], anterior[2] * (1 + self.empurrao)), True
+            else:  # abertura sem "de": a Terra vista um pouco a oeste e mais perto do equador, para girar até o lugar
+                origem, plano = (alvo[0] - 70.0, alvo[1] * 0.35, None), False
+            t0 = linha.inicio[cid]
+            dur = max(1.0, min(float(g.get('dur', GLOBO_DUR)), linha.fim_cena(cid) - t0 - 0.2))
+            self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
+                                'distancia': distancia_graus(origem, alvo)}
+
+    def raio_do_plano(self, lat, zoom):
+        """O raio do globo em que ele fica na escala do mapa plano naquele zoom: o mergulho não dá pulo."""
+        return self.mapa.k * zoom * ESCALA / 3.0 * 180.0 / math.pi
+
+    ENTRA, SAI = 0.12, 0.86  # frações da viagem: a dissolução vinda do mapa plano e a ida para ele
+
+    def globo_em(self, t):
+        """(lon, lat, raio, quanto do globo aparece, câmera do mapa plano que aparece por baixo) ou None.
+        Nas dissoluções a Terra fica parada no ponto e na escala do mapa plano: nada de costa dupla."""
+        for g in self.globos.values():
+            s = (t - g['t0']) / g['dur']
+            if not 0 <= s < 1:
+                continue
+            A, B = g['origem'], g['alvo']
+            longe = GLOBO_RAIO * ESCALA
+            R_B = self.raio_do_plano(B[1], B[2])
+            if s >= self.SAI:  # chegou: a escala acompanha a câmera da cena (com o empurrão dela), e o mapa aparece
+                R = self.raio_do_plano(B[1], self.camera(t)[2])
+                return B[0], B[1], R, 1 - (s - self.SAI) / (1 - self.SAI), 'alvo'
+            if g['plano']:
+                R_A = self.raio_do_plano(A[1], A[2])
+                if s < self.ENTRA:  # saindo do mapa plano: parada no ponto e na escala dele
+                    return A[0], A[1], R_A, s / self.ENTRA, A
+                f = clamp(g['distancia'] / GLOBO_LONGE)  # lugar perto: afasta pouco, sem mostrar a Terra inteira
+                meio = log_lerp(min(R_A, R_B), longe, f)
+                lon, lat = entre_lugares(A, B, ease_in_out((s - 0.22) / 0.42))
+                R = (log_lerp(R_A, meio, ease_in_out((s - self.ENTRA) / 0.26)) if s < 0.38 else meio if s < 0.5
+                     else log_lerp(meio, R_B, ease_in_out((s - 0.5) / (self.SAI - 0.5))))
+            else:  # abertura: a Terra inteira gira até o lugar e aproxima
+                lon, lat = entre_lugares(A, B, ease_in_out((s - 0.04) / 0.56))
+                R = (longe * (0.94 + 0.06 * ease_in_out(s / 0.35)) if s < 0.35
+                     else log_lerp(longe, R_B, ease_in_out((s - 0.35) / (self.SAI - 0.35))))
+            return lon, lat, R, 1.0, None
+        return None
 
     def camera(self, t):
         L = self.L; ordem = L.ordem
@@ -1603,7 +1731,7 @@ class Video:
         alvo = self.cams[i]
         T0 = L.inicio[ordem[i]]; T1 = L.fim_cena(ordem[i])
         dur_tr = float(self.proj['cenas'][i].get('transicao', 0.9))
-        ini = fim(i - 1) if i > 0 else alvo
+        ini = fim(i - 1) if i > 0 and ordem[i] not in self.globos else alvo  # com globo, quem viaja é o globo
         if t < T0 + dur_tr and ini != alvo:
             k = ease_in_out((t - T0) / dur_tr)
             # zoom em escala log, com leve afastamento no meio para viagens longas
@@ -1627,7 +1755,38 @@ class Video:
         return fixas, fades
 
     def quadro(self, t):
-        cam = self.camera(t)
+        globo = self.globo_em(t) if self.globos else None
+        if globo is None:
+            return self.quadro_plano(t)
+        lon, lat, R, alfa, cam_plano = globo
+        g = self.quadro_globo(t, lon, lat, R)
+        if alfa >= 0.999 or cam_plano is None:
+            return g
+        cam = self.camera(t) if cam_plano == 'alvo' else cam_plano
+        return Image.blend(self.quadro_plano(t, cam), g, alfa)  # o mergulho (ou a saída) do mapa plano
+
+    def quadro_globo(self, t, lon, lat, R):
+        """A Terra girando, com os painéis e a legenda por cima; o que é preso ao mapa espera o mergulho."""
+        q = Image.new('RGBA', (W, H), FUNDO_DO_GLOBO + (255,))
+        longe, perto = GLOBO_RAIO * ESCALA, max(GLOBO_RAIO * ESCALA * 1.01, self.raio_do_plano(lat, 1.0))
+        cys = H * lerp(0.46, 0.5, clamp((R - longe) / (perto - longe)))  # sobe da legenda e desce até o centro do mapa
+        if R < H:  # o halo fraco em volta da Terra, enquanto ela cabe na tela
+            halo = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(halo).ellipse((W / 2 - R * 1.035, cys - R * 1.035, W / 2 + R * 1.035, cys + R * 1.035), fill=70)
+            q.paste(HALO + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
+        q.alpha_composite(desenhar_globo(lon, lat, R, W / 2, cys))
+        cam = self.camera(t); cx = self.mapa.caixa(cam)
+        d = ImageDraw.Draw(q)
+        for e in self.elems:
+            if e.s['tipo'] in PAINEIS and e.ativo(t):
+                e.desenhar(t, q, d, cx, cam)
+                d = ImageDraw.Draw(q)
+        self.legenda(t, q)
+        q.alpha_composite(self.vinheta(q.size))
+        return q.convert('RGB')
+
+    def quadro_plano(self, t, cam=None):
+        cam = cam or self.camera(t)
         fixas, fades = self.camadas_mapa(t)
         fundo, cx = self.mapa.render(cam, fixas, fades)
         q = fundo.convert('RGBA')
@@ -1660,10 +1819,12 @@ class Video:
         global _REG, _ATUAL
         cam = self.camera(t); cx = self.mapa.caixa(cam)
         tela = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(tela)
+        globo = self.globo_em(t) if self.globos else None
+        tipos = PAINEIS if globo and globo[3] >= 0.999 else PAINEIS + NO_MAPA  # no globo, o que é do mapa não aparece
         _REG = []
         try:
             for e in self.elems:
-                if e.s['tipo'] in PAINEIS + NO_MAPA and e.ativo(t):
+                if e.s['tipo'] in tipos and e.ativo(t):
                     _ATUAL = e
                     e.desenhar(t, tela, d, cx, cam)
                     d = ImageDraw.Draw(tela)
@@ -1749,10 +1910,13 @@ class Video:
         ev = []
         for e in self.elems:
             ev.extend(e.sfx)
-        # whoosh nas viagens de câmera
+        # whoosh nas viagens de câmera (no globo: ao sair e ao mergulhar)
         for i, cid in enumerate(self.L.ordem[1:], 1):
-            if self.cams[i] != self.cams[i - 1]:
+            if self.cams[i] != self.cams[i - 1] and cid not in self.globos:
                 ev.append((self.L.inicio[cid], 'whoosh', 0.4))
+        for g in self.globos.values():
+            ev.append((g['t0'], 'whoosh', 0.35))
+            ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', 0.45))
         return sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
 
 # ----------------------------------------------------------------- render paralelo
