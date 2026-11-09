@@ -58,6 +58,7 @@ class ProjetoMapa(BaseModel):
     model_config = ConfigDict(extra="allow")
     titulo: str
     cenas: list[Cena]
+    pronuncia: dict[str, str] | None = None  # o nome que a voz lê errado e como ela deve ler ({"Arles": "Árlis"})
 
     @field_validator("cenas")
     @classmethod

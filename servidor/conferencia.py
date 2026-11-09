@@ -219,7 +219,21 @@ def _assinatura(arquivo: Path) -> str:
     return f"{s.st_size}-{s.st_mtime_ns}"
 
 
-def conferir_parte(pasta: Path, cena: dict, transcrever: Callable[[Path], str], antes: Parte | None = None) -> Parte:
+def para_a_voz(texto: str, pronuncia: dict | None) -> str:
+    """O texto como a voz lê: cada nome do "pronuncia" do projeto ({"Arles": "Árlis"}) trocado pela grafia de pronúncia,
+    palavra inteira (a mesma troca do motor). Só a voz usa; a legenda e o roteiro ficam com a grafia certa."""
+    for certo, como_le in (pronuncia or {}).items():
+        texto = re.sub(r"(?<!\w)" + re.escape(certo) + r"(?!\w)", como_le, texto, flags=re.IGNORECASE)
+    return texto
+
+
+def fala_da_cena(cena: dict, projeto: dict) -> str:
+    """O que a voz deve ler nesta cena: a fala (ou o texto) com a pronúncia do projeto."""
+    return para_a_voz(cena.get("fala") or cena["texto"], projeto.get("pronuncia"))
+
+
+def conferir_parte(pasta: Path, cena: dict, transcrever: Callable[[Path], str], antes: Parte | None = None,
+                   pronuncia: dict | None = None) -> Parte:
     audio = pasta / "audio" / f"{cena['id']}.wav"
     if not audio.exists():
         return Parte(cena["id"], False, 0, ["falta o áudio"])
@@ -234,7 +248,7 @@ def conferir_parte(pasta: Path, cena: dict, transcrever: Callable[[Path], str], 
         motivos.append(f"áudio estourado ({cortados} trechos cortados no limite)")
     if media < VOLUME_MINIMO:
         motivos.append("volume muito baixo (quase mudo)")
-    fala = cena.get("fala") or cena["texto"]
+    fala = fala_da_cena(cena, {"pronuncia": pronuncia})
     esperado = max(1.0, len(palavras(fala)) / PALAVRAS_POR_MINUTO * 60)
     if duracao < esperado * DURACAO_MIN or duracao > esperado * DURACAO_MAX:
         motivos.append(f"duração estranha ({duracao:.1f} s; o esperado era perto de {esperado:.1f} s)")
@@ -248,7 +262,7 @@ def conferir_parte(pasta: Path, cena: dict, transcrever: Callable[[Path], str], 
 
 def conferir(pasta: Path, projeto: dict, transcrever: Callable[[Path], str]) -> list[Parte]:
     antes = ler(pasta)
-    partes = [conferir_parte(pasta, c, transcrever, antes.get(c["id"])) for c in projeto.get("cenas", [])]
+    partes = [conferir_parte(pasta, c, transcrever, antes.get(c["id"]), projeto.get("pronuncia")) for c in projeto.get("cenas", [])]
     gravar(pasta, partes)
     return partes
 
@@ -296,7 +310,7 @@ def audio_velho(pasta: Path, projeto: dict) -> list[str]:
             meta = json.loads(_meta(pasta, c["id"]).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             meta = {}
-        if meta.get("fala") != (c.get("fala") or c["texto"]) or meta.get("voz") != voz:
+        if meta.get("fala") != fala_da_cena(c, projeto) or meta.get("voz") != voz:
             velhas.append(c["id"])
     return velhas
 
@@ -306,7 +320,7 @@ def registrar_audio(pasta: Path, projeto: dict) -> None:
     voz = (projeto.get("voz") or {}).get("perfil")
     for c in projeto.get("cenas", []):
         if (pasta / "audio" / f"{c['id']}.wav").exists() and not _meta(pasta, c["id"]).exists():
-            _meta(pasta, c["id"]).write_text(json.dumps({"fala": c.get("fala") or c["texto"], "voz": voz}, ensure_ascii=False),
+            _meta(pasta, c["id"]).write_text(json.dumps({"fala": fala_da_cena(c, projeto), "voz": voz}, ensure_ascii=False),
                                               encoding="utf-8")
 
 

@@ -128,6 +128,14 @@ def sintetizar(voz, texto):
                                            'response_format': 'wav', 'language': voz.get('idioma', 'pt'),
                                            'speed': voz.get('velocidade', 1.0), 'num_step': voz.get('num_step', 32)})
 
+def para_a_voz(texto, pronuncia):
+    """O texto como a voz lê: cada nome do "pronuncia" do projeto ({"Arles": "Árlis"}) trocado pela grafia de pronúncia,
+    palavra inteira. Só a voz usa; o texto, a legenda e o roteiro ficam com a grafia certa (Short 06: a legenda saiu
+    "ÁRLIS")."""
+    for certo, como_le in (pronuncia or {}).items():
+        texto = re.sub(r'(?<!\w)' + re.escape(certo) + r'(?!\w)', como_le, texto, flags=re.IGNORECASE)
+    return texto
+
 def blocos_de_cenas(cenas, faltam):
     """As cenas sem áudio, seguidas, agrupadas em blocos (até BLOCO_CENAS cenas ou BLOCO_CARACTERES de fala)."""
     ids = {c['id'] for c in faltam}
@@ -214,6 +222,7 @@ def gerar_narracao(proj, pasta):
     """Narra as cenas sem áudio. As seguidas saem em blocos (tarefa 36: a entonação continua de uma frase para a outra) e
     são cortadas no silêncio entre uma e outra; sem um corte seguro, as do bloco saem uma a uma, como antes."""
     voz = proj['voz']
+    fala_de = lambda c: para_a_voz(c.get('fala', c['texto']), proj.get('pronuncia'))
     os.makedirs(os.path.join(pasta, 'audio'), exist_ok=True)
     faltam = [c for c in proj['cenas'] if not os.path.exists(os.path.join(pasta, 'audio', c['id'] + '.wav'))]
     if not faltam:
@@ -235,7 +244,7 @@ def gerar_narracao(proj, pasta):
         if len(bloco) > 1:
             log(f'Narração {ids}, de uma vez...')
             progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {ids}')
-            falas = [c.get('fala', c['texto']) for c in bloco]
+            falas = [fala_de(c) for c in bloco]
             arq = os.path.join(pasta, 'audio', '_bloco.wav')
             try:
                 open(arq, 'wb').write(sintetizar(voz, ' '.join(falas)))
@@ -259,7 +268,7 @@ def gerar_narracao(proj, pasta):
             log(f'  aviso: a emenda entre as cenas de {ids} não apareceu na transcrição; narrando uma a uma')
         for c in bloco:
             log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
-            gravar(c, sintetizar(voz, c.get('fala', c['texto'])))
+            gravar(c, sintetizar(voz, fala_de(c)))
     progresso('narracao', feito=len(faltam), total=len(faltam))
 
 def transcrever(path, prompt=''):
@@ -551,6 +560,8 @@ def caixa_texto(txt, f, pad_x, pad_y, cor_fundo, cor_texto, raio=12, borda=None)
     _cache[k] = im
     return im
 
+LARGURA_UTIL = 960  # px numa tela de 1080: o texto mais largo que isso encolhe, para não encostar nas bordas
+
 def faixa_img(txt, tam=46, cor='#a8261f'):
     k = ('fx', txt, tam, cor)
     if k in _cache:
@@ -559,6 +570,9 @@ def faixa_img(txt, tam=46, cor='#a8261f'):
     tmp = ImageDraw.Draw(Image.new('L', (1, 1)))
     l, t, r, b = tmp.textbbox((0, 0), txt, font=f, anchor='lt')
     tw, th = r - l, b - t
+    cabe = S(LARGURA_UTIL) - 2 * S(34) - 2 * S(34)  # o texto, sem as margens e as pontas dobradas da faixa
+    if tw > cabe and tam > 18:  # faixa comprida encolhe para caber
+        return faixa_img(txt, max(18, tam * cabe / tw), cor)
     px, py = S(34), S(16)
     w, h = tw + 2 * px, th + 2 * py
     ponta = S(34)
@@ -639,6 +653,18 @@ class Elemento:
     def preparar(self):
         pass
 
+    ESPERA = 0.8   # s: o painel que ficaria vazio na tela mais que isso entra junto do primeiro conteúdo
+    MOSTRA = 1.0   # s: o último conteúdo de um painel fica na tela pelo menos isso antes de ele sair
+
+    def entrar_junto(self, primeiro):
+        """Short 06 (09/11): a lupa e a barra de fôlego entravam vazias e ficavam assim por segundos. Quando o primeiro
+        conteúdo vem bem depois, o painel entra logo antes dele. Devolve True se mudou a entrada."""
+        if primeiro is None or primeiro <= self.t0 + self.ESPERA:
+            return False
+        self.t0 = primeiro - 0.4
+        self.t1 = max(self.t1, self.t0 + float(self.s.get('minimo', 0.9)))
+        return True
+
     def ativo(self, t):
         return self.t0 <= t <= self.t1 + self.sai
 
@@ -668,6 +694,10 @@ class Titulo(Elemento):
         f = fonte('titulo', tam)
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 300)))
         linhas = self.s['texto'].split('\n')
+        larga = max(ImageDraw.Draw(Image.new('L', (1, 1))).textlength(ln, font=f) for ln in linhas)
+        if larga > S(LARGURA_UTIL):  # texto comprido encolhe para caber (Short 07: o título encostava nas bordas)
+            tam = tam * S(LARGURA_UTIL) / larga
+            f = fonte('titulo', tam)
         tmp = Image.new('RGBA', (int(S(1080)), int(S(tam * 1.35 * len(linhas) + 60))), (0, 0, 0, 0))
         dt = ImageDraw.Draw(tmp)
         for i, ln in enumerate(linhas):
@@ -821,11 +851,17 @@ class Regua(Elemento):
 class Cartao(Elemento):
     """Painel com linhas: ícone, número que sobe e rótulo."""
     def preparar(self):
+        def tempos():
+            for i, ln in enumerate(self.s['linhas']):
+                ln['_t'] = self.L.tempo(ln.get('em'), self.cena, self.t0 + 0.3 + i * 0.5)
+        tempos()
+        if self.s['linhas'] and self.entrar_junto(min(ln['_t'] for ln in self.s['linhas'])):
+            tempos()
+        if self.s['linhas']:
+            self.t1 = max(self.t1, max(ln['_t'] for ln in self.s['linhas']) + self.MOSTRA)
         self.sfx.append((self.t0, 'faixa', 0.5))
-        for i, ln in enumerate(self.s['linhas']):
-            tl = self.L.tempo(ln.get('em'), self.cena, self.t0 + 0.3 + i * 0.5)
-            ln['_t'] = tl
-            self.sfx.append((tl, 'impacto' if ln.get('forte') else 'pop', 0.35))
+        for ln in self.s['linhas']:
+            self.sfx.append((ln['_t'], 'impacto' if ln.get('forte') else 'pop', 0.35))
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t)); a = self.k_out(t)
         if a <= 0: return
@@ -957,10 +993,25 @@ class Pergaminho(Elemento):
 
 class Barras(Elemento):
     def preparar(self):
+        barras = self.s['barras']
+        def tempos():
+            for i, b in enumerate(barras):
+                b['_t'] = self.L.tempo(b.get('em'), self.cena, self.t0 + 0.4 + i * 0.9)
+        tempos()
+        if barras and self.entrar_junto(min(b['_t'] for b in barras)):
+            tempos()
+        if barras:  # Short 06: a última barra começava no fim da cena e o número dela ("UNS 5 DIAS") nunca aparecia
+            self.t1 = max(self.t1, max(b['_t'] for b in barras) + self.MOSTRA)
+        for b in barras:  # perto da saída, a barra enche mais depressa (longe dela, 1 s, como sempre)
+            b['_dur'] = clamp(self.t1 - b['_t'] - 0.9, 0.35, 1.0)
         self.sfx.append((self.t0, 'faixa', 0.5))
-        for i, b in enumerate(self.s['barras']):
-            b['_t'] = self.L.tempo(b.get('em'), self.cena, self.t0 + 0.4 + i * 0.9)
+        for b in barras:
             self.sfx.append((b['_t'], 'whoosh', 0.35))
+
+    def enchida(self, b, t):
+        """Quanto a barra b já encheu no instante t (0 a 1); o número aparece depois de 0,6."""
+        return ease_out(clamp((t - b['_t']) / b.get('_dur', 1.0)))
+
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t)); a = self.k_out(t)
         if a <= 0: return
@@ -972,7 +1023,7 @@ class Barras(Elemento):
         dd.rounded_rectangle((0, 0, w, h), S(26), fill=(243, 233, 207, 255), outline=(46, 34, 25, 255), width=int(S(5)))
         y = S(50)
         for b in self.s['barras']:
-            kb = ease_out(clamp((t - b['_t']) / 1.0))
+            kb = self.enchida(b, t)
             dd.text((S(40), y + S(18)), b['rotulo'], font=fonte('texto', 36), fill=(46, 34, 25), anchor='lm')
             bw = (w - S(80)) * b['frac'] * kb
             dd.rounded_rectangle((S(40), y + S(50), S(40) + max(S(16), bw), y + S(100)), S(12), fill=hexcor(b.get('cor', '#a8261f')))
@@ -1407,19 +1458,23 @@ class Lupa(Elemento):
     def preparar(self):
         self.raio = float(self.s.get('raio', 330))
         self.local = MapaLocal(self.s['centro'], self.s.get('km', 40), int(S(self.raio * 2)))
+        self.medido = None  # na revisão: [(filho ou 'escala', caixa no disco)] do último quadro medido
         self.filhos = []
         for spec in self.s.get('elementos', []):
             filho = self.DENTRO[spec['tipo']](spec, self.cena, self.L, self.local)
             if 'em' not in spec:
                 filho.t0 = self.t0 + 0.3
-            if 'ate' not in spec and not spec.get('fica'):
-                filho.t1 = self.t1
             self.filhos.append(filho)
             self.sfx.extend(filho.sfx)
+        if self.filhos:  # Short 06: a lupa ficava vazia esperando o que ia dentro dela
+            self.entrar_junto(min(f.t0 for f in self.filhos))
+        for filho in self.filhos:
+            if 'ate' not in filho.s and not filho.s.get('fica'):
+                filho.t1 = self.t1
         self.sfx.append((self.t0, 'whoosh', 0.45))
 
     def desenhar(self, t, q, d, cx, cam):
-        global _REG
+        global _REG, _ATUAL
         k = ease_back(self.k_in(t)); a = self.k_out(t)
         if a <= 0.01: return
         lado = self.local.lado
@@ -1427,13 +1482,21 @@ class Lupa(Elemento):
         dd = ImageDraw.Draw(disco)
         for i in range(0, lado, int(S(48))):  # a quadrícula fraca do papel de mapa
             dd.line((i, 0, i, lado), fill=(220, 206, 172, 255), width=1); dd.line((0, i, lado, i), fill=(220, 206, 172, 255), width=1)
-        guardado, _REG = _REG, None  # o que vai dentro da lupa não conta como elemento da tela na revisão
+        # o que vai dentro da lupa não conta como elemento da tela na revisão; ela confere à parte (em pixels do disco),
+        # com a barra de escala: Shorts 06 e 07, o sol embaixo da lua e o ícone em cima da escala
+        guardado, dono, _REG = _REG, _ATUAL, None
+        self.medido = [] if guardado is not None else None
         try:
             for filho in sorted(self.filhos, key=lambda f: f.camada_z):
                 if filho.ativo(t):
+                    if self.medido is not None:
+                        _REG, _ATUAL = [], filho
                     filho.desenhar(t, disco, ImageDraw.Draw(disco), None, cam)
+                    if self.medido is not None:
+                        self.medido.extend(_REG)
+                        _REG = None
         finally:
-            _REG = guardado
+            _REG, _ATUAL = guardado, dono
         if self.s.get('escala', True):  # a barra de escala, para dar a noção de tamanho
             km = float(self.s.get('km', 40)); passo = next(v for v in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if v >= km / 5)
             w = passo * self.local.px_km; x0 = lado / 2 - w / 2; y = lado - S(70)
@@ -1442,6 +1505,8 @@ class Lupa(Elemento):
             for xx in (x0, x0 + w):
                 dd.line((xx, y - S(12), xx, y + S(12)), fill=TINTA + (255,), width=int(S(5)))
             dd.text((lado / 2, y - S(26)), f'{passo:g} KM', font=fonte('texto', 26), fill=TINTA + (255,), anchor='mm')
+            if self.medido is not None:
+                self.medido.append(('escala', (min(x0, lado / 2 - S(50)), y - S(42), max(x0 + w, lado / 2 + S(50)), y + S(14))))
         chave = ('lupa', lado)
         if chave not in _cache:  # o círculo macio (desenhado no dobro e reduzido), o mesmo em todos os quadros
             mascara = Image.new('L', (lado * 2, lado * 2), 0)
@@ -1683,6 +1748,29 @@ class Video:
             dur = max(1.0, min(float(g.get('dur', GLOBO_DUR)), linha.fim_cena(cid) - t0 - 0.2))
             self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
                                 'distancia': distancia_graus(origem, alvo)}
+        self.sair_antes_da_viagem()
+
+    def sair_antes_da_viagem(self):
+        """Short 06 (09/11): a lupa sumia aos poucos com a câmera já andando, e a ligação dela com o mapa varria a tela.
+        A lupa e o corte que saem na virada da cena terminam de sair antes de a câmera (ou o globo) viajar."""
+        ordem = self.L.ordem
+        for e in self.elems:
+            if not isinstance(e, (Lupa, Corte)) or 'ate' in e.s or e.s.get('fica'):
+                continue
+            i = ordem.index(e.cena)
+            if i + 1 >= len(ordem):
+                continue
+            seguinte = ordem[i + 1]
+            if self.cams[i + 1] == self.cams[i] and seguinte not in self.globos:
+                continue
+            virada = self.L.inicio[seguinte]
+            if abs(e.t1 - virada) > 0.01:
+                continue
+            novo = max(e.t0 + e.entra + 0.5, virada - e.sai)
+            for filho in getattr(e, 'filhos', []):
+                if abs(filho.t1 - e.t1) < 0.01:
+                    filho.t1 = novo
+            e.t1 = novo
 
     def raio_do_plano(self, lat, zoom):
         """O raio do globo em que ele fica na escala do mapa plano naquele zoom: o mergulho não dá pulo."""
@@ -1983,7 +2071,10 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         entradas += ['-stream_loop', '-1', '-i', musica]
         vm = float(proj.get('volume_musica', 0.09))
         filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m]'); rot2.append('[m]'); n += 1
-    filtros.append(f'{"".join(rot2)}amix=inputs={len(rot2)}:normalize=0:dropout_transition=0,atrim=0:{linha.total:.3f},alimiter=limit=0.95[out]')
+    # o teto do limitador fica em −1,9 dB, com folga para o AAC: o pico real tem de ficar abaixo de −1 dBTP (com 0,95, o
+    # Short 07 saiu em −0,4); o nível automático, ligado por padrão no FFmpeg, fica desligado para não subir o som de volta
+    filtros.append(f'{"".join(rot2)}amix=inputs={len(rot2)}:normalize=0:dropout_transition=0,atrim=0:{linha.total:.3f},'
+                   f'alimiter=limit=0.8:level=disabled[out]')
     graf = os.path.join(os.path.dirname(saida), 'audio_filtro.txt')
     open(graf, 'w', encoding='utf-8').write(';\n'.join(filtros))
     erro = ''
@@ -2038,6 +2129,11 @@ CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história a
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
 PASSO_DA_MEDIDA = 0.5  # s
 ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
+ABERTURA_LIMPA_S = 5.0 # na primeira cena (de 3 a 5 s), só o movimento e o gancho: os quadrinhos entram depois
+QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa')
+COLADOS = 60           # px: dois painéis mais perto que isso, um sobre o outro ou lado a lado, parecem um painel só
+CAMERA_PARADA_S = 15.0 # o mesmo enquadramento por mais que isso deixa o vídeo parado (Short 07: 23 s)
+LUPA_VAZIA_S = 1.2     # a lupa na tela há tanto tempo sem nada dentro
 FOLHA_COLUNAS, FOLHA_LINHAS, MINIATURA = 3, 2, (360, 640)
 
 def nome_do_elemento(e):
@@ -2063,6 +2159,40 @@ def cena_em(linha, t):
             atual = cid
     return atual
 
+def _colados(a, b):
+    """As caixas a e b quase se tocam, uma sobre a outra ou lado a lado (sem se cobrir de verdade)."""
+    sobra_x = max(a[0], b[0]) - min(a[2], b[2]); sobra_y = max(a[1], b[1]) - min(a[3], b[3])  # > 0: a folga entre elas
+    junto_x = -sobra_x > 0.3 * min(a[2] - a[0], b[2] - b[0]); junto_y = -sobra_y > 0.3 * min(a[3] - a[1], b[3] - b[1])
+    return (junto_x and sobra_y < COLADOS) or (junto_y and sobra_x < COLADOS)
+
+def checar_dentro_da_lupa(lupa, caixa, t):
+    """O que a lupa mostra por dentro: vazia, um ícone em cima do outro, em cima da barra de escala, fora do círculo."""
+    achados, nome = [], nome_do_elemento(lupa)
+    dentro = 'Dentro da ' + nome[2:]  # "a lupa 'X' (S02)" vira "Dentro da lupa 'X' (S02)"
+    if t >= lupa.t0 + LUPA_VAZIA_S and not any(f.ativo(t) and t >= f.t0 + 0.3 for f in lupa.filhos):
+        achados.append((('lupa_vazia', id(lupa)), 'lupa_vazia', lupa.cena,
+                        f'{nome} fica na tela sem nada dentro: ponha o detalhe que ela mostra (área, linha, ícone, rótulo) '
+                        f'ou tire a lupa.', [caixa], None))
+    medido = lupa.medido or []
+    filhos = [(f, b) for f, b in medido if f != 'escala']
+    escala = [b for f, b in medido if f == 'escala']
+    meio = lupa.local.lado / 2
+    for i, (a, ba) in enumerate(filhos):
+        for b, bb in filhos[i + 1:]:
+            if a is not b and _inter(ba, bb) > COBRE_NO_MAPA * min(_area(ba), _area(bb)):
+                achados.append((('lupa_sobre', id(lupa)), 'sobreposicao', lupa.cena,
+                                dentro + ', {nomes} ficam um em cima do outro: afaste (mude "pos") ou mostre um '
+                                'de cada vez.', [caixa], {id(a): nome_do_elemento(a), id(b): nome_do_elemento(b)}))
+        if any(_inter(ba, be) > 0.15 * min(_area(ba), _area(be)) for be in escala):
+            achados.append((('lupa_escala', id(lupa)), 'sobreposicao', lupa.cena,
+                            dentro + ', a barra de escala (embaixo, no meio do círculo) fica coberta por {nomes}: suba '
+                            'para perto do "centro", ou tire a escala com "escala": false.', [caixa], {id(a): nome_do_elemento(a)}))
+        if math.hypot((ba[0] + ba[2]) / 2 - meio, (ba[1] + ba[3]) / 2 - meio) > meio * 0.9:
+            achados.append((('lupa_fora', id(lupa)), 'fora_da_tela', lupa.cena,
+                            dentro + ', a borda do círculo corta {nomes}: ponha mais perto do "centro", ou aumente o '
+                            '"km" da lupa.', [caixa], {id(a): nome_do_elemento(a)}))
+    return achados
+
 def checar_instante(video, t):
     """Os problemas do quadro no instante t: [(chave, tipo, cena, texto, [caixas], nomes)]. Quando `nomes` vem (um
     conjunto), o texto é um modelo com {nomes}: o mesmo problema junta os elementos de vários instantes num aviso só."""
@@ -2080,6 +2210,14 @@ def checar_instante(video, t):
                 achados.append((('sobre', id(n), id(v)), 'sobreposicao', n.cena,
                                 f'{nome_do_elemento(n)} aparece por cima de {nome_do_elemento(v)}. Um painel por vez: tire o '
                                 f'anterior com "ate" antes deste entrar, ou ponha os dois em faixas diferentes da tela.', [ba, bb], None))
+            elif _colados(ba, bb):  # Short 07: a faixa 40 px acima do título da lupa, duas faixas vermelhas empilhadas
+                n, v = novo_e_velho(a, b)
+                achados.append((('colados', id(n), id(v)), 'colados', n.cena,
+                                f'{nome_do_elemento(n)} e {nome_do_elemento(v)} ficam colados e parecem um painel só. '
+                                f'Deixe pelo menos {COLADOS} px entre eles (mude o "y"), ou mostre um de cada vez.', [ba, bb], None))
+    for e, be in paineis:
+        if e.s['tipo'] == 'lupa':
+            achados += checar_dentro_da_lupa(e, be, t)
     for i, (a, ba) in enumerate(no_mapa):
         for b, bb in no_mapa[i + 1:]:
             if _inter(ba, bb) > COBRE_NO_MAPA * min(_area(ba), _area(bb)):
@@ -2143,7 +2281,8 @@ def revisar(proj, pasta):
         t += PASSO_DA_MEDIDA
     for e in video.elems:
         if e.s['tipo'] in PAINEIS and e.s['tipo'] != 'curtir':
-            cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < e.t1] or [e.cena]
+            # a sobra do último segundo não conta: o painel que mostra o último número a tempo passa um pouco da cena
+            cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < e.t1 - Elemento.MOSTRA] or [e.cena]
             n = len(set(cenas) | {e.cena})
             if n >= CENAS_DEMAIS:
                 ultima = cenas[-1]
@@ -2159,6 +2298,30 @@ def revisar(proj, pasta):
         anotar(('abertura',), 'abertura', linha.ordem[0], 0.0,
                f'Nos primeiros {int(ABERTURA_S)} segundos só aparece o mapa: ponha o gancho na tela logo na primeira '
                'palavra (o título com a pergunta, ou o número que surpreende), junto do lugar de que a história fala.')
+    # pedido do Wedson (09/11): o vídeo chegava já com os quadrinhos na tela; a abertura é o movimento e o gancho
+    primeira = linha.ordem[0]
+    fim_abertura = clamp(linha.fim_cena(primeira), ABERTURA_S, ABERTURA_LIMPA_S)
+    cheios = {id(e): nome_do_elemento(e) for e in video.elems if e.s['tipo'] in QUADRINHOS and e.t0 < fim_abertura}
+    if cheios:
+        anotar(('abertura', 'cheia'), 'abertura_cheia', primeira, 0.0,
+               'A abertura já chega com {nomes} na tela. Nos primeiros segundos, só o movimento (o mapa ou o globo indo '
+               'até o lugar) e o gancho em título ou faixa; os painéis entram depois da frase do gancho.', cheios)
+    # Short 07: a câmera no mesmo enquadramento de 12 a 35 s
+    grupo = [primeira]
+    def camera_parada(grupo):
+        dur = linha.fim_cena(grupo[-1]) - linha.inicio[grupo[0]]
+        if dur > CAMERA_PARADA_S:
+            anotar(('camera', grupo[0]), 'camera_parada', grupo[0], linha.inicio[grupo[0]],
+                   f'A câmera fica no mesmo enquadramento por {int(dur)} s ({grupo[0]} a {grupo[-1]}) e o vídeo parece '
+                   f'parado. Mude o enquadramento a cada 8 a 12 s seguindo a história: aproxime o lugar de que a cena fala, '
+                   f'ou afaste para mostrar o caminho.')
+    for i, cid in enumerate(linha.ordem[1:], 1):
+        if video.cams[i] == video.cams[i - 1] and cid not in video.globos:
+            grupo.append(cid)
+        else:
+            camera_parada(grupo)
+            grupo = [cid]
+    camera_parada(grupo)
     ultima = linha.ordem[-1]
     t_fim = max(linha.inicio[ultima], linha.total - 0.2)
     velhos = {id(e): nome_do_elemento(e) for e, _ in video.medir(t_fim)[0]

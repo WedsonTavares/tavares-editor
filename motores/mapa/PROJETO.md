@@ -9,6 +9,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `voz`: a voz do canal (o painel preenche; não precisa escrever).
 - `fps` 30, `respiro_inicial` 0.3, `pausa_entre_cenas` 0.12, `respiro_final` 1.2, `palavras_por_minuto` 165, `legendas` true: use estes valores.
 - `cenas`: a lista de cenas, na ordem da fala.
+- `pronuncia` (opcional): os nomes que a voz IA lê errado, com a grafia de pronúncia: `{"Arles": "Árlis"}`. Só a voz usa (palavra inteira, sem diferença de maiúscula); o `texto`, a `fala` e a legenda ficam com a grafia certa.
 
 ## Cada cena
 
@@ -29,18 +30,24 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 
 - Sem `ate`, o elemento fica até o fim da cena dele. Com `"fica": true`, até o fim do vídeo: só para o que é fundo da história (território, frota, área, linha).
 - Painel (cartão, barras, gráfico, pergaminho, medalhão, título, faixa, corte, lupa) sai quando o assunto muda: `ate` na palavra em que a fala passa para outra coisa. Nunca `"ate": "fim"` num painel.
+- O motor acerta sozinho três coisas: o cartão, as barras e a lupa que ficariam vazios na tela entram logo antes do primeiro conteúdo deles; o último número das barras e do cartão fica pelo menos 1 s na tela; a lupa e o corte que saem na virada da cena terminam de sair antes de a câmera viajar.
 
 ## Layout da tela (1080x1920)
 
 - Título: y de 250 a 420. Faixa (manchete): y de 450 a 600.
 - Painéis: entre y 700 e 1250, **um de cada vez**. Para mostrar dois números juntos, use um cartão só com duas linhas.
+- Faixa e painel ao mesmo tempo: pelo menos 60 px entre eles, senão parecem um painel só. A lupa já tem uma faixa no título: com lupa na tela, a manchete vai no título dela.
+- Texto comprido demais para a tela encolhe sozinho (título e faixa), mas o melhor é frase curta: até uns 20 caracteres por linha no título.
 - A legenda é de y 1330 a 1550: nada fica ali. O botão `curtir` já fica logo acima dela.
 - Ícones e rótulos no mapa ficam onde o lugar está. Vários no mesmo ponto se escondem: espalhe com `desloc` ou mostre um de cada vez.
 - A câmera mostra o lugar de que a cena fala, perto o bastante para ver o que é desenhado. O que é pequeno demais para o mapa (um lago, um túnel, uma ponte) vai numa `lupa` ou num `corte`.
+- A câmera muda de enquadramento a cada 8 a 12 s, seguindo a história. Mais de 15 s no mesmo enquadramento deixa o vídeo parado.
+- O que aparece na tela é o que a fala diz naquele momento: o número que a fala diz aparece, e todo número na tela é um que a fala diz.
 
 ## Abertura e fechamento
 
 - Abertura: o gancho aparece na primeira palavra (o título com a pergunta, ou o número que surpreende), junto do lugar no mapa. Nada de começo parado.
+- A abertura é limpa: na primeira cena, só o movimento (o mapa ou o globo indo até o lugar) e o gancho em `titulo` ou `faixa`. Cartão, barras, lupa, corte, medalhão, pergaminho e gráfico entram depois da frase do gancho.
 - Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco.
 
 ## O globo (na cena)
@@ -61,13 +68,15 @@ A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima
 
 ## A conferência do desenho
 
-Depois que o projeto fica pronto, o motor desenha cada cena em folhas de contato (`quadro-chave/revisao/folha_*.jpg`) e mede o que estraga o vídeo: painéis que se cobrem, ícones escondidos ou empilhados, o que cobre a legenda ou sai da tela, palavra de `em` que a cena não fala (o elemento entra fora de sincronia), régua curta demais para ler, painel que fica por muitas cenas, tela lotada, abertura parada e fechamento sujo. Você recebe as folhas e o relatório e corrige antes da aprovação.
+Depois que o projeto fica pronto, o motor desenha cada cena em folhas de contato (`quadro-chave/revisao/folha_*.jpg`) e mede o que estraga o vídeo: painéis que se cobrem, ícones escondidos ou empilhados, o que cobre a legenda ou sai da tela, palavra de `em` que a cena não fala (o elemento entra fora de sincronia), régua curta demais para ler, painel que fica por muitas cenas, tela lotada, abertura parada, abertura cheia de painéis, painéis colados um no outro, câmera parada por mais de 15 s, lupa vazia, o que dentro da lupa fica um em cima do outro, em cima da barra de escala ou cortado pela borda, e fechamento sujo. Você recebe as folhas e o relatório e corrige antes da aprovação.
 
 ## Elementos
 
 ### territorio
 
 Pinta um território no mapa (camadas disponíveis: roma_67ac). `fica`: continua até o fim; `entrada`: segundos do efeito de entrada.
+
+A camada é o mapa político de uma época: `roma_67ac` é Roma em 67 a.C. (sem a Gália, o Egito e a Britânia). Pinte só quando a cena fala dessa época, e com a cor de quem a cena fala. Noutra época, mostre o lugar com `rotulo`, `area` ou `linha`, sem pintar território.
 
 ```json
 {"tipo": "territorio", "camada": "roma_67ac", "fica": true, "entrada": 0.6}
@@ -213,7 +222,7 @@ Túnel, canal, aqueduto, estrada ou rota, desenhada aos poucos (`dur`) pelos `po
 
 ### lupa
 
-O detalhe que o mapa base não mostra (um lago, um túnel, uma ponte, uma batalha num vale): um círculo de pergaminho na tela, ligado ao ponto do mapa por um traço, com escala própria. `centro` [longitude, latitude] e `km` (a largura do detalhe, de lado a lado: 40 a 60 km para um lago como o Fucino). `pos` ou `y` na tela, `raio` em pixels (padrão 330), `titulo` (numa faixa em cima) e a barra de escala (`"escala": false` tira). Dentro dela vão `area`, `linha`, `icone`, `rotulo`, `seta` e `regua`, com as mesmas regras (as posições em longitude e latitude, na escala da lupa). Sem `em`, o que está dentro entra com a lupa; sem `ate`, sai com ela. É um painel: um por vez.
+O detalhe que o mapa base não mostra (um lago, um túnel, uma ponte, uma batalha num vale): um círculo de pergaminho na tela, ligado ao ponto do mapa por um traço, com escala própria. `centro` [longitude, latitude] e `km` (a largura do detalhe, de lado a lado: 40 a 60 km para um lago como o Fucino). `pos` ou `y` na tela, `raio` em pixels (padrão 330), `titulo` (numa faixa em cima) e a barra de escala (`"escala": false` tira). Dentro dela vão `area`, `linha`, `icone`, `rotulo`, `seta` e `regua`, com as mesmas regras (as posições em longitude e latitude, na escala da lupa). Sem `em`, o que está dentro entra com a lupa; sem `ate`, sai com ela. O que vai dentro fica perto do `centro`, um longe do outro e longe da barra de escala (embaixo, no meio). É um painel: um por vez.
 
 ```json
 {"tipo": "lupa", "centro": [13.55, 41.98], "km": 50, "y": 900, "titulo": "LAGO FUCINO", "em": ":fucino", "ate": "S08:fim",

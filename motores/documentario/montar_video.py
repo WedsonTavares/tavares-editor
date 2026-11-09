@@ -414,6 +414,14 @@ def narracao_de_teste(cfg):
     log("Narração de teste (muda) pronta.")
 
 
+def para_a_voz(texto, pronuncia):
+    """O texto como a voz lê: cada nome do "pronuncia" do projeto ({"Arles": "Árlis"}) trocado pela grafia de pronúncia,
+    palavra inteira (a mesma troca do motor do mapa e da conferência). O texto da parte fica com a grafia certa."""
+    for certo, como_le in (pronuncia or {}).items():
+        texto = re.sub(r"(?<!\w)" + re.escape(certo) + r"(?!\w)", como_le, texto, flags=re.IGNORECASE)
+    return texto
+
+
 def gerar_narracao(cfg):
     """Gera no VoiceStudio (API local) os áudios das partes que ainda não existem em audio/."""
     if TESTE:
@@ -439,7 +447,7 @@ def gerar_narracao(cfg):
     log(f"Gerando a narração no VoiceStudio com a voz '{voz.get('nome', voz['perfil'])}' ({len(faltam)} partes)...")
     for n, sec in enumerate(faltam, 1):
         progresso("narracao", feito=n - 1, total=len(faltam), mensagem=f"parte {sec['id']}")
-        texto = (BASE / sec["texto"]).read_text(encoding="utf-8").strip()
+        texto = para_a_voz((BASE / sec["texto"]).read_text(encoding="utf-8").strip(), cfg.get("pronuncia"))
         if len(texto) > 4000:
             die(f"O texto da parte {sec['id']} passa de 4.000 caracteres; divida em duas partes no projeto.json.")
         payload = {
@@ -785,6 +793,11 @@ def montar_video(cfg, args, build, pasta_img, duracoes, curtir=None):
     return sem_audio, cap, jobs, (W, H, fps)
 
 
+# o pico real do vídeo final abaixo de −1 dBTP, com folga para o AAC (como no motor do mapa, 09/11): a música somada
+# depois da voz normalizada podia passar do limite
+TETO = "alimiter=limit=0.8:level=disabled"
+
+
 def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     musicas = [p for p in (BASE / "musica").glob("*") if p.suffix.lower() in AUDIO_EXT] if (BASE / "musica").exists() else []
     saida = SAIDA / cfg.get("arquivo_saida", "video_final.mp4")
@@ -809,10 +822,10 @@ def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
         vol = float(cfg.get("volume_musica", 0.12))
         cmd += ["-stream_loop", "-1", "-i", musicas[0]]
         fc.append(f"[{entrada}:a]volume={vol},afade=t=in:st=0:d=3,afade=t=out:st={max(total - 5, 0):.2f}:d=5[m]")
-        fc.append(f"{falas}[m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]")
+        fc.append(f"{falas}[m]amix=inputs=2:duration=first:dropout_transition=0,volume=2,{TETO}[a]")
         log(f"Música de fundo: {musicas[0].name}")
     else:
-        fc.append(f"{falas}anull[a]")
+        fc.append(f"{falas}{TETO}[a]")
         log("Sem música de fundo (nenhum arquivo na pasta musica/).")
     cmd += ["-filter_complex", ";".join(fc), "-map", "0:v", "-map", "[a]"]
     cmd += ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total:.3f}", "-movflags", "+faststart", saida]

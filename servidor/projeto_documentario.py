@@ -69,6 +69,7 @@ class ProjetoDocumentario(BaseModel):
     secoes: list[Secao]
     tipos_das_imagens: dict[str, Literal["pintura", "gravura", "foto"]]
     curtir: Curtir | None = None
+    pronuncia: dict[str, str] | None = None  # o nome que a voz lê errado e como ela deve ler ({"Arles": "Árlis"})
 
     @field_validator("secoes")
     @classmethod

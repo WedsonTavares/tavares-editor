@@ -150,3 +150,29 @@ def test_ordinal_e_centena_no_feminino_passam(tmp_path):
         confirmar(c, video)
 
         esperar(c, video, 8, "concluida")
+
+
+def test_pronuncia_do_projeto_e_o_que_a_voz_deve_ler():
+    """Short 06 (09/11): o nome que a voz lê errado tem a grafia de pronúncia no "pronuncia" do projeto. A conferência
+    compara com o que a voz leu ("Árlis"), não com a legenda ("Arles"); trocar a pronúncia pede a parte de novo."""
+    from servidor import conferencia
+    cena = {"id": "S01", "texto": "De Arles a Roma, sem parar.", "fala": "De Arles a Roma, sem parar."}
+    projeto = {"pronuncia": {"Arles": "Árlis"}, "cenas": [cena]}
+
+    assert conferencia.fala_da_cena(cena, projeto) == "De Árlis a Roma, sem parar."
+    assert conferencia.diferencas(conferencia.fala_da_cena(cena, projeto), "De Arlis a Roma, sem parar.")[1] == []
+    assert conferencia.fala_da_cena(cena, {"cenas": [cena]}) == "De Arles a Roma, sem parar."  # sem pronúncia, igual
+
+
+def test_mudar_a_pronuncia_narra_a_parte_de_novo(tmp_path):
+    import json as _json
+    from servidor import conferencia
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "audio" / "S01.wav").write_bytes(b"RIFF")
+    cena = {"id": "S01", "texto": "De Arles a Roma.", "fala": "De Arles a Roma."}
+    projeto = {"voz": {"perfil": "v1"}, "cenas": [cena]}
+    conferencia.registrar_audio(tmp_path, projeto)
+    assert conferencia.audio_velho(tmp_path, projeto) == []
+
+    assert conferencia.audio_velho(tmp_path, {**projeto, "pronuncia": {"Arles": "Árlis"}}) == ["S01"]
+    assert _json.loads((tmp_path / "audio" / "S01.meta.json").read_text(encoding="utf-8"))["fala"] == "De Arles a Roma."

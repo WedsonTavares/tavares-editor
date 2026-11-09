@@ -142,3 +142,21 @@ def test_refazer_uma_parte_narra_so_ela(short_de_quatro_cenas, ambiente):
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
     assert vs.pedidos[-1] == "O lago não tem saída."
+
+
+def test_pronuncia_vale_so_para_a_voz(short_de_quatro_cenas, ambiente):
+    """Short 06 (09/11): para a voz ler "Árlis", a grafia de pronúncia foi parar no roteiro e na legenda ("ÁRLIS"). Agora
+    ela fica no "pronuncia" do projeto: a voz lê assim, e o texto e a legenda continuam com o nome certo."""
+    arquivo = short_de_quatro_cenas / "projeto.json"
+    projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+    projeto["pronuncia"] = {"Roma": "Rôma", "lavouras": "lavôras"}
+    arquivo.write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+    vs = VoiceStudioDeMentira()
+
+    r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
+
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    assert vs.pedidos == ["Como Rôma secou um lago? Ano quarenta e um, nas montanhas. O lago não tem saída. "
+                          "Quando chove, ele engole as lavôras."]
+    assert all((short_de_quatro_cenas / "audio" / f"S0{i}.wav").exists() for i in range(1, 5))  # o corte casou
+    assert json.loads(arquivo.read_text(encoding="utf-8"))["cenas"][0]["texto"] == "Como Roma secou um lago?"
