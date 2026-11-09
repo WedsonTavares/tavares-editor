@@ -24,5 +24,7 @@
 - [ ] O PC não suspende durante a narração e a montagem, e volta a suspender depois (Opções de energia, ou `powercfg /requests` mostra o pedido do painel).
 - [ ] Botão de like no documentário (tarefa 31): num documentário com a frase do like no roteiro, com o VoiceStudio aberto, o botão entra na palavra do like, no canto de baixo à direita, com o pop e o clique, e não tapa a legenda.
 - [ ] Banco de assets (tarefa 25): depois da montagem de um documentário, as imagens aparecem no banco (ícone de imagens no Estúdio) com a licença; o vídeo seguinte do mesmo tipo reaproveita uma sem baixar.
+**Os dois itens abaixo são do perfil da Dini** (09/11: os canais do Wedson são todos dark, sem rosto; o material com gravação é dela).
+
 - [ ] Cortes verticais e versões de gancho (tarefa 24): um Longo do meu material com a opção marcada vira os filhos verticais no mesmo canal; num vídeo aprovado, "Fazer 3 versões de gancho" cria as irmãs e o placar compara.
 - [ ] Vídeo com o meu material (tarefas 20 a 23), pelo painel do envio ao pacote, com a 8M (quadro-chave) e a 9M (montagem) pela NVIDIA: mandar uma gravação de verdade, com o seu rosto, pela aba Material; a 6M mede e transcreve; o motor de edição (`motores\edicao\editar_material.py "<pasta>" --rapido`) monta pela NVIDIA, o corte vertical segue o rosto, a legenda sai em Montserrat Black e a `timeline_premiere.xml` abre no Premiere com os cortes.
