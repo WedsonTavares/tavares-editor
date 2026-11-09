@@ -89,7 +89,11 @@ export function MaterialDoVideo({ video }: { video: Video }) {
         </p>
         <button type="button" className="botao" onClick={abrirAPasta} disabled={!material}><FolderOpen size={14} /> Abrir pasta</button>
       </div>
-      <div className="material-zonas">
+      {material?.compartilhado && (
+        <p className="dica">Este corte vertical usa o material do vídeo de origem: os arquivos abaixo são de lá. Para mandar mais,
+          abra o vídeo de origem.</p>
+      )}
+      {!material?.compartilhado && <div className="material-zonas">
         {TIPOS.map((t) => {
           const quantos = itens.filter((i) => i.tipo === t.tipo).length;
           const aceita = material?.aceita[t.tipo] ?? [];
@@ -109,7 +113,7 @@ export function MaterialDoVideo({ video }: { video: Video }) {
             </div>
           );
         })}
-      </div>
+      </div>}
       {enviando.map((e) => (
         <p key={e.id} className="dica"><LoaderCircle size={12} className="girando" /> Enviando {e.nome}: {Math.round(e.fracao * 100)}%</p>
       ))}

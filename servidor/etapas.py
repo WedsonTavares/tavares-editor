@@ -14,7 +14,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from servidor import (conferencia, contexto, material, mensagens, metricas, original, pacote, pautas, perguntas,
+from servidor.banco import FORMATO_DO_VIDEO
+from servidor import (conferencia, contexto, derivados, material, mensagens, metricas, original, pacote, pautas, perguntas,
                       projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
@@ -164,6 +165,8 @@ class Etapas:
                            "montagem-material": self._executar_montagem_material}
         self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
                            "metricas": self._aprovar_skill}
+        # tarefa 24: o que roda depois da transação do Aprovar (cria os cortes verticais filhos e põe na fila)
+        self.depois_de_aprovar = {"decupagem": lambda video, pasta: derivados.criar_cortes_verticais(self, video, pasta)}
         self._progresso: Callable[[dict], None] = lambda _: None  # andamento do item que está rodando
 
     @staticmethod
@@ -224,7 +227,8 @@ class Etapas:
 
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
-            "SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, c.formato, c.estilo, c.canal_modelo, n.perfil_id,"
+            f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
+            " c.estilo, c.canal_modelo, n.perfil_id,"
             " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
@@ -302,6 +306,8 @@ class Etapas:
             self.rodar(etapa_id)
         else:
             self._rodar_a_seguinte(proxima, video)
+            if (depois := self.depois_de_aprovar.get(etapa["chave"])):  # fora da transação: cria vídeos e os põe na fila
+                depois(video, pasta)
 
     def _aprovar_skill(self, video: dict, pasta: Path) -> None:
         canal, rotulo = Path(video["canal_pasta"]), f"{video['numero']:02d} - {video['titulo']}"
@@ -776,7 +782,13 @@ class Etapas:
             sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DO_LIMITE
             registrar("Uma conta liberou: continuando a mesma sessão.")
         protocolo = PROTOCOLO_NA_RETOMADA if sessao else PROTOCOLO_DE_PERGUNTAS  # a rodada de perguntas já foi feita
-        pedido = PedidoClaude(pasta=pasta, texto=texto + protocolo, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao)
+        extras = []
+        if (do_material := material.pasta_do_material(pasta)) != pasta / material.PASTA:  # o corte vertical filho (tarefa 24)
+            extras = [do_material]
+            texto = (f"O material deste vídeo é o do vídeo de origem e fica em {do_material} (as transcrições em "
+                     f"{do_material / material.TRANSCRICOES}). Onde o pedido falar em material/, leia de lá, sem mexer.\n\n") + texto
+        pedido = PedidoClaude(pasta=pasta, texto=texto + protocolo, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao,
+                              pastas_extras=extras)
         resultado = self.rodar_no_rodizio(pedido, video["perfil_id"], registrar)
         if not resultado.ok:
             raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")
@@ -1084,7 +1096,7 @@ class Etapas:
         except roteiro_de_edicao.RoteiroInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         if roteiro.formato != video["formato"]:
-            raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o canal é {video['formato']}. "
+            raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o vídeo é {video['formato']}. "
                                "Rode de novo.")
         sem_porque = [t.id for t in roteiro.trechos if not t.motivo.strip()] + \
                      [f"o corte de {c.arquivo} em {c.inicio} s" for c in roteiro.cortes if not c.motivo.strip()]
@@ -1192,7 +1204,7 @@ class Etapas:
         try:
             self._exigir_contexto(pasta, marca, "a correção")
             if (roteiro := roteiro_de_edicao.validar(pasta)).formato != video["formato"]:
-                raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o canal é {video['formato']}.")
+                raise FalhaDaEtapa(f"O roteiro de edição saiu no formato {roteiro.formato}, mas o vídeo é {video['formato']}.")
         except (roteiro_de_edicao.RoteiroInvalido, FalhaDaEtapa) as e:
             shutil.copy2(guardar / arquivo.name, arquivo)
             raise FalhaDaEtapa(f"{e} O roteiro anterior voltou; peça de novo.") from e

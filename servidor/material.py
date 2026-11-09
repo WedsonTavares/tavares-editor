@@ -35,6 +35,33 @@ class MaterialRecusado(Exception):
     pass
 
 
+COMPARTILHADO = "material-compartilhado.json"  # tarefa 24: o corte vertical filho usa o material do vídeo pai
+
+
+def pasta_do_material(pasta_video: Path) -> Path:
+    """A pasta material/ do vídeo, ou a do vídeo pai quando o material é compartilhado (corte vertical filho). É um
+    apontador num arquivo, e não um atalho do sistema: a Lixeira do Windows poderia seguir o atalho e levar o material
+    do pai junto com o filho."""
+    apontador = pasta_video / COMPARTILHADO
+    if apontador.is_file():
+        try:
+            return (pasta_video / json.loads(apontador.read_text(encoding="utf-8"))["video"] / PASTA).resolve()
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return pasta_video / PASTA
+
+
+def compartilhar(pasta_filho: Path, pasta_pai: Path) -> None:
+    """O filho passa a usar o material do pai. O caminho é relativo (a pasta do estúdio pode mudar de lugar) e com "/"
+    (o mesmo apontador abre no Windows e no Linux)."""
+    relativo = Path(os.path.relpath(pasta_pai, pasta_filho)).as_posix()
+    (pasta_filho / COMPARTILHADO).write_text(json.dumps({"video": relativo}, ensure_ascii=False), encoding="utf-8")
+
+
+def compartilhado(pasta_video: Path) -> bool:
+    return (pasta_video / COMPARTILHADO).is_file()
+
+
 def criar_pastas(pasta_video: Path) -> None:
     for tipo in TIPOS:
         (pasta_video / PASTA / tipo).mkdir(parents=True, exist_ok=True)
@@ -79,8 +106,10 @@ class Envio:
     e só no fim põe no nome final, sem sobrescrever nada. O parcial de um envio que caiu há muito tempo é apagado."""
 
     def __init__(self, pasta_video: Path, tipo: str, nome: str):
+        if compartilhado(pasta_video):  # o envio iria para o material do pai, sem você ver
+            raise MaterialRecusado("Este corte vertical usa o material do vídeo de origem: envie os arquivos por lá.")
         self.nome = nome_aceito(tipo, nome)
-        self.pasta = pasta_video / PASTA / tipo
+        self.pasta = pasta_do_material(pasta_video) / tipo
         self.pasta.mkdir(parents=True, exist_ok=True)
         _tirar_parciais_esquecidos(self.pasta)
         self.parcial = self.pasta / f".{uuid.uuid4().hex[:8]}.enviando"
@@ -127,7 +156,7 @@ async def receber(pasta_video: Path, tipo: str, nome: str, pedacos) -> Path:
 def _arquivos(pasta_video: Path) -> list[tuple[str, Path]]:
     achados = []
     for tipo in TIPOS:
-        pasta = pasta_video / PASTA / tipo
+        pasta = pasta_do_material(pasta_video) / tipo
         if pasta.is_dir():
             achados += [(tipo, a) for a in sorted(pasta.iterdir()) if a.is_file() and not a.name.endswith(".enviando")
                         and not a.name.startswith(".")]
@@ -144,14 +173,14 @@ def aceita_cortes_verticais(formato: str) -> bool:
 
 def opcoes(pasta_video: Path) -> dict:
     try:
-        dados = json.loads((pasta_video / PASTA / OPCOES).read_text(encoding="utf-8"))
+        dados = json.loads((pasta_do_material(pasta_video) / OPCOES).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         dados = {}
     return {"cortes_verticais": bool(dados.get("cortes_verticais", False)) if isinstance(dados, dict) else False}
 
 
 def gravar_opcoes(pasta_video: Path, cortes_verticais: bool) -> dict:
-    arq = pasta_video / PASTA / OPCOES
+    arq = pasta_do_material(pasta_video) / OPCOES
     arq.parent.mkdir(parents=True, exist_ok=True)
     temp = arq.with_suffix(".tmp")
     temp.write_text(json.dumps({"cortes_verticais": cortes_verticais}), encoding="utf-8")
@@ -161,12 +190,12 @@ def gravar_opcoes(pasta_video: Path, cortes_verticais: bool) -> dict:
 
 def arquivo_da_transcricao(pasta_video: Path, relativo: str) -> Path:
     """Onde fica a transcrição de um arquivo do material ("gravacoes/camera.mp4"): com o tipo e a extensão no nome."""
-    return pasta_video / PASTA / TRANSCRICOES / f"{Path(relativo).parts[0]}--{Path(relativo).name}.json"
+    return pasta_do_material(pasta_video) / TRANSCRICOES / f"{Path(relativo).parts[0]}--{Path(relativo).name}.json"
 
 
 def inventario(pasta_video: Path) -> dict:
     try:
-        return json.loads((pasta_video / PASTA / INVENTARIO).read_text(encoding="utf-8"))
+        return json.loads((pasta_do_material(pasta_video) / INVENTARIO).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -240,7 +269,7 @@ def medir_e_transcrever(pasta_video: Path, transcrever_palavras, registrar) -> d
     arquivos = _arquivos(pasta_video)
     if not any(tipo in COM_FALA or tipo == "fotos" for tipo, _ in arquivos):
         raise MaterialRecusado("Ainda não há material: envie as gravações, áudios ou fotos na aba Material e rode de novo.")
-    pasta_transcricoes = pasta_video / PASTA / TRANSCRICOES
+    pasta_transcricoes = pasta_do_material(pasta_video) / TRANSCRICOES
     pasta_transcricoes.mkdir(exist_ok=True)
     for n, (tipo, arquivo) in enumerate(arquivos, start=1):
         chave, assinatura = _chave(tipo, arquivo), _assinatura(arquivo)
@@ -266,7 +295,7 @@ def medir_e_transcrever(pasta_video: Path, transcrever_palavras, registrar) -> d
 
 
 def _gravar_inventario(pasta_video: Path, medido: dict) -> None:
-    arq = pasta_video / PASTA / INVENTARIO
+    arq = pasta_do_material(pasta_video) / INVENTARIO
     temp = arq.with_suffix(".tmp")
     temp.write_text(json.dumps(medido, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, arq)

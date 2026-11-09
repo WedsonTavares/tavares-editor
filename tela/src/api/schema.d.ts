@@ -1980,6 +1980,11 @@ export interface components {
                 [key: string]: string[];
             };
             opcoes: components["schemas"]["OpcoesDoMaterial"];
+            /**
+             * Compartilhado
+             * @default false
+             */
+            compartilhado?: boolean;
         };
         /** MaterialEnviado */
         MaterialEnviado: {
@@ -2594,6 +2599,10 @@ export interface components {
             pasta: string;
             /** Jeito */
             jeito: string;
+            /** Relacao */
+            relacao?: string | null;
+            /** Pai Numero */
+            pai_numero?: number | null;
             /** Etapa Atual */
             etapa_atual?: string | null;
             /** Estado Atual */

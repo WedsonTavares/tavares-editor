@@ -102,7 +102,7 @@ class Contexto:
 
     def __init__(self, pasta_video: Path, saida: Path, roteiro, rapido: bool, codificador: list[str]):
         self.pasta, self.saida, self.roteiro = pasta_video, saida, roteiro
-        self.material = pasta_video / material.PASTA
+        self.material = material.pasta_do_material(pasta_video)  # o corte vertical filho usa o do pai
         largura, altura = (1080, 1920) if roteiro.formato == "vertical" else (1920, 1080)
         self.W, self.H = (largura // 2, altura // 2) if rapido else (largura, altura)
         self.vertical = roteiro.formato == "vertical"

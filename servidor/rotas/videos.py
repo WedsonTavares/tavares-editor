@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
 from servidor import contexto, material, metricas, original, pautas, skill_do_canal
+from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
@@ -39,6 +40,8 @@ class Video(BaseModel):
     titulo: str
     pasta: str
     jeito: str
+    relacao: str | None = None        # tarefa 24: "vertical" (corte vertical filho) ou "gancho" (versão de gancho)
+    pai_numero: int | None = None     # o número do vídeo de onde ele saiu
     etapa_atual: str | None = None    # a primeira etapa que ainda não terminou (None: todas feitas)
     estado_atual: str | None = None
     publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
@@ -192,8 +195,9 @@ def rotas(ctx) -> APIRouter:
 
     def videos_do_canal(canal_id: int) -> list[dict]:
         with ctx.banco.conexao() as con:
-            return [dict(l) for l in con.execute("SELECT id, numero, titulo, pasta, jeito FROM video WHERE canal_id = ?"
-                                                 " ORDER BY numero", (canal_id,))]
+            return [dict(l) for l in con.execute("SELECT v.id, v.numero, v.titulo, v.pasta, v.jeito, v.relacao, p.numero AS pai_numero"
+                                                 " FROM video v LEFT JOIN video p ON p.id = v.pai_id WHERE v.canal_id = ?"
+                                                 " ORDER BY v.numero", (canal_id,))]
 
     def pauta_do_canal(canal: dict, numero: int) -> dict:
         try:
@@ -349,7 +353,8 @@ def rotas(ctx) -> APIRouter:
 
     def linha_do_video(video_id: int):
         with ctx.banco.conexao() as con:
-            video = con.execute("SELECT v.pasta, v.jeito, c.formato FROM video v JOIN canal c ON c.id = v.canal_id"
+            video = con.execute(f"SELECT v.pasta, v.jeito, {FORMATO_DO_VIDEO} AS formato FROM video v"
+                                " JOIN canal c ON c.id = v.canal_id"
                                 " WHERE v.id = ?", (video_id,)).fetchone()
         if not video:
             raise HTTPException(404, "Vídeo não encontrado.")
@@ -460,6 +465,7 @@ def rotas(ctx) -> APIRouter:
         itens: list[ItemDoMaterial]
         aceita: dict[str, list[str]]  # as extensões de cada campo de arrastar ("outros" aceita tudo)
         opcoes: OpcoesDoMaterial
+        compartilhado: bool = False  # tarefa 24: o corte vertical usa o material do vídeo de origem (envie lá)
 
     class MudancaDasOpcoes(BaseModel):
         cortes_verticais: bool
@@ -514,14 +520,17 @@ def rotas(ctx) -> APIRouter:
     def ver_material(video_id: int):
         video = linha_do_video(video_id)
         pasta = material_ou_erro(video_id, video)
-        return MaterialDoVideo(pasta=str(pasta / material.PASTA), itens=[ItemDoMaterial(**i) for i in material.listar(pasta)],
+        return MaterialDoVideo(pasta=str(material.pasta_do_material(pasta)), itens=[ItemDoMaterial(**i) for i in material.listar(pasta)],
                                aceita={tipo: list(material.EXTENSOES.get(tipo, ())) for tipo in material.TIPOS},
-                               opcoes=opcoes_do_material(pasta, video["formato"]))
+                               opcoes=opcoes_do_material(pasta, video["formato"]),
+                               compartilhado=material.compartilhado(pasta))
 
     @r.put("/videos/{video_id}/material/opcoes", response_model=OpcoesDoMaterial)
     def mudar_opcoes_do_material(video_id: int, mudanca: MudancaDasOpcoes):
         video = linha_do_video(video_id)
         pasta = material_ou_erro(video_id, video)
+        if material.compartilhado(pasta):
+            raise HTTPException(409, "Este corte vertical usa o material do vídeo de origem: as opções ficam lá.")
         if mudanca.cortes_verticais and not material.aceita_cortes_verticais(video["formato"]):
             raise HTTPException(409, "Cortes verticais só saem de um vídeo Longo: este canal já é Vertical.")
         if any(e["chave"] == "decupagem" and e["estado"] in ("na_fila", "rodando") for e in ctx.etapas.do_video(video_id)):
@@ -562,7 +571,7 @@ def rotas(ctx) -> APIRouter:
 
     @r.get("/videos/{video_id}/material/{tipo}/{nome}")
     def ver_arquivo_do_material(video_id: int, tipo: TipoDeMaterial, nome: str):
-        pasta = material_ou_erro(video_id) / material.PASTA / tipo
+        pasta = material.pasta_do_material(material_ou_erro(video_id)) / tipo
         arquivo = pasta / Path(nome).name
         if Path(nome).name != nome or not arquivo.is_file():
             raise HTTPException(404, "Esse arquivo não está no material.")

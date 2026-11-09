@@ -112,6 +112,11 @@ class Conexao(sqlite3.Connection):
 CANAL_DO_MAP_EXTRA = "UCWposIAGHtUgYGr7cTgX3vg"  # @MapExtraa, o canal modelo do Roma em Mapas
 
 
+# o formato de um vídeo: o próprio (o corte vertical filho de um canal Longo, tarefa 24) ou o do canal. Para SELECTs com
+# o vídeo como "v" e o canal como "c".
+FORMATO_DO_VIDEO = "COALESCE(v.formato_proprio, c.formato)"
+
+
 class Banco:
     def __init__(self, pasta_dados: Path):
         pasta_dados.mkdir(parents=True, exist_ok=True)
@@ -126,7 +131,9 @@ class Banco:
         novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT"),
                            ("tipo_imagem", "TEXT")],  # tarefa 14: pintura, gravura ou foto (a trava do documentário)
                  "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
-                 "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")]}
+                 "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")],
+                 # tarefa 24: o corte vertical filho e a versão de gancho. O filho vertical de um Longo tem formato próprio.
+                 "video": [("formato_proprio", "TEXT"), ("pai_id", "INTEGER"), ("relacao", "TEXT"), ("variante", "TEXT")]}
         for tabela, colunas in novas.items():
             existentes = {linha["name"] for linha in con.execute(f"PRAGMA table_info({tabela})")}
             for nome, tipo in colunas:

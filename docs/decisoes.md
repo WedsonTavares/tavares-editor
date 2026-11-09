@@ -67,6 +67,10 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - Etapas próprias: Material (transcrição com o tempo de cada palavra), Decupagem (aprovação), Quadro-chave (aprovação) e Montagem. O material pode misturar câmera, tela, áudio, fotos e vídeos, com enquadramento pelo rosto no Vertical. (Q38, Q39: só nesse jeito de criar)
 - Motor de edição próprio e grátis: FFmpeg, VoiceStudio, Claude e OpenCV, com saída em 1080p NVENC e a timeline do Premiere. O Wedson não soube escolher, e a decisão seguiu a regra de não gastar sem perguntar. O Edit Labs (pago, via Higgsfield) fica como opção futura. (Q40)
 - Opções "tirar também cortes verticais" e "3 versões com ganchos diferentes". (Q41)
+- Como as duas opções funcionam (respostas do Wedson em 08/11, tarefa 24):
+    - os cortes verticais de um Longo ficam no mesmo canal (o YouTube publica Shorts no mesmo canal), numerados em seguida, e usam o mesmo material do vídeo de origem, sem copiar;
+    - as 3 versões de gancho nascem do vídeo pronto: o Claude reescreve só o começo, só o começo é narrado e montado de novo, e cada versão passa pela aprovação;
+    - o botão "Fazer 3 versões de gancho" aparece depois do vídeo final aprovado, para não gastar montagem com um vídeo que ainda vai mudar.
 - Banco de assets do perfil, classificado, com origem e licença, reaproveitado em qualquer canal. (Q42: "com opção de reaproveitamento futuro")
 
 ## Ferramentas de cada etapa

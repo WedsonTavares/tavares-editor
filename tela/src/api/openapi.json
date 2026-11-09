@@ -5757,6 +5757,11 @@
           },
           "opcoes": {
             "$ref": "#/components/schemas/OpcoesDoMaterial"
+          },
+          "compartilhado": {
+            "type": "boolean",
+            "title": "Compartilhado",
+            "default": false
           }
         },
         "type": "object",
@@ -7512,6 +7517,28 @@
           "jeito": {
             "type": "string",
             "title": "Jeito"
+          },
+          "relacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relacao"
+          },
+          "pai_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pai Numero"
           },
           "etapa_atual": {
             "anyOf": [

@@ -7,6 +7,8 @@ esperando na fila sai junto.
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+
+from servidor import derivados
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
@@ -71,6 +73,11 @@ def rotas(ctx) -> APIRouter:
     @r.delete("/videos/{video_id}", response_model=Apagado)
     async def apagar_video(video_id: int, lixeira: bool = True):
         videos = linhas("SELECT * FROM video WHERE id = ?", (video_id,))
+        with ctx.banco.conexao() as con:
+            filhos = derivados.cortes_verticais_de(con, video_id)
+        if filhos and lixeira:  # tarefa 24: os cortes verticais usam o material deste vídeo (sem a Lixeira, a pasta fica)
+            numeros = ", ".join(f"{f['numero']:02d}" for f in filhos)
+            raise HTTPException(409, f"Os cortes verticais ({numeros}) usam o material deste vídeo. Apague esses vídeos antes.")
         if not videos:
             raise HTTPException(404, "Vídeo não encontrado.")
         return await apagar([], [], videos, [Path(videos[0]["pasta"])], False, lixeira)

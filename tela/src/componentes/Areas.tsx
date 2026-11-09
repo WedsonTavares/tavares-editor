@@ -167,6 +167,11 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
                 <Film size={18} />
                 <span className="numero numeros">{doisDigitos(v.numero)}</span>
                 <span className="texto-cortado">{v.titulo}</span>
+                {v.relacao && v.pai_numero != null && (  /* tarefa 24: o corte vertical filho e a versão de gancho */
+                  <span className="dica" title={v.relacao === "vertical" ? "Corte vertical: usa o material do vídeo de origem" : "Versão de gancho"}>
+                    {v.relacao === "vertical" ? "vertical" : "gancho"} de {doisDigitos(v.pai_numero)}
+                  </span>
+                )}
                 <SituacaoDoVideo v={v} />
               </button>
               {!v.publicado && v.etapa_atual && (

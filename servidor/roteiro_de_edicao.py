@@ -243,7 +243,7 @@ def validar(pasta_video: Path, texto: str | None = None) -> RoteiroDeEdicao:
         except (OSError, UnicodeDecodeError) as e:
             raise RoteiroInvalido(f"Não consegui ler o {ARQUIVO} como texto (UTF-8). Se editou à mão, salve em UTF-8.") from e
     roteiro = ler(texto)
-    base = pasta_video / material.PASTA
+    base = material.pasta_do_material(pasta_video)
     fora = sorted({a for a in roteiro.arquivos() if Path(a).is_absolute() or ".." in Path(a).parts
                    or not Path(a).parts or Path(a).parts[0] not in material.TIPOS})
     if fora:
@@ -313,6 +313,16 @@ def gravar_nome_do_video(pasta_video: Path, nome: str) -> None:
     if dados.get("arquivo_saida") != nome:
         dados["arquivo_saida"] = nome
         arq.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def roteiro_do_corte(roteiro: RoteiroDeEdicao, corte: Vertical) -> dict:
+    """O roteiro de edição de um corte vertical filho (tarefa 24): os trechos do corte, na ordem dele, com a legenda e a
+    música do pai, em Vertical."""
+    por_id = {t.id: t for t in roteiro.trechos}
+    legenda = roteiro.legenda if isinstance(roteiro.legenda, bool) else roteiro.legenda.model_dump(exclude_unset=True)
+    return {"titulo": corte.titulo, "formato": "vertical", "legenda": legenda,
+            **({"musica": roteiro.musica.model_dump()} if roteiro.musica else {}),
+            "trechos": [por_id[t].model_dump(exclude_none=True) for t in corte.trechos]}
 
 
 def fala_em_ordem(pasta_video: Path) -> str:
