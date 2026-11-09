@@ -130,7 +130,7 @@ export default function App() {
     }}>
       <BarraSuperior perfil={perfil} fila={fila} escala={escala} aoMudarEscala={setEscala}
                      aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} aoAbrirVideo={abrirVideo} />
-      <Estudio perfil={perfil} estilos={estilos} selecionado={canal} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
+      <Estudio perfil={perfil} estilos={estilos} selecionado={canal} video={video} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
       <Divisoria area="div-estudio" orientacao="vertical" rotulo="Largura do Estúdio"
                  aoArrastar={(e) => layout.arrastar("estudio", e)} aoTeclar={(e) => layout.teclado("estudio", e)}
                  aoRestaurar={() => layout.restaurar("estudio")} />

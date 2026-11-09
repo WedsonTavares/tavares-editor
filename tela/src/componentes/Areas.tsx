@@ -24,8 +24,18 @@ type PropsMonitor = { canal: Canal | null; video: Video | null; aoEscolherVideo:
 
 export function Monitor({ canal, video, aoEscolherVideo }: PropsMonitor) {
   return (
-    <Area nome="Monitor" classe="monitor" extras={video && (
-      <button className="botao" onClick={() => aoEscolherVideo(null)}>Voltar aos vídeos</button>
+    <Area nome="Monitor" classe="monitor" extras={canal && (
+      <span className="topo-monitor">
+        {/* onde você está: o canal e, com um vídeo aberto, o vídeo */}
+        <span className="trilha" title={video ? `${canal.nome} › ${video.titulo}` : canal.nome}>
+          <span className="texto-cortado">{doisDigitos(canal.numero)} {video ? canal.nome : <strong>{canal.nome}</strong>}</span>
+          {video && <>
+            <span aria-hidden="true">›</span>
+            <strong className="texto-cortado">{doisDigitos(video.numero)} · {video.titulo}</strong>
+          </>}
+        </span>
+        {video && <button className="botao" onClick={() => aoEscolherVideo(null)}>Voltar aos vídeos</button>}
+      </span>
     )}>
       {video ? <VideoNoMonitor video={video} /> : canal ? <VideosDoCanal canal={canal} aoEscolher={aoEscolherVideo} /> : (
         <div className="vazio">

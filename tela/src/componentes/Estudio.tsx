@@ -2,15 +2,15 @@ import { ChevronDown, CircleCheck, Folder, FolderInput, FolderOpen, FolderPlus, 
 import { BancoDeAssets } from "./BancoDeAssets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { abrirPasta, api, doisDigitos, mensagemDeErro, urlDeMidia, type Canal, type Estilo, type Estimativa, type Nicho, type Perfil,
-         type SugestaoDeCanal, type Voz } from "../api/cliente";
+         type SugestaoDeCanal, type Video, type Voz } from "../api/cliente";
 import { ApagarDoPainel, type OQueApagar } from "./Apagar";
 import { ListaDePesquisas, PesquisaDeNichos } from "./PesquisaDeNichos";
 import { Area, IconeDoFormato, Janela, NOME_DO_FORMATO, type Formato } from "./Basicos";
 import { TrazerRomaEmMapas } from "./TrazerRomaEmMapas";
 
-type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; aoSelecionar: (c: Canal | null) => void };
+type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; video?: Video | null; aoSelecionar: (c: Canal | null) => void };
 
-export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
+export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecionar }: Props) {
   const [nichos, setNichos] = useState<Nicho[] | null>(null);
   const [erro, setErro] = useState("");
   const [novoNicho, setNovoNicho] = useState(false);
@@ -30,6 +30,11 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
   }, [perfil.id]);
 
   useEffect(() => { carregar(); }, [carregar]);
+  // o nicho do canal escolhido fica aberto: dá para ver onde você está mesmo depois de fechar a setinha
+  const nichoAtivo = nichos?.find((n) => n.canais?.some((c) => c.id === selecionado?.id))?.id;
+  useEffect(() => {
+    if (nichoAtivo !== undefined) setFechados((f) => { if (!f.has(nichoAtivo)) return f; const n = new Set(f); n.delete(nichoAtivo); return n; });
+  }, [nichoAtivo, selecionado?.id]);
 
   const alternar = (id: number) =>
     setFechados((f) => { const n = new Set(f); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -54,7 +59,7 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
         )}
         {nichos?.map((n) => (
           <div key={n.id} className="no">
-            <div className="linha-arvore nicho">
+            <div className={n.id === nichoAtivo ? "linha-arvore nicho contem-ativo" : "linha-arvore nicho"}>
               <button className="sem-borda" onClick={() => alternar(n.id)} aria-expanded={!fechados.has(n.id)}>
                 <ChevronDown size={14} className={fechados.has(n.id) ? "girado" : ""} />
                 <Folder size={14} /> <span className="texto-cortado" title={n.pasta}>{n.nome}</span>
@@ -68,7 +73,9 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
               </span>
             </div>
             {!fechados.has(n.id) && n.canais?.map((c) => (
-              <div key={c.id} className={selecionado?.id === c.id ? "linha-arvore canal ativo" : "linha-arvore canal"}>
+              <div key={c.id} className="no-canal">
+              <div className={selecionado?.id !== c.id ? "linha-arvore canal" : video ? "linha-arvore canal contem-ativo" : "linha-arvore canal ativo"}
+                   aria-current={selecionado?.id === c.id && !video ? "true" : undefined}>
                 <button className="sem-borda canal-botao" onClick={() => aoSelecionar(c)}>
                   <span className="numero numeros">{doisDigitos(c.numero)}</span>
                   <span className="texto-cortado">{c.nome}</span>
@@ -78,6 +85,13 @@ export function Estudio({ perfil, estilos, selecionado, aoSelecionar }: Props) {
                   <button className="botao icone mini" title="Apagar o canal" onClick={() => setApagando({ tipo: "canal", id: c.id, nome: c.nome })}>
                     <Trash2 size={13} /></button>
                 </span>
+              </div>
+              {selecionado?.id === c.id && video && (  // o vídeo aberto no Monitor, embaixo do canal dele
+                <div className="linha-arvore video ativo" aria-current="true" title={video.titulo}>
+                  <span className="numero numeros">{doisDigitos(video.numero)}</span>
+                  <span className="texto-cortado">{video.titulo}</span>
+                </div>
+              )}
               </div>
             ))}
             {!fechados.has(n.id) && n.canais?.length === 0 && (

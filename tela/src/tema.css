@@ -93,9 +93,16 @@ body.arrastando-linha, body.arrastando-linha * { cursor: row-resize !important; 
 
 .area { display: grid; grid-template-rows: 32px minmax(0, 1fr); }
 .area-topo {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; overflow: hidden;
   padding: 0 10px 0 12px; border-bottom: 1px solid var(--borda);
 }
+.area-topo > .rotulo { flex: none; }
+/* onde você está, no topo do Monitor: canal › vídeo */
+.topo-monitor { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1; }
+.topo-monitor .botao { flex: none; }
+.trilha { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--texto-2); font-size: 12px; }
+.trilha strong { color: var(--texto); font-weight: 600; }
+.trilha .texto-cortado { flex: 0 1 auto; }
 .rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); }
 .area-corpo { overflow: auto; padding: 12px; }
 .vazio {
@@ -189,6 +196,12 @@ button.situacao:hover { background: var(--painel); }
 .linha-arvore.nicho { justify-content: space-between; font-weight: 600; cursor: default; }
 .linha-arvore.canal { padding-left: 28px; color: var(--texto); }
 .linha-arvore.canal.ativo { background: var(--acento-suave); box-shadow: inset 2px 0 0 var(--acento); }
+/* onde você está: o nicho e o canal do que está aberto ficam marcados; o vídeo aberto aparece embaixo do canal */
+.linha-arvore.nicho.contem-ativo { box-shadow: inset 2px 0 0 var(--acento); }
+.linha-arvore.nicho.contem-ativo svg, .linha-arvore.canal.contem-ativo .numero { color: var(--acento); }
+.linha-arvore.canal.contem-ativo { box-shadow: inset 2px 0 0 var(--acento); color: var(--texto); }
+.linha-arvore.video { padding-left: 52px; min-height: 26px; font-size: 12px; cursor: default; color: var(--texto); }
+.linha-arvore.video.ativo { background: var(--acento-suave); box-shadow: inset 2px 0 0 var(--acento); }
 .linha-arvore.vazio-canal { color: var(--texto-2); }
 .sem-borda { display: flex; align-items: center; gap: 6px; min-width: 0; border: 0; background: none; padding: 0; cursor: pointer; font-weight: 600; }
 .girado { transform: rotate(-90deg); }
@@ -309,10 +322,13 @@ select.entrada { appearance: auto; }
 
 /* ------------------------------------------------------------ tarefa 07: monitor do vídeo com abas */
 .video-monitor { display: grid; grid-template-rows: 32px minmax(0, 1fr); min-height: 0; }
-.abas-monitor { display: flex; border-bottom: 1px solid var(--borda); padding-left: 6px; }
-.abas-monitor button { border: 0; background: none; padding: 0 12px; color: var(--texto-2); cursor: pointer; }
+/* as abas não vazam quando o Monitor encolhe (Estúdio ou Inspetor alargados): rolam de lado, numa linha só */
+.abas-monitor { display: flex; border-bottom: 1px solid var(--borda); padding-left: 6px; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.abas-monitor button { flex: none; white-space: nowrap; border: 0; background: none; padding: 0 12px; color: var(--texto-2); cursor: pointer; }
 .abas-monitor button[aria-selected="true"] { color: var(--texto); box-shadow: inset 0 -2px 0 var(--acento); }
-.quadros { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+/* os quadros ficam lado a lado e descem para a linha de baixo quando não cabem, em vez de virar tirinhas */
+.quadros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: start; }
 .quadros figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .quadros img { width: 100%; max-height: calc(100vh - 330px); object-fit: contain; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--painel); }
 .quadros figcaption { color: var(--texto-2); font-size: 12px; }
