@@ -87,6 +87,35 @@ def test_no_meio_do_video_o_globo_faz_a_viagem_e_volta_ao_mapa(com_e_sem, ambien
     assert diferenca(chegada, chegada_plana) < 3  # e chega ao mesmo lugar do mapa plano (o empurrão da cena varia um pouco)
 
 
+def test_o_mundo_do_globo_bate_com_o_mapa_base():
+    """Pergunta do Wedson (09/11): "o mapa tá correto, foi conferido?". Terra e mar do globo (Natural Earth) conferidos
+    contra o mapa base, que veio de outra fonte, em milhares de pontos da região do mapa. A costa (o traço) não conta."""
+    import random
+    from tests.motores.conftest import RAIZ
+    assets = RAIZ / "motores" / "mapa" / "assets"
+    m = json.loads((assets / "mapa_meta.json").read_text(encoding="utf-8"))
+    base = Image.open(assets / "mapa_base.jpg").convert("RGB")
+    mundo = Image.open(assets / "mundo.jpg").convert("RGB")
+
+    def terra(c):
+        return c[0] > 150 and c[0] - c[2] > 15
+
+    def costa(c):
+        return c[0] < 110 and c[2] < 70
+
+    rnd, iguais, total = random.Random(1), 0, 0
+    for _ in range(3000):
+        lon, lat = rnd.uniform(-12, 44), rnd.uniform(28, 62)
+        a = base.getpixel((int((lon - m["lon0"]) * m["cx"] * m["k"]), int((m["lat1"] - lat) * m["k"])))
+        b = mundo.getpixel((int((lon + 180) / 360 * mundo.width), int((90 - lat) / 180 * mundo.height)))
+        if costa(a) or costa(b):
+            continue
+        total += 1
+        iguais += terra(a) == terra(b)
+
+    assert iguais / total > 0.97, f"terra e mar iguais em só {iguais}/{total} pontos"
+
+
 def test_a_revisao_nao_acusa_o_que_e_do_mapa_enquanto_o_globo_esta_na_tela(com_e_sem, ambiente):
     com, _ = com_e_sem
 
