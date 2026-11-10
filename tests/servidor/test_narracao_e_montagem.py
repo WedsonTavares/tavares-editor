@@ -115,7 +115,7 @@ def test_refazer_parte_de_projeto_narrado_em_ingles_volta_ao_portugues(tmp_path)
 
         assert c.post(f"/api/videos/{video['id']}/narracao/S02/refazer").status_code == 200
 
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
         assert json.loads(arquivo.read_text(encoding="utf-8"))["voz"]["idioma"] == "pt"
 
 
@@ -142,7 +142,7 @@ def test_trocar_a_frase_de_uma_parte_refaz_so_ela_e_atualiza_legenda_e_roteiro(t
 
         assert r.status_code == 200, r.text
         assert r.json()["roteiro"] is True and r.json()["avisos"] == []
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
         s02 = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))["cenas"][1]
         assert (s02["fala"], s02["texto"]) == ("Em três meses terminou.", "Em 3 meses terminou.")
         assert "Em três meses terminou." in (pasta / "roteiro.md").read_text(encoding="utf-8")
@@ -191,7 +191,7 @@ def test_refazer_uma_parte_gera_so_ela_de_novo(tmp_path):
         r = c.post(f"/api/videos/{video['id']}/narracao/S02/refazer")
 
         assert r.status_code == 200, r.text
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
         assert s01.stat().st_mtime_ns == antes
         assert list((Path(video["pasta"]) / "versoes").rglob("S02.wav"))
         assert etapa(c, video, 9)["estado"] in ("desatualizada", "na_fila", "rodando", "concluida")
@@ -245,3 +245,36 @@ def test_progresso_do_render_chega_pelos_eventos(tmp_path):
         eventos = c.get("/api/eventos", params={"depois": 0, "espera": 0}).json()["eventos"]
         progresso = [e["dados"] for e in eventos if e["tipo"] == "progresso"]
         assert {"feito": 60, "total": 60} == {k: progresso[-1][k] for k in ("feito", "total")}
+
+
+def test_narracao_refeita_espera_a_sua_aprovacao_antes_da_montagem(tmp_path):
+    """Pedido do Wedson (10/11): ao refazer a narração ou uma parte dela, ela terminava e já seguia para a montagem. Agora,
+    quando a narração roda porque você mandou refazer, ela para esperando a sua aprovação. A primeira narração continua
+    seguindo sozinha."""
+    import time
+    app, motor, _ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, pasta = narrado_e_montado(c, tmp_path)  # a primeira narração seguiu sozinha para a montagem
+        montagens = lambda: sum(1 for m, _p, a in motor.chamadas if m == "mapa" and not ({"--narracao", "--quadros", "--revisao"} & set(a)))
+        antes = montagens()
+
+        assert c.post(f"/api/videos/{video['id']}/narracao/S02/refazer").status_code == 200
+        parada = esperar(c, video, 8, "esperando_aprovacao")
+        time.sleep(0.3)
+
+        assert "refeita" in parada["mensagem"] and "S02" in parada["mensagem"]
+        assert etapa(c, video, 9)["estado"] == "desatualizada" and montagens() == antes  # não montou sozinha
+        assert c.post(f"/api/etapas/{parada['id']}/aprovar").status_code == 200
+        esperar(c, video, 9, "concluida")
+        assert montagens() > antes
+        assert not (pasta / "narracao-refeita.json").exists()
+
+
+def test_trocar_a_frase_tambem_espera_a_aprovacao(tmp_path):
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, _pasta = narrado_e_montado(c, tmp_path)
+
+        assert c.post(f"/api/videos/{video['id']}/narracao/S02/fala", json={"fala": "Em três meses terminou."}).status_code == 200
+
+        assert "S02" in esperar(c, video, 8, "esperando_aprovacao")["mensagem"]

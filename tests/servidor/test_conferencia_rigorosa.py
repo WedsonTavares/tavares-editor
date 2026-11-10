@@ -101,7 +101,7 @@ def test_trocar_a_voz_narra_tudo_de_novo(tmp_path):
         c.post(f"/api/etapas/{etapa(c, video, 8)['id']}/refazer")
         assert etapa(c, video, 8)["estado"] == "pronta"  # refazer a narração pede a voz de novo
         confirmar(c, video, voz=DINI)
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
 
         assert s01.stat().st_mtime_ns != antes
 
@@ -135,7 +135,7 @@ def test_audio_cortado_reto_no_limite_e_pego_e_refeito(tmp_path):
         r = c.post(f"/api/videos/{video['id']}/narracao/S02/refazer")  # nova conferência de todas as partes
         assert r.status_code < 300, r.text
 
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
         assert list((Path(video["pasta"]) / "versoes").glob("08-narracao-conferencia-*/S01.wav"))
 
 

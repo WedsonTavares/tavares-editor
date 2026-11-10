@@ -127,6 +127,34 @@ class EsperandoConta(Exception):
         self.mensagem, self.sessao = sem_conta.mensagem, sessao
 
 
+REFEITA = "narracao-refeita.json"  # tarefa 45: na pasta do vídeo, as partes que você mandou refazer (ou a narração toda)
+
+
+def marcar_narracao_refeita(pasta: Path, cena: str | None) -> None:
+    """Anota que a narração vai rodar porque você mandou refazer: no fim, ela espera a sua aprovação."""
+    arquivo = pasta / REFEITA
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = {"cenas": [], "toda": False}
+    if cena is None:
+        dados["toda"] = True
+    elif cena not in dados["cenas"]:
+        dados["cenas"].append(cena)
+    arquivo.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+
+
+def tirar_marca_de_refeita(pasta: Path) -> dict | None:
+    """O que foi mandado refazer (e tira a anotação), ou None."""
+    arquivo = pasta / REFEITA
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    arquivo.unlink(missing_ok=True)
+    return dados
+
+
 class PrecisaOuvir(Exception):
     """A etapa termina parada para você conferir e decidir, com o aviso: a conferência da narração ou do vídeo achou
     algo, uma imagem não baixou, a fala ou o roteiro repetem um trecho. Aprovar segue; reprovar pede correção.
@@ -166,7 +194,7 @@ class Etapas:
                            "material": self._executar_material, "decupagem": self._executar_decupagem,
                            "quadro-chave-material": self._executar_quadro_chave_material,
                            "montagem-material": self._executar_montagem_material}
-        self.ao_aprovar = {"narracao": lambda _video, pasta: conferencia.aprovar_de_ouvido(pasta),
+        self.ao_aprovar = {"narracao": lambda _video, pasta: (conferencia.aprovar_de_ouvido(pasta), tirar_marca_de_refeita(pasta)),
                            "metricas": self._aprovar_skill}
         # tarefa 25: o que roda quando uma etapa sem aprovação termina (a montagem guarda os assets no banco do perfil)
         self.ao_concluir = {"montagem": self._registrar_no_banco, "montagem-material": self._registrar_no_banco}
@@ -533,6 +561,8 @@ class Etapas:
             self._invalidar_seguintes(con, seguintes)
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
             self._mudar(con, etapa, "pronta", **({"comentario": comentario} if comentario else {}))
+            if etapa["chave"] == "narracao":  # tarefa 45: a narração refeita espera a sua aprovação antes da montagem
+                marcar_narracao_refeita(pasta, None)
             contexto.anexar(pasta, f"{etapa['nome']} mandado refazer; a versão anterior foi guardada em versoes/."
                             + (f" O que mudar: {comentario}" if comentario else ""))
         if comentario:
@@ -666,6 +696,7 @@ class Etapas:
         """Gera de novo só a narração de uma cena: as outras partes ficam como estão."""
         with self.ctx.banco.conexao() as con:
             etapa, pasta, seguintes = self._parte_que_pode_refazer(con, video_id, cena)
+            marcar_narracao_refeita(pasta, cena)  # tarefa 45: no fim, ela espera a sua aprovação antes da montagem
             self._guardar_partes(pasta, [cena], f"08-narracao-{cena}")
             self._invalidar_seguintes(con, seguintes)
             self._mudar(con, etapa, "pronta")
@@ -939,6 +970,11 @@ class Etapas:
         except VoiceStudioFechado as e:
             raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
         self._narrar_e_conferir(pasta, registrar)
+        # tarefa 45 (pedido do Wedson, 10/11): a narração que você mandou refazer não segue sozinha para a montagem
+        if (refeita := tirar_marca_de_refeita(pasta)) is not None:
+            quais = "a narração toda" if refeita.get("toda") else ", ".join(refeita.get("cenas") or [])
+            raise PrecisaOuvir(f"Narração refeita ({quais}): ouça na aba Narração e aprove para seguir para a montagem. "
+                               "Se precisar, refaça outra parte antes.")
 
     def _guardar_partes(self, pasta: Path, cenas: list[str], motivo: str) -> None:
         """Tira da pasta de áudio as partes indicadas (WAV, transcrição e registros) e guarda em versoes/."""
