@@ -1227,6 +1227,8 @@ class Etapas:
                  else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
+        if (creditos := self._creditos_das_fotos(pasta)):  # tarefa 48: a licença CC BY pede o crédito do autor
+            extra += f"\n- Termine a descrição com os créditos das fotos do Wikimedia Commons, como estão:\n{creditos}"
         # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil)
         registrar("Pesquisando as palavras-chave no YouTube...")
         pesquisa = seo.pesquisar(pasta, video["titulo"], self.ctx.sugestoes, self._conta_do_youtube(video),
@@ -1269,6 +1271,16 @@ class Etapas:
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return resultado.sessao
+
+    @staticmethod
+    def _creditos_das_fotos(pasta: Path) -> str:
+        """Tarefa 48: os créditos das fotos que o projeto do mapa usa (vazio sem foto)."""
+        from servidor import fotos_da_internet
+        try:
+            projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        return fotos_da_internet.para_a_descricao(pasta, projeto) if isinstance(projeto, dict) else ""
 
     def _conta_do_youtube(self, video: dict):
         """A conta do YouTube do perfil (a chave e a cota), para os títulos mais vistos do tema. Sem perfil, nada."""

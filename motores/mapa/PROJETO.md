@@ -18,6 +18,8 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `fala`: a mesma frase como a voz lê (números por extenso: "três meses").
 - `camera`: [longitude, latitude, zoom]. Zoom 1 mostra o Mediterrâneo inteiro; 2,4 aproxima a Itália. O zoom vai de 0,95 a 8 (acima de 6 a imagem já perde um pouco de nitidez). O mapa cobre de -14 a 46 de longitude e de 0 a 72 de latitude. A primeira cena precisa de câmera; numa cena sem `camera`, a câmera fica onde estava na cena anterior.
 - `elementos`: o que aparece na cena (lista abaixo).
+- `luz` (opcional): as cores do mapa no clima da cena (veja "Variedade do cenário"). Sem `luz`, a cena continua a luz da anterior; `"dia"` volta ao mapa de sempre. O projeto também aceita um `luz` para o vídeo todo.
+- `ambiente` (opcional): partículas por cima do mapa, só nesta cena: `brasas`, `neve`, `chuva`, `poeira` ou `fumaca`.
 
 ## Quando cada elemento aparece (campos `em` e `ate`)
 
@@ -50,6 +52,21 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - A abertura é limpa: na primeira cena, só o movimento (o mapa ou o globo indo até o lugar) e o gancho em `titulo` ou `faixa`. Cartão, barras, lupa, corte, medalhão, pergaminho e gráfico entram depois da frase do gancho.
 - Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco. Se a fala termina com a pergunta para os comentários, ela aparece numa `faixa` curta nessa cena, com `em` na palavra em que é dita.
 
+## Variedade do cenário (tarefa 48)
+
+Pedido do Wedson em 10/11: "está um cenário muito repetitivo, de só um mapinha; junte umas cores, melhore as animações, pode procurar fotos na internet, sem perder o centro do vídeo". O mapa continua o centro; o que muda é o clima em volta dele:
+
+- A luz segue o clima da história. `noite` (azul e escuro: um ataque de surpresa, a fuga), `fogo` (laranja quente: incêndio, saque, cerco), `ouro` (dourado: vitória, riqueza, o auge), `frio` (azulado claro: inverno, fome, a peste), `antigo` (sépia: o passado distante, a lenda), `tempestade` (cinza-esverdeado e escuro: o naufrágio, a ameaça), `guerra` (vermelho: a batalha) e `dia` (o mapa de sempre). Use de 2 a 4 luzes por vídeo, trocando quando o clima muda, e volte ao `dia` quando a história se acalma. A troca é suave, no tempo da viagem da câmera.
+- O ambiente reforça a luz numa cena forte: `brasas` com o fogo e a guerra, `chuva` com a tempestade, `neve` com o frio, `poeira` com o ouro e o antigo, `fumaca` depois de uma explosão ou incêndio. De 1 a 3 cenas por vídeo.
+- O `impacto` marca o golpe da história (a explosão, a muralha que cai, o choque das frotas): de 1 a 3 por vídeo.
+- A `foto` mostra o rosto ou o objeto real de que a fala trata (o busto do protagonista, a moeda, a ruína): no máximo 3 por vídeo.
+- A cena seguinte nunca repete a anterior: mude pelo menos uma coisa (o enquadramento, a luz, um painel, um desenho).
+
+```json
+{"id": "S07", "texto": "Na madrugada, os navios atacaram o porto.", "camera": [14.2, 40.8, 3.2], "luz": "noite", "ambiente": "fumaca",
+ "elementos": [{"tipo": "impacto", "em": ":atacaram"}]}
+```
+
 ## O globo (na cena)
 
 A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
@@ -71,6 +88,23 @@ A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima
 Depois que o projeto fica pronto, o motor desenha cada cena em folhas de contato (`quadro-chave/revisao/folha_*.jpg`) e mede o que estraga o vídeo: painéis que se cobrem, ícones escondidos ou empilhados, o que cobre a legenda ou sai da tela, palavra de `em` que a cena não fala (o elemento entra fora de sincronia), régua curta demais para ler, painel que fica por muitas cenas, tela lotada, abertura parada, abertura cheia de painéis, painéis colados um no outro, câmera parada por mais de 15 s, lupa vazia, o que dentro da lupa fica um em cima do outro, em cima da barra de escala ou cortado pela borda, e fechamento sujo. Você recebe as folhas e o relatório e corrige antes da aprovação.
 
 ## Elementos
+
+### foto
+
+Foto ou pintura do Wikimedia Commons num quadro de papel (moldura, fita e legenda embaixo), com um zoom lento por dentro. `imagem` é o nome do arquivo no Commons, como aparece na página dele ("Pompey the Great, mid 1st cent. BCE, Ny Carlsberg Glyptotek, Copenhagen (36023583270).jpg"); procure no commons.wikimedia.org. Só serve arquivo em domínio público, CC0, CC BY ou CC BY-SA: o painel confere a licença, baixa para `fotos/` e guarda o crédito, que vai para a descrição. `legenda` (curta, em caixa alta), `y` (padrão 900) ou `pos`, `larg` (padrão 640) e `alt` (padrão pela proporção da foto), `inclinar` (graus), `tratamento`: `antigo` (o padrão: a foto vira papel e tinta, no tom do mapa) ou `cor` (as cores da foto, mais suaves). É um painel: um por vez, entre y 700 e 1250, e sai com `ate` quando o assunto muda. No máximo 3 por vídeo.
+
+```json
+{"tipo": "foto", "imagem": "Pompey the Great, mid 1st cent. BCE, Ny Carlsberg Glyptotek, Copenhagen (36023583270).jpg",
+ "legenda": "POMPEU, O GRANDE", "em": ":pompeu", "ate": ":lei", "y": 900}
+```
+
+### impacto
+
+O mapa treme e a tela pisca na palavra (`em`). `forca` (padrão 1), `dur` (segundos do tremor, padrão 0,6), `cor` do clarão (padrão creme), `"flash": false` só treme, `som` (padrão `impacto`; `false` tira).
+
+```json
+{"tipo": "impacto", "em": ":explode"}
+```
 
 ### territorio
 
@@ -263,10 +297,10 @@ Por assunto (os nomes são os do game-icons.net):
 
 - Ícone que não está na lista: procure no game-icons.net (mais de 4.000, no mesmo estilo e na mesma licença CC BY 3.0) com a busca ou lendo o site, e escreva `"autor/nome"` como aparece no endereço do ícone, por exemplo `"icone": "delapouite/dig-hole"` (game-icons.net/1x1/delapouite/dig-hole.html). O painel baixa e guarda na pasta do vídeo; o nome que não existir lá volta como erro.
 - Contorno de lago, rio, costa ou região que você precisar desenhar com `area` ou `linha`: busque as coordenadas na internet (Wikipédia, OpenStreetMap, artigos) e use os pontos [longitude, latitude].
-- Foto, pintura ou imagem de outro estilo não entram no mapa: um estilo só.
+- Foto ou pintura entra só no painel `foto` (no máximo 3 por vídeo, com o tratamento do mapa), nunca no lugar do mapa.
 
 ## Limites
 
 - Só existe a camada de território `roma_67ac` (Roma em 67 a.C.). Se o vídeo precisar de outro território ou de uma região fora do mapa, pergunte ao Wedson antes (perguntas.json).
 - Lago, pântano, campo e o contorno de um lugar pequeno (um vale, uma cidade) não são território: desenhe com `area`, no mapa ou numa `lupa`.
-- Um estilo só do começo ao fim: nada de fotos ou outros estilos no meio.
+- O mapa é o centro do começo ao fim: a foto é um painel de passagem, a luz e o ambiente só mudam o clima em volta dele.

@@ -6,14 +6,25 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
-from servidor import icones_da_internet
+from servidor import fotos_da_internet, icones_da_internet
 
 TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "icone", "seta", "regua",
                 "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir",
-                "area", "linha", "lupa", "corte"]  # tarefa 34
+                "area", "linha", "lupa", "corte",  # tarefa 34
+                "foto", "impacto"]  # tarefa 48
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 ESTILOS_DE_AREA = {"agua", "lama", "campo", "regiao"}
 EVENTOS_DE_AREA = {"encolher", "crescer", "sumir"}
+# tarefa 48: o clima da cena (as cores do mapa), as partículas e o tratamento da foto, como o motor desenha
+LUZES = ("dia", "noite", "fogo", "ouro", "frio", "antigo", "tempestade", "guerra")
+AMBIENTES = ("brasas", "neve", "chuva", "poeira", "fumaca")
+TRATAMENTOS = ("antigo", "cor")
+
+
+def _luz_ok(v):
+    if v is not None and v not in LUZES:
+        raise ValueError(f"luz '{v}' (há: {', '.join(LUZES)})")
+    return v
 
 
 class Elemento(BaseModel):
@@ -33,6 +44,20 @@ class Cena(BaseModel):
     fala: str | None = None
     camera: tuple[float, float, float] | None = None  # sem câmera, a cena continua a da anterior (como o motor faz)
     elementos: list[Elemento] = []
+    luz: str | None = None       # tarefa 48: sem luz, a da cena anterior
+    ambiente: str | None = None  # tarefa 48: só nesta cena
+
+    @field_validator("luz")
+    @classmethod
+    def luz_ok(cls, v):
+        return _luz_ok(v)
+
+    @field_validator("ambiente")
+    @classmethod
+    def ambiente_ok(cls, v):
+        if v is not None and v not in AMBIENTES:
+            raise ValueError(f"ambiente '{v}' (há: {', '.join(AMBIENTES)})")
+        return v
 
     @field_validator("texto")
     @classmethod
@@ -59,6 +84,12 @@ class ProjetoMapa(BaseModel):
     titulo: str
     cenas: list[Cena]
     pronuncia: dict[str, str] | None = None  # o nome que a voz lê errado e como ela deve ler ({"Arles": "Árlis"})
+    luz: str | None = None  # tarefa 48: a luz do vídeo todo (cada cena pode trocar)
+
+    @field_validator("luz")
+    @classmethod
+    def luz_ok(cls, v):
+        return _luz_ok(v)
 
     @field_validator("cenas")
     @classmethod
@@ -169,6 +200,11 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                              else f"{onde}: o ícone '{icone}' não existe (use um da lista ou \"autor/nome\" do game-icons.net)")
         if no.get("tipo") == "territorio" and no.get("camada") not in CAMADAS:
             problemas.append(f"{onde}: a camada '{no.get('camada')}' não existe (há: {', '.join(sorted(CAMADAS))})")
+        if no.get("tipo") == "foto":  # tarefa 48
+            if not isinstance(no.get("imagem"), str) or not no["imagem"].strip():
+                problemas.append(f"{onde}: a foto precisa de \"imagem\" (o nome do arquivo no Wikimedia Commons)")
+            if no.get("tratamento", "antigo") not in TRATAMENTOS:
+                problemas.append(f"{onde}: tratamento '{no.get('tratamento')}' (há: {', '.join(TRATAMENTOS)})")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:
             problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
         if (cor := no.get("cor")) is not None and not (isinstance(cor, str) and COR.match(cor)):
@@ -189,6 +225,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     for c in projeto["cenas"]:
         olhar(c.get("elementos", []), f"cena {c['id']}")
     problemas += _globos(projeto["cenas"])
+    if (fotos := len(fotos_da_internet.nomes_no_projeto(projeto))) > fotos_da_internet.FOTOS_NO_MAXIMO:
+        problemas.append(f"{fotos} fotos: no máximo {fotos_da_internet.FOTOS_NO_MAXIMO} (o mapa continua o centro do vídeo)")
     return problemas
 
 
@@ -244,9 +282,11 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str) -> dict:
         else:
             detalhe = str(e).splitlines()[0]
         raise ProjetoInvalido(f"O projeto.json não serve para o motor do mapa ({detalhe[:200]}).") from e
+    fotos = []
     if isinstance(bruto, dict):  # o ícone "autor/nome" que a IA achou no game-icons.net vem antes da conferência
         icones_da_internet.trazer(arquivo.parent, bruto)
-    if (problemas := _conferir_elementos(bruto, arquivo.parent)):
+        fotos = fotos_da_internet.trazer(arquivo.parent, bruto)  # tarefa 48: e a foto do Wikimedia Commons
+    if (problemas := fotos + _conferir_elementos(bruto, arquivo.parent)):
         raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}

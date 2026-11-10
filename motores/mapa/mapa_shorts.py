@@ -27,7 +27,7 @@ Precisa de: Python 3.10+, Pillow e FFmpeg. A narração usa a API local do Voice
 """
 import difflib, json, math, os, random, re, shutil, subprocess, sys, time, unicodedata, urllib.request, uuid, wave, zlib
 from multiprocessing import Pool, cpu_count
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance, ImageOps
 
 MOTOR = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(MOTOR, 'assets')
@@ -1702,10 +1702,208 @@ class Corte(Elemento):
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
         colar(q, im, x, y, 0.7 + 0.3 * k, a)
 
+# ----------------------------------------------------------------- cenário (tarefa 48)
+# Pedido do Wedson em 10/11: "está um cenário muito repetitivo, de só um mapinha; juntar umas cores, melhorar as
+# animações, pode procurar fotos na internet, sem perder o centro do vídeo". O mapa continua o centro: a luz muda as cores
+# dele com o clima da história, o ambiente põe partículas por cima, a foto entra num quadro (um painel, como o medalhão)
+# e o impacto treme o mapa e pisca a tela na palavra.
+
+# a luz: saturação, gama, multiplicador e soma de cada canal (r, g, b), e o brilho que vem de cima ou de baixo
+LUZES = {
+    'noite':      dict(sat=0.55, gama=1.25, mult=(0.55, 0.62, 0.95), soma=(0, 4, 24), brilho=((10, 14, 40), 'cima', 110)),
+    'fogo':       dict(sat=1.00, gama=1.05, mult=(1.05, 0.88, 0.74), soma=(10, 0, 0), brilho=((255, 110, 30), 'baixo', 75)),
+    'ouro':       dict(sat=1.05, gama=0.95, mult=(1.06, 0.97, 0.84), soma=(10, 4, 0), brilho=((255, 200, 90), 'cima', 55)),
+    'frio':       dict(sat=0.60, gama=0.95, mult=(0.86, 0.96, 1.08), soma=(0, 6, 18), brilho=((210, 230, 255), 'cima', 50)),
+    'antigo':     dict(sat=0.15, gama=1.00, mult=(1.02, 0.92, 0.72), soma=(10, 4, 0), brilho=None),
+    'tempestade': dict(sat=0.45, gama=1.20, mult=(0.72, 0.80, 0.82), soma=(0, 4, 6), brilho=((20, 28, 30), 'cima', 95)),
+    'guerra':     dict(sat=0.90, gama=1.10, mult=(1.05, 0.70, 0.66), soma=(20, 0, 0), brilho=((150, 20, 10), 'baixo', 60)),
+}
+_LUTS, _BRILHOS = {}, {}
+
+def aplicar_luz(im, nome):
+    """O mapa na luz de nome (None ou 'dia': como sempre). Devolve uma imagem nova, RGB."""
+    if not nome or nome == 'dia':
+        return im
+    cfg = LUZES[nome]
+    if nome not in _LUTS:
+        lut = []
+        for m, a in zip(cfg['mult'], cfg['soma']):
+            lut += [int(clamp(((v / 255.0) ** cfg['gama']) * m * 255 + a, 0, 255)) for v in range(256)]
+        _LUTS[nome] = lut
+    im = im.convert('RGB')
+    if abs(cfg['sat'] - 1) > 0.01:
+        im = ImageEnhance.Color(im).enhance(cfg['sat'])
+    im = im.point(_LUTS[nome])
+    if cfg['brilho']:
+        k = (nome, im.size)
+        if k not in _BRILHOS:
+            cor, lado, forca = cfg['brilho']
+            w, h = im.size
+            faixa = Image.new('L', (1, 256))
+            for y in range(256):
+                f = y / 255 if lado == 'baixo' else 1 - y / 255
+                faixa.putpixel((0, y), int(forca * f ** 1.6))
+            _BRILHOS[k] = (Image.new('RGB', (w, h), cor), faixa.resize((w, h), Image.BILINEAR))
+        cor, mascara = _BRILHOS[k]
+        im = Image.composite(cor, im, mascara)
+    return im
+
+# o ambiente: quantas partículas, a cor, o tamanho (px), a velocidade (px/s, para cima é negativo) e o balanço
+AMBIENTES = {
+    'brasas': dict(n=90, cor=(255, 150, 40), tam=(5, 11), vel=(-120, -60), balanco=26, brilho=True),
+    'neve':   dict(n=110, cor=(255, 255, 255), tam=(3, 8), vel=(60, 120), balanco=30, brilho=False),
+    'chuva':  dict(n=150, cor=(200, 215, 235), tam=(2, 3), vel=(1300, 1700), balanco=0, brilho=False),
+    'poeira': dict(n=55, cor=(255, 225, 150), tam=(3, 7), vel=(-14, 14), balanco=40, brilho=True),
+    'fumaca': dict(n=9, cor=(90, 84, 78), tam=(160, 260), vel=(-50, -30), balanco=60, brilho=False),
+}
+_PARTICULAS, _FUMACA = {}, {}
+
+def particulas(nome):
+    """As partículas de um ambiente, sempre as mesmas (a semente vem do nome): o render paralelo desenha igual."""
+    if nome not in _PARTICULAS:
+        cfg = AMBIENTES[nome]
+        r = random.Random(zlib.crc32(nome.encode()))
+        _PARTICULAS[nome] = [dict(x=r.random(), y=r.random(), tam=r.uniform(*cfg['tam']), vel=r.uniform(*cfg['vel']),
+                                  fase=r.uniform(0, 6.283), ritmo=r.uniform(0.3, 0.8), alfa=r.uniform(0.45, 1.0))
+                             for _ in range(cfg['n'])]
+    return _PARTICULAS[nome]
+
+def desenhar_ambiente(q, nome, t, alfa):
+    if not nome or nome not in AMBIENTES or alfa <= 0.01:
+        return
+    cfg = AMBIENTES[nome]
+    w, h = q.size
+    camada = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(camada)
+    margem = S(300) if nome == 'fumaca' else S(60)
+    for p in particulas(nome):
+        y = (p['y'] * (h + 2 * margem) + S(p['vel']) * t) % (h + 2 * margem) - margem
+        x = p['x'] * w + S(cfg['balanco']) * math.sin(t * p['ritmo'] * 2 * math.pi / 3 + p['fase'])
+        tam = S(p['tam'])
+        if nome == 'chuva':
+            comp = S(46) * p['tam'] / 3
+            d.line((x, y, x - comp * 0.18, y - comp), fill=cfg['cor'] + (int(150 * p['alfa'] * alfa),), width=max(1, int(tam)))
+            continue
+        if nome == 'fumaca':
+            if tam not in _FUMACA:
+                bola = Image.new('L', (int(tam * 2), int(tam * 2)), 0)
+                ImageDraw.Draw(bola).ellipse((tam * 0.4, tam * 0.4, tam * 1.6, tam * 1.6), fill=255)
+                _FUMACA[tam] = bola.filter(ImageFilter.GaussianBlur(tam * 0.3))
+            bola = _FUMACA[tam].point(lambda v, a=0.32 * p['alfa'] * alfa: int(v * a))
+            camada.paste(Image.new('RGBA', bola.size, cfg['cor'] + (255,)), (int(x - tam), int(y - tam)), bola)
+            continue
+        brilha = 0.65 + 0.35 * math.sin(t * 5 * p['ritmo'] + p['fase']) if cfg['brilho'] else 1.0
+        a = int(255 * p['alfa'] * alfa * brilha)
+        if cfg['brilho']:  # o halo na cor e o miolo quase branco: aparece em qualquer luz
+            d.ellipse((x - tam * 1.6, y - tam * 1.6, x + tam * 1.6, y + tam * 1.6), fill=cfg['cor'] + (a // 4,))
+            d.ellipse((x - tam / 2, y - tam / 2, x + tam / 2, y + tam / 2), fill=cfg['cor'] + (a,))
+            miolo = tuple(min(255, c + 90) for c in cfg['cor'])
+            d.ellipse((x - tam / 4, y - tam / 4, x + tam / 4, y + tam / 4), fill=miolo + (a,))
+            continue
+        d.ellipse((x - tam / 2, y - tam / 2, x + tam / 2, y + tam / 2), fill=cfg['cor'] + (a,))
+    q.alpha_composite(camada)
+
+def tom_do_mapa(im, tratamento):
+    """A foto no tom do mapa: "antigo" (o padrão) vira papel e tinta, como uma gravura; "cor" guarda as cores, mais suaves."""
+    if tratamento == 'cor':
+        im = ImageEnhance.Color(im).enhance(0.85)
+        return Image.blend(im, Image.new('RGB', im.size, PAPEL), 0.1)
+    cinza = ImageOps.autocontrast(im.convert('L'), cutoff=1)
+    return ImageOps.colorize(cinza, black=(40, 28, 20), white=(250, 238, 212), mid=(150, 112, 74))
+
+class Foto(Elemento):
+    """Foto ou pintura do Wikimedia Commons num quadro de papel, com fita e legenda, e um zoom lento por dentro."""
+    LARGURA, BORDA, BORDA_BAIXO = 640, 22, 86
+    def preparar(self):
+        creditos_arq = os.path.join(self.L.pasta, 'fotos', 'creditos.json')
+        nome = re.sub(r'^(file|arquivo|ficheiro):', '', str(self.s.get('imagem', '')).strip(), flags=re.I).strip().replace('_', ' ')
+        creditos = json.load(open(creditos_arq, encoding='utf-8')) if os.path.exists(creditos_arq) else {}
+        arquivo = os.path.join(self.L.pasta, 'fotos', creditos[nome]['arquivo']) if nome in creditos else None
+        if not arquivo or not os.path.exists(arquivo):
+            die(f'Falta a foto "{nome}" em fotos/. O painel baixa do Wikimedia Commons quando confere o projeto.')
+        self.arquivo = arquivo
+        semente = zlib.crc32(json.dumps([nome, self.cena, self.s.get('em')], default=str).encode())
+        self.inclinar = float(self.s.get('inclinar', (-2.5, 2.0, -1.5, 3.0)[semente % 4]))
+        self.rumo = ((semente // 4) % 3 - 1, (semente // 12) % 3 - 1)  # para onde o zoom lento anda
+        self.sfx.append((self.t0, self.s.get('som', 'whoosh'), self.s.get('volume', 0.4)))
+        self._base = None
+
+    def base(self):
+        """A foto tratada, maior que a janela (para o zoom andar por dentro), e o tamanho da janela."""
+        if self._base is None:
+            im = Image.open(self.arquivo).convert('RGB')
+            larg = S(self.s.get('larg', self.LARGURA))
+            alt = S(self.s['alt']) if 'alt' in self.s else larg * clamp(im.height / im.width, 0.62, 1.3)
+            folga = 1.18
+            big = ImageOps.fit(im, (int(larg * folga), int(alt * folga)), Image.LANCZOS)
+            self._base = (tom_do_mapa(big, self.s.get('tratamento', 'antigo')), int(larg), int(alt))
+        return self._base
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t), 1.5); a = self.k_out(t) * clamp(self.k_in(t) * 3)
+        if a <= 0 or k <= 0: return
+        big, larg, alt = self.base()
+        p = clamp((t - self.t0) / max(0.5, self.t1 - self.t0))  # o zoom lento, do começo ao fim
+        z = 1.0 + 0.14 * ease_in_out(p)
+        jw, jh = big.width / z, big.height / z  # a janela: a foto inteira no começo, 14% mais perto no fim
+        mx, my = (big.width - jw) / 2, (big.height - jh) / 2
+        cxj = big.width / 2 + self.rumo[0] * mx * (p - 0.5)
+        cyj = big.height / 2 + self.rumo[1] * my * (p - 0.5)
+        janela = big.resize((larg, alt), Image.BILINEAR, box=(cxj - jw / 2, cyj - jh / 2, cxj + jw / 2, cyj + jh / 2))
+        b, bb = int(S(self.BORDA)), int(S(self.BORDA_BAIXO if self.s.get('legenda') else self.BORDA))
+        sombra = int(S(14))
+        card = Image.new('RGBA', (larg + 2 * b + 2 * sombra, alt + b + bb + 2 * sombra), (0, 0, 0, 0))
+        dc = ImageDraw.Draw(card)
+        dc.rectangle((sombra + S(8), sombra + S(12), sombra + larg + 2 * b + S(8), sombra + alt + b + bb + S(12)), fill=(20, 14, 10, 120))
+        card = card.filter(ImageFilter.GaussianBlur(S(9))); dc = ImageDraw.Draw(card)
+        dc.rectangle((sombra, sombra, sombra + larg + 2 * b, sombra + alt + b + bb), fill=PAPEL + (255,), outline=TINTA + (255,), width=max(1, int(S(2))))
+        card.paste(janela, (sombra + b, sombra + b))
+        dc.rectangle((sombra + b, sombra + b, sombra + b + larg, sombra + b + alt), outline=TINTA + (255,), width=max(1, int(S(2))))
+        if self.s.get('legenda'):
+            f = fonte('faixa', self.s.get('tam', 40))
+            texto = str(self.s['legenda']).upper()
+            while f.size > S(20) and dc.textlength(texto, font=f) > larg:
+                f = fonte('faixa', f.size / ESCALA * 0.9)
+            dc.text((sombra + b + larg / 2, sombra + b + alt + bb / 2), texto, font=f, fill=TINTA + (255,), anchor='mm')
+        fita = Image.new('RGBA', (int(S(170)), int(S(46))), (236, 222, 180, 200))
+        fita = fita.rotate(-4, resample=Image.BICUBIC, expand=True)
+        card.alpha_composite(fita, (int(card.width / 2 - fita.width / 2), max(0, int(sombra - fita.height / 2))))
+        angulo = self.inclinar + (1 - clamp(self.k_in(t))) * -9
+        card = card.rotate(angulo, resample=Image.BICUBIC, expand=True)
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 900)))
+        colar(q, card, x, y, 0.6 + 0.4 * k, a)
+
+class Impacto(Elemento):
+    """O mapa treme e a tela pisca na palavra (uma explosão, a muralha que cai, o choque das frotas)."""
+    Z = 50  # o clarão vai por cima de tudo, menos da legenda
+    def preparar(self):
+        self.dur = float(self.s.get('dur', 0.6))
+        self.forca = float(self.s.get('forca', 1.0))
+        self.t1 = self.t0 + self.dur
+        self.sai = 0.0
+        if self.s.get('som', 'impacto'):
+            self.sfx.append((self.t0, self.s.get('som', 'impacto'), self.s.get('volume', 0.6)))
+
+    def tremor(self, t):
+        """(dx, dy) em px da tela no instante t: forte no começo e sumindo."""
+        p = (t - self.t0) / self.dur
+        if not 0 <= p < 1:
+            return 0.0, 0.0
+        amp = S(16) * self.forca * (1 - p) ** 2
+        return amp * math.sin(t * 71 + self.t0), amp * math.cos(t * 59 + self.t0 * 1.3)
+
+    def desenhar(self, t, q, d, cx, cam):
+        if self.s.get('flash', True) is False:
+            return
+        p = (t - self.t0) / 0.2
+        if 0 <= p < 1:
+            cor = hexcor(self.s.get('cor', '#fff0d2'))[:3]
+            q.alpha_composite(Image.new('RGBA', q.size, cor + (int(150 * min(1.0, self.forca) * (1 - p) ** 1.5),)))
+
 TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'seta': Seta, 'regua': Regua,
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
-         'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte}
+         'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto}  # tarefa 48
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -1807,6 +2005,15 @@ class Video:
         if self.cams[0] is None:
             die('A primeira cena precisa de "camera": [lon, lat, zoom].')
         self.empurrao = float(proj.get('empurrao_camera', 0.035))
+        # tarefa 48: a luz de cada cena (sem "luz", a da cena anterior; na primeira, a do projeto) e o ambiente de cada uma
+        self.luzes, atual = [], proj.get('luz') or 'dia'
+        for c in proj['cenas']:
+            atual = c.get('luz') or atual
+            if atual not in LUZES and atual != 'dia':
+                die(f'Luz desconhecida na cena {c["id"]}: {atual} (há: dia, {", ".join(LUZES)})')
+            self.luzes.append(atual)
+        self.ambientes = [c.get('ambiente') if c.get('ambiente') in AMBIENTES else None for c in proj['cenas']]
+        self.impactos = [e for e in self.elems if isinstance(e, Impacto)]
         self.globos = {}  # tarefa 38: a viagem pelo globo no começo da cena (abertura ou mudança grande de lugar)
         for i, c in enumerate(proj['cenas']):
             g = c.get('globo')
@@ -1888,6 +2095,55 @@ class Video:
         return None
 
     def camera(self, t):
+        cam = self._camera(t)
+        if not self.impactos:
+            return cam
+        dx = dy = 0.0
+        for e in self.impactos:
+            ex, ey = e.tremor(t)
+            dx += ex; dy += ey
+        if not dx and not dy:
+            return cam
+        por_px = 3.0 * 1080 / (cam[2] * W)  # px do mapa base por px da tela
+        return (cam[0] - dx * por_px / (self.mapa.cx * self.mapa.k), cam[1] + dy * por_px / self.mapa.k, cam[2])
+
+    def cena_de(self, t):
+        i = 0
+        for j, cid in enumerate(self.L.ordem):
+            if t >= self.L.inicio[cid]:
+                i = j
+        return i
+
+    def luz(self, im, t):
+        """Tarefa 48: o mapa na luz da cena; na virada para uma luz diferente, a troca é suave (o tempo da viagem)."""
+        if not any(l != 'dia' for l in self.luzes):
+            return im
+        i = self.cena_de(t)
+        atual = self.luzes[i]
+        if i > 0 and self.luzes[i - 1] != atual:
+            T0 = self.L.inicio[self.L.ordem[i]]
+            dur = float(self.proj['cenas'][i].get('transicao', 0.9))
+            k = ease_in_out((t - T0) / dur) if dur > 0 else 1.0
+            if k < 1:
+                return Image.blend(aplicar_luz(im, self.luzes[i - 1]).convert('RGB'), aplicar_luz(im, atual).convert('RGB'), k)
+        return aplicar_luz(im, atual)
+
+    def ambiente(self, q, t):
+        """Tarefa 48: as partículas da cena, entrando e saindo devagar quando a cena vizinha não tem o mesmo ambiente."""
+        i = self.cena_de(t)
+        nome = self.ambientes[i]
+        if not nome:
+            return
+        cid = self.L.ordem[i]
+        T0, T1 = self.L.inicio[cid], self.L.fim_cena(cid)
+        alfa = 1.0
+        if i == 0 or self.ambientes[i - 1] != nome:
+            alfa = min(alfa, clamp((t - T0) / 0.6))
+        if i + 1 >= len(self.ambientes) or self.ambientes[i + 1] != nome:
+            alfa = min(alfa, clamp((T1 - t) / 0.6))
+        desenhar_ambiente(q, nome, t, alfa)
+
+    def _camera(self, t):
         L = self.L; ordem = L.ordem
         i = 0
         for j, cid in enumerate(ordem):
@@ -1943,6 +2199,8 @@ class Video:
             ImageDraw.Draw(halo).ellipse((W / 2 - R * 1.035, cys - R * 1.035, W / 2 + R * 1.035, cys + R * 1.035), fill=70)
             q.paste(HALO + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
         q.alpha_composite(desenhar_globo(lon, lat, R, W / 2, cys))
+        q = self.luz(q.convert('RGB'), t).convert('RGBA')  # tarefa 48
+        self.ambiente(q, t)
         cam = self.camera(t); cx = self.mapa.caixa(cam)
         d = ImageDraw.Draw(q)
         for e in self.elems:
@@ -1958,7 +2216,8 @@ class Video:
         cam = cam or self.camera(t)
         fixas, fades = self.camadas_mapa(t)
         fundo, cx = self.mapa.render(cam, fixas, fades)
-        q = fundo.convert('RGBA')
+        q = self.luz(fundo, t).convert('RGBA')
+        self.ambiente(q, t)
         d = ImageDraw.Draw(q)
         for e in self.elems:
             if not isinstance(e, Territorio) and e.ativo(t):
@@ -2223,7 +2482,7 @@ def desenhar_capa(proj, pasta, ref):
     log(f'Base da capa ({t:.1f} s): {destino}')
 
 # ----------------------------------------------------------------- revisão (tarefa 33)
-PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa')
+PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto')
 NO_MAPA = ('icone', 'rotulo')
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
@@ -2236,7 +2495,7 @@ PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
 PASSO_DA_MEDIDA = 0.5  # s
 ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
 ABERTURA_LIMPA_S = 5.0 # na primeira cena (de 3 a 5 s), só o movimento e o gancho: os quadrinhos entram depois
-QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa')
+QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa', 'foto')
 COLADOS = 60           # px: dois painéis mais perto que isso, um sobre o outro ou lado a lado, parecem um painel só
 CAMERA_PARADA_S = 15.0 # o mesmo enquadramento por mais que isso deixa o vídeo parado (Short 07: 23 s)
 LUPA_VAZIA_S = 1.2     # a lupa na tela há tanto tempo sem nada dentro
@@ -2244,11 +2503,12 @@ FOLHA_COLUNAS, FOLHA_LINHAS, MINIATURA = 3, 2, (360, 640)
 
 def nome_do_elemento(e):
     s = e.s
-    rot = s.get('texto') or s.get('nome') or s.get('titulo') or ((s.get('linhas') or [{}])[0].get('rotulo')) or s.get('icone') or ''
+    rot = s.get('texto') or s.get('nome') or s.get('titulo') or s.get('legenda') or ((s.get('linhas') or [{}])[0].get('rotulo')) or s.get('icone') or ''
     rot = ' '.join(str(rot).split())[:30]
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
-             'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua'}
+             'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
+             'foto': 'a foto'}
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):

@@ -19,8 +19,9 @@ Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um
 "No fim o sistema deve cuspir um vídeo de boa qualidade, sincronizado, com as transições corretas, desenhos e coisas que façam sentido." Nenhuma regra desta skill sai por causa disso; elas se somam:
 
 - Desenho que faz sentido: cada cena mostra o assunto da fala (o lugar, a coisa, o número). No mapa, o lugar pequeno (lago, túnel, ponte, vale) vai numa lupa; o problema de relevo, num corte; lago, pântano e campo em área; túnel, canal, aqueduto e rota em linha. Ícone genérico só quando nada disso serve.
-- Recurso que falta pode vir da internet (pedido do Wedson em 09/11): ícone do game-icons.net ("autor/nome", o painel baixa), coordenadas de um contorno para área e linha, fatos e datas para conferir. Imagem de outro estilo não entra no mapa.
+- Recurso que falta pode vir da internet (pedido do Wedson em 09/11): ícone do game-icons.net ("autor/nome", o painel baixa), coordenadas de um contorno para área e linha, fatos e datas para conferir, e a foto do Wikimedia Commons (licença livre) no painel `foto`, até 3 por vídeo. Imagem de outro estilo não entra no lugar do mapa.
 - Um painel por vez, cada um saindo quando o assunto muda; nada cobre a legenda nem sai da tela.
+- Cenário com variedade (pedido do Wedson em 10/11): a luz da cena segue o clima da história (noite, fogo, ouro, frio, antigo, tempestade, guerra, de 2 a 4 por vídeo), o ambiente (brasas, chuva, neve, poeira, fumaça) e o impacto marcam as cenas fortes, e a foto mostra o rosto ou o objeto real. O mapa continua o centro; a cena seguinte nunca repete a anterior.
 - Sincronia: cada elemento entra na palavra que fala dele.
 - Transições: a câmera viaja quando o lugar muda e fica parada quando não muda.
 - Duração do Short (pedido do Wedson em 10/11): no máximo 1 minuto, ou seja, até 150 palavras de fala, contando a pergunta e o pedido de like do fim. O painel pede um corte ao Claude quando passa. Os modelos gringos (de 63 a 127 s) dão a história; o nosso conta a mesma em menos tempo.

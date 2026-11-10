@@ -4,7 +4,7 @@ na internet").
 O motor do mapa tem uns 115 ícones. Quando falta um, a IA procura no game-icons.net (mais de 4.000 ícones, no mesmo estilo
 e na mesma licença CC BY 3.0 dos que o motor já usa) e escreve no projeto "autor/nome" (por exemplo "delapouite/dig-hole").
 O painel baixa uma vez, converte para a máscara que o motor usa (desenho branco, recortado) e guarda em icones/ da pasta do
-vídeo. Só o game-icons.net: foto ou pintura quebraria a regra de um estilo só.
+vídeo. Só o game-icons.net para os ícones; a foto do Wikimedia Commons vai no painel "foto" (fotos_da_internet, tarefa 48).
 """
 import io
 import re
