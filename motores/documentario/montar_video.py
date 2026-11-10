@@ -861,8 +861,10 @@ def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     voz = "loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000"  # como o mapa: o vídeo final fica perto dos -14 LUFS do YouTube
     cmd = ["ffmpeg", "-y", "-i", sem_audio, "-i", narracao]
     fc, falas, entrada = [f"[1:a]{voz}[voz]"], "[voz]", 2
-    sons = [(SONS / "pop.wav", curtir, 0.45), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if curtir is not None else []
-    if curtir is not None and com_inscricao(cfg):  # tarefa 43: o pop e o tique do INSCREVA-SE
+    # tarefa 46: o botão do meio do vídeo pode entrar em silêncio ("som": false no curtir)
+    com_som = curtir is not None and (cfg.get("curtir") or {}).get("som", True) is not False
+    sons = [(SONS / "pop.wav", curtir, 0.45), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if com_som else []
+    if com_som and com_inscricao(cfg):  # tarefa 43: o pop e o tique do INSCREVA-SE
         sons += [(SONS / "pop.wav", curtir + INSCRICAO_ENTRA, 0.45), (SONS / "tique.wav", curtir + INSCRICAO_CLIQUE, 0.54)]
     sons = [s for s in sons if s[0].is_file()]
     if sons:  # o pop da entrada do botão de like e o tique do clique, por cima da voz, sem mudar o volume dela

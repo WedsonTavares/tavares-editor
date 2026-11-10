@@ -22,7 +22,9 @@ Tarefa: escreva o arquivo projeto.json nesta pasta, com as cenas do vídeo para 
 - Um painel por vez, cada um saindo com "ate" quando o assunto muda, nas faixas da tela que a referência mostra (a legenda tem a faixa dela). Faixa e painel ao mesmo tempo, com pelo menos 60 px entre eles; com lupa na tela, a manchete vai no título dela.
 - Câmera: mude o enquadramento a cada 8 a 12 segundos, seguindo a história (aproxime o lugar de que a cena fala, ou afaste para mostrar o caminho). Nunca mais de 15 segundos no mesmo enquadramento.
 - Território: a camada mostra o mapa político de uma época (roma_67ac é Roma em 67 a.C.). Pinte só quando a cena fala dessa época e de quem é aquele território; noutra época, mostre o lugar com rótulo, área ou linha. Depois de pronto, você vai conferir o desenho cena por cena.{original_visual}
-- O botão de like: nos elementos da cena que tem a frase do pedido de like do roteiro, ponha um "curtir" com "em" na palavra do like como está no "texto" dessa cena (por exemplo ":like"). Ele já traz o INSCREVA-SE ao lado. Um por vídeo. Se o roteiro não tiver a frase do like, não ponha.
+- O botão de like (ele já traz o INSCREVA-SE ao lado), em dois lugares:
+  - No meio, em silêncio: um "curtir" com "som": false na cena logo depois do primeiro momento de valor (a virada ou o número que surpreende), com "em" numa palavra dessa cena. A fala não pede nada ali.
+  - No fim: um "curtir" na cena da frase final do like, com "em" na palavra do like como está no "texto" dessa cena (por exemplo ":like"). Se o roteiro não tiver a frase do like, só o do meio.
 - Use só os elementos, ícones e a camada de território da referência abaixo. Não escreva "voz" nem "arquivo_saida": o painel preenche.
 
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que você decidiu e o próximo passo.

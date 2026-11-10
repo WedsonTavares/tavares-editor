@@ -144,3 +144,23 @@ def test_o_botao_do_documentario_tambem_pede_a_inscricao(documentario_minimo, am
     depois = marcado(documentario_minimo, t + 1.8)  # o INSCREVA-SE (ou o INSCRITO) ainda na tela
     assert depois is not None and depois[0] > 1280 * 0.6 and depois[1] > 720 * 0.5, depois  # no canto de baixo
     assert marcado(so_like, t + 1.8) is None  # o botão de antes já saiu
+
+
+def test_o_botao_do_meio_do_video_pode_entrar_em_silencio(documentario_minimo, ambiente):
+    """Tarefa 46 (pedido do Wedson, 10/11: o pedido de like falado no meio fazia as pessoas saírem): no meio do vídeo, só o
+    botão na tela, sem som ("som": false); o pedido falado fica no fim."""
+    import json
+    import re
+    import subprocess
+    projeto = json.loads((documentario_minimo / "projeto.json").read_text(encoding="utf-8"))
+    projeto["curtir"] = {"secao": "01", "em": "Palavras", "som": False}
+    (documentario_minimo / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+
+    r = rodar(MOTOR_DOC, [documentario_minimo, "--teste", "--rapido"], ambiente)
+
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    t = json.loads((documentario_minimo / "_teste" / "_montagem" / "curtir.json").read_text(encoding="utf-8"))["t"]
+    mudo = subprocess.run(["ffmpeg", "-ss", f"{t:.3f}", "-t", "2.4", "-i", str(documentario_minimo / "_teste" / "teste_longo_rapido.mp4"),
+                           "-vn", "-af", "volumedetect", "-f", "null", "-"], env=ambiente, capture_output=True, text=True)
+    pico = float(re.search(r"max_volume: (-?[\d.]+|-inf) dB", mudo.stderr).group(1).replace("-inf", "-200"))
+    assert pico < -40  # nem o pop nem o clique (a narração de teste é muda)

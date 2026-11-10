@@ -21,7 +21,7 @@ Tarefa: monte o projeto do documentário.
   "tipos_das_imagens": {{"arquivo1.jpg": "{tipo_imagem}", "arquivo2.jpg": "{tipo_imagem}"}},
   "descricao": ["parágrafo 1", "parágrafo 2"], "tags": ["...", "..."]}}
    - "tipos_das_imagens" marca o tipo de TODA imagem do projeto, inclusive a da capa. O painel recusa o projeto se alguma não for {tipo_imagem}.
-   - O botão de like: se o roteiro tem a frase do pedido de like, acrescente "curtir": {{"secao": "id da seção com a frase", "em": "like"}}, com "em" a palavra do like como está na narração dessa seção (por exemplo "like" ou "curte"). O botão entra na tela no instante dessa palavra, com o INSCREVA-SE embaixo. Um por vídeo. Sem a frase do like no roteiro, não ponha.
+   - O botão de like, no meio do vídeo e em silêncio (o pedido falado fica no fim da narração): acrescente "curtir": {{"secao": "id da seção", "em": "palavra", "som": false}}, com "em" uma palavra da narração dessa seção logo depois do primeiro momento de valor (a virada ou o número que surpreende). O botão entra na tela no instante dessa palavra, com o INSCREVA-SE embaixo. Um por vídeo.
    - Não escreva "formato", "voz" nem "arquivo_saida": o painel preenche.
 
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que você decidiu e o próximo passo.

@@ -6,6 +6,7 @@ Nada é apagado: refazer guarda a saída anterior em versoes/.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 import traceback
@@ -38,6 +39,9 @@ PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encodi
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
                               "seguindo o pedido original. Releia o CONTEXTO.md se precisar.\n")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
+# tarefa 46 (pedido do Wedson, 10/11): o Short tem no máximo 1 minuto. 150 palavras de fala dão uns 55 segundos de voz (a
+# 165 por minuto), e as pausas entre as cenas e os respiros do começo e do fim completam o minuto
+PALAVRAS_DO_SHORT = 150
 
 
 def nome_do_mp4(video: dict) -> str:
@@ -1835,8 +1839,36 @@ class Etapas:
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
+        sessao = resultado.sessao
+        if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto
+            sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
             raise PrecisaOuvir(f"Roteiro pronto, mas ele repete: {repeticao.resumo(repetidos)}. Confira antes de aprovar: "
-                               "Editar, na aba Roteiro, ou peça correção.", sessao=resultado.sessao)
+                               "Editar, na aba Roteiro, ou peça correção.", sessao=sessao)
         registrar("Roteiro entregue; esperando a sua aprovação.")
-        return resultado.sessao
+        return sessao
+
+    @staticmethod
+    def _palavras_da_fala(roteiro: Path) -> int:
+        return sum(len(re.findall(r"\w+", fala)) for _lugar, fala in repeticao.falas_do_roteiro(roteiro.read_text(encoding="utf-8")))
+
+    def _roteiro_de_um_minuto(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
+        """Tarefa 46: a fala do Short passou de 1 minuto? Uma rodada de corte, na mesma sessão do Claude. Se continuar longa,
+        a etapa para com o aviso (você corta na aba Roteiro ou aprova assim)."""
+        palavras = self._palavras_da_fala(roteiro)
+        if palavras <= PALAVRAS_DO_SHORT:
+            return sessao
+        segundos = round(palavras / conferencia.PALAVRAS_POR_MINUTO * 60)
+        registrar(f"O roteiro tem {palavras} palavras de fala (uns {segundos} s): pedindo ao Claude para cortar até 1 minuto...")
+        texto = (PEDIDOS / "roteiro-de-um-minuto.md").read_text(encoding="utf-8").format(
+            palavras=palavras, segundos=segundos, limite=PALAVRAS_DO_SHORT)
+        resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                       sessao=sessao), video["perfil_id"], registrar)
+        sessao = resultado.sessao or sessao
+        depois = self._palavras_da_fala(roteiro)
+        if depois > PALAVRAS_DO_SHORT:
+            raise PrecisaOuvir(f"Roteiro pronto, mas com {depois} palavras de fala (uns {round(depois / conferencia.PALAVRAS_POR_MINUTO * 60)} s):"
+                               f" passa de 1 minuto (o limite é {PALAVRAS_DO_SHORT} palavras). Corte na aba Roteiro (Editar), peça "
+                               "correção ou aprove assim.", sessao=sessao)
+        registrar(f"Roteiro cortado para {depois} palavras de fala (cabe em 1 minuto).")
+        return sessao

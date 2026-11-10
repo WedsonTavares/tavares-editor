@@ -196,7 +196,7 @@ Escurece o mapa atrás dos elementos para dar destaque (`forca` de 0 a 1).
 
 ### curtir
 
-O botão de like (regra do pedido de like da skill): um por vídeo, na cena da frase do like do roteiro, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"` ou `":curte"`). Entra com um pop, leva um clique que muda a cor e, logo depois, entra ao lado o INSCREVA-SE vermelho, que leva o próprio clique e vira INSCRITO (como no YouTube); `"inscrever": false` deixa só o CURTIR. Dura `dur` segundos (padrão 2,4 com a inscrição e 1,6 sem), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
+O botão de like (regra do pedido de like da skill), em dois lugares: no meio do vídeo, em silêncio (`"som": false`), na cena logo depois do primeiro momento de valor, com `em` numa palavra dessa cena; e no fim, na cena da frase falada do like, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"` ou `":curte"`). Entra com um pop, leva um clique que muda a cor e, logo depois, entra ao lado o INSCREVA-SE vermelho, que leva o próprio clique e vira INSCRITO (como no YouTube); `"inscrever": false` deixa só o CURTIR. Dura `dur` segundos (padrão 2,4 com a inscrição e 1,6 sem), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
 
 ```json
 {"tipo": "curtir", "em": ":like"}
