@@ -811,6 +811,18 @@ def rotas(ctx) -> APIRouter:
         tags: list[str]
         lembretes: list[str]
         enviar_em: str = "https://www.youtube.com/upload"  # abre o YouTube Studio na página de envio
+        titulos_alternativos: list[str] = []  # tarefa 47
+        palavras_chave: list[str] = []
+        comentario_fixado: str = ""
+        capa: str | None = None  # o endereço da capa.jpg, quando ela existe
+
+    @r.get("/videos/{video_id}/capa.jpg")
+    def ver_capa(video_id: int):
+        """Tarefa 47: a capa do vídeo (a do pacote, ou a que o motor do documentário fez)."""
+        arq = video_ou_404(video_id) / "capa.jpg"
+        if not arq.is_file():
+            raise HTTPException(404, "Este vídeo ainda não tem capa.")
+        return FileResponse(arq, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @r.get("/videos/{video_id}/pacote", response_model=PacoteDePublicacao)
     def ver_pacote(video_id: int):
@@ -819,7 +831,11 @@ def rotas(ctx) -> APIRouter:
             p = pacote.ler(video_ou_404(video_id))
         except pacote.PacoteInvalido as e:
             raise HTTPException(404, "O pacote de publicação ainda não está pronto.") from e
-        return PacoteDePublicacao(titulo=p.titulo, descricao=p.descricao, tags=p.tags, lembretes=pacote.LEMBRETES)
+        pasta = video_ou_404(video_id)
+        return PacoteDePublicacao(titulo=p.titulo, descricao=p.descricao, tags=p.tags, lembretes=pacote.lembretes(pasta, p),
+                                  titulos_alternativos=p.titulos_alternativos, palavras_chave=p.palavras_chave,
+                                  comentario_fixado=p.comentario_fixado,
+                                  capa=f"/api/videos/{video_id}/capa.jpg" if (pasta / "capa.jpg").is_file() else None)
 
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)
     def rodar(etapa_id: int):

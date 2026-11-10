@@ -368,6 +368,10 @@ select.entrada { appearance: auto; }
 .campo-topo { display: flex; align-items: center; gap: 10px; }
 .campo-topo .rotulo { flex: 1; }
 .lembretes { margin: 0; padding-left: 18px; color: var(--aviso); display: grid; gap: 4px; }
+/* tarefa 47: a capa do pacote */
+.capa-pacote { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
+.capa-pacote img { width: 180px; max-width: 100%; height: auto; border-radius: var(--raio); border: 1px solid var(--borda); }
+.capa-lado { display: grid; gap: 8px; flex: 1; min-width: 200px; }
 a.botao { text-decoration: none; justify-self: start; }
 .cartao-migracao { margin: auto 8px 8px; padding: 10px; display: grid; gap: 6px; border: 1px dashed var(--borda-forte); border-radius: var(--raio); background: var(--fundo); }
 .cartao-migracao .botao { justify-self: start; }

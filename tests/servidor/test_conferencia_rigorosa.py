@@ -83,8 +83,10 @@ def test_parte_aprovada_de_ouvido_nao_e_refeita_depois(tmp_path):
 
         c.post(f"/api/etapas/{parada['id']}/aprovar")
         esperar(c, video, 9, "concluida")
-        c.post(f"/api/videos/{video['id']}/narracao/S01/refazer")
-        esperar(c, video, 8, "concluida")
+        esperar(c, video, 10, "esperando_aprovacao")  # com a etapa 10 rodando, refazer uma parte é recusado
+        r = c.post(f"/api/videos/{video['id']}/narracao/S01/refazer")
+        assert r.status_code == 200, r.text
+        esperar(c, video, 8, "esperando_aprovacao")  # refeita: espera a sua aprovação (tarefa 45)
 
         assert s02.stat().st_mtime_ns == antes
 

@@ -87,6 +87,7 @@ class Contexto:
     atualizador: "object" = None  # servidor.atualizacao.Atualizador
     google: "object" = None  # servidor.youtube.GoogleHTTP (a YouTube Data API)
     ytdlp: "object" = None   # servidor.ytdlp.YtdlpDeVerdade (a busca interna do YouTube)
+    sugestoes: "object" = None  # servidor.seo.SugestoesDoYouTube (o autocompletar, para o SEO do pacote)
     mineradora: "object" = None  # servidor.mineracao.Mineradora (a pesquisa de nichos, ao lado da fila)
     conversas: "object" = None   # servidor.conversa.Conversas (a Conversa do Inspetor, ao lado da fila)
 
@@ -145,7 +146,7 @@ def _erro_em_portugues(erro: dict) -> str:
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
               voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None,
-              programas=None, atualizador=None, google=None, ytdlp=None) -> FastAPI:
+              programas=None, atualizador=None, google=None, ytdlp=None, sugestoes=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
@@ -192,6 +193,10 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         from servidor.ytdlp import YtdlpDeVerdade
         ytdlp = YtdlpDeVerdade()
     ctx.ytdlp = ytdlp
+    if sugestoes is None:
+        from servidor.seo import SugestoesDoYouTube
+        sugestoes = SugestoesDoYouTube()
+    ctx.sugestoes = sugestoes
     ctx.contas = Contas(ctx.banco, cfg.pasta_dados, pasta_skills=cfg.pasta_skills)
     ctx.contas.ligar_pastas()  # contas cadastradas antes de as skills virem com o painel
     ctx.etapas = Etapas(ctx)

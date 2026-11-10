@@ -7,6 +7,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError, field_validator
 
+from servidor.capa import ARQUIVO as CAPA
+
 ARQUIVO = "pacote.json"
 LEMBRETES = [
     'Marque "conteúdo alterado ou sintético" no envio: a narração usa voz clonada.',
@@ -14,10 +16,46 @@ LEMBRETES = [
 ]
 
 
+class CapaDoPacote(BaseModel):
+    """Tarefa 47: o texto da capa (2 a 4 palavras), a palavra em amarelo e de onde sai a imagem (a cena ou o instante)."""
+    texto: str
+    destaque: str | None = None
+    cena: str | None = None
+    instante: float | None = None
+
+    @field_validator("texto")
+    @classmethod
+    def texto_ok(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("o texto da capa está vazio")
+        return v
+
+
 class Pacote(BaseModel):
     titulo: str
     descricao: str
     tags: list[str]
+    # tarefa 47 (opcionais: o pacote de antes continua valendo)
+    titulos_alternativos: list[str] = []
+    palavras_chave: list[str] = []
+    comentario_fixado: str = ""
+    capa: CapaDoPacote | None = None
+
+    @field_validator("titulos_alternativos", "palavras_chave")
+    @classmethod
+    def lista_limpa(cls, v: list[str]) -> list[str]:
+        """Sem repetidos, sem vazios e sem título acima dos 100 caracteres do YouTube (esse fica de fora, sem barrar)."""
+        limpa = []
+        for t in (" ".join(str(t).split()) for t in v):
+            if t and len(t) <= 100 and t not in limpa:
+                limpa.append(t)
+        return limpa
+
+    @field_validator("comentario_fixado")
+    @classmethod
+    def comentario_ok(cls, v: str) -> str:
+        return v.strip()
 
     @field_validator("titulo")
     @classmethod
@@ -49,6 +87,16 @@ class Pacote(BaseModel):
 
 class PacoteInvalido(Exception):
     pass
+
+
+def lembretes(pasta: Path, p: Pacote) -> list[str]:
+    """Os lembretes de sempre, mais os da capa e do comentário fixado quando o pacote traz."""
+    extra = []
+    if (pasta / CAPA).exists():
+        extra.append(f"Suba a {CAPA} desta pasta como capa (miniatura) do vídeo no YouTube Studio.")
+    if p.comentario_fixado:
+        extra.append("Logo depois de publicar, escreva o comentário fixado do pacote e fixe ele no topo.")
+    return LEMBRETES + extra
 
 
 def ler(pasta: Path) -> Pacote:

@@ -11,6 +11,8 @@ Uso:
   python mapa_shorts.py "pasta do short" --quadros 0.5,50%,fim
                                                     só desenha esses instantes em quadro-chave/*.png
                                                     (segundos, porcentagem da duração ou "fim"; sem VoiceStudio)
+  python mapa_shorts.py "pasta do short" --capa S05 a base da capa (tarefa 47): o quadro da cena S05 (ou de um
+                                                    instante, em segundos) sem a legenda, em capa-base.png
   python mapa_shorts.py "pasta do short" --revisao  folhas de contato de todas as cenas e o relatório do que estraga
                                                     o vídeo (painéis que se cobrem, palavra fora da fala, régua que não
                                                     se lê, painel que não sai), em quadro-chave/revisao/
@@ -2204,6 +2206,22 @@ def desenhar_quadros(proj, pasta, spec):
     progresso('pronto', arquivo=destino, quadros=len(ts))
     log(f'Pronto: {len(ts)} quadros em {destino}')
 
+def desenhar_capa(proj, pasta, ref):
+    """Tarefa 47: a base da capa, o quadro de uma cena (ou de um instante, em segundos) sem a legenda, em 1080x1920. O
+    painel escreve o texto da capa por cima. A marca d'água do canal fica, como no vídeo."""
+    sem_legenda = {**proj, 'legendas': False}
+    linha = Linha(sem_legenda, pasta, teste=True)  # com a narração gravada, os tempos dela; sem, o estimado pela fala
+    try:
+        t = float(ref)
+    except (TypeError, ValueError):
+        t = linha.tempo(str(ref), linha.ordem[0]) + 0.8  # um pouco depois do começo da cena: os elementos já entraram
+    t = max(0.0, min(t, linha.total - 0.05))
+    progresso('quadros', feito=0, total=1)
+    destino = os.path.join(pasta, 'capa-base.png')
+    Video(sem_legenda, linha).quadro(t).convert('RGB').save(destino)
+    progresso('pronto', arquivo=destino, instante=round(t, 2))
+    log(f'Base da capa ({t:.1f} s): {destino}')
+
 # ----------------------------------------------------------------- revisão (tarefa 33)
 PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa')
 NO_MAPA = ('icone', 'rotulo')
@@ -2496,6 +2514,9 @@ def main():
     spec_quadros = opcao(args, '--quadros')
     if spec_quadros:
         desenhar_quadros(proj, pasta, spec_quadros); return
+    ref_da_capa = opcao(args, '--capa')
+    if ref_da_capa:
+        desenhar_capa(proj, pasta, ref_da_capa); return
     if '--revisao' in args:
         revisar(proj, pasta); return
     ff = ffmpeg_bin()

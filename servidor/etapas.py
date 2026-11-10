@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (amostra_da_voz, banco_de_assets, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
-                      pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal,
+from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
+                      pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       troca_de_fala)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
@@ -1227,9 +1227,16 @@ class Etapas:
                  else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
+        # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil)
+        registrar("Pesquisando as palavras-chave no YouTube...")
+        pesquisa = seo.pesquisar(pasta, video["titulo"], self.ctx.sugestoes, self._conta_do_youtube(video),
+                                 curto=video["formato"] == "vertical")
+        for aviso in pesquisa["avisos"]:
+            registrar(f"Aviso: {aviso}")
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
-            contexto_canal=self._contexto_do_canal(video), extra_formato=extra,
+            contexto_canal=self._contexto_do_canal(video), extra_formato=extra, seo=seo.para_o_pedido(pesquisa),
+            capa=self._pedido_da_capa(video, do_material),
             roteiro=texto_do_roteiro,
             comentario=(f"\nO pacote anterior foi refeito a pedido de {video['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
                         if etapa["comentario"] else ""))
@@ -1256,10 +1263,54 @@ class Etapas:
         except pacote.PacoteInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar(f"Pacote pronto: {pronto.titulo}")
+        if pronto.capa is not None:
+            self._montar_capa(video, pasta, pronto.capa, do_material, registrar)
         if etapa["comentario"]:  # o pedido vale uma vez: refazer de novo não repete
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return resultado.sessao
+
+    def _conta_do_youtube(self, video: dict):
+        """A conta do YouTube do perfil (a chave e a cota), para os títulos mais vistos do tema. Sem perfil, nada."""
+        from servidor.youtube import ContaDoYouTube
+        if video.get("perfil_id") is None or self.ctx.google is None:
+            return None
+        return ContaDoYouTube.do_perfil(self.ctx.cfg.pasta_dados, video["perfil_id"], self.ctx.google)
+
+    @staticmethod
+    def _pedido_da_capa(video: dict, do_material: bool) -> str:
+        """Tarefa 47: o que o pedido do pacote diz da capa. O documentário já faz a capa dele no quadro-chave."""
+        texto = ('- Capa: "texto" tem de 2 a 4 palavras em caixa alta que completam o título sem repetir (o título conta, a capa '
+                 'provoca), de preferência com o número-chave do roteiro ("13 ZONAS", "EM 3 MESES"); "destaque" é a palavra do '
+                 'texto que vai em amarelo (o número ou a palavra mais forte). ')
+        if do_material:
+            return texto + ('Em vez de "cena", use "instante": o segundo do vídeo final com o quadro mais forte (um rosto, uma ação, '
+                            'contraste alto), pelos tempos da fala acima. O texto ocupa o alto da tela.')
+        if video.get("estilo") == "mapa":
+            return texto + ('"cena" é o id da cena do roteiro (S01, S02...) com a imagem mais forte: um elemento central, o '
+                            'protagonista ou o medalhão dele, a ação ou o número na tela. O texto ocupa o alto da tela, então '
+                            'escolha uma cena em que o que importa fica do meio para baixo.')
+        return "- Capa: deixe sem o campo capa; a capa deste vídeo já saiu no quadro-chave."
+
+    def _montar_capa(self, video: dict, pasta: Path, pedido, do_material: bool, registrar) -> None:
+        """Tarefa 47: o quadro escolhido, sem legenda, com o texto da capa por cima, em capa.jpg. A capa é um extra do
+        pacote: se algo der errado, fica o aviso e o pacote sai assim mesmo."""
+        base = pasta / capa.BASE
+        try:
+            if do_material:
+                capa.quadro_do_video(roteiro_de_edicao.video_final(pasta).final, pedido.instante, base)
+            elif video.get("estilo") == "mapa":
+                ref = pedido.cena or (str(pedido.instante) if pedido.instante is not None else "S01")
+                registrar(f"Desenhando a base da capa ({ref}) sem a legenda...")
+                motor = self.ctx.motores.rodar("mapa", pasta, ["--capa", ref], self._ao_motor(registrar))
+                if not motor.ok:
+                    raise capa.CapaNaoSaiu(motor.mensagem or "o motor do mapa não desenhou a base")
+            else:
+                return
+            capa.compor(base, pedido.texto, pedido.destaque, pasta / capa.ARQUIVO, vertical=video["formato"] == "vertical")
+            registrar(f"Capa pronta: {capa.ARQUIVO} ({pedido.texto})")
+        except Exception as e:  # noqa: BLE001 (a capa não derruba o pacote)
+            registrar(f"Aviso: a capa não saiu ({e}). O pacote está pronto; dá para usar um quadro do vídeo.")
 
     # -------------------------------------------------------------- etapa 6M: o meu material (tarefa 20)
     def _executar_material(self, etapa: dict, video: dict, registrar) -> str | None:

@@ -740,6 +740,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/capa.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Capa
+         * @description Tarefa 47: a capa do vídeo (a do pacote, ou a que o motor do documentário fez).
+         */
+        get: operations["ver_capa_api_videos__video_id__capa_jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/pacote": {
         parameters: {
             query?: never;
@@ -2489,6 +2509,23 @@ export interface components {
              * @default https://www.youtube.com/upload
              */
             enviar_em?: string;
+            /**
+             * Titulos Alternativos
+             * @default []
+             */
+            titulos_alternativos?: string[];
+            /**
+             * Palavras Chave
+             * @default []
+             */
+            palavras_chave?: string[];
+            /**
+             * Comentario Fixado
+             * @default
+             */
+            comentario_fixado?: string;
+            /** Capa */
+            capa?: string | null;
         };
         /** ParteDaNarracao */
         ParteDaNarracao: {
@@ -4561,6 +4598,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConferenciaDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_capa_api_videos__video_id__capa_jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

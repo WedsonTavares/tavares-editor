@@ -2120,6 +2120,47 @@
         }
       }
     },
+    "/api/videos/{video_id}/capa.jpg": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Capa",
+        "description": "Tarefa 47: a capa do vídeo (a do pacote, ou a que o motor do documentário fez).",
+        "operationId": "ver_capa_api_videos__video_id__capa_jpg_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/pacote": {
       "get": {
         "tags": [
@@ -7232,6 +7273,38 @@
             "type": "string",
             "title": "Enviar Em",
             "default": "https://www.youtube.com/upload"
+          },
+          "titulos_alternativos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Titulos Alternativos",
+            "default": []
+          },
+          "palavras_chave": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Palavras Chave",
+            "default": []
+          },
+          "comentario_fixado": {
+            "type": "string",
+            "title": "Comentario Fixado",
+            "default": ""
+          },
+          "capa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capa"
           }
         },
         "type": "object",

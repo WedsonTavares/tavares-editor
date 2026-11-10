@@ -174,6 +174,10 @@ class MotorFalso:
         if not self.ok:
             return ResultadoMotor(ok=False, mensagem="O motor parou: projeto com elemento desconhecido.")
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")) if (pasta / "projeto.json").exists() else {}
+        if "--capa" in args:  # tarefa 47: o quadro mais forte, sem legenda, para a capa
+            from PIL import Image
+            Image.new("RGB", (1080, 1920), (60, 90, 120)).save(pasta / "capa-base.png")
+            return ResultadoMotor(ok=True, final={"fase": "pronto", "arquivo": str(pasta / "capa-base.png")})
         if motor == "documentario":
             return self._documentario(pasta, projeto, args, ao_progresso)
         if motor == "edicao" and "--quadros" not in args:  # tarefa 23: o motor de edição do meu material
@@ -344,6 +348,19 @@ class ClaudeFalso:
                 (pedido.pasta / "banco-etiquetas.json").write_text(json.dumps({achado.group(1): ["general romano", "retrato"]}),
                                                                   encoding="utf-8")
             cenario = "pacote"
+        if cenario == "pacote_seo":  # tarefa 47: o pacote com as alternativas de título, as palavras-chave e a capa
+            (pedido.pasta / "pacote.json").write_text(json.dumps({
+                "titulo": "Como Roma acabou com os piratas em 3 meses?",
+                "titulos_alternativos": ["Roma venceu os piratas em 90 dias?", "O plano de Roma contra os piratas"],
+                "descricao": "Piratas: como Roma limpou o mar em 3 meses.\n\nNo Roma em Mapas, a história no mapa.\n\n#shorts #roma",
+                "tags": ["piratas", "roma antiga", "pompeu", "Roma em Mapas"],
+                "palavras_chave": ["piratas", "roma antiga", "pompeu"],
+                "comentario_fixado": "Comenta: você teria entrado na frota de Pompeu?",
+                "capa": {"texto": "ROMA CONTRA OS PIRATAS", "destaque": "PIRATAS", "cena": "S02"}}, ensure_ascii=False),
+                encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Pacote de publicação escrito, com SEO e capa.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-3")
         if cenario in ("pacote", "pacote_invalido"):
             titulo = "Como Roma acabou com os piratas em 3 meses?" if cenario == "pacote" else "x" * 130
             (pedido.pasta / "pacote.json").write_text(json.dumps({
@@ -610,6 +627,19 @@ class YtdlpFalso:
 
 
 @dataclass
+class SugestoesFalsas:
+    """Faz o papel do autocompletar do YouTube (tarefa 47): o que as pessoas digitam começando com o termo."""
+    falha: bool = False  # sem internet
+    chamadas: list = field(default_factory=list)
+
+    def sugerir(self, termo: str) -> list[str]:
+        self.chamadas.append(termo)
+        if self.falha:
+            raise OSError("sem internet")
+        return [f"{termo} curiosidades", f"{termo} explicado", f"{termo} história", "roma antiga"]
+
+
+@dataclass
 class Painel:
     cliente: TestClient
     sistema: SistemaFalso
@@ -621,7 +651,7 @@ class Painel:
 
 
 def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, google=None, ytdlp=None,
-           **config):
+           sugestoes=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
@@ -630,7 +660,8 @@ def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None,
     motores = motores or MotorFalso()
     conferente = conferente or ConferenteFalso()
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente,
-                     programas=programas, atualizador=atualizador, google=google or GoogleFalso(), ytdlp=ytdlp or YtdlpFalso())
+                     programas=programas, atualizador=atualizador, google=google or GoogleFalso(), ytdlp=ytdlp or YtdlpFalso(),
+                     sugestoes=sugestoes or SugestoesFalsas())
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores
