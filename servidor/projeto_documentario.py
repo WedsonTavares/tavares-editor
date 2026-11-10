@@ -60,6 +60,7 @@ class Curtir(BaseModel):
     em: str = Field(min_length=1)
     texto: str | None = Field(default=None, max_length=20)
     cor: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    inscrever: bool = True  # tarefa 43: o INSCREVA-SE entra embaixo do CURTIR; false deixa só o CURTIR
 
 
 class ProjetoDocumentario(BaseModel):

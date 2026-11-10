@@ -108,3 +108,39 @@ def test_o_botao_de_like_entra_na_palavra_com_o_clique_e_o_som(documentario_mini
     assert ImageChops.difference(quadro(documentario_minimo, t - 0.6), quadro(sem, t - 0.6)).convert("L").point(
         lambda v: 255 if v > 40 else 0).getbbox() is None  # antes da palavra, nada
     assert pico(documentario_minimo, t, t + 0.9) > -40 > pico(sem, t, t + 0.9)  # o pop e o tique (a narração de teste é muda)
+
+
+def test_o_botao_do_documentario_tambem_pede_a_inscricao(documentario_minimo, ambiente):
+    """Tarefa 43: depois do clique no CURTIR, entra o INSCREVA-SE embaixo dele, no mesmo canto. Com "inscrever": false,
+    o botão é o de antes (sai em 1,6 s)."""
+    import json
+    import shutil
+    import subprocess
+    from PIL import ImageChops
+    so_like = documentario_minimo.parent / "so-like"
+    sem = documentario_minimo.parent / "sem-botao"
+    shutil.copytree(documentario_minimo, so_like)
+    shutil.copytree(documentario_minimo, sem)
+    for pasta, curtir in ((documentario_minimo, {"secao": "01", "em": "Palavras"}),
+                          (so_like, {"secao": "01", "em": "Palavras", "inscrever": False})):
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        projeto["curtir"] = curtir
+        (pasta / "projeto.json").write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+    for pasta in (documentario_minimo, so_like, sem):
+        r = rodar(MOTOR_DOC, [pasta, "--teste", "--rapido"], ambiente)
+        assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    t = json.loads((documentario_minimo / "_teste" / "_montagem" / "curtir.json").read_text(encoding="utf-8"))["t"]
+
+    def quadro(pasta, quando):
+        destino = pasta / f"q{quando:.2f}.png"
+        subprocess.run(["ffmpeg", "-y", "-ss", f"{quando:.3f}", "-i", str(pasta / "_teste" / "teste_longo_rapido.mp4"),
+                        "-frames:v", "1", str(destino)], env=ambiente, capture_output=True, check=True)
+        return Image.open(destino).convert("RGB")
+
+    def marcado(pasta, quando):
+        return ImageChops.difference(quadro(pasta, quando), quadro(sem, quando)).convert("L").point(
+            lambda v: 255 if v > 40 else 0).getbbox()
+
+    depois = marcado(documentario_minimo, t + 1.8)  # o INSCREVA-SE (ou o INSCRITO) ainda na tela
+    assert depois is not None and depois[0] > 1280 * 0.6 and depois[1] > 720 * 0.5, depois  # no canto de baixo
+    assert marcado(so_like, t + 1.8) is None  # o botão de antes já saiu

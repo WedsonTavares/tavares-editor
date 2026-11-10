@@ -768,21 +768,58 @@ class Icone(Elemento):
 
 class Curtir(Elemento):
     """Botão de curtir (regra do pedido de like): entra com um pop, leva um clique (afunda, volta e muda de cor) e sai.
-    Fica logo acima da legenda (ou em `y`, ou em `pos`) e dura `dur` segundos (padrão 1,6), sem passar do fim da cena:
-    numa troca de câmera ele sairia por cima da cena seguinte. Dura sempre o bastante para o clique aparecer inteiro."""
+    Ao lado dele entra o INSCREVA-SE (tarefa 43, pedido do Wedson: "na hora que pedir o like, pedir para se inscrever
+    também"), que leva o próprio clique e vira INSCRITO, como no YouTube; `"inscrever": false` deixa só o CURTIR.
+    Fica logo acima da legenda (ou em `y`, ou em `pos`) e dura `dur` segundos (padrão 2,4 com a inscrição e 1,6 sem), sem
+    passar do fim da cena: numa troca de câmera ele sairia por cima da cena seguinte. Dura sempre o bastante para os
+    cliques aparecerem inteiros."""
     Z = 9
     CLIQUE, APERTO = 0.55, 0.3  # o clique, em segundos depois da entrada, e quanto ele dura
+    INSCRICAO, CLIQUE_DA_INSCRICAO = 0.75, 1.25  # quando o INSCREVA-SE entra e quando leva o clique
     CREME = '#fff4dc'
+    VERMELHO_DO_YOUTUBE, INSCRITO = '#cc1f1f', '#3a3a3a'
+    ESPACO = 24  # px entre os dois botões
 
     def preparar(self):
+        self.inscrever = self.s.get('inscrever', True) is not False
         self.t_clique = self.t0 + self.CLIQUE
+        self.t_inscricao = self.t0 + self.INSCRICAO if self.inscrever else None
+        self.t_clique_inscricao = self.t0 + self.CLIQUE_DA_INSCRICAO if self.inscrever else None
         if self.s.get('ate') is None:
-            self.t1 = min(self.t0 + float(self.s.get('dur', 1.6)), self.L.fim_cena(self.cena))
-        self.t1 = max(self.t1, self.t_clique + self.APERTO + 0.05)
+            self.t1 = min(self.t0 + float(self.s.get('dur', 2.4 if self.inscrever else 1.6)), self.L.fim_cena(self.cena))
+        self.t1 = max(self.t1, (self.t_clique_inscricao or self.t_clique) + self.APERTO + 0.05)
         if self.s.get('som', 'pop'):
             volume = self.s.get('volume', 0.45)
             self.sfx.append((self.t0, self.s.get('som', 'pop'), volume))
             self.sfx.append((self.t_clique, 'tique', min(1.0, volume * 1.2)))
+            if self.inscrever:
+                self.sfx.append((self.t_inscricao, self.s.get('som', 'pop'), volume))
+                self.sfx.append((self.t_clique_inscricao, 'tique', min(1.0, volume * 1.2)))
+
+    def inscricao_img(self, apertado):
+        """O INSCREVA-SE vermelho que, no clique, vira INSCRITO cinza (como o botão do YouTube)."""
+        tam = self.s.get('tam', 58)
+        texto = 'INSCRITO' if apertado else 'INSCREVA-SE'
+        k = ('inscricao', texto, tam, ESCALA)
+        if k in _cache:
+            return _cache[k]
+        f = fonte('texto', tam)
+        l, t, r, b = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), texto, font=f, anchor='lt')
+        pad = S(tam * 0.45)
+        h = max(S(tam * 1.25), b - t) + pad
+        w = pad * 1.3 + (r - l) + pad * 1.3
+        im, d = caixa_com_sombra(w, h, h / 2, self.INSCRITO if apertado else self.VERMELHO_DO_YOUTUBE, borda=self.CREME,
+                                 larg_borda=4)
+        d.text((pad * 1.3 - l, (h - (b - t)) / 2 - t), texto, font=f, fill=hexcor(self.CREME), anchor='lt')
+        _cache[k] = im
+        return im
+
+    @staticmethod
+    def _apertar(k, t, t_clique, aperto):
+        kc = (t - t_clique) / aperto
+        if 0 <= kc <= 1:  # afunda na primeira metade e passa um pouco do tamanho na volta
+            k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+        return k
 
     def botao_img(self, apertado):
         texto = self.s.get('texto', 'CURTIR'); tam = self.s.get('tam', 58); cor = self.s.get('cor', '#a8261f')
@@ -804,12 +841,21 @@ class Curtir(Elemento):
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t), 2.2); a = self.k_out(t)
         if a <= 0 or k <= 0: return
-        kc = (t - self.t_clique) / self.APERTO
-        if 0 <= kc <= 1:  # afunda na primeira metade e passa um pouco do tamanho na volta
-            k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+        k = self._apertar(k, t, self.t_clique, self.APERTO)
         y_padrao = self.L.proj.get('y_legenda', 1440) - 190  # logo acima da legenda, acompanhando a altura dela
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', y_padrao)))
-        colar(q, self.botao_img(t >= self.t_clique), x, y, k, a)
+        curtir = self.botao_img(t >= self.t_clique)
+        if not self.inscrever:
+            colar(q, curtir, x, y, k, a)
+            return
+        inscricao = self.inscricao_img(t >= self.t_clique_inscricao)  # os dois lado a lado, centrados onde era o botão
+        largura = curtir.width + S(self.ESPACO) + max(inscricao.width, self.inscricao_img(True).width)
+        x_curtir = x - largura / 2 + curtir.width / 2
+        x_inscricao = x - largura / 2 + curtir.width + S(self.ESPACO) + inscricao.width / 2
+        colar(q, curtir, x_curtir, y, k, a)
+        ki = ease_back(clamp((t - self.t_inscricao) / self.entra), 2.2) if t >= self.t_inscricao else 0
+        if ki > 0:
+            colar(q, inscricao, x_inscricao, y, self._apertar(ki, t, self.t_clique_inscricao, self.APERTO), a)
 
 class Seta(Elemento):
     def preparar(self):

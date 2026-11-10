@@ -606,6 +606,18 @@ def render_clip(job):
 # e sai: o mesmo do elemento `curtir` do mapa, no canto de baixo à direita, acima da legenda, sem tapar o assunto.
 CURTIR_DUR, CURTIR_ENTRA, CURTIR_SAI, CURTIR_CLIQUE, CURTIR_APERTO = 1.6, 0.25, 0.25, 0.55, 0.3
 CREME = "#fff4dc"
+# tarefa 43 (pedido do Wedson: "na hora que pedir o like, pedir para se inscrever também"): depois do clique no CURTIR,
+# entra o INSCREVA-SE embaixo dele, leva o próprio clique e vira INSCRITO, como no YouTube. "inscrever": false tira.
+INSCRICAO_DUR, INSCRICAO_ENTRA, INSCRICAO_CLIQUE = 2.4, 0.75, 1.25
+VERMELHO_DO_YOUTUBE, CINZA_DO_INSCRITO = "#cc1f1f", "#3a3a3a"
+
+
+def com_inscricao(cfg) -> bool:
+    return (cfg.get("curtir") or {}).get("inscrever", True) is not False
+
+
+def duracao_do_botao(cfg) -> float:
+    return INSCRICAO_DUR if com_inscricao(cfg) else CURTIR_DUR
 
 
 def _sem_acento(texto):
@@ -650,7 +662,7 @@ def instante_do_like(cfg, duracoes, build):
     chave = hashlib.md5(json.dumps([c, str(audio), audio.stat().st_size if audio else 0,
                                     audio.stat().st_mtime_ns if audio else 0, round(duracoes[i], 3)]).encode()).hexdigest()
     guardado = build / "curtir.json"
-    limite = max(0.0, sum(duracoes) - CURTIR_DUR - 0.1)  # o botão inteiro antes do fim do vídeo
+    limite = max(0.0, sum(duracoes) - duracao_do_botao(cfg) - 0.1)  # o botão inteiro antes do fim do vídeo
     try:
         anterior = json.loads(guardado.read_text(encoding="utf-8"))
         if anterior.get("chave") == chave:
@@ -678,9 +690,11 @@ def quadros_do_botao(cfg, build, W, H, fps):
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     c = cfg["curtir"]
     texto, cor = str(c.get("texto") or "CURTIR")[:20], c.get("cor") or "#a8261f"
-    assinatura = hashlib.md5(json.dumps([texto, cor, W, H, fps, CURTIR_DUR]).encode()).hexdigest()[:8]
+    inscrever, dur = com_inscricao(cfg), duracao_do_botao(cfg)
+    assinatura = hashlib.md5(json.dumps([texto, cor, W, H, fps, CURTIR_DUR] + ([dur, "inscricao"] if inscrever else []))
+                             .encode()).hexdigest()[:8]
     pasta = build / f"curtir_{assinatura}"
-    n = round(CURTIR_DUR * fps)
+    n = round(dur * fps)
     e = H / 1080
     fonte = ImageFont.truetype(str(FONTE_PAINEL), max(12, round(44 * e)))
     mascara = Image.open(POLEGAR).convert("L")
@@ -705,26 +719,53 @@ def quadros_do_botao(cfg, build, W, H, fps):
                anchor="lt")
         return im
 
+    def pilula_da_inscricao(apertado):
+        nome = "INSCRITO" if apertado else "INSCREVA-SE"
+        li, ti, ri, bi = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), nome, font=fonte, anchor="lt")
+        wi = round(pad * 1.4 + (ri - li) + pad * 1.4)
+        im = Image.new("RGBA", (wi + 3 * sombra, h + 3 * sombra), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((sombra * 1.6, sombra * 2.2, wi + sombra * 1.6, h + sombra * 2.2), h / 2, fill=(20, 14, 10, 120))
+        im = im.filter(ImageFilter.GaussianBlur(sombra * 0.6))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((sombra, sombra, wi + sombra, h + sombra), h / 2,
+                            fill=CINZA_DO_INSCRITO if apertado else VERMELHO_DO_YOUTUBE, outline=CREME, width=max(2, round(4 * e)))
+        d.text((sombra + pad * 1.4 - li, sombra + (h - (bi - ti)) / 2 - ti), nome, font=fonte, fill=CREME, anchor="lt")
+        return im
+
     normal, apertado = pilula(False), pilula(True)
-    tela = (round(normal.width * 1.2), round(normal.height * 1.2))
+    inscricao = (pilula_da_inscricao(False), pilula_da_inscricao(True)) if inscrever else None
+    largura = max(normal.width, *(i.width for i in inscricao)) if inscricao else normal.width
+    altura = normal.height + (round(normal.height * 0.9) if inscricao else 0)  # a inscrição embaixo do curtir
+    tela = (round(largura * 1.2), round(altura * 1.2))
     x, y = W - tela[0] - round(48 * e), round(H * 0.80) - tela[1]  # canto de baixo à direita, acima da legenda
     if pasta.is_dir() and len(list(pasta.glob("*.png"))) == n:
         return pasta, n, (x, y)
     pasta.mkdir(parents=True, exist_ok=True)
     for i in range(n):
         tq = i / fps
-        k = 1 + (min(tq / CURTIR_ENTRA, 1.0) - 1) ** 2 * ((2.2 + 1) * (min(tq / CURTIR_ENTRA, 1.0) - 1) + 2.2)  # entra com pop
-        alfa = 1 - min(max((tq - (CURTIR_DUR - CURTIR_SAI)) / CURTIR_SAI, 0.0), 1.0)
-        kc = (tq - CURTIR_CLIQUE) / CURTIR_APERTO
-        if 0 <= kc <= 1:  # afunda na primeira metade do clique e passa um pouco do tamanho na volta
-            k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+        alfa = 1 - min(max((tq - (dur - CURTIR_SAI)) / CURTIR_SAI, 0.0), 1.0)
         quadro = Image.new("RGBA", tela, (0, 0, 0, 0))
-        if k > 0.02 and alfa > 0.02:
-            im = apertado if tq >= CURTIR_CLIQUE else normal
-            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BILINEAR)
-            if alfa < 0.999:
-                im.putalpha(im.getchannel("A").point(lambda v: int(v * alfa)))
-            quadro.alpha_composite(im, ((tela[0] - im.width) // 2, (tela[1] - im.height) // 2))
+        # o curtir no meio da tela do botão (sem a inscrição) ou em cima dela (com a inscrição embaixo)
+        meio_do_curtir = tela[1] / 2 if not inscricao else tela[1] * normal.height / (2 * altura) + tela[1] * 0.04
+        pilulas = [(normal, apertado, 0.0, CURTIR_CLIQUE, meio_do_curtir)]
+        if inscricao:
+            pilulas.append((inscricao[0], inscricao[1], INSCRICAO_ENTRA, INSCRICAO_CLIQUE,
+                            tela[1] - tela[1] * inscricao[0].height / (2 * altura) - tela[1] * 0.04))
+        for antes, depois, entra, clique, meio in pilulas:
+            te = tq - entra
+            if te < 0:
+                continue
+            k = 1 + (min(te / CURTIR_ENTRA, 1.0) - 1) ** 2 * ((2.2 + 1) * (min(te / CURTIR_ENTRA, 1.0) - 1) + 2.2)  # entra com pop
+            kc = (tq - clique) / CURTIR_APERTO
+            if 0 <= kc <= 1:  # afunda na primeira metade do clique e passa um pouco do tamanho na volta
+                k *= 1 - 0.12 * math.sin(math.pi * kc * 2) if kc < 0.5 else 1 + 0.08 * math.sin(math.pi * (kc - 0.5) * 2)
+            if k > 0.02 and alfa > 0.02:
+                im = depois if tq >= clique else antes
+                im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BILINEAR)
+                if alfa < 0.999:
+                    im.putalpha(im.getchannel("A").point(lambda v: int(v * alfa)))
+                quadro.alpha_composite(im, ((tela[0] - im.width) // 2, max(0, round(meio - im.height / 2))))
         quadro.save(pasta / f"{i:03d}.png")
     return pasta, n, (x, y)
 
@@ -821,6 +862,8 @@ def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     cmd = ["ffmpeg", "-y", "-i", sem_audio, "-i", narracao]
     fc, falas, entrada = [f"[1:a]{voz}[voz]"], "[voz]", 2
     sons = [(SONS / "pop.wav", curtir, 0.45), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if curtir is not None else []
+    if curtir is not None and com_inscricao(cfg):  # tarefa 43: o pop e o tique do INSCREVA-SE
+        sons += [(SONS / "pop.wav", curtir + INSCRICAO_ENTRA, 0.45), (SONS / "tique.wav", curtir + INSCRICAO_CLIQUE, 0.54)]
     sons = [s for s in sons if s[0].is_file()]
     if sons:  # o pop da entrada do botão de like e o tique do clique, por cima da voz, sem mudar o volume dela
         rotulos = []

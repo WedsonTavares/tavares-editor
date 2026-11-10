@@ -89,16 +89,20 @@ Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um
 - Buscar com região EUA e Brasil: trazem canais diferentes. Excesso de chamadas ao `player` dispara o bloqueio "confirme que não é um robô".
 - Para o painel, o plano é usar a YouTube Data API v3 (chave gratuita) com yt-dlp de reserva.
 
-## Pedido de like (regra do Wedson, 08/11)
+## Pedido de like, inscrição e comentário (regras do Wedson, 08/11 e 09/11)
 
-- Todo vídeo pede o like uma vez, no lugar oportuno: logo depois do primeiro momento de valor (a virada ou o número que surpreende), quando quem assiste acabou de ganhar alguma coisa.
+- Todo vídeo pede o like **e a inscrição juntos**, na mesma frase, uma vez, no lugar oportuno: logo depois do primeiro momento de valor (a virada ou o número que surpreende), quando quem assiste acabou de ganhar alguma coisa.
     - Nunca nos primeiros 3 segundos de um Short nem no primeiro minuto de um Longo (é o gancho), e nunca no fecho.
-    - No Longo com mais de 8 minutos, pode pedir mais uma vez perto do meio, junto com o convite para se inscrever.
-- Jeito 1, a transição falada: uma frase curta, de até 12 palavras, que liga uma parte à outra sem parar a história. Por exemplo: "Se isso já te surpreendeu, deixa o like, porque agora piora." ou "Deixa o like e vem ver como ele resolveu."
-- Jeito 2, o botão na tela: um botão de like animado (polegar, menos de 2 segundos) no mesmo instante da frase, sem tapar o assunto principal.
-    - No mapa, é o elemento `curtir` do motor (ver `Tavares Editor/motores/mapa/PROJETO.md`), com `em` na palavra do like.
-    - No documentário, é o campo `curtir` do projeto.json (`{"secao": "03", "em": "like"}`), com `em` na palavra do like como está na narração da seção. O motor põe o botão no instante da palavra, no canto de baixo à direita, acima da legenda.
-- No roteiro, a frase do like fica escrita no ponto exato, como parte da fala. No quadro-chave e no projeto, quando o estilo tiver o botão, ele entra sincronizado com essa frase.
+    - No Longo com mais de 8 minutos, pode pedir mais uma vez perto do meio.
+- Jeito 1, a transição falada: uma frase curta, de até 14 palavras, que pede o like e a inscrição e liga uma parte à outra sem parar a história. Por exemplo: "Se isso já te surpreendeu, deixa o like e se inscreve, porque agora piora." ou "Curte, se inscreve e vem ver como ele resolveu."
+- Jeito 2, o botão na tela: o CURTIR animado (polegar) e, logo depois, o INSCREVA-SE vermelho, que leva um clique e vira INSCRITO, como no YouTube (uns 2,4 segundos), no mesmo instante da frase, sem tapar o assunto principal.
+    - No mapa, é o elemento `curtir` do motor (ver `Tavares Editor/motores/mapa/PROJETO.md`), com `em` na palavra do like. O INSCREVA-SE vem junto; `"inscrever": false` deixa só o CURTIR.
+    - No documentário, é o campo `curtir` do projeto.json (`{"secao": "03", "em": "like"}`), com `em` na palavra do like como está na narração da seção. O motor põe o botão no instante da palavra, no canto de baixo à direita, acima da legenda, com o INSCREVA-SE embaixo.
+- A pergunta do fim (o engajamento nos comentários): todo vídeo termina com uma pergunta para quem assiste responder, ligada à história e fácil de responder numa palavra ou numa escolha. Por exemplo: "E você, teria cruzado essa ponte?" ou "Qual dos três você escolheria?". É a última frase da fala, depois do fecho da história.
+    - Nada de "comenta aí embaixo" sem pergunta, nem pergunta genérica ("o que você achou?"): a pergunta nasce do assunto do vídeo.
+    - No mapa, a pergunta aparece escrita numa faixa curta na última cena.
+    - No Short em loop sem narração, a pergunta vai escrita na tela ou na descrição, sem quebrar o loop.
+- No roteiro, a frase do like e da inscrição e a pergunta do fim ficam escritas no ponto exato, como parte da fala. No quadro-chave e no projeto, quando o estilo tiver o botão, ele entra sincronizado com a frase do like.
 - Passa pelo humanizer como o resto: soa como quem conta a história, não como anúncio.
 
 ## Painel Tavares Editor

@@ -48,7 +48,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 
 - Abertura: o gancho aparece na primeira palavra (o título com a pergunta, ou o número que surpreende), junto do lugar no mapa. Nada de começo parado.
 - A abertura é limpa: na primeira cena, só o movimento (o mapa ou o globo indo até o lugar) e o gancho em `titulo` ou `faixa`. Cartão, barras, lupa, corte, medalhão, pergaminho e gráfico entram depois da frase do gancho.
-- Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco.
+- Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco. Se a fala termina com a pergunta para os comentários, ela aparece numa `faixa` curta nessa cena, com `em` na palavra em que é dita.
 
 ## O globo (na cena)
 
@@ -196,7 +196,7 @@ Escurece o mapa atrás dos elementos para dar destaque (`forca` de 0 a 1).
 
 ### curtir
 
-O botão de like (regra do pedido de like da skill): um por vídeo, na cena da frase do like do roteiro, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"` ou `":curte"`). Entra com um pop, leva um clique que muda a cor e sai. Dura `dur` segundos (padrão 1,6), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
+O botão de like (regra do pedido de like da skill): um por vídeo, na cena da frase do like do roteiro, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"` ou `":curte"`). Entra com um pop, leva um clique que muda a cor e, logo depois, entra ao lado o INSCREVA-SE vermelho, que leva o próprio clique e vira INSCRITO (como no YouTube); `"inscrever": false` deixa só o CURTIR. Dura `dur` segundos (padrão 2,4 com a inscrição e 1,6 sem), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
 
 ```json
 {"tipo": "curtir", "em": ":like"}
