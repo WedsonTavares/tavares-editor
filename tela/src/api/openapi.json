@@ -878,6 +878,153 @@
         }
       }
     },
+    "/api/canais/{canal_id}/skills-prontas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Listar Skills Prontas",
+        "description": "Tarefa 40: para o canal sem skill, as skills prontas que estão na pasta do nicho.",
+        "operationId": "listar_skills_prontas_api_canais__canal_id__skills_prontas_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SkillPronta"
+                  },
+                  "title": "Response Listar Skills Prontas Api Canais  Canal Id  Skills Prontas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/skill/usar": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Usar Skill Pronta",
+        "description": "Copia a skill pronta para o canal (a original fica onde está). Só para o canal que ainda não tem skill.",
+        "operationId": "usar_skill_pronta_api_canais__canal_id__skill_usar_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillEscolhida"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/canais/{canal_id}/fichas": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Listar Fichas",
+        "description": "Tarefa 40: as fichas prontas do nicho, como as pautas do canal, com o vídeo que já saiu de cada uma.",
+        "operationId": "listar_fichas_api_canais__canal_id__fichas_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ficha"
+                  },
+                  "title": "Response Listar Fichas Api Canais  Canal Id  Fichas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/pautas": {
       "get": {
         "tags": [
@@ -1602,6 +1749,92 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MaterialDoVideo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/ficha": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Ficha",
+        "description": "O que a ficha do vídeo pede, com o que já está no material e o que ainda está só na ficha.",
+        "operationId": "ver_ficha_api_videos__video_id__ficha_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDaFicha"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/ficha/trazer": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Trazer Da Ficha",
+        "description": "O que você gravou ou pôs na ficha depois de criar o vídeo vem para o material dele (nada é sobrescrito).",
+        "operationId": "trazer_da_ficha_api_videos__video_id__ficha_trazer_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrazidosDaFicha"
                 }
               }
             }
@@ -5635,6 +5868,90 @@
         ],
         "title": "FalaTrocada"
       },
+      "Ficha": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "formato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato"
+          },
+          "quando": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quando"
+          },
+          "pede": {
+            "type": "integer",
+            "title": "Pede"
+          },
+          "tem": {
+            "type": "integer",
+            "title": "Tem"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "pede",
+          "tem"
+        ],
+        "title": "Ficha",
+        "description": "Tarefa 40: uma ficha pronta na pasta do nicho (uma pasta com pauta.md), que vira vídeo com um clique."
+      },
       "Filtro": {
         "properties": {
           "aprovado": {
@@ -5731,6 +6048,44 @@
           "detalhe"
         ],
         "title": "ItemDaConferencia"
+      },
+      "ItemDaFicha": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao"
+          },
+          "qualquer": {
+            "type": "boolean",
+            "title": "Qualquer"
+          },
+          "tem": {
+            "type": "boolean",
+            "title": "Tem"
+          },
+          "na_ficha": {
+            "type": "boolean",
+            "title": "Na Ficha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "nome",
+          "descricao",
+          "qualquer",
+          "tem",
+          "na_ficha"
+        ],
+        "title": "ItemDaFicha"
       },
       "ItemDaFila": {
         "properties": {
@@ -6179,6 +6534,43 @@
           "decisao"
         ],
         "title": "LinhaDoPlacar"
+      },
+      "ListaDaFicha": {
+        "properties": {
+          "origem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origem"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemDaFicha"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "falta": {
+            "type": "integer",
+            "title": "Falta"
+          },
+          "na_ficha": {
+            "type": "integer",
+            "title": "Na Ficha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itens",
+          "falta",
+          "na_ficha"
+        ],
+        "title": "ListaDaFicha"
       },
       "ListaDeProgramas": {
         "properties": {
@@ -7780,6 +8172,38 @@
         ],
         "title": "SkillDoCanal"
       },
+      "SkillEscolhida": {
+        "properties": {
+          "caminho": {
+            "type": "string",
+            "title": "Caminho"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caminho"
+        ],
+        "title": "SkillEscolhida"
+      },
+      "SkillPronta": {
+        "properties": {
+          "caminho": {
+            "type": "string",
+            "title": "Caminho"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "caminho",
+          "titulo"
+        ],
+        "title": "SkillPronta",
+        "description": "Tarefa 40: uma skill pronta na pasta do nicho (uma pasta \"skill\" com SKILL.md), para o canal que ainda não tem."
+      },
       "SoNoYouTube": {
         "properties": {
           "id": {
@@ -7853,6 +8277,22 @@
           "tipo_imagem"
         ],
         "title": "TipoDoCanal"
+      },
+      "TrazidosDaFicha": {
+        "properties": {
+          "trazidos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trazidos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazidos"
+        ],
+        "title": "TrazidosDaFicha"
       },
       "TrechoDaDecupagem": {
         "properties": {
@@ -8319,6 +8759,17 @@
             ],
             "title": "Jeito",
             "default": "pauta"
+          },
+          "ficha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ficha"
           }
         },
         "type": "object",

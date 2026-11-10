@@ -310,6 +310,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/skills-prontas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Skills Prontas
+         * @description Tarefa 40: para o canal sem skill, as skills prontas que estão na pasta do nicho.
+         */
+        get: operations["listar_skills_prontas_api_canais__canal_id__skills_prontas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/skill/usar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Usar Skill Pronta
+         * @description Copia a skill pronta para o canal (a original fica onde está). Só para o canal que ainda não tem skill.
+         */
+        post: operations["usar_skill_pronta_api_canais__canal_id__skill_usar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canais/{canal_id}/fichas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Fichas
+         * @description Tarefa 40: as fichas prontas do nicho, como as pautas do canal, com o vídeo que já saiu de cada uma.
+         */
+        get: operations["listar_fichas_api_canais__canal_id__fichas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/pautas": {
         parameters: {
             query?: never;
@@ -559,6 +619,46 @@ export interface paths {
         get: operations["ver_material_api_videos__video_id__material_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/ficha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Ficha
+         * @description O que a ficha do vídeo pede, com o que já está no material e o que ainda está só na ficha.
+         */
+        get: operations["ver_ficha_api_videos__video_id__ficha_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/ficha/trazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trazer Da Ficha
+         * @description O que você gravou ou pôs na ficha depois de criar o vídeo vem para o material dele (nada é sobrescrito).
+         */
+        post: operations["trazer_da_ficha_api_videos__video_id__ficha_trazer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1979,6 +2079,30 @@ export interface components {
              */
             avisos?: string[];
         };
+        /**
+         * Ficha
+         * @description Tarefa 40: uma ficha pronta na pasta do nicho (uma pasta com pauta.md), que vira vídeo com um clique.
+         */
+        Ficha: {
+            /** Id */
+            id: string;
+            /** Numero */
+            numero?: number | null;
+            /** Titulo */
+            titulo: string;
+            /** Formato */
+            formato?: string | null;
+            /** Quando */
+            quando?: string | null;
+            /** Pede */
+            pede: number;
+            /** Tem */
+            tem: number;
+            /** Video Id */
+            video_id?: number | null;
+            /** Video */
+            video?: string | null;
+        };
         /** Filtro */
         Filtro: {
             /** Aprovado */
@@ -2005,6 +2129,21 @@ export interface components {
             ok: boolean;
             /** Detalhe */
             detalhe: string;
+        };
+        /** ItemDaFicha */
+        ItemDaFicha: {
+            /** Tipo */
+            tipo: string;
+            /** Nome */
+            nome: string;
+            /** Descricao */
+            descricao: string;
+            /** Qualquer */
+            qualquer: boolean;
+            /** Tem */
+            tem: boolean;
+            /** Na Ficha */
+            na_ficha: boolean;
         };
         /** ItemDaFila */
         ItemDaFila: {
@@ -2118,6 +2257,17 @@ export interface components {
             ctr: number | null;
             /** Decisao */
             decisao: ("validou" | "nao_validou") | null;
+        };
+        /** ListaDaFicha */
+        ListaDaFicha: {
+            /** Origem */
+            origem?: string | null;
+            /** Itens */
+            itens: components["schemas"]["ItemDaFicha"][];
+            /** Falta */
+            falta: number;
+            /** Na Ficha */
+            na_ficha: number;
         };
         /** ListaDeProgramas */
         ListaDeProgramas: {
@@ -2682,6 +2832,21 @@ export interface components {
             /** Dias */
             dias: number;
         };
+        /** SkillEscolhida */
+        SkillEscolhida: {
+            /** Caminho */
+            caminho: string;
+        };
+        /**
+         * SkillPronta
+         * @description Tarefa 40: uma skill pronta na pasta do nicho (uma pasta "skill" com SKILL.md), para o canal que ainda não tem.
+         */
+        SkillPronta: {
+            /** Caminho */
+            caminho: string;
+            /** Titulo */
+            titulo: string;
+        };
         /** SoNoYouTube */
         SoNoYouTube: {
             /** Id */
@@ -2710,6 +2875,11 @@ export interface components {
              * @enum {string}
              */
             tipo_imagem: "pintura" | "gravura" | "foto";
+        };
+        /** TrazidosDaFicha */
+        TrazidosDaFicha: {
+            /** Trazidos */
+            trazidos: string[];
         };
         /** TrechoDaDecupagem */
         TrechoDaDecupagem: {
@@ -2863,6 +3033,8 @@ export interface components {
              * @enum {string}
              */
             jeito?: "pauta" | "material";
+            /** Ficha */
+            ficha?: string | null;
         };
         /** Voz */
         Voz: {
@@ -3529,6 +3701,103 @@ export interface operations {
             };
         };
     };
+    listar_skills_prontas_api_canais__canal_id__skills_prontas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillPronta"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usar_skill_pronta_api_canais__canal_id__skill_usar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillEscolhida"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_fichas_api_canais__canal_id__fichas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ficha"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listar_pautas_api_canais__canal_id__pautas_get: {
         parameters: {
             query?: never;
@@ -4026,6 +4295,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaterialDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_ficha_api_videos__video_id__ficha_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaDaFicha"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trazer_da_ficha_api_videos__video_id__ficha_trazer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrazidosDaFicha"];
                 };
             };
             /** @description Validation Error */

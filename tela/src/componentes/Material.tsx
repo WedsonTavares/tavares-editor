@@ -1,6 +1,6 @@
-import { CircleCheck, FolderOpen, LoaderCircle, Upload } from "lucide-react";
+import { CircleCheck, CircleX, ExternalLink, FolderOpen, FolderDown, LoaderCircle, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { abrirPasta, api, mensagemDeErro, token, type MaterialDoVideo, type Video } from "../api/cliente";
+import { abrirPasta, api, mensagemDeErro, token, type ListaDaFicha, type MaterialDoVideo, type Video } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 
 /** Os cinco tipos do material (decisão Q38), na ordem da tela. O que cada campo aceita vem da API (servidor/material.py). */
@@ -29,6 +29,63 @@ function enviarArquivo(videoId: number, tipo: Tipo, arquivo: File, aoAndar: (fra
   });
 }
 
+const BIBLIOTECA_DE_AUDIO = "https://www.youtube.com/audiolibrary";
+
+/** Onde pegar o que falta (tarefa 40), pelo tipo: a ficha diz o que é; aqui, de onde vem e em que campo soltar. */
+function ondePegar(tipo: string): { texto: string; link?: string } {
+  const campo = TIPOS.find((t) => t.tipo === tipo)?.nome ?? "Outros";
+  switch (tipo) {
+    case "musicas": return { texto: `Baixe na Biblioteca de áudio do YouTube Studio (grátis e sem reivindicação) e solte no campo ${campo}, logo abaixo.`, link: BIBLIOTECA_DE_AUDIO };
+    case "audios": return { texto: `Gere no VoiceStudio com a voz do canal (o texto está na ficha), salve com este nome e solte no campo ${campo}.` };
+    case "gravacoes": return { texto: `Grave no jogo, em 1080p ou mais, salve com este nome e solte no campo ${campo}.` };
+    case "fotos": return { texto: `A ficha costuma trazer pronta. Se não veio, faça a imagem, salve com este nome e solte no campo ${campo}.` };
+    default: return { texto: `Solte no campo ${campo}.` };
+  }
+}
+
+/** A lista do que a ficha pede (tarefa 40): o que já está aqui, o que falta, onde pegar e o próximo passo. Só aparece
+ *  no vídeo que tem ficha (pauta.md com as tabelas de arquivos); o resto da aba fica como era. */
+function OQueAFichaPede({ ficha, aoTrazer }: { ficha: ListaDaFicha; aoTrazer: () => Promise<void> }) {
+  const [trazendo, setTrazendo] = useState(false);
+  if (!ficha.itens.length) return null;
+  return (
+    <section className="ficha-lista" aria-label="O que a ficha pede">
+      <div className="linha">
+        <h4>O que a ficha pede · {ficha.falta ? `falta${ficha.falta > 1 ? "m" : ""} ${ficha.falta} de ${ficha.itens.length}` : "tudo pronto"}</h4>
+        {ficha.na_ficha > 0 && (
+          <button type="button" className="botao principal" disabled={trazendo}
+                  onClick={async () => { setTrazendo(true); await aoTrazer(); setTrazendo(false); }}
+                  title="O que você pôs na pasta da ficha depois de criar o vídeo">
+            {trazendo ? <LoaderCircle size={14} className="girando" /> : <FolderDown size={14} />} Trazer da ficha ({ficha.na_ficha})
+          </button>
+        )}
+      </div>
+      <p className={ficha.falta ? "dica" : "dica sucesso-texto"}>
+        {ficha.falta
+          ? "Cada ✗ é um arquivo que a ficha pede e ainda não está aqui. A decupagem (7M) usa o nome para saber o que é cada um, então salve com o nome da lista."
+          : "Tudo o que a ficha pede já está aqui. Próximo: rodar a 6M (Material), na aba Etapas, à direita. Ela mede cada arquivo para a montagem."}
+      </p>
+      <ul>
+        {ficha.itens.map((i) => {
+          const onde = ondePegar(i.tipo);
+          return (
+            <li key={`${i.tipo}/${i.nome}`} className={i.tem ? "tem" : "falta"}>
+              {i.tem ? <CircleCheck size={15} /> : <CircleX size={15} />}
+              <div>
+                <strong>{i.qualquer ? i.nome.replace(/^\((.*)\)(\.\w+)$/, "$1 ($2)") : i.nome}</strong>
+                <span className="dica"> · {TIPOS.find((t) => t.tipo === i.tipo)?.nome ?? i.tipo}: {i.descricao}</span>
+                {!i.tem && (i.na_ficha
+                  ? <p className="dica">Já está na pasta da ficha: clique em "Trazer da ficha".</p>
+                  : <p className="dica">Onde pegar: {onde.texto} {onde.link && <a href={onde.link} target="_blank" rel="noreferrer">Abrir a Biblioteca de áudio <ExternalLink size={11} /></a>}</p>)}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** 119,6 s vira "2:00", e não "1:60": arredonda antes de separar os minutos. */
 const duracao = (s?: number | null) => {
   if (s == null) return "";
@@ -40,15 +97,25 @@ const duracao = (s?: number | null) => {
  *  na pasta (inclusive o que foi posto pelo Explorer) e o que a etapa 6M mediu. */
 export function MaterialDoVideo({ video }: { video: Video }) {
   const [material, setMaterial] = useState<MaterialDoVideo | null>(null);
+  const [ficha, setFicha] = useState<ListaDaFicha | null>(null);  // tarefa 40: o que a ficha do vídeo pede
   const [enviando, setEnviando] = useState<{ id: number; nome: string; fracao: number }[]>([]);
   const proximo = useRef(0);  // cada envio tem o seu número: dois "fala.wav" em campos diferentes não se misturam
   const [erros, setErros] = useState<string[]>([]);
   const [sobre, setSobre] = useState<Tipo | null>(null);
   const escolher = useRef<Partial<Record<Tipo, HTMLInputElement | null>>>({});
   const carregar = useCallback(async () => {
-    const { data, error } = await api.GET("/api/videos/{video_id}/material", { params: { path: { video_id: video.id } } });
+    const [{ data, error }, { data: daFicha }] = await Promise.all([
+      api.GET("/api/videos/{video_id}/material", { params: { path: { video_id: video.id } } }),
+      api.GET("/api/videos/{video_id}/ficha", { params: { path: { video_id: video.id } } }),
+    ]);
     if (error) setErros([mensagemDeErro(error)]); else setMaterial(data);
+    setFicha(daFicha ?? null);
   }, [video.id]);
+  const trazerDaFicha = async () => {
+    const { error } = await api.POST("/api/videos/{video_id}/ficha/trazer", { params: { path: { video_id: video.id } } });
+    if (error) setErros([mensagemDeErro(error)]);
+    await carregar();
+  };
   useEffect(() => { setErros([]); carregar(); }, [carregar]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
   // o que foi posto pelo Explorer ("Abrir pasta") aparece quando a janela do painel volta a ter o foco
@@ -89,6 +156,7 @@ export function MaterialDoVideo({ video }: { video: Video }) {
         </p>
         <button type="button" className="botao" onClick={abrirAPasta} disabled={!material}><FolderOpen size={14} /> Abrir pasta</button>
       </div>
+      {ficha && <OQueAFichaPede ficha={ficha} aoTrazer={trazerDaFicha} />}
       {material?.compartilhado && (
         <p className="dica">Este corte vertical usa o material do vídeo de origem: os arquivos abaixo são de lá. Para mandar mais,
           abra o vídeo de origem.</p>

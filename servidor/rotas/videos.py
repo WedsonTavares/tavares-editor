@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, derivados, material, metricas, original, pautas, skill_do_canal
+from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
@@ -21,6 +21,7 @@ class VideoNovo(BaseModel):
     pauta: int | None = None   # o número da pauta do canal (pautas.json): o título e os fatos vêm dela
     comecar: bool = False      # já põe o roteiro na fila (o botão "Criar e começar")
     jeito: Literal["pauta", "material"] = "pauta"  # tarefa 20: "material" é o vídeo feito com as suas gravações
+    ficha: str | None = None   # tarefa 40: o id de uma ficha pronta do nicho; o vídeo sai "com o meu material", com ela
 
     @field_validator("titulo")
     @classmethod
@@ -29,8 +30,10 @@ class VideoNovo(BaseModel):
 
     @model_validator(mode="after")
     def titulo_ou_pauta(self):
-        if not self.titulo and self.pauta is None:
+        if not self.titulo and self.pauta is None and not self.ficha:
             raise ValueError("Digite o título do vídeo ou escolha uma pauta.")
+        if self.ficha:
+            self.jeito = "material"
         return self
 
 
@@ -71,6 +74,29 @@ class Pauta(BaseModel):
     aprovada: bool | None = True      # None: esperando a aprovação 2 (as do lote da etapa 5)
     video_id: int | None = None       # o vídeo que já saiu desta pauta
     numero_ocupado_por: str | None = None  # outro vídeo do canal já usa o número desta pauta (o novo sai com o próximo)
+
+
+class Ficha(BaseModel):
+    """Tarefa 40: uma ficha pronta na pasta do nicho (uma pasta com pauta.md), que vira vídeo com um clique."""
+    id: str                           # o caminho dela dentro do nicho, com "/"
+    numero: int | None = None         # o número do começo do nome da pasta ("12 - ..."), para a ordem
+    titulo: str
+    formato: str | None = None
+    quando: str | None = None         # "Quando dá para fazer", como a ficha escreveu
+    pede: int                         # quantos arquivos as tabelas da ficha pedem
+    tem: int                          # quantos deles já estão na pasta da ficha
+    video_id: int | None = None       # o vídeo que já saiu dela (em qualquer canal do nicho)
+    video: str | None = None          # "vídeo 01 do Missão Paralela", para a tela dizer onde está
+
+
+class SkillPronta(BaseModel):
+    """Tarefa 40: uma skill pronta na pasta do nicho (uma pasta "skill" com SKILL.md), para o canal que ainda não tem."""
+    caminho: str                      # a pasta dela dentro do nicho, com "/"
+    titulo: str                       # a primeira linha de título do SKILL.md
+
+
+class SkillEscolhida(BaseModel):
+    caminho: str
 
 
 class Etapa(BaseModel):
@@ -225,12 +251,23 @@ def rotas(ctx) -> APIRouter:
             onde = f"o vídeo {v['numero']:02d}" if v else "um vídeo (que foi apagado do painel)"
             raise HTTPException(409, f"A pauta {numero:02d} já virou {onde}. Abra o vídeo na lista do canal.") from None
 
+    def ficha_livre(canal: dict, ficha_id: str) -> tuple[Path, dict]:
+        """(a pasta da ficha, o resumo dela), se ela existe no nicho e ainda não virou vídeo."""
+        nicho = nicho_do_canal(canal)
+        pasta = fichas.pasta_da_ficha(nicho, ficha_id)
+        if pasta is None:
+            raise HTTPException(404, "Não achei essa ficha na pasta do nicho. Ela mudou de lugar?")
+        if (v := feitas_no_nicho(canal, nicho, fichas.achar(nicho)).get(pasta)) is not None:
+            raise HTTPException(409, f"Esta ficha já virou o vídeo {v['numero']:02d} do {v['canal']}. Abra o vídeo na lista do canal.")
+        return pasta, fichas.resumo(nicho, pasta)
+
     @r.post("/canais/{canal_id}/videos", response_model=Video, status_code=201)
     def criar_video(canal_id: int, novo: VideoNovo):
         canal = canal_ou_404(canal_id)
         with pautas.uma_de_cada_vez():  # dois cliques na mesma pauta não viram dois vídeos
             pauta = pauta_do_canal(canal, novo.pauta) if novo.pauta is not None else None
-            titulo = novo.titulo or pauta["titulo"]
+            ficha = ficha_livre(canal, novo.ficha) if novo.ficha else None
+            titulo = novo.titulo or (pauta["titulo"] if pauta else ficha[1]["titulo"])
             with ctx.banco.conexao() as con:
                 try:
                     video_id, numero, pasta = novo_video(con, canal["id"], Path(canal["pasta"]), titulo, novo.jeito,
@@ -240,6 +277,11 @@ def rotas(ctx) -> APIRouter:
                 ctx.etapas.criar_do_video(con, video_id, novo.jeito)
                 if novo.jeito == "material":
                     material.criar_pastas(pasta)
+                if ficha:  # tarefa 40: o pauta.md e o material da ficha, e de onde ela veio
+                    fichas.trazer(ficha[0], pasta)
+                    fichas.marcar(pasta, ficha[1]["id"])
+                    contexto.anexar(pasta, f"Vídeo criado da ficha {ficha[1]['id']}: o pauta.md diz o que gravar e como "
+                                           "montar; o que a ficha já trazia está em material/, e a aba Material mostra o que falta.")
                 if pauta:
                     pautas.escrever_no_video(pasta, pauta)
                     contexto.anexar(pasta, f"Vídeo criado da pauta {pauta['numero']:02d} do canal: os fatos e o que "
@@ -290,6 +332,58 @@ def rotas(ctx) -> APIRouter:
         revisar, dias = skill_do_canal.revisar(pasta, validacoes)
         feitas = skill_do_canal.historico(pasta)
         return SkillDoCanal(versao=em_uso[0], texto=em_uso[1], data=feitas[-1]["data"] if feitas else None, revisar=revisar, dias=dias)
+
+    def nicho_do_canal(canal: dict) -> Path:
+        with ctx.banco.conexao() as con:
+            return Path(con.execute("SELECT pasta FROM nicho WHERE id = ?", (canal["nicho_id"],)).fetchone()["pasta"])
+
+    def feitas_no_nicho(canal: dict, nicho: Path, achadas: list[Path]) -> dict[Path, dict]:
+        """A ficha -> o vídeo que saiu dela, em qualquer canal do nicho (a mesma ficha não vira dois vídeos)."""
+        with ctx.banco.conexao() as con:
+            videos = con.execute("SELECT v.id, v.numero, v.pasta, c.nome AS canal FROM video v JOIN canal c ON c.id = v.canal_id"
+                                 " WHERE c.nicho_id = ? ORDER BY v.id", (canal["nicho_id"],)).fetchall()
+        feitas: dict[Path, dict] = {}
+        for v in videos:
+            if (de := fichas.origem(Path(v["pasta"]), nicho, achadas)) is not None:
+                feitas.setdefault(de, dict(v))
+        return feitas
+
+    @r.get("/canais/{canal_id}/skills-prontas", response_model=list[SkillPronta])
+    def listar_skills_prontas(canal_id: int):
+        """Tarefa 40: para o canal sem skill, as skills prontas que estão na pasta do nicho."""
+        canal = canal_ou_404(canal_id)
+        if skill_do_canal.atual(Path(canal["pasta"])):
+            return []
+        nicho = nicho_do_canal(canal)
+        return [SkillPronta(caminho=fichas.id_da_ficha(nicho, pasta), titulo=fichas.titulo_da_skill(pasta))
+                for pasta in fichas.skills_prontas(nicho)]
+
+    @r.post("/canais/{canal_id}/skill/usar", response_model=Ok)
+    def usar_skill_pronta(canal_id: int, escolha: SkillEscolhida):
+        """Copia a skill pronta para o canal (a original fica onde está). Só para o canal que ainda não tem skill."""
+        canal = canal_ou_404(canal_id)
+        nicho = nicho_do_canal(canal)
+        pasta = next((p for p in fichas.skills_prontas(nicho) if fichas.id_da_ficha(nicho, p) == escolha.caminho), None)
+        if pasta is None:
+            raise HTTPException(404, "Não achei essa skill na pasta do nicho.")
+        if not fichas.usar_skill(pasta, Path(canal["pasta"])):
+            raise HTTPException(409, "O canal já tem skill. Para trocar, peça na Conversa do canal.")
+        contexto.anexar(Path(canal["pasta"]), f"Skill do canal trazida de {escolha.caminho} pela tela.")
+        return Ok()
+
+    @r.get("/canais/{canal_id}/fichas", response_model=list[Ficha])
+    def listar_fichas(canal_id: int):
+        """Tarefa 40: as fichas prontas do nicho, como as pautas do canal, com o vídeo que já saiu de cada uma."""
+        canal = canal_ou_404(canal_id)
+        nicho = nicho_do_canal(canal)
+        achadas = fichas.achar(nicho)
+        feitas = feitas_no_nicho(canal, nicho, achadas)
+        lista = []
+        for pasta in achadas:
+            v = feitas.get(pasta)
+            lista.append(Ficha(**fichas.resumo(nicho, pasta), video_id=v["id"] if v else None,
+                               video=f"vídeo {v['numero']:02d} do {v['canal']}" if v else None))
+        return lista
 
     @r.get("/canais/{canal_id}/pautas", response_model=list[Pauta])
     def listar_pautas(canal_id: int):
@@ -596,6 +690,51 @@ def rotas(ctx) -> APIRouter:
                                aceita={tipo: list(material.EXTENSOES.get(tipo, ())) for tipo in material.TIPOS},
                                opcoes=opcoes_do_material(pasta, video["formato"]),
                                compartilhado=material.compartilhado(pasta))
+
+    # ------------------------------------------------------------------ tarefa 40: a lista do que a ficha pede
+    class ItemDaFicha(BaseModel):
+        tipo: str                    # o campo do material em que ele entra (gravacoes, audios, fotos, musicas, outros)
+        nome: str                    # o nome que a ficha pede ("(uma batida curta).mp3" quando vale qualquer um do tipo)
+        descricao: str               # o que é, como a ficha escreveu
+        qualquer: bool               # vale qualquer arquivo do tipo (a ficha não fixou o nome)
+        tem: bool                    # já está no material do vídeo
+        na_ficha: bool               # está na pasta da ficha e ainda não veio para o vídeo ("Trazer da ficha")
+
+    class ListaDaFicha(BaseModel):
+        origem: str | None = None    # a ficha de onde o vídeo saiu (o caminho dentro do nicho)
+        itens: list[ItemDaFicha]     # vazio: o vídeo não tem ficha, e a aba Material fica como era
+        falta: int
+        na_ficha: int
+
+    class TrazidosDaFicha(BaseModel):
+        trazidos: list[str]          # "tipo/nome" do que veio da ficha
+
+    def ficha_do_video(video_id: int) -> tuple[Path, Path, Path | None]:
+        """(a pasta do vídeo, a do nicho, a da ficha de onde ele saiu ou None)."""
+        with ctx.banco.conexao() as con:
+            linha = con.execute("SELECT v.pasta, n.pasta AS nicho FROM video v JOIN canal c ON c.id = v.canal_id"
+                                " JOIN nicho n ON n.id = c.nicho_id WHERE v.id = ?", (video_id,)).fetchone()
+        if not linha:
+            raise HTTPException(404, "Vídeo não encontrado.")
+        pasta, nicho = Path(linha["pasta"]), Path(linha["nicho"])
+        return pasta, nicho, fichas.origem(pasta, nicho)
+
+    @r.get("/videos/{video_id}/ficha", response_model=ListaDaFicha)
+    def ver_ficha(video_id: int):
+        """O que a ficha do vídeo pede, com o que já está no material e o que ainda está só na ficha."""
+        pasta, nicho, ficha = ficha_do_video(video_id)
+        itens = fichas.lista_do_video(pasta, ficha)
+        origem = fichas.id_da_ficha(nicho, ficha) if ficha else None
+        return ListaDaFicha(origem=origem, itens=[ItemDaFicha(**i) for i in itens], falta=sum(not i["tem"] for i in itens),
+                            na_ficha=sum(i["na_ficha"] for i in itens))
+
+    @r.post("/videos/{video_id}/ficha/trazer", response_model=TrazidosDaFicha)
+    def trazer_da_ficha(video_id: int):
+        """O que você gravou ou pôs na ficha depois de criar o vídeo vem para o material dele (nada é sobrescrito)."""
+        pasta, _nicho, ficha = ficha_do_video(video_id)
+        if ficha is None:
+            raise HTTPException(404, "Este vídeo não saiu de uma ficha.")
+        return TrazidosDaFicha(trazidos=fichas.trazer(ficha, pasta))
 
     @r.put("/videos/{video_id}/material/opcoes", response_model=OpcoesDoMaterial)
     def mudar_opcoes_do_material(video_id: int, mudanca: MudancaDasOpcoes):

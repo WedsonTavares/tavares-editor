@@ -554,3 +554,20 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .banco-editar { display: flex; gap: 4px; align-items: center; }
 .banco-editar .entrada { flex: 1; min-width: 0; font-size: 12px; }
 .etiqueta { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--borda-forte); color: var(--texto-2); font-size: 11px; }
+
+/* ------------------------------------------------------------ tarefa 40: fichas prontas e a lista do que falta */
+.video-monitor.com-passo { grid-template-rows: auto 32px minmax(0, 1fr); }
+.proximo-passo { margin: 0; padding: 6px 12px; display: flex; align-items: center; gap: 6px; min-width: 0;
+  border-bottom: 1px solid var(--borda); background: var(--acento-suave); color: var(--texto); font-size: 12px; }
+.ficha-lista { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--raio); border: 1px solid var(--borda-forte); background: var(--painel); }
+.ficha-lista h4 { margin: 0; font-size: 13px; flex: 1 1 auto; min-width: 0; }
+.ficha-lista > .dica { margin: 0; }
+.ficha-lista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ficha-lista li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; }
+.ficha-lista li > svg { margin-top: 2px; }
+.ficha-lista li.tem > svg { color: var(--sucesso); }
+.ficha-lista li.falta > svg { color: var(--aviso); }
+.ficha-lista li strong { overflow-wrap: anywhere; }
+.ficha-lista li p.dica { margin: 2px 0 0; }
+.ficha-lista a { display: inline-flex; align-items: center; gap: 3px; color: var(--acento); }
+.sucesso-texto { color: var(--sucesso); }

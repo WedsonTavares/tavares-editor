@@ -2,7 +2,8 @@ import { Bookmark, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, C
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   abrirPasta, api, doisDigitos, mensagemDeErro, token, urlDeMidia,
-  type Canal, type Estilo, type Etapa, type ItemDaFila, type Pauta, type SituacaoDaFila, type Video,
+  type Canal, type Estilo, type Etapa, type Ficha, type ItemDaFila, type ListaDaFicha, type Pauta, type SituacaoDaFila,
+  type SkillPronta, type Video,
 } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
@@ -58,7 +59,7 @@ function SkillDoCanal({ canal }: { canal: Canal }) {
   useEffect(() => { setSkill(undefined); carregar(); }, [carregar]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "canal" && e.dados.alvo_id === canal.id) carregar(); });
   if (skill === undefined) return null;
-  if (skill === null) return <p className="dica">O canal ainda não tem skill: ela nasce na etapa 4 (Dissecar formato), na aba Etapas do Inspetor.</p>;
+  if (skill === null) return <SemSkill canal={canal} aoUsar={carregar} />;
   return (
     <section className="secao-canal">
       <details>
@@ -66,6 +67,39 @@ function SkillDoCanal({ canal }: { canal: Canal }) {
         <div className="documento"><pre>{skill.texto}</pre></div>
       </details>
       {skill.revisar && <p className="dica aviso-texto">Há {skill.dias} dias sem vídeo validado desde esta versão: revise a skill antes do próximo lote.</p>}
+    </section>
+  );
+}
+
+/** Canal sem skill (tarefa 40): se a pasta do nicho tem uma skill pronta (a que o Claude do Cowork deixou, por
+ *  exemplo), o painel oferece usar essa, sem copiar pasta à mão. Sem nenhuma, o aviso de sempre. */
+function SemSkill({ canal, aoUsar }: { canal: Canal; aoUsar: () => void }) {
+  const [prontas, setProntas] = useState<SkillPronta[]>([]);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    let vale = true;
+    api.GET("/api/canais/{canal_id}/skills-prontas", { params: { path: { canal_id: canal.id } } })
+      .then(({ data }) => { if (vale) setProntas(data ?? []); });
+    return () => { vale = false; };
+  }, [canal.id]);
+  const usar = async (s: SkillPronta) => {
+    setErro("");
+    const { error } = await api.POST("/api/canais/{canal_id}/skill/usar", { params: { path: { canal_id: canal.id } }, body: { caminho: s.caminho } });
+    if (error) setErro(mensagemDeErro(error)); else aoUsar();
+  };
+  if (!prontas.length) return <p className="dica">O canal ainda não tem skill: ela nasce na etapa 4 (Dissecar formato), na aba Etapas do Inspetor.</p>;
+  return (
+    <section className="secao-canal">
+      <h4>Skill do canal</h4>
+      <p className="dica">O canal ainda não tem skill, mas achei uma pronta na pasta do nicho. A skill são as regras que todo vídeo do
+        canal segue. Usando esta, não precisa rodar o estudo do canal (etapas 3 e 4).</p>
+      {prontas.map((s) => (
+        <div key={s.caminho} className="linha">
+          <span className="texto-cortado" title={s.caminho}><strong>{s.titulo}</strong> <span className="dica">em {s.caminho}</span></span>
+          <button className="botao principal" onClick={() => usar(s)}><Check size={14} /> Usar esta skill</button>
+        </div>
+      ))}
+      {erro && <p className="erro-texto">{erro}</p>}
     </section>
   );
 }
@@ -109,9 +143,10 @@ function SituacaoDoVideo({ v }: { v: Video }) {
 function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Video) => void }) {
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [lista, setLista] = useState<Pauta[]>([]);
+  const [fichas, setFichas] = useState<Ficha[]>([]);  // tarefa 40: as fichas prontas na pasta do nicho
   const [titulo, setTitulo] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState<number | "titulo" | "material" | null>(null);
+  const [enviando, setEnviando] = useState<number | string | null>(null);
   const [jeito, setJeito] = useState<"pauta" | "material">("pauta");  // decisão Q37: o vídeo novo pergunta o jeito
   const [apagando, setApagando] = useState<Video | null>(null);
   const [aviso, setAviso] = useState("");
@@ -119,23 +154,25 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   const atual = useRef(canal.id);
   atual.current = canal.id;
   const carregar = useCallback(async () => {
-    const [{ data: v }, { data: p }] = await Promise.all([
+    const [{ data: v }, { data: p }, { data: f }] = await Promise.all([
       api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } } }),
       api.GET("/api/canais/{canal_id}/pautas", { params: { path: { canal_id: canal.id } } }),
+      api.GET("/api/canais/{canal_id}/fichas", { params: { path: { canal_id: canal.id } } }),
     ]);
     if (atual.current !== canal.id) return;  // resposta atrasada de outro canal não entra
     setVideos(v ?? []);
     setLista(p ?? []);
+    setFichas(f ?? []);
   }, [canal.id]);
-  useEffect(() => { setErro(""); setVideos(null); setLista([]); carregar(); }, [carregar]);
+  useEffect(() => { setErro(""); setVideos(null); setLista([]); setFichas([]); carregar(); }, [carregar]);
   // só as etapas dos vídeos deste canal mudam o que aparece aqui
   useAoVivo(["etapa"], (e) => {  // as etapas dos vídeos deste canal e as do próprio canal (o lote de pautas)
     if ((e.dados.alvo_tipo === "video" && videos?.some((v) => v.id === e.dados.alvo_id))
         || (e.dados.alvo_tipo === "canal" && e.dados.alvo_id === canal.id)) carregar();
   });
 
-  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material" },
-                       qual: number | "titulo" | "material") => {
+  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material"; ficha?: string },
+                       qual: number | string) => {
     setEnviando(qual); setErro("");
     const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body });
     setEnviando(null);
@@ -145,6 +182,8 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   };
 
   const paraFazer = lista.filter((p) => !p.video_id && p.aprovada === true);
+  const fichasLivres = fichas.filter((f) => !f.video_id);
+  const fichasFeitas = fichas.length - fichasLivres.length;
   const paraAprovar = lista.filter((p) => !p.video_id && p.aprovada == null);
   const decidir = async (p: Pauta, aprovada: boolean) => {
     const { error } = await api.PUT("/api/canais/{canal_id}/pautas/{numero}", { params: { path: { canal_id: canal.id, numero: p.numero } }, body: { aprovada } });
@@ -256,6 +295,31 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
       </section>
       <SkillDoCanal canal={canal} />
 
+      {fichasLivres.length > 0 && (
+        <section className="secao-canal">
+          <h4>Fichas para fazer ({fichasLivres.length})</h4>
+          <p className="dica">Fichas prontas na pasta do nicho. "Criar" faz o vídeo, traz a ficha com o que ela já tem e abre a aba
+            Material, que mostra o que falta, onde pegar e o que fazer.{fichasFeitas ? ` ${fichasFeitas} já ${fichasFeitas === 1 ? "virou" : "viraram"} vídeo.` : ""}</p>
+          <ul className="pautas">
+            {fichasLivres.map((f) => (
+              <li key={f.id} className="pauta">
+                <div className="pauta-topo">
+                  {f.numero != null && <span className="numero numeros">{doisDigitos(f.numero)}</span>}
+                  <strong>{f.titulo}</strong>
+                </div>
+                <span className="dica">{[f.formato, f.pede ? `${f.tem} de ${f.pede} arquivos prontos` : ""].filter(Boolean).join(" · ")}</span>
+                {f.quando && <span className="dica">Quando dá para fazer: {f.quando}</span>}
+                <div className="linha">
+                  <button className="botao principal" disabled={enviando !== null} onClick={() => criar({ ficha: f.id }, `ficha:${f.id}`)}>
+                    {enviando === `ficha:${f.id}` ? <LoaderCircle size={14} className="girando" /> : <Play size={14} />} Criar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="secao-canal">
         <h4>Vídeo novo</h4>
         <div className="escolha-jeito" role="radiogroup" aria-label="Como fazer o vídeo novo">
@@ -290,6 +354,43 @@ function segundosDoQuadro(nome: string) {
   return m ? `${Number(m[1]).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : nome;
 }
 
+const ETAPAS_DO_MATERIAL = ["material", "decupagem", "quadro-chave-material", "montagem-material"];
+
+/** O próximo passo do vídeo, numa linha no topo do Monitor (tarefa 40): a etapa em que ele está, como no cartão do
+ *  canal, ou, no vídeo com ficha, o que falta dela. Só lê: as etapas continuam no Inspetor, como sempre. */
+function ProximoPassoDoVideo({ video, aoMudar }: { video: Video; aoMudar: (temTexto: boolean) => void }) {
+  const [texto, setTexto] = useState("");
+  const carregar = useCallback(async () => {
+    const [{ data: etapas }, ficha] = await Promise.all([
+      api.GET("/api/videos/{video_id}/etapas", { params: { path: { video_id: video.id } } }),
+      video.jeito === "material"
+        ? api.GET("/api/videos/{video_id}/ficha", { params: { path: { video_id: video.id } } }).then((r) => r.data as ListaDaFicha | undefined)
+        : Promise.resolve(undefined),
+    ]);
+    const atual = etapas?.find((e) => e.estado !== "concluida");
+    let novo = "";
+    if (atual && ficha && ficha.falta > 0 && ETAPAS_DO_MATERIAL.includes(atual.chave)) {
+      const quais = ficha.itens.filter((i) => !i.tem).slice(0, 3).map((i) => (i.qualquer ? i.nome.replace(/^\((.*)\)\.\w+$/, "$1") : i.nome));
+      const lista = quais.join(", ") + (ficha.falta > quais.length ? "…" : "");
+      novo = atual.chave === "material"
+        ? `Próximo: pôr o que falta da ficha (${lista}), na aba Material. Depois, rodar a 6M (Material).`
+        : `Falta${ficha.falta > 1 ? "m" : ""} ${ficha.falta} arquivo${ficha.falta > 1 ? "s" : ""} da ficha (${lista}): ponha na aba Material, rode a 6M de novo e refaça a 7M (Decupagem), para ${ficha.falta > 1 ? "eles entrarem" : "ele entrar"} no vídeo.`;
+    } else if (atual) {
+      novo = proximoPasso({ ...video, etapa_atual: atual.nome, estado_atual: atual.estado });
+    }
+    setTexto(novo);
+    aoMudar(!!novo);
+  }, [video, aoMudar]);
+  useEffect(() => { carregar(); }, [carregar]);
+  useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
+  // o que foi posto pelo Explorer conta quando a janela do painel volta a ter o foco
+  useEffect(() => {
+    window.addEventListener("focus", carregar);
+    return () => window.removeEventListener("focus", carregar);
+  }, [carregar]);
+  return texto ? <p className="proximo-passo" title={texto}><ChevronRight size={13} /> {texto}</p> : null;
+}
+
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
@@ -306,9 +407,11 @@ function VideoNoMonitor({ video }: { video: Video }) {
   }, [video.id]);
   useEffect(() => { setAba(abaInicial); carregar(); }, [carregar, abaInicial]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === "video" && e.dados.alvo_id === video.id) carregar(); });
+  const [comPasso, setComPasso] = useState(false);
 
   return (
-    <div className="video-monitor">
+    <div className={comPasso ? "video-monitor com-passo" : "video-monitor"}>
+      <ProximoPassoDoVideo video={video} aoMudar={setComPasso} />
       <nav className="abas-monitor" role="tablist">
         {/* na ordem do trabalho: o original do canal modelo vem antes, e o roteiro é escrito a partir dele */}
         {doMaterial ? (
