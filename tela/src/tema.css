@@ -571,3 +571,10 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .ficha-lista li p.dica { margin: 2px 0 0; }
 .ficha-lista a { display: inline-flex; align-items: center; gap: 3px; color: var(--acento); }
 .sucesso-texto { color: var(--sucesso); }
+
+/* ------------------------------------------------------------ tarefa 42: nichos quentes e aquecidos na pesquisa */
+.nicho-achado { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--painel); }
+.nicho-achado.quente { border-color: var(--aviso); }
+.nicho-achado .dica { margin: 0; }
+.temas-do-nicho { display: flex; flex-wrap: wrap; gap: 4px; }
+.selo-sucessos.quente { color: #2b1d02; background: var(--aviso); }  /* o quente em amarelo, o aquecido no azul de sempre */

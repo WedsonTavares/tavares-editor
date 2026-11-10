@@ -1,8 +1,10 @@
-"""Tarefa 12: a pesquisa dos nichos aquecidos (canais gringos de até 3 semanas com 3 ou mais vídeos de 100 mil views).
+"""Tarefas 12 e 42: a pesquisa dos nichos quentes e aquecidos (canais gringos criados nos últimos 12 a 15 dias).
 
-Com a chave, a busca do Google (vídeos dos últimos 21 dias, por views) e a do yt-dlp ("Shorts deste mês") se somam, e a API
-confere a data de criação, os inscritos e as views de cada canal. Sem chave, só o yt-dlp. Depois o Claude filtra pelas
-regras da Fábrica. As respostas do Google e do yt-dlp estão gravadas em tests/servidor/youtube_gravado/mineracao.
+Com a chave, a busca do Google (vídeos da janela, por views) e a do yt-dlp (Shorts desta semana, por views, em muitos temas)
+se somam, e a API confere a data de criação, os inscritos e as views de cada canal. Quente: 10 mil views por dia desde a
+criação ou um vídeo com 100 mil; aquecido: 2 mil por dia ou um vídeo com 20 mil. Sem chave, só o yt-dlp. Depois o Claude
+filtra pelas regras da Fábrica e junta os canais em nichos, com os temas. As respostas gravadas estão em
+tests/servidor/youtube_gravado/mineracao.
 """
 import json
 import time
@@ -10,10 +12,12 @@ from pathlib import Path
 
 import pytest
 
+from servidor import mineracao
 from tests.servidor.apoio import CHAVE_BOA, GRAVADO, ClaudeFalso, GoogleFalso, YtdlpFalso, cliente, montar
 
 MAP_EXTRA, VELHO, UM_SUCESSO, COMPILACAO, ATLAS = ("UCmapExtraNovoValidado01", "UColdHistoryVelho000001", "UCnewTinyUmSucesso00001",
                                                      "UCclipsCompilacao000001", "UCatlasShortsSoYtdlp001")
+GTA = "UCgtaNovoSemCemMil000001"  # 6 dias, 20 mil views por dia, nenhum vídeo de 100 mil: o critério antigo descartava
 
 
 @pytest.fixture
@@ -51,13 +55,13 @@ def test_pesquisa_geral_acha_os_canais_novos_que_ja_estouraram(pc):
     ids = [x["canal_id"] for x in p["candidatos"]]
     assert ids[:2] == [MAP_EXTRA, ATLAS]  # mais sucessos e mais views primeiro; o Atlas veio só pela busca do yt-dlp
     assert VELHO not in ids and UM_SUCESSO not in ids
-    assert [x["canal_id"] for x in p["promissores"]] == [UM_SUCESSO]  # um sucesso só: fica de olho
+    assert [x["canal_id"] for x in p["promissores"]] == [UM_SUCESSO]  # só aquecido: fica de olho
     mapa = p["candidatos"][0]
     assert (mapa["nome"], mapa["sucessos"], mapa["inscritos"], mapa["formato"]) == ("Map Extra", 3, 18300, "vertical")
     assert mapa["link"] == f"https://www.youtube.com/channel/{MAP_EXTRA}" and mapa["top"][0]["views"] == 2_700_000
     buscas = [params for caminho, params in google.chamadas if caminho == "search"]
     assert buscas and all(b["order"] == "viewCount" and b["publishedAfter"] for b in buscas)
-    assert any("sp=EgQIBBAJ" in url for url in ytdlp.chamadas)  # "Shorts deste mês"
+    assert any(f"sp={mineracao.SEMANA_POR_VIEWS}" in url for url in ytdlp.chamadas)  # Shorts desta semana, mais vistos
 
 
 def test_o_claude_filtra_pelas_regras_da_fabrica_e_sugere_o_nome(pc):
@@ -79,7 +83,8 @@ def test_pesquisa_com_tema_busca_os_termos_do_tema(pc):
 
     pesquisar(c, perfil, tema="roman empire, ancient rome")
 
-    assert {params["q"] for caminho, params in google.chamadas if caminho == "search"} == {"roman empire", "ancient rome"}
+    temas = {params["q"] for caminho, params in google.chamadas if caminho == "search" and "relevanceLanguage" in params}
+    assert temas == {"roman empire", "ancient rome"}  # as outras buscas são as dos vizinhos dos canais quentes
 
 
 def test_a_estimativa_de_cota_vem_antes(pc):
@@ -203,12 +208,12 @@ def test_a_janela_e_os_idiomas_escolhidos_valem_na_busca_e_no_relatorio(pc):
     c, perfil, google, _, _ = pc
     com_chave(c, perfil)
 
-    p = pesquisar(c, perfil, tema="rome", janela_dias=30, idiomas=["en", "de"])
+    p = pesquisar(c, perfil, tema="rome", janela_dias=14, idiomas=["en", "de"])
 
-    buscas = [params for caminho, params in google.chamadas if caminho == "search"]
+    buscas = [params for caminho, params in google.chamadas if caminho == "search" and "relevanceLanguage" in params]
     assert {b["relevanceLanguage"] for b in buscas} == {"en", "de"}
-    assert "30 dias" in (Path(p["pasta"]) / "relatorio.md").read_text(encoding="utf-8")
-    assert p["janela_dias"] == 30
+    assert "14 dias" in (Path(p["pasta"]) / "relatorio.md").read_text(encoding="utf-8")
+    assert p["janela_dias"] == 14
 
 
 def test_pesquisa_dentro_de_um_nicho_fica_na_pasta_dele(pc):
@@ -242,7 +247,7 @@ def test_promissor_nao_vira_canal_modelo(pc):
 
     r = c.post(f"/api/pesquisas/{p['id']}/escolher", json={"canal_id": UM_SUCESSO, "nome_do_nicho": "X"})
 
-    assert r.status_code == 409 and "sucesso" in r.json()["detail"]
+    assert r.status_code == 409 and "aquecido" in r.json()["detail"]
 
 
 def test_pesquisa_vencida_pede_para_pesquisar_de_novo_antes_de_escolher(pc):
@@ -276,3 +281,97 @@ def test_sem_chave_a_regra_das_3_semanas_fica_como_aviso_para_o_claude(pc):
     pesquisar(c, perfil)
 
     assert "não foi conferida" in claude.chamadas[0].texto
+
+
+# ------------------------------------------------------------------ tarefa 42: visão ampla, velocidade e nichos com temas
+
+def test_canal_novo_sem_video_de_100_mil_mas_com_muitas_views_por_dia_e_quente(pc):
+    """09/11: a onda de GTA 6 que o Claude do Cowork achou à mão (35 canais novos, o melhor Short com 83 mil) não aparecia:
+    a regra antiga pedia 3 vídeos com 100 mil."""
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+
+    p = pesquisar(c, perfil)
+
+    quentes = {x["canal_id"]: x for x in p["candidatos"]}
+    assert GTA in quentes
+    gta = quentes[GTA]
+    assert (gta["calor"], gta["dias"], gta["views_por_dia"], gta["sucessos"]) == ("quente", 6, 20_000, 0)
+    tiny = next(x for x in p["promissores"] if x["canal_id"] == UM_SUCESSO)
+    assert (tiny["calor"], tiny["views_por_dia"]) == ("aquecido", 3_000)
+
+
+def test_a_pesquisa_geral_olha_muitos_temas_sem_gastar_a_cota(pc):
+    c, perfil, google, ytdlp, _ = pc
+    com_chave(c, perfil)
+
+    pesquisar(c, perfil)
+
+    buscas_ytdlp = [url for url in ytdlp.chamadas if "/results?" in url]
+    assert len(buscas_ytdlp) >= 50  # visão ampla: dezenas de temas, de graça
+    assert any("gta" in url.lower() or "gaming" in url.lower() for url in buscas_ytdlp)
+    assert any("history" in url.lower() for url in buscas_ytdlp)
+    buscas_api = [params for caminho, params in google.chamadas if caminho == "search"]
+    assert len(buscas_api) <= 2 * len(mineracao.PRINCIPAIS) + mineracao.VIZINHOS  # a paga: os temas principais e os vizinhos
+
+
+def test_os_nichos_vem_com_os_temas_e_o_calor(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+
+    p = pesquisar(c, perfil)
+
+    nichos = p["nichos"]
+    assert nichos and all(n["temas"] and n["canais"] and n["calor"] in ("quente", "aquecido") for n in nichos)
+    gta = next(n for n in nichos if GTA in n["canais"])
+    assert gta["nome"] == "GTA 6 e jogos" and gta["novos"] == 1 and gta["views_por_dia"] == 20_000
+    assert "GTA 5 vs GTA 6 lado a lado" in gta["temas"]
+    assert [n["calor"] for n in nichos] == sorted((n["calor"] for n in nichos), key=lambda k: k != "quente")
+    relatorio = (Path(p["pasta"]) / "relatorio.md").read_text(encoding="utf-8")
+    assert "GTA 6 e jogos" in relatorio and "GTA 5 vs GTA 6 lado a lado" in relatorio
+
+
+def test_janela_padrao_de_12_dias_e_no_maximo_15(pc):
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+
+    padrao = pesquisar(c, perfil, tema="rome")
+    larga = pesquisar(c, perfil, tema="rome", janela_dias=40)  # pesquisar de novo uma pesquisa antiga, de 21 dias
+
+    assert (padrao["janela_dias"], larga["janela_dias"]) == (12, 15)
+
+
+def test_pesquisa_antiga_continua_abrindo(pc):
+    """As pesquisas guardadas antes da tarefa 42 não têm calor, velocidade nem nichos."""
+    c, perfil, _, _, _ = pc
+    com_chave(c, perfil)
+    p = pesquisar(c, perfil)
+    arquivo = Path(p["pasta"]) / "resultado.json"
+    antigo = json.loads(arquivo.read_text(encoding="utf-8"))
+    for lista in ("candidatos", "promissores"):
+        for x in antigo[lista]:
+            for campo in ("calor", "dias", "views_por_dia", "melhor"):
+                x.pop(campo, None)
+    antigo.pop("nichos", None)
+    arquivo.write_text(json.dumps(antigo, ensure_ascii=False), encoding="utf-8")
+
+    de_novo = c.get(f"/api/pesquisas/{p['id']}")
+
+    assert de_novo.status_code == 200
+    assert de_novo.json()["nichos"] == [] and de_novo.json()["candidatos"][0]["calor"] is None
+
+
+def test_a_pesquisa_procura_os_vizinhos_dos_canais_quentes(pc):
+    """A bola de neve: com as palavras do vídeo que estourou num canal quente, o painel busca de novo e acha os canais
+    que nasceram na mesma onda (foi assim que o Claude do Cowork chegou a 35 canais novos de GTA). Poucas buscas a mais."""
+    c, perfil, google, _, _ = pc
+    com_chave(c, perfil)
+
+    pesquisar(c, perfil)
+
+    buscas = [params["q"] for caminho, params in google.chamadas if caminho == "search"]
+    vizinhas = [q for q in buscas if q not in {t for t, _i in mineracao.PRINCIPAIS}]
+    assert "GTA 6 vs GTA 5 the water is" in vizinhas  # o título do vídeo mais visto do canal quente de GTA, sem símbolos
+    assert len(vizinhas) <= mineracao.VIZINHOS
+    p = c.get(f"/api/perfis/{perfil['id']}/pesquisas").json()[0]
+    assert p["descartados"]["criado há mais de 12 dias"] == 1  # o canal velho que reaparece nos vizinhos conta uma vez

@@ -272,6 +272,54 @@
     "videoId": "v0000000017",
     "videoPublishedAt": "@-12d@"
    }
+  },
+  {
+   "kind": "youtube#playlistItem",
+   "snippet": {
+    "title": "GTA 6 vs GTA 5: the water is INSANE",
+    "playlistId": "UUgtaNovoSemCemMil000001",
+    "channelId": "UCgtaNovoSemCemMil000001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "v0000000018"
+    }
+   },
+   "contentDetails": {
+    "videoId": "v0000000018",
+    "videoPublishedAt": "@-3d@"
+   }
+  },
+  {
+   "kind": "youtube#playlistItem",
+   "snippet": {
+    "title": "GTA 6 took away 3 things from GTA 5",
+    "playlistId": "UUgtaNovoSemCemMil000001",
+    "channelId": "UCgtaNovoSemCemMil000001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "v0000000019"
+    }
+   },
+   "contentDetails": {
+    "videoId": "v0000000019",
+    "videoPublishedAt": "@-3d@"
+   }
+  },
+  {
+   "kind": "youtube#playlistItem",
+   "snippet": {
+    "title": "Guess who plays GTA 6 first",
+    "playlistId": "UUgtaNovoSemCemMil000001",
+    "channelId": "UCgtaNovoSemCemMil000001",
+    "resourceId": {
+     "kind": "youtube#video",
+     "videoId": "v0000000020"
+    }
+   },
+   "contentDetails": {
+    "videoId": "v0000000020",
+    "videoPublishedAt": "@-3d@"
+   }
   }
  ]
 }

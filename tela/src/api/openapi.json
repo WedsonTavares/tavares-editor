@@ -5145,6 +5145,54 @@
                 "type": "null"
               }
             ]
+          },
+          "dias": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias"
+          },
+          "views_por_dia": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views Por Dia"
+          },
+          "melhor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Melhor"
+          },
+          "calor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quente",
+                  "aquecido"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calor"
           }
         },
         "type": "object",
@@ -6939,6 +6987,77 @@
         ],
         "title": "Nicho"
       },
+      "NichoDaPesquisa": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "temas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Temas",
+            "default": []
+          },
+          "por_que": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Por Que"
+          },
+          "angulo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angulo"
+          },
+          "canais": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Canais"
+          },
+          "calor": {
+            "type": "string",
+            "enum": [
+              "quente",
+              "aquecido"
+            ],
+            "title": "Calor"
+          },
+          "novos": {
+            "type": "integer",
+            "title": "Novos"
+          },
+          "views_por_dia": {
+            "type": "integer",
+            "title": "Views Por Dia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "canais",
+          "calor",
+          "novos",
+          "views_por_dia"
+        ],
+        "title": "NichoDaPesquisa",
+        "description": "Tarefa 42: os canais aprovados que o Claude juntou num nicho, com os temas que estão dando certo."
+      },
       "NichoExistente": {
         "properties": {
           "pasta": {
@@ -7397,7 +7516,7 @@
             "maximum": 60.0,
             "minimum": 7.0,
             "title": "Janela Dias",
-            "default": 21
+            "default": 12
           },
           "idiomas": {
             "anyOf": [
@@ -7595,7 +7714,7 @@
           "janela_dias": {
             "type": "integer",
             "title": "Janela Dias",
-            "default": 21
+            "default": 12
           },
           "estado": {
             "type": "string",
@@ -7671,6 +7790,14 @@
             "type": "object",
             "title": "Descartados",
             "default": {}
+          },
+          "nichos": {
+            "items": {
+              "$ref": "#/components/schemas/NichoDaPesquisa"
+            },
+            "type": "array",
+            "title": "Nichos",
+            "default": []
           }
         },
         "type": "object",

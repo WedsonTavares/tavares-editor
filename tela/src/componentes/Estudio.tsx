@@ -135,22 +135,25 @@ function FormularioDaPesquisa({ perfil, nicho, aoVoltar, aoPesquisar }: {
   perfil: Perfil; nicho?: Nicho; aoVoltar: () => void; aoPesquisar: (pesquisaId: number) => void;
 }) {
   const [tema, setTema] = useState("");
+  // tarefa 42: a pergunta antes de pesquisar (pedido do Wedson): a visão geral de todos os temas, ou um nicho
+  const [modo, setModo] = useState<"geral" | "nicho">(nicho ? "nicho" : "geral");
   const [idiomas, setIdiomas] = useState<string[]>([]);
-  const [janela, setJanela] = useState(21);
+  const [janela, setJanela] = useState(12);
   const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   useEffect(() => {
     const id = window.setTimeout(async () => {
       const { data } = await api.GET("/api/perfis/{perfil_id}/pesquisas/estimativa",
-        { params: { path: { perfil_id: perfil.id }, query: { tema, idiomas: idiomas.join(",") } } });
+        { params: { path: { perfil_id: perfil.id }, query: { tema: modo === "geral" ? "" : tema, idiomas: idiomas.join(",") } } });
       setEstimativa(data ?? null);
     }, 300);
     return () => window.clearTimeout(id);
-  }, [tema, idiomas, perfil.id]);
+  }, [tema, modo, idiomas, perfil.id]);
   const pesquisar = async () => {
     setEnviando(true);
-    const body = { tema, janela_dias: janela, idiomas: idiomas.length ? (idiomas as ("en" | "es" | "de" | "fr")[]) : null };
+    const body = { tema: modo === "geral" ? "" : tema, janela_dias: Math.min(15, Math.max(7, janela)),
+                   idiomas: idiomas.length ? (idiomas as ("en" | "es" | "de" | "fr")[]) : null };
     const { data, error } = nicho
       ? await api.POST("/api/nichos/{nicho_id}/pesquisas", { params: { path: { nicho_id: nicho.id } }, body })
       : await api.POST("/api/perfis/{perfil_id}/pesquisas", { params: { path: { perfil_id: perfil.id } }, body });
@@ -160,11 +163,29 @@ function FormularioDaPesquisa({ perfil, nicho, aoVoltar, aoPesquisar }: {
   };
   return (
     <div className="formulario-janela">
-      <label className="campo"><span>Tema {nicho ? "" : "(opcional)"}</span>
-        <input className="entrada" value={tema} onChange={(e) => setTema(e.target.value)} autoFocus maxLength={300}
-               placeholder={nicho ? "Em inglês ou espanhol: roman empire, ancient rome" : "Em branco: pesquisa geral. Com tema, em inglês ou espanhol: roman empire, bible stories"} /></label>
+      {!nicho && (
+        <div className="campo">
+          <span>O que você quer pesquisar?</span>
+          <div className="escolha-jeito" role="radiogroup" aria-label="Geral ou um nicho">
+            <label>
+              <input type="radio" name="modo-da-pesquisa" checked={modo === "geral"} onChange={() => setModo("geral")} />
+              <span><strong>Geral</strong> todos os temas (jogos, história, curiosidades, ciência, finanças e mais): a visão ampla
+                dos nichos quentes e aquecidos agora</span>
+            </label>
+            <label>
+              <input type="radio" name="modo-da-pesquisa" checked={modo === "nicho"} onChange={() => setModo("nicho")} />
+              <span><strong>Um nicho</strong> só o tema que você digitar: mais fundo nele</span>
+            </label>
+          </div>
+        </div>
+      )}
+      {modo === "nicho" && (
+        <label className="campo"><span>Tema do nicho</span>
+          <input className="entrada" value={tema} onChange={(e) => setTema(e.target.value)} autoFocus maxLength={300}
+                 placeholder="Em inglês ou espanhol, separado por vírgula: gta 6, roman empire, bible stories" /></label>
+      )}
       <div className="campo">
-        <span>Idiomas dos canais gringos (nenhum marcado: {tema.trim() ? "inglês e espanhol" : "os quatro"})</span>
+        <span>Idiomas dos canais gringos (nenhum marcado: {modo === "nicho" ? "inglês e espanhol" : "os quatro"})</span>
         <div className="linha">
           {IDIOMAS.map(([codigo, nome]) => (
             <label key={codigo} className="marcador">
@@ -174,17 +195,18 @@ function FormularioDaPesquisa({ perfil, nicho, aoVoltar, aoPesquisar }: {
           ))}
         </div>
       </div>
-      <label className="campo"><span>Canais criados nos últimos (dias)</span>
-        <input className="entrada curta" type="number" min={7} max={60} value={janela} onChange={(e) => setJanela(Number(e.target.value) || 21)} /></label>
+      <label className="campo"><span>Canais criados nos últimos (dias, de 7 a 15)</span>
+        <input className="entrada curta" type="number" min={7} max={15} value={janela} onChange={(e) => setJanela(Number(e.target.value) || 12)} /></label>
       {estimativa && (
         <p className="dica">{estimativa.so_ytdlp
           ? "Sem a chave do YouTube (ou sem cota hoje): a pesquisa vai só pelo yt-dlp e não confere a data de criação dos canais."
-          : `Vai usar cerca de ${estimativa.unidades.toLocaleString("pt-BR")} unidades da cota do YouTube (livres hoje: ${estimativa.cota_livre.toLocaleString("pt-BR")}). O Claude julga os canais no fim.`}</p>
+          : `Vai usar cerca de ${estimativa.unidades.toLocaleString("pt-BR")} unidades da cota do YouTube (livres hoje: ${estimativa.cota_livre.toLocaleString("pt-BR")}). O Claude julga os canais e junta em nichos no fim.`}
+          {modo === "geral" && " A geral olha dezenas de temas e leva uns 5 a 10 minutos: pode fechar a janela, ela continua."}</p>
       )}
       {erro && <p className="erro-texto">{erro}</p>}
       <div className="acoes">
         <button className="botao" onClick={aoVoltar}>Voltar</button>
-        <button className="botao principal" disabled={enviando || (!!nicho && !tema.trim())} onClick={pesquisar}><Search size={14} /> Pesquisar</button>
+        <button className="botao principal" disabled={enviando || (modo === "nicho" && !tema.trim())} onClick={pesquisar}><Search size={14} /> Pesquisar</button>
       </div>
     </div>
   );
@@ -245,7 +267,7 @@ function JanelaDoNicho({ perfil, aoFechar, aoCriar, aoPesquisar }: {
           </button>
           <button className="opcao-grande" onClick={() => setCaminho("novo")}>
             <FolderPlus size={22} /><strong>Criar um nicho novo</strong>
-            <span>Com a referência que você já tem, ou pela pesquisa dos nichos aquecidos das últimas 3 semanas.</span>
+            <span>Com a referência que você já tem, ou pela pesquisa dos nichos quentes e aquecidos dos últimos 12 dias.</span>
           </button>
         </div>
       )}

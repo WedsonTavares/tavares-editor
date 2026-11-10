@@ -1828,6 +1828,14 @@ export interface components {
             /** Top */
             top: components["schemas"]["VideoDeSucesso"][];
             filtro?: components["schemas"]["Filtro"] | null;
+            /** Dias */
+            dias?: number | null;
+            /** Views Por Dia */
+            views_por_dia?: number | null;
+            /** Melhor */
+            melhor?: number | null;
+            /** Calor */
+            calor?: ("quente" | "aquecido") | null;
         };
         /** ChaveNova */
         ChaveNova: {
@@ -2386,6 +2394,34 @@ export interface components {
              */
             canais?: components["schemas"]["Canal"][];
         };
+        /**
+         * NichoDaPesquisa
+         * @description Tarefa 42: os canais aprovados que o Claude juntou num nicho, com os temas que estão dando certo.
+         */
+        NichoDaPesquisa: {
+            /** Nome */
+            nome: string;
+            /**
+             * Temas
+             * @default []
+             */
+            temas?: string[];
+            /** Por Que */
+            por_que?: string | null;
+            /** Angulo */
+            angulo?: string | null;
+            /** Canais */
+            canais: string[];
+            /**
+             * Calor
+             * @enum {string}
+             */
+            calor: "quente" | "aquecido";
+            /** Novos */
+            novos: number;
+            /** Views Por Dia */
+            views_por_dia: number;
+        };
         /** NichoExistente */
         NichoExistente: {
             /** Pasta */
@@ -2541,7 +2577,7 @@ export interface components {
             tema?: string;
             /**
              * Janela Dias
-             * @default 21
+             * @default 12
              */
             janela_dias?: number;
             /** Idiomas */
@@ -2616,7 +2652,7 @@ export interface components {
             tema: string;
             /**
              * Janela Dias
-             * @default 21
+             * @default 12
              */
             janela_dias?: number;
             /**
@@ -2656,6 +2692,11 @@ export interface components {
             descartados?: {
                 [key: string]: number;
             };
+            /**
+             * Nichos
+             * @default []
+             */
+            nichos?: components["schemas"]["NichoDaPesquisa"][];
         };
         /** Placar */
         Placar: {

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from servidor import mineracao
 from servidor.youtube import LIMITE_DO_DIA
@@ -19,6 +19,12 @@ class PedidoDePesquisa(BaseModel):
     tema: str = Field("", max_length=300)  # em branco: pesquisa geral
     janela_dias: int = Field(mineracao.JANELA_PADRAO, ge=7, le=60)
     idiomas: list[Idioma] | None = None    # com tema, padrão inglês e espanhol; sem tema, os quatro
+
+    @field_validator("janela_dias")
+    @classmethod
+    def no_maximo_15(cls, v: int) -> int:
+        """Tarefa 42: no máximo 15 dias. "Pesquisar de novo" uma pesquisa antiga (de 21 dias) vale, com 15."""
+        return min(v, mineracao.JANELA_MAXIMA)
 
 
 class Estimativa(BaseModel):
@@ -55,6 +61,23 @@ class Candidato(BaseModel):
     termo: str
     top: list[VideoDeSucesso]
     filtro: Filtro | None = None
+    # tarefa 42 (as pesquisas guardadas antes não têm): a velocidade e o calor do canal
+    dias: int | None = None                       # desde a criação (com a data conferida pela API)
+    views_por_dia: int | None = None
+    melhor: int | None = None                     # as views do vídeo mais visto
+    calor: Literal["quente", "aquecido"] | None = None
+
+
+class NichoDaPesquisa(BaseModel):
+    """Tarefa 42: os canais aprovados que o Claude juntou num nicho, com os temas que estão dando certo."""
+    nome: str
+    temas: list[str] = []
+    por_que: str | None = None
+    angulo: str | None = None
+    canais: list[str]                             # os canal_id (quentes e aquecidos) do nicho
+    calor: Literal["quente", "aquecido"]
+    novos: int                                    # quantos canais novos
+    views_por_dia: int                            # somadas
 
 
 class Pesquisa(BaseModel):
@@ -69,9 +92,10 @@ class Pesquisa(BaseModel):
     mensagem: str | None = None
     andamento: str | None = None
     avisos: list[str] = []
-    candidatos: list[Candidato] = []
-    promissores: list[Candidato] = []
+    candidatos: list[Candidato] = []            # os quentes (o nome fica: as pesquisas guardadas usam)
+    promissores: list[Candidato] = []           # os aquecidos
     descartados: dict[str, int] = {}
+    nichos: list[NichoDaPesquisa] = []
 
 
 class Escolha(BaseModel):
@@ -118,7 +142,7 @@ def rotas(ctx) -> APIRouter:
                         desatualizada=mineracao.desatualizada(criada_em), mensagem=linha["mensagem"],
                         andamento=ctx.mineradora.andamento if rodando else None, avisos=resultado.get("avisos", []),
                         candidatos=resultado.get("candidatos", []), promissores=resultado.get("promissores", []),
-                        descartados=resultado.get("descartados", {}))
+                        descartados=resultado.get("descartados", {}), nichos=resultado.get("nichos", []))
 
     def pesquisa_ou_404(pesquisa_id: int):
         with ctx.banco.conexao() as con:
@@ -179,8 +203,10 @@ def rotas(ctx) -> APIRouter:
         if candidato is None:
             promissor = next((c for c in p.promissores if c.canal_id == escolha.canal_id), None)
             if promissor:
-                raise HTTPException(409, f"{promissor.nome} teve só {promissor.sucessos} vídeo de sucesso: pela regra da Fábrica, um "
-                                         "sucesso isolado não conta. Ele fica nos promissores para você acompanhar.")
+                velocidade = (f" ({promissor.views_por_dia:,} views por dia)".replace(",", ".")
+                              if promissor.views_por_dia is not None else "")
+                raise HTTPException(409, f"{promissor.nome} ainda está aquecido{velocidade}, não quente: pela regra da Fábrica, "
+                                         "um sucesso isolado pode ser sorte. Ele fica nos aquecidos para você acompanhar.")
             raise HTTPException(404, "Esse canal não está nesta pesquisa.")
         nicho_id_escolhido = escolha.nicho_id if escolha.nicho_id is not None else (None if escolha.nome_do_nicho else p.nicho_id)
         with ctx.banco.conexao() as con:

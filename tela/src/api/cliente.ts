@@ -27,6 +27,7 @@ export type MetricasDoVideo = Esquemas["MetricasDoVideo"];
 export type Placar = Esquemas["Placar"];
 export type Pesquisa = Esquemas["Pesquisa"];
 export type Candidato = Esquemas["Candidato"];
+export type NichoDaPesquisa = Esquemas["NichoDaPesquisa"];
 export type SugestaoDeCanal = Esquemas["SugestaoDeCanal"];
 export type Estimativa = Esquemas["Estimativa"];
 export type ListaDeProgramas = Esquemas["ListaDeProgramas"];

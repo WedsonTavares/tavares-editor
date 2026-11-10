@@ -1,7 +1,7 @@
 import { CircleCheck, CircleX, ExternalLink, History, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, formatarNumero as numero, mensagemDeErro, type Candidato, type Nicho, type Perfil, type Pesquisa,
-         type SugestaoDeCanal } from "../api/cliente";
+import { api, formatarNumero as numero, mensagemDeErro, type Candidato, type Nicho, type NichoDaPesquisa, type Perfil,
+         type Pesquisa, type SugestaoDeCanal } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Janela } from "./Basicos";
 
@@ -14,8 +14,10 @@ function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher?: (c: C
     <li className={f?.aprovado === false ? "candidato reprovado" : "candidato"}>
       <div className="candidato-topo">
         <a href={c.link} target="_blank" rel="noreferrer"><strong>{c.nome}</strong> <ExternalLink size={12} /></a>
-        <span className="dica">criado em {dataCurta(c.criado_em)} · {numero(c.inscritos)} inscritos · {c.formato === "vertical" ? "Shorts" : "vídeos longos"}</span>
-        <span className="selo-sucessos numeros">{c.sucessos} com 100 mil+</span>
+        <span className="dica">criado em {dataCurta(c.criado_em)}{c.dias != null ? ` (${c.dias} ${c.dias === 1 ? "dia" : "dias"})` : ""} · {numero(c.inscritos)} inscritos · {c.formato === "vertical" ? "Shorts" : "vídeos longos"}</span>
+        {c.views_por_dia != null
+          ? <span className={c.calor === "quente" ? "selo-sucessos quente numeros" : "selo-sucessos numeros"}>{numero(c.views_por_dia)} views por dia</span>
+          : <span className="selo-sucessos numeros">{c.sucessos} com 100 mil+</span>}
       </div>
       <ul className="tops">
         {c.top.slice(0, 3).map((t) => (
@@ -36,7 +38,32 @@ function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher?: (c: C
   );
 }
 
-/** A pesquisa dos nichos aquecidos: o andamento ao vivo e, no fim, os candidatos para escolher o canal modelo. */
+/** Tarefa 42: um nicho que o Claude montou com os canais aprovados, com o calor, os temas que estão dando certo e os canais. */
+function CartaoDoNicho({ n, canais }: { n: NichoDaPesquisa; canais: Map<string, Candidato> }) {
+  return (
+    <li className={n.calor === "quente" ? "nicho-achado quente" : "nicho-achado"}>
+      <div className="candidato-topo">
+        <strong>{n.nome}</strong>
+        <span className={n.calor === "quente" ? "selo-sucessos quente" : "selo-sucessos"}>{n.calor === "quente" ? "Quente" : "Aquecido"}</span>
+        <span className="dica numeros">{n.novos} {n.novos === 1 ? "canal novo" : "canais novos"} · {numero(n.views_por_dia)} views por dia somadas</span>
+      </div>
+      {(n.temas ?? []).length > 0 && (
+        <div className="temas-do-nicho" aria-label="Temas que estão dando certo">
+          {(n.temas ?? []).map((t) => <span key={t} className="etiqueta">{t}</span>)}
+        </div>
+      )}
+      {n.por_que && <p className="dica">{n.por_que}</p>}
+      {n.angulo && <p className="dica">Para o Brasil: {n.angulo}</p>}
+      <p className="dica">Canais: {n.canais.map((id, i) => {
+        const c = canais.get(id);
+        return <span key={id}>{i ? ", " : ""}{c ? <a href={c.link} target="_blank" rel="noreferrer">{c.nome}</a> : id}</span>;
+      })}</p>
+    </li>
+  );
+}
+
+/** A pesquisa dos nichos quentes e aquecidos: o andamento ao vivo e, no fim, os nichos com os temas e os canais (os
+ *  quentes podem virar canal modelo; os aquecidos ficam para acompanhar). */
 export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, aoPesquisarDeNovo }: {
   pesquisaId: number; nichos: Nicho[]; aoFechar: () => void;
   aoEscolhido: (nicho: Nicho, sugestao: SugestaoDeCanal) => void; aoPesquisarDeNovo: (p: Pesquisa) => void;
@@ -65,6 +92,9 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
 
   const titulo = p?.tema ? `Pesquisa de nichos: ${p.tema}` : "Pesquisa geral de nichos";
   const candidatos = p?.candidatos ?? [], promissores = p?.promissores ?? [];
+  const nichosAchados = p?.nichos ?? [];
+  const porId = new Map([...candidatos, ...promissores].map((c) => [c.canal_id, c] as const));
+  const novaRegra = [...candidatos, ...promissores].some((c) => c.calor != null);  // as pesquisas antigas não têm calor
   return (
     <Janela titulo={titulo} aoFechar={aoFechar} larga>
       {!p || p.estado === "rodando" ? (
@@ -79,16 +109,28 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
       ) : (
         <>
           <p className="dica">
-            Canais gringos criados nos últimos {p.janela_dias} dias com 3 ou mais vídeos de 100 mil views, conferidos em {new Date(p.criada_em).toLocaleString("pt-BR")}.
+            {novaRegra
+              ? <>Canais gringos criados nos últimos {p.janela_dias} dias. Quente: 10 mil views por dia desde a criação, ou um vídeo
+                  com 100 mil. Aquecido: 2 mil por dia, ou um vídeo com 20 mil. </>
+              : <>Canais gringos criados nos últimos {p.janela_dias} dias com 3 ou mais vídeos de 100 mil views. </>}
+            Conferidos em {new Date(p.criada_em).toLocaleString("pt-BR")}.
             {p.desatualizada && " Esta pesquisa tem mais de 7 dias: o que viraliza muda rápido."}
           </p>
           {p.desatualizada && <div className="linha"><button className="botao" onClick={() => aoPesquisarDeNovo(p)}><RefreshCw size={14} /> Pesquisar de novo</button></div>}
           {(p.avisos ?? []).map((a) => <p key={a} className="aviso-linha">{a}</p>)}
-          {candidatos.length === 0 && <p>Nenhum canal passou nas regras desta vez. Tente um tema ou pesquise de novo em alguns dias.</p>}
+          {nichosAchados.length > 0 && (
+            <section aria-label="Nichos">
+              <h4>Nichos ({nichosAchados.length})</h4>
+              <ul className="candidatos">{nichosAchados.map((n) => <CartaoDoNicho key={n.nome} n={n} canais={porId} />)}</ul>
+            </section>
+          )}
+          {candidatos.length === 0 && <p>Nenhum canal quente desta vez. {promissores.length ? "Veja os aquecidos abaixo, ou pesquise de novo em alguns dias." : "Tente um nicho ou pesquise de novo em alguns dias."}</p>}
+          {candidatos.length > 0 && <h4>{novaRegra ? `Canais quentes (${candidatos.length})` : `Candidatos (${candidatos.length})`}</h4>}
           <ul className="candidatos">{candidatos.map((c) => <CartaoDoCandidato key={c.canal_id} c={c} aoEscolher={escolher} />)}</ul>
           {promissores.length > 0 && (
             <details>
-              <summary>Promissores: {promissores.length} canais novos com 1 ou 2 vídeos estourados (acompanhar)</summary>
+              <summary>{novaRegra ? `Canais aquecidos: ${promissores.length} crescendo, ainda não quentes (acompanhar)`
+                                  : `Promissores: ${promissores.length} canais novos com 1 ou 2 vídeos estourados (acompanhar)`}</summary>
               <p className="dica">Um sucesso isolado pode ser sorte (regra da Fábrica): estes ficam para acompanhar, não para escolher.</p>
               <ul className="candidatos">{promissores.map((c) => <CartaoDoCandidato key={c.canal_id} c={c} />)}</ul>
             </details>
@@ -140,7 +182,8 @@ export function ListaDePesquisas({ perfil, aoAbrir, aoFechar }: { perfil: Perfil
             <History size={14} />
             <span className="conta-nome">
               <strong>{p.tema || "Pesquisa geral"}</strong>
-              <small>{new Date(p.criada_em).toLocaleString("pt-BR")} · {p.estado === "rodando" ? "rodando" : `${(p.candidatos ?? []).length} candidatos`}{p.desatualizada ? " · vencida" : ""}</small>
+              <small>{new Date(p.criada_em).toLocaleString("pt-BR")} · {p.estado === "rodando" ? "rodando"
+                : `${(p.nichos ?? []).length ? `${(p.nichos ?? []).length} nichos · ` : ""}${(p.candidatos ?? []).length} quentes · ${(p.promissores ?? []).length} aquecidos`}{p.desatualizada ? " · vencida" : ""}</small>
             </span>
             <button className="botao" onClick={() => aoAbrir(p.id)}>Abrir</button>
           </li>

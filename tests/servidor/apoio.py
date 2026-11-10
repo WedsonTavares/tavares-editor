@@ -408,7 +408,17 @@ class ClaudeFalso:
                          "motivo": "compilação de clipes de terceiros" if "Clips" in x["nome"] else "tema universal, dá para adaptar",
                          "nicho_sugerido": "História em mapas", "nome_brasileiro": "Roma em Mapas" if x["nome"] == "Map Extra" else x["nome"],
                          "angulo": "comparar com distâncias do Brasil"} for x in candidatos]
-            (pedido.pasta / "filtro.json").write_text(json.dumps({"canais": julgados}, ensure_ascii=False), encoding="utf-8")
+            nichos: dict = {}  # tarefa 42: os aprovados juntos por nicho, com os temas que estão dando certo
+            for x in candidatos:
+                if "Clips" in x["nome"]:
+                    continue
+                nome = "GTA 6 e jogos" if "GTA" in x["nome"] else "História em mapas"
+                temas = (["GTA 5 vs GTA 6 lado a lado", "o que o GTA 6 mudou"] if "GTA" in x["nome"]
+                         else ["impérios em mapas animados"])
+                nichos.setdefault(nome, {"nome": nome, "temas": temas, "canais": [], "por_que": "canais novos crescendo rápido",
+                                         "angulo": "adaptar para o Brasil"})["canais"].append(x["canal_id"])
+            (pedido.pasta / "filtro.json").write_text(json.dumps({"canais": julgados, "nichos": list(nichos.values())},
+                                                                 ensure_ascii=False), encoding="utf-8")
             return ResultadoClaude(ok=True, sessao="sessao-filtro")
         if cenario == "skill":
             numero = len(self.chamadas)

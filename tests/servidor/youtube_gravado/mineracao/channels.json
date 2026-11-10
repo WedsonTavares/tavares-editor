@@ -7,7 +7,7 @@
    "snippet": {
     "title": "Map Extra",
     "customUrl": "@mapextra",
-    "publishedAt": "@-15d@",
+    "publishedAt": "@-11d@",
     "country": "US"
    },
    "statistics": {
@@ -52,7 +52,7 @@
    },
    "statistics": {
     "subscriberCount": "1200",
-    "viewCount": "170000",
+    "viewCount": "30000",
     "videoCount": "2"
    },
    "contentDetails": {
@@ -87,7 +87,7 @@
    "snippet": {
     "title": "Atlas Shorts",
     "customUrl": "@atlasshorts",
-    "publishedAt": "@-12d@",
+    "publishedAt": "@-9d@",
     "country": "US"
    },
    "statistics": {
@@ -98,6 +98,26 @@
    "contentDetails": {
     "relatedPlaylists": {
      "uploads": "UUatlasShortsSoYtdlp001"
+    }
+   }
+  },
+  {
+   "kind": "youtube#channel",
+   "id": "UCgtaNovoSemCemMil000001",
+   "snippet": {
+    "title": "GTA Six Daily",
+    "customUrl": "@gtasixdaily",
+    "publishedAt": "@-6d@",
+    "country": "US"
+   },
+   "statistics": {
+    "subscriberCount": "4000",
+    "viewCount": "120000",
+    "videoCount": "3"
+   },
+   "contentDetails": {
+    "relatedPlaylists": {
+     "uploads": "UUgtaNovoSemCemMil000001"
     }
    }
   }
