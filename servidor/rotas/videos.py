@@ -889,13 +889,17 @@ def rotas(ctx) -> APIRouter:
             raise _recusa(e) from e
 
     async def abrir_terminal_em(pasta: str, perfil_id: int) -> Ok:
-        """Abre o Claude Code na pasta, na conta livre da vez do perfil, para conversar à vontade."""
+        """Abre o Claude Code na pasta, na conta livre da vez do perfil, para conversar à vontade. Tarefa 49: ele escreve só
+        dentro da pasta em que abriu e não edita o painel nem os dados (o --settings do painel)."""
+        from servidor import protecao
         from servidor.contas import SemContaComLogin, SemContaLivre
         try:
             conta = ctx.contas.escolher(perfil_id)
         except (SemContaLivre, SemContaComLogin) as e:
             raise HTTPException(409, e.mensagem) from e
-        await run_in_threadpool(ctx.sistema.abrir_terminal, Path(pasta), conta.pasta if conta else None, ["claude"])
+        regras = protecao.gravar_settings_do_terminal(ctx.cfg.pasta_dados)
+        await run_in_threadpool(ctx.sistema.abrir_terminal, Path(pasta), conta.pasta if conta else None,
+                                ["claude", "--settings", str(regras)])
         return Ok()
 
     @r.post("/videos/{video_id}/terminal", response_model=Ok)

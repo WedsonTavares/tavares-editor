@@ -85,10 +85,12 @@ class Contas:
         self.skills = pasta_skills  # as skills do painel (fabrica-videos-dark, humanizer, mattpocock)
 
     def _ligar(self, pasta: Path) -> None:
+        from servidor import protecao
         self.conversas.mkdir(parents=True, exist_ok=True)
         _ligar_pasta(pasta / "projects", self.conversas)
         if self.skills is not None and self.skills.is_dir():
             _ligar_pasta(pasta / "skills", self.skills.resolve())
+        protecao.gravar_instrucoes(pasta, self.raiz.parent)  # tarefa 49: as regras do painel em toda sessão desta conta
 
     def ligar_pastas(self) -> None:
         """Ao abrir o painel: toda conta cadastrada enxerga as conversas e as skills."""

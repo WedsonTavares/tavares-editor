@@ -22,7 +22,7 @@ from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contex
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
-from servidor.claude import ClaudeNaoInstalado, PedidoClaude
+from servidor.claude import ClaudeNaoInstalado, PedidoClaude, usou_a_skill
 from servidor.voicestudio import IDIOMA_DA_NARRACAO, VoiceStudioFechado, VozNaoEncontrada
 from servidor.contas import PADRAO, SemContaComLogin, SemContaLivre, quando
 from servidor.nomes import nome_de_pasta
@@ -1251,6 +1251,9 @@ class Etapas:
         marca = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, marca, "a etapa")
+        sessao_do_pacote = self._garantir_humanizer(
+            video, resultado, "o pacote.json (o título, os títulos alternativos, a descrição, as tags, o comentário fixado e o "
+                              "texto da capa)", registrar)
         etiquetas = pasta / banco_de_assets.ETIQUETAS_DO_CLAUDE
         if etiquetas.exists():
             try:
@@ -1270,7 +1273,25 @@ class Etapas:
         if etapa["comentario"]:  # o pedido vale uma vez: refazer de novo não repete
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
-        return resultado.sessao
+        return sessao_do_pacote
+
+    def _garantir_humanizer(self, video: dict, resultado, o_que: str, registrar) -> str | None:
+        """Tarefa 49: o pedido manda passar pelo humanizer todo texto publicado, mas em 10/11 o painel achou rodadas que
+        pularam a skill (o roteiro do vídeo 11 entre elas). Se o Claude não carregou o humanizer, o painel pede de novo,
+        na mesma sessão; se ele pular de novo, a etapa falha com o motivo. Devolve a sessão."""
+        if resultado.skills is None or usou_a_skill(resultado.skills, "humanizer"):
+            return resultado.sessao
+        registrar("O Claude não passou o texto pela skill humanizer. Pedindo de novo, na mesma sessão...")
+        texto = (PEDIDOS / "humanizer-faltou.md").read_text(encoding="utf-8").format(o_que=o_que)
+        de_novo = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                     sessao=resultado.sessao), video["perfil_id"], registrar)
+        if not de_novo.ok:
+            raise FalhaDaEtapa(de_novo.mensagem or "O Claude terminou com erro ao passar o texto pelo humanizer.")
+        if de_novo.skills is not None and not usou_a_skill(de_novo.skills, "humanizer"):
+            raise FalhaDaEtapa("O Claude não passou o texto pela skill humanizer, nem pedindo de novo. Todo texto publicado "
+                               "passa por ela: rode a etapa de novo.")
+        registrar("Texto passado pela skill humanizer.")
+        return de_novo.sessao or resultado.sessao
 
     @staticmethod
     def _creditos_das_fotos(pasta: Path) -> str:
@@ -1902,7 +1923,7 @@ class Etapas:
             raise FalhaDaEtapa("O Claude não entregou o roteiro.md. Veja o log e rode de novo.")
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
-        sessao = resultado.sessao
+        sessao = self._garantir_humanizer(video, resultado, "o texto do roteiro.md (as falas que a voz vai ler)", registrar)
         if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto
             sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
@@ -1928,6 +1949,8 @@ class Etapas:
         resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
                                                        sessao=sessao), video["perfil_id"], registrar)
         sessao = resultado.sessao or sessao
+        if resultado.ok:
+            sessao = self._garantir_humanizer(video, resultado, "as falas que você cortou no roteiro.md", registrar) or sessao
         depois = self._palavras_da_fala(roteiro)
         if depois > PALAVRAS_DO_SHORT:
             raise PrecisaOuvir(f"Roteiro pronto, mas com {depois} palavras de fala (uns {round(depois / conferencia.PALAVRAS_POR_MINUTO * 60)} s):"

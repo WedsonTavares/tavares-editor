@@ -113,7 +113,9 @@ def test_aplicar_traz_a_versao_nova_e_nao_toca_no_estudio_nem_nos_dados(tmp_path
         assert c.get("/api/fila").json()["pausada"] is True  # nada roda com o código novo até reabrir
 
 
-def test_mudanca_local_para_e_explica(tmp_path, repos):
+def test_mudanca_local_e_guardada_e_a_atualizacao_segue(tmp_path, repos):
+    """Tarefa 49 (10/11: um Claude mexeu num pedido do painel instalado e o Atualizar travou; "deixe liso"): a mudança
+    feita no PC fica guardada (o .patch e a cópia do arquivo) e a atualização avança, sem perder nada."""
     repos.publicar("Tarefa 99: conferência nova")
     (repos.painel / "servidor" / "versao.py").write_text("VERSAO = 'mexida no pc'\n", encoding="utf-8")
 
@@ -122,8 +124,12 @@ def test_mudanca_local_para_e_explica(tmp_path, repos):
         r = c.post("/api/atualizacao/aplicar")
 
     assert novidades["mudancas_locais"] == ["servidor/versao.py"]
-    assert r.status_code == 409 and "servidor/versao.py" in r.json()["detail"]
-    assert (repos.painel / "servidor" / "versao.py").read_text(encoding="utf-8") == "VERSAO = 'mexida no pc'\n"
+    assert r.status_code == 200, r.text
+    assert (repos.painel / "servidor" / "versao.py").read_text(encoding="utf-8") == "VERSAO = 2\n"  # a versão do GitHub
+    guardadas = Path(r.json()["guardadas"])
+    assert (guardadas / "arquivos" / "servidor" / "versao.py").read_text(encoding="utf-8") == "VERSAO = 'mexida no pc'\n"
+    assert "mexida no pc" in (guardadas / "mudancas.patch").read_text(encoding="utf-8")
+    assert "servidor/versao.py" in (guardadas / "LEIA-ME.txt").read_text(encoding="utf-8")
 
 
 def test_commit_feito_so_no_pc_nao_e_mesclado_a_forca(tmp_path, repos):

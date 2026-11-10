@@ -24,6 +24,7 @@ class AtualizacaoAplicada(BaseModel):
     reabrir: bool
     dependencias: bool  # a próxima abertura atualiza as bibliotecas do Python
     tela: bool          # a próxima abertura recompila a tela
+    guardadas: str | None = None  # tarefa 49: onde ficou a mudança feita neste PC
 
 
 def rotas(ctx) -> APIRouter:

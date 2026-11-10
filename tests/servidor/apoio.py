@@ -321,6 +321,18 @@ class ClaudeFalso:
             return self._revisar(pedido)
         cenario = self.cenarios[min(len(self.chamadas), len(self.cenarios) - 1)]
         self.chamadas.append(pedido)
+        # tarefa 49: "escreve+sem_humanizer" diz que o Claude não carregou o humanizer; "+com_humanizer", que carregou
+        cenario, _, skills = cenario.partition("+")
+        resultado = self._cenario(pedido, ao_evento, cenario)
+        if skills:
+            resultado.skills = [] if skills == "sem_humanizer" else ["humanizer"]
+        return resultado
+
+    def _cenario(self, pedido, ao_evento, cenario):
+        from servidor.claude import ResultadoClaude
+        if cenario in ("humaniza", "nao_humaniza"):  # tarefa 49: o pedido de passar pelo humanizer, atendido ou não
+            return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-1",
+                                   skills=["humanizer"] if cenario == "humaniza" else [])
         ao_evento("Lendo o contexto do canal e do vídeo")
         if cenario == "lento":
             self.liberar.wait(10)

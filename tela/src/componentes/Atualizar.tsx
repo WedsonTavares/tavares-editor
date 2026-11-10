@@ -27,6 +27,7 @@ export function Atualizar({ novidades, aoProcurar, aoFecharPainel, aoFechar }: {
       <Janela titulo="Painel atualizado" aoFechar={aoFechar}>
         <p>{aplicada.commits === 1 ? "1 novidade aplicada." : `${aplicada.commits} novidades aplicadas.`} Feche e abra o painel para usar a versão nova. Até lá, a fila fica pausada.</p>
         {prepara && <p className="dica">Na próxima abertura, a janela do ABRIR_PAINEL prepara {prepara}. Leva um ou dois minutos, só desta vez.</p>}
+        {aplicada.guardadas && <p className="dica">Havia arquivo do painel mudado neste PC. A mudança ficou guardada em {aplicada.guardadas}, e o painel seguiu com a versão do GitHub.</p>}
         <div className="acoes">
           <button className="botao principal" onClick={aoFecharPainel}><Power size={14} /> Fechar o painel agora</button>
         </div>
@@ -51,14 +52,14 @@ export function Atualizar({ novidades, aoProcurar, aoFecharPainel, aoFechar }: {
               </li>
             ))}
           </ul>
-          <p className="dica">O estúdio, os vídeos, as contas e os dados não são tocados. A atualização só avança: se algo mudou neste PC, ela para e explica.</p>
+          <p className="dica">O estúdio, os vídeos, as contas e os dados não são tocados. A atualização só avança, sem apagar nada: se algum arquivo do painel foi mudado neste PC, ela guarda uma cópia antes.</p>
         </>
       )}
-      {mudancas.length > 0 && <p className="aviso-linha">Arquivo do painel mudado neste PC: {mudancas.join(", ")}. Assim a atualização não pode ser aplicada.</p>}
+      {mudancas.length > 0 && <p className="aviso-linha">Arquivo do painel mudado neste PC: {mudancas.join(", ")}. Ao aplicar, o painel guarda uma cópia dessa mudança (nada se perde) e segue com a atualização.</p>}
       {erro && <p className="erro-texto">{erro}</p>}
       <div className="acoes">
         <button className="botao" onClick={aoProcurar}>Procurar de novo</button>
-        <button className="botao principal" disabled={commits.length === 0 || mudancas.length > 0 || aplicando} onClick={aplicar}>
+        <button className="botao principal" disabled={commits.length === 0 || aplicando} onClick={aplicar}>
           <CloudDownload size={14} /> {aplicando ? "Aplicando…" : "Aplicar atualização"}
         </button>
       </div>

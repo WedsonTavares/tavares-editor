@@ -27,7 +27,14 @@ class PedidoClaude:
     so_leitura: bool = False     # a Conversa (tarefa 26): o Claude só lê, nada de escrever, editar ou rodar comandos
 
 
-PROIBIDAS_NA_LEITURA = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash")
+PROIBIDAS_NA_LEITURA = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")
+# tarefa 49: a etapa sem terminal nem vê o Bash e o PowerShell (antes, o Claude tentava gerar arquivo por script, era barrado
+# e a etapa falhava), e recebe o aviso de como trabalhar sem eles
+TERMINAL = ("Bash", "PowerShell")
+AVISO_DAS_ETAPAS = ("Esta é uma etapa automática do painel Tavares Editor: não há terminal (nem Bash, nem PowerShell) e ninguém "
+                    "para aprovar pedidos. Trabalhe só com as ferramentas liberadas: crie e reescreva arquivos com Write, mude "
+                    "trechos com Edit (inclusive para acrescentar ao CONTEXTO.md) e nunca gere arquivo por script. Não mexa em "
+                    "nada fora da pasta desta etapa, nem no painel (o código dele, as contas e as permissões).")
 
 
 @dataclass
@@ -38,6 +45,7 @@ class ResultadoClaude:
     limite: bool = False                # a conta bateu no limite de uso
     renova_em: datetime | None = None   # quando a conta libera, se o Claude disse
     texto: str = ""                     # a resposta final do Claude (a Conversa mostra)
+    skills: list[str] | None = None     # tarefa 49: as skills que o Claude carregou (None: o executor não sabe dizer)
 
 
 # "You've hit your weekly limit", "hit your session limit", "5-hour limit reached", "usage limit", "rate_limit"
@@ -110,6 +118,18 @@ def _resumo(evento: dict) -> str | None:
     return None
 
 
+def _skills(evento: dict) -> list[str]:
+    """As skills que o Claude carregou neste evento ("humanizer", ou "plugin:humanizer")."""
+    if evento.get("type") != "assistant":
+        return []
+    return [str(b["input"]["skill"]) for b in evento.get("message", {}).get("content", [])
+            if b.get("type") == "tool_use" and b.get("name") == "Skill" and (b.get("input") or {}).get("skill")]
+
+
+def usou_a_skill(skills: list[str] | None, nome: str) -> bool:
+    return any(s.split(":")[-1] == nome for s in skills or [])
+
+
 def _texto_do_evento(evento: dict) -> str:
     return " ".join(b.get("text", "") for b in evento.get("message", {}).get("content", []) if b.get("type") == "text")
 
@@ -137,6 +157,8 @@ class ExecutorClaude:
                "--allowedTools", ",".join(pedido.ferramentas)]
         if pedido.so_leitura:
             cmd += ["--disallowedTools", ",".join(PROIBIDAS_NA_LEITURA)]
+        elif (sem_terminal := [t for t in TERMINAL if t not in pedido.ferramentas]):
+            cmd += ["--disallowedTools", ",".join(sem_terminal), "--append-system-prompt", AVISO_DAS_ETAPAS]
         for extra in pedido.pastas_extras:
             cmd += ["--add-dir", str(extra)]
         if pedido.sessao:
@@ -156,7 +178,7 @@ class ExecutorClaude:
     def _acompanhar(self, proc: subprocess.Popen, pedido: PedidoClaude, ao_evento) -> ResultadoClaude:
         proc.stdin.write(pedido.texto)  # o pedido vai pela entrada padrão: sem limite de linha de comando
         proc.stdin.close()
-        sessao, resultado, aviso_de_limite = pedido.sessao, None, None
+        sessao, resultado, aviso_de_limite, skills = pedido.sessao, None, None, []
         for linha in proc.stdout:
             linha = linha.strip()
             if not linha:
@@ -170,6 +192,7 @@ class ExecutorClaude:
             sessao = evento.get("session_id") or sessao
             if evento.get("error") == "rate_limit" and aviso_de_limite is None:
                 aviso_de_limite = _texto_do_evento(evento) or "limit reached"
+            skills += _skills(evento)
             if evento.get("type") == "result":
                 resultado = evento
             elif (texto := _resumo(evento)):
@@ -184,9 +207,11 @@ class ExecutorClaude:
             limite, renova = ler_limite(texto_final) if deu_erro else (False, None)
         if limite:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
-                                   limite=True, renova_em=renova)
+                                   limite=True, renova_em=renova, skills=skills)
         if resultado is None:
-            return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).")
+            return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).",
+                                   skills=skills)
         if resultado.get("is_error"):
-            return ResultadoClaude(ok=False, sessao=sessao, mensagem=str(resultado.get("result") or "O Claude terminou com erro.")[:500])
-        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip())
+            return ResultadoClaude(ok=False, sessao=sessao, mensagem=str(resultado.get("result") or "O Claude terminou com erro.")[:500],
+                                   skills=skills)
+        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip(), skills=skills)

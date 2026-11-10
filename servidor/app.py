@@ -184,6 +184,8 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     if atualizador is None:
         from servidor.atualizacao import Atualizador
         atualizador = Atualizador()
+    if getattr(atualizador, "guardar_em", False) is None:  # tarefa 49: a mudança feita no PC fica guardada nos dados
+        atualizador.guardar_em = cfg.pasta_dados / "mudancas-guardadas"
     ctx.atualizador = atualizador
     if google is None:
         from servidor.youtube import GoogleHTTP

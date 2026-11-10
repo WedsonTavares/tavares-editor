@@ -16,12 +16,9 @@ Leia junto: `HANDOFF.md` (histórico e estado de cada tarefa), `docs/decisoes.md
 
 ## Como trabalhar no código
 
-Abra a pasta do painel no VS Code com o Claude Code. Antes de mexer:
+Abra no VS Code com o Claude Code a pasta do código para desenvolver (`Códigos Wedson Tavares\tavares-editor`, na tabela acima), nunca a pasta instalada do painel. Antes de mexer, `git pull` para trazer o que veio do Linux.
 
-1. Feche o painel (botão Fechar). O servidor roda a partir dessa pasta.
-2. `git pull` para trazer o que veio do Linux.
-
-Depois de mexer: rode os testes, faça o commit e o `git push`. O botão **Atualizar** do painel para quando há mudança local sem commit, de propósito, para não perder nada. Com tudo commitado e enviado, ele não tem o que trazer e segue normal.
+Depois de mexer: rode os testes, faça o commit e o `git push`; o painel recebe pelo botão Atualizar. Desde a tarefa 49, o botão **Atualizar** do painel não trava mais com mudança local sem commit. Ele guarda a mudança (o .patch e a cópia de cada arquivo) em `mudancas-guardadas/` da pasta de dados, devolve o arquivo à versão do GitHub e segue. Mudança no painel se faz aqui, no projeto de desenvolvimento, e nunca na pasta instalada: o Claude que o painel abre já é proibido de editar lá.
 
 ## Preparar o ambiente de desenvolvimento (uma vez)
 

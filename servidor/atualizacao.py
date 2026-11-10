@@ -1,6 +1,10 @@
 """Botão Atualizar (tarefa 17, decisão Q23): busca as novidades no GitHub, mostra as mensagens dos commits novos e,
 quando você manda aplicar, só avança (fast-forward): nunca mescla à força nem apaga mudança feita no PC.
 
+Tarefa 49 (pedido do Wedson em 10/11: "era pra ter atualizado apenas"; "deixe liso"): arquivo do painel mudado neste PC
+não trava mais a atualização. Antes de avançar, o painel guarda a mudança (o .patch e uma cópia de cada arquivo) numa pasta
+com a data, em mudancas-guardadas/ da pasta de dados, devolve o arquivo à versão do GitHub e segue. Nada se perde.
+
 O estúdio e a pasta de dados ficam fora do Git (.gitignore e %LOCALAPPDATA%), então o Atualizar não toca neles.
 Bibliotecas e tela novas são preparadas na abertura seguinte do painel (ABRIR_PAINEL.bat chama o instalador com
 --preparar), com o servidor desligado: nada é trocado embaixo do painel rodando.
@@ -9,6 +13,7 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from servidor.instalador import EstadoDoPainel
@@ -40,6 +45,7 @@ class Aplicada:
     reabrir: bool
     dependencias: bool  # a próxima abertura atualiza as bibliotecas do Python
     tela: bool          # a próxima abertura recompila a tela
+    guardadas: str | None = None  # tarefa 49: a pasta com a mudança feita neste PC, guardada antes de atualizar
 
 
 @dataclass
@@ -51,10 +57,11 @@ class Novidades:
 
 
 class Atualizador:
-    def __init__(self, raiz: Path = RAIZ, git: str | None = None, espera_s: float = 30):
+    def __init__(self, raiz: Path = RAIZ, git: str | None = None, espera_s: float = 30, guardar_em: Path | None = None):
         self.raiz = raiz
         self.git = git
         self.espera_s = espera_s  # a busca no GitHub pode levar 4 vezes isso
+        self.guardar_em = guardar_em  # onde a mudança feita neste PC fica guardada (o painel aponta para a pasta de dados)
 
     def _git(self, *args: str, vezes: float = 1) -> subprocess.CompletedProcess:
         exe = self.git or shutil.which("git")
@@ -102,10 +109,11 @@ class Atualizador:
             if e.mensagem == DEMOROU:
                 raise
             # sem internet agora: aplica o que já foi buscado ao abrir a janela
-        if (mudadas := self.mudancas_locais()):
-            raise NaoAtualiza(f"Há arquivo do painel mudado neste PC: {', '.join(mudadas[:5])}. A atualização não foi "
-                              "aplicada, para não perder essa mudança. Peça ajuda ao Claude no Linux para levar a mudança "
-                              "ao GitHub ou para desfazê-la.")
+        so_aqui = self._git("rev-list", "--count", "@{u}..HEAD").stdout.strip()
+        if so_aqui not in ("", "0"):  # antes de tocar em qualquer arquivo
+            raise NaoAtualiza(f"Este PC tem {so_aqui} commit(s) que não estão no GitHub, então a versão nova não pode "
+                              "só avançar. Nada foi mudado. Peça ajuda ao Claude no projeto de desenvolvimento.")
+        guardadas = self._guardar(mudadas) if (mudadas := self.mudancas_locais()) else None
         antes = self._git("rev-parse", "HEAD").stdout.strip()
         r = self._git("merge", "--ff-only", "@{u}")
         if r.returncode != 0:
@@ -114,7 +122,46 @@ class Atualizador:
                 raise NaoAtualiza(f"Este PC tem {so_aqui} commit(s) que não estão no GitHub, então a versão nova não pode "
                                   "só avançar. Nada foi mudado. Peça ajuda ao Claude no Linux.")
             ultima = next((l for l in reversed(r.stderr.splitlines()) if l.strip()), "")
-            raise NaoAtualiza(f"A atualização não pôde avançar e nada foi mudado. {ultima}".strip())
+            guardou = f" A mudança feita neste PC está guardada em {guardadas}." if guardadas else ""
+            raise NaoAtualiza(f"A atualização não pôde avançar e nada foi mudado. {ultima}{guardou}".strip())
         commits = int(self._git("rev-list", "--count", f"{antes}..HEAD").stdout.strip() or 0)
         estado = EstadoDoPainel(self.raiz)
-        return Aplicada(commits, True, estado.precisa_ambiente(), estado.precisa_tela())
+        return Aplicada(commits, True, estado.precisa_ambiente(), estado.precisa_tela(), guardadas)
+
+    @staticmethod
+    def _caminhos(linhas: list[str]) -> list[str]:
+        """Os arquivos das linhas do "git status --porcelain" (o renomeado vem como "antigo -> novo": os dois)."""
+        caminhos = []
+        for linha in linhas:
+            for parte in linha.split(" -> "):
+                parte = parte.strip()
+                if len(parte) > 1 and parte[0] == parte[-1] == '"':
+                    parte = parte[1:-1]
+                caminhos.append(parte)
+        return caminhos
+
+    def _guardar(self, mudadas: list[str]) -> str:
+        """Guarda a mudança feita neste PC (o .patch e a cópia de cada arquivo) e devolve os arquivos à versão do
+        GitHub, para a atualização avançar. Devolve a pasta onde guardou."""
+        if self.guardar_em is None:
+            raise NaoAtualiza(f"Há arquivo do painel mudado neste PC: {', '.join(mudadas[:5])}. A atualização não foi "
+                              "aplicada, para não perder essa mudança.")
+        caminhos = self._caminhos(mudadas)
+        destino = self.guardar_em / datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        (destino / "arquivos").mkdir(parents=True, exist_ok=True)
+        (destino / "mudancas.patch").write_text(self._git("diff", "HEAD", "--", *caminhos).stdout, encoding="utf-8")
+        for nome in caminhos:
+            if (origem := self.raiz / nome).is_file():
+                (destino / "arquivos" / nome).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(origem, destino / "arquivos" / nome)
+        (destino / "LEIA-ME.txt").write_text(
+            "Mudança feita neste PC nos arquivos do painel, guardada pelo botão Atualizar antes de trazer a versão nova:\n"
+            + "".join(f"- {n}\n" for n in caminhos)
+            + "\nO mudancas.patch tem a diferença; arquivos/ tem cada arquivo como estava. Para levar a mudança ao painel de\n"
+              "verdade, peça no Claude Code do projeto de desenvolvimento.\n", encoding="utf-8")
+        self._git("reset", "-q", "--", *caminhos)
+        self._git("checkout", "-q", "--", *caminhos)
+        if (restam := self.mudancas_locais()):
+            raise NaoAtualiza(f"Guardei a mudança em {destino}, mas não consegui devolver ao original: {', '.join(restam[:5])}. "
+                              "Nada foi atualizado.")
+        return str(destino)

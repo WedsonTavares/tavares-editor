@@ -4925,6 +4925,17 @@
           "tela": {
             "type": "boolean",
             "title": "Tela"
+          },
+          "guardadas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardadas"
           }
         },
         "type": "object",

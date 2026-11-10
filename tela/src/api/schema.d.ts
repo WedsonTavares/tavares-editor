@@ -1757,6 +1757,8 @@ export interface components {
             dependencias: boolean;
             /** Tela */
             tela: boolean;
+            /** Guardadas */
+            guardadas?: string | null;
         };
         /** Canal */
         Canal: {
