@@ -32,6 +32,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
 from servidor import material  # noqa: E402
+sys.path.insert(0, str(RAIZ / "motores"))
+import marca_dagua  # noqa: E402  (tarefa 41: a marca d'água do canal, a mesma dos três motores)
 from servidor.roteiro_de_edicao import ARQUIVO, RoteiroInvalido, palavras_do_trecho, validar  # noqa: E402
 
 FPS = 30
@@ -100,7 +102,7 @@ def tem_nvenc():
 class Contexto:
     """O que vale para a montagem inteira."""
 
-    def __init__(self, pasta_video: Path, saida: Path, roteiro, rapido: bool, codificador: list[str]):
+    def __init__(self, pasta_video: Path, saida: Path, roteiro, rapido: bool, codificador: list[str], marca: str | None = None):
         self.pasta, self.saida, self.roteiro = pasta_video, saida, roteiro
         self.material = material.pasta_do_material(pasta_video)  # o corte vertical filho usa o do pai
         largura, altura = (1080, 1920) if roteiro.formato == "vertical" else (1920, 1080)
@@ -117,6 +119,10 @@ class Contexto:
             fonte_com_nome(FONTES / f"{self.estilo.fonte}.ttf", self.montagem / "fontes" / f"{self.estilo.fonte}.ttf", self.familia)
         self._medidas: dict[str, dict] = {}
         self._rostos: dict[str, list | None] = {}
+        self.marca = marca  # tarefa 41: o @ do canal, por cima de cada trecho
+        self.marca_png = None
+        if marca:
+            self.marca_png = Path(marca_dagua.gravar_png(marca, self.W, self.H, self.montagem / f"marca_{self.W}x{self.H}.png"))
 
     def arquivo(self, relativo: str) -> Path:
         return self.material / relativo
@@ -450,6 +456,11 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
                                              encoding="utf-8")
         filtros.append(f"[{atual}]subtitles=filename={nome_ass}:fontsdir=fontes[cl]")  # caminhos relativos: o FFmpeg
         atual = "cl"                                                                   # roda dentro de _montagem/edicao
+    if ctx.marca_png:  # tarefa 41: a marca d'água do canal, por cima de tudo (até da legenda)
+        n = _proxima_entrada(entradas)
+        entradas += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur}", "-i", str(ctx.marca_png)]
+        filtros.append(f"[{atual}][{n}:v]overlay=0:0[cm]")
+        atual = "cm"
     filtros.append(f"[{atual}]format=yuv420p[v]")
 
     if not so_imagem:
@@ -473,8 +484,11 @@ def assinatura(ctx: Contexto, trecho) -> str:
     if transcricao.exists():
         marcas.append(f"t:{int(transcricao.stat().st_mtime)}")
     estilo = ctx.estilo.model_dump() if ctx.estilo else None
-    dados = json.dumps([VERSAO, trecho.model_dump(exclude={"motivo"}), ctx.roteiro.formato, estilo, ctx.W, ctx.H, ctx.codificador, marcas,
-                        ctx.vertical and tem_opencv()], sort_keys=True)
+    partes = [VERSAO, trecho.model_dump(exclude={"motivo"}), ctx.roteiro.formato, estilo, ctx.W, ctx.H, ctx.codificador, marcas,
+              ctx.vertical and tem_opencv()]
+    if ctx.marca:  # a marca d'água entra na assinatura só quando existe: sem ela, os trechos já montados continuam valendo
+        partes.append({"marca_dagua": ctx.marca})
+    dados = json.dumps(partes, sort_keys=True)
     return hashlib.sha1(dados.encode()).hexdigest()[:12]
 
 
@@ -691,7 +705,7 @@ def main():
     else:
         codificador = CPU
         progresso("aviso", mensagem="Sem a placa NVIDIA (NVENC): codificando pelo processador (libx264), mais devagar.")
-    ctx = Contexto(pasta_do_roteiro, saida, roteiro, args.rapido, codificador)
+    ctx = Contexto(pasta_do_roteiro, saida, roteiro, args.rapido, codificador, marca=marca_dagua.ler(pasta))
     log(f"Codificação: {'placa NVIDIA (NVENC)' if 'h264_nvenc' in codificador else 'processador (libx264)'}, "
         f"{ctx.W}x{ctx.H} a {FPS} qps.")
 

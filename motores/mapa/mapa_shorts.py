@@ -30,6 +30,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 MOTOR = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(MOTOR, 'assets')
 FONTES = os.path.join(MOTOR, 'fontes')
+sys.path.insert(0, os.path.dirname(MOTOR))
+import marca_dagua  # noqa: E402  (tarefa 41: a marca d'água do canal, a mesma dos três motores)
 VOICESTUDIO = os.environ.get('TAVARES_VOICESTUDIO', 'http://127.0.0.1:3900')  # os testes apontam para um de mentira
 
 W, H, FPS = 1080, 1920, 30
@@ -1706,6 +1708,8 @@ class Video:
     def __init__(self, proj, linha):
         self.proj = proj; self.L = linha
         self.mapa = Mapa()
+        self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
+        self._marca = None
         self.elems = []
         for c in proj['cenas']:
             for e in c.get('elementos', []):
@@ -1871,6 +1875,7 @@ class Video:
                 d = ImageDraw.Draw(q)
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
+        self.carimbar(q)
         return q.convert('RGB')
 
     def quadro_plano(self, t, cam=None):
@@ -1885,7 +1890,16 @@ class Video:
                 d = ImageDraw.Draw(q)
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
+        self.carimbar(q)
         return q.convert('RGB')
+
+    def carimbar(self, q):
+        """Tarefa 41: a marca d'água do canal, por cima de tudo (depois da vinheta, que a escureceria)."""
+        if not self.marca:
+            return
+        if self._marca is None or self._marca.size != q.size:
+            self._marca = marca_dagua.camada(self.marca, *q.size)
+        q.alpha_composite(self._marca)
 
     _vin = None
     def vinheta(self, size):

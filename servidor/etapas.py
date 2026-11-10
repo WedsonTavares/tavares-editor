@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (amostra_da_voz, banco_de_assets, conferencia, contexto, derivados, material, mensagens, metricas, original, pacote,
+from servidor import (amostra_da_voz, banco_de_assets, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, skill_do_canal,
                       troca_de_fala)
 from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
@@ -245,7 +245,7 @@ class Etapas:
     def _video(self, con, video_id: int) -> dict:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
-            " c.estilo, c.canal_modelo, n.perfil_id,"
+            " c.estilo, c.canal_modelo, c.youtube_link AS canal_youtube, n.perfil_id,"
             " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
@@ -1133,8 +1133,13 @@ class Etapas:
     def _executar_montagem(self, etapa: dict, video: dict, registrar) -> None:
         self._montar(Path(video["pasta"]), video, registrar)
 
+    def _marca_dagua(self, video: dict) -> None:
+        """Tarefa 41: o @ do canal (ou o nome dele) na pasta do vídeo, para o motor gravar a marca d'água na imagem."""
+        marca_dagua.gravar(Path(video["pasta"]), marca_dagua.do_canal(video.get("canal_youtube"), video["canal_nome"]))
+
     def _montar(self, pasta: Path, video: dict, registrar) -> None:
         """Prévia rápida (para o ritmo) e depois o vídeo final em 1080p, com a música do canal."""
+        self._marca_dagua(video)
         if video["estilo"] == "documentario":
             self._montar_documentario(pasta, video, registrar)
             return
@@ -1283,6 +1288,7 @@ class Etapas:
         """O motor de edição desenha o começo, o meio e o fim do vídeo, com a legenda e as cenas de apoio. Com um pedido
         de correção, o Claude muda antes no roteiro de edição só o que foi pedido."""
         pasta = Path(video["pasta"])
+        self._marca_dagua(video)
         sessao = None
         if etapa["comentario"]:
             sessao, _guardado = self._editar_roteiro_pelo_pedido(etapa, video, registrar, "viu o quadro-chave", "08M-correcao")
@@ -1307,6 +1313,7 @@ class Etapas:
         """A prévia rápida (para o ritmo) e o vídeo final em 1080p, com a timeline do Premiere ao lado. Interrompida, a
         montagem continua de onde parou: a prévia desta mesma montagem fica, e o motor aproveita os trechos já montados
         em _montagem/edicao/."""
+        self._marca_dagua(video)
         final, previa, _duracao = roteiro_de_edicao.video_final(pasta)
         roteiro = pasta / roteiro_de_edicao.ARQUIVO
         continua = not final.exists() and previa.exists() and previa.stat().st_mtime >= roteiro.stat().st_mtime
@@ -1520,6 +1527,7 @@ class Etapas:
 
     def _executar_quadro_chave(self, etapa: dict, video: dict, registrar) -> str | None:
         pasta = Path(video["pasta"])
+        self._marca_dagua(video)
         if video["estilo"] == "documentario":
             return self._quadro_chave_documentario(etapa, video, registrar)
         if video["estilo"] != "mapa":
@@ -1669,6 +1677,7 @@ class Etapas:
                 "timeline_premiere.xml"]
 
     def _montar_documentario(self, pasta: Path, video: dict, registrar) -> None:
+        self._marca_dagua(video)
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         saida = pasta / projeto["arquivo_saida"]
         anteriores = [pasta / n for n in self._saidas_do_documentario(projeto["arquivo_saida"]) if (pasta / n).exists()]

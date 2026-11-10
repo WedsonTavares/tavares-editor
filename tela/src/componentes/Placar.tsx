@@ -62,6 +62,11 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
       </div>
       {achado && <p className="dica">{achado}</p>}
       {erro && <p className="erro-texto">{erro}</p>}
+      {/* tarefa 41: o @ guardado aqui vira a marca d'água dos vídeos */}
+      <p className="dica">
+        Marca d'água dos vídeos: {placar.canal_youtube?.match(/@[\w.-]+/)?.[0] ?? "o nome do canal, até você guardar o link acima"}.
+        Ela entra pequena e meio transparente no alto à esquerda, a partir do próximo quadro-chave ou montagem.
+      </p>
       {placar.videos.length > 0 && (
         <div className="tabela-rolagem"><table className="tabela">
           <thead><tr><th>Vídeo</th><th>Views</th><th>Curtidas</th><th>Comentários</th><th>Retenção</th><th>Cliques</th><th>Decisão</th></tr></thead>

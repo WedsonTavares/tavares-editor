@@ -39,6 +39,8 @@ import urllib.request
 from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent
+sys.path.insert(0, str(MOTOR.parent))
+import marca_dagua  # noqa: E402  (tarefa 41: a marca d'água do canal, a mesma dos três motores)
 FONTE_PAINEL = MOTOR.parent / "mapa" / "fontes" / "Montserrat-Black.ttf"  # fonte que vem com o painel
 POLEGAR = MOTOR.parent / "mapa" / "assets" / "icones" / "thumb-up.png"  # o do botão de like (game-icons.net, CC BY 3.0)
 SONS = MOTOR.parent / "mapa" / "assets" / "sfx"  # o pop da entrada e o tique do clique, os mesmos do mapa
@@ -564,7 +566,7 @@ MOVIMENTOS = [
 
 
 def render_clip(job):
-    still, out, frames, mov, W, H, fps, enc, fade_in, fade_out, botao = job
+    still, out, frames, mov, W, H, fps, enc, fade_in, fade_out, botao, marca_png = job
     if out.exists() and out.stat().st_size > 0:
         return out
     z, x, y = (s.format(F=max(frames - 1, 1)) for s in MOVIMENTOS[mov])
@@ -576,15 +578,24 @@ def render_clip(job):
     if fade_out:
         fades += f",fade=t=out:st={max(dur - 2, 0):.3f}:d=2"
     tmp = out.with_name(out.stem + ".parcial.mp4")
-    if botao is None:
+    if botao is None and marca_png is None:
         run(["ffmpeg", "-y", "-i", still, "-vf", vf + fades, "-frames:v", frames, "-r", fps] + enc + ["-an", tmp])
-    else:  # o botão de like por cima: os quadros dele a partir do quadro `desloc` da cena (negativo: veio da cena anterior)
-        quadros, desloc, bx, by = botao
-        entrada = (["-itsoffset", f"{desloc / fps:.4f}"] if desloc >= 0 else ["-start_number", str(-desloc)]) \
-            + ["-framerate", fps, "-i", quadros / "%03d.png"]
-        fc = f"[0:v]{vf}[base];[1:v]format=rgba[b];[base][b]overlay={bx}:{by}:eof_action=pass,format=yuv420p{fades}[v]"
-        run(["ffmpeg", "-y", "-i", still] + entrada + ["-filter_complex", fc, "-map", "[v]", "-frames:v", frames, "-r", fps]
-            + enc + ["-an", tmp])
+    else:
+        entrada, fc, atual = [], [f"[0:v]{vf}[base]"], "base"
+        if botao is not None:  # o botão de like por cima: os quadros dele a partir do quadro `desloc` da cena (negativo: veio da cena anterior)
+            quadros, desloc, bx, by = botao
+            entrada += (["-itsoffset", f"{desloc / fps:.4f}"] if desloc >= 0 else ["-start_number", str(-desloc)]) \
+                + ["-framerate", fps, "-i", quadros / "%03d.png"]
+            fc.append(f"[1:v]format=rgba[b];[{atual}][b]overlay={bx}:{by}:eof_action=pass[cb]")
+            atual = "cb"
+        if marca_png is not None:  # tarefa 41: a marca d'água do canal, por cima de tudo
+            n = 1 + (botao is not None)
+            entrada += ["-loop", "1", "-i", marca_png]
+            fc.append(f"[{n}:v]format=rgba[m];[{atual}][m]overlay=0:0[cm]")
+            atual = "cm"
+        fc.append(f"[{atual}]format=yuv420p{fades}[v]")
+        run(["ffmpeg", "-y", "-i", still] + entrada + ["-filter_complex", ";".join(fc), "-map", "[v]", "-frames:v", frames,
+             "-r", fps] + enc + ["-an", tmp])
     tmp.replace(out)
     return out
 
@@ -737,7 +748,10 @@ def montar_video(cfg, args, build, pasta_img, duracoes, curtir=None):
 
     stills = build / f"stills_{W}x{H}"
     stills.mkdir(parents=True, exist_ok=True)
-    assinatura = hashlib.md5(" ".join(enc).encode()).hexdigest()[:6]
+    marca = marca_dagua.ler(BASE)  # tarefa 41: o @ do canal que o painel deixou na pasta do vídeo
+    marca_png = Path(marca_dagua.gravar_png(marca, W, H, build / f"marca_{W}x{H}.png")) if marca else None
+    # com marca, as cenas são outras (e sem ela, as já renderizadas continuam valendo)
+    assinatura = hashlib.md5((" ".join(enc) + (f"|marca:{marca}" if marca else "")).encode()).hexdigest()[:6]
     clips = build / f"clips_{W}x{H}_{fps}_{assinatura}"
     clips.mkdir(parents=True, exist_ok=True)
 
@@ -771,7 +785,7 @@ def montar_video(cfg, args, build, pasta_img, duracoes, curtir=None):
             if botao and botao[1] < ini + frames and botao[1] + botao[2] > ini:  # o botão cruza esta cena
                 neste = (botao[0], botao[1] - ini, botao[3], botao[4])
                 nome += f"_curtir{botao[1] - ini}_{botao[0].name[-8:]}"
-            jobs.append((still, clips / f"{nome}.mp4", frames, mov, W, H, fps, enc, primeiro, ultimo, neste))
+            jobs.append((still, clips / f"{nome}.mp4", frames, mov, W, H, fps, enc, primeiro, ultimo, neste, marca_png))
             n += 1
         inicio += D
 
