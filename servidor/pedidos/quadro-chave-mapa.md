@@ -28,6 +28,8 @@ Tarefa: escreva o arquivo projeto.json nesta pasta, com as cenas do vídeo para 
   - No fim: um "curtir" na cena da frase final do like, com "em" na palavra do like como está no "texto" dessa cena (por exemplo ":like"). Se o roteiro não tiver a frase do like, só o do meio.
 - Use só os elementos, ícones, luzes, ambientes e a camada de território da referência abaixo. Não escreva "voz" nem "arquivo_saida": o painel preenche.
 
+Escreva o projeto.json direto com a ferramenta Write, o arquivo inteiro de uma vez. Não monte um script (Python ou outro) para gerar o arquivo: nesta etapa o painel não roda comandos, só deixa ler, escrever e editar arquivos, e o script seria barrado.
+
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que você decidiu e o próximo passo.
 Não mexa em arquivos fora desta pasta.
 
