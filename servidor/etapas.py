@@ -1268,8 +1268,8 @@ class Etapas:
         except pacote.PacoteInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar(f"Pacote pronto: {pronto.titulo}")
-        if pronto.capa is not None:
-            self._montar_capa(video, pasta, pronto.capa, do_material, registrar)
+        if (capas := pronto.todas_as_capas()):
+            self._montar_capas(video, pasta, capas, do_material, registrar)
         if etapa["comentario"]:  # o pedido vale uma vez: refazer de novo não repete
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
@@ -1312,38 +1312,53 @@ class Etapas:
 
     @staticmethod
     def _pedido_da_capa(video: dict, do_material: bool) -> str:
-        """Tarefa 47: o que o pedido do pacote diz da capa. O documentário já faz a capa dele no quadro-chave."""
-        texto = ('- Capa: "texto" tem de 2 a 4 palavras em caixa alta que completam o título sem repetir (o título conta, a capa '
-                 'provoca), de preferência com o número-chave do roteiro ("13 ZONAS", "EM 3 MESES"); "destaque" é a palavra do '
-                 'texto que vai em amarelo (o número ou a palavra mais forte). ')
+        """Tarefas 47 e 50: o que o pedido do pacote diz das capas (três, para você escolher). O documentário já faz a capa
+        dele no quadro-chave."""
+        texto = ('- Capas: três alternativas, para o Wedson escolher a melhor, cada uma com um gancho diferente: (1) o número ou '
+                 'o fato que surpreende ("1.900 ANOS DE PÉ", "13 ZONAS"); (2) a pergunta ou o mistério curto ("SEM AÇO?"); (3) o '
+                 'conflito ou a consequência ("ROMA CONTRA O TEMPO"). Em cada uma, "texto" tem de 2 a 4 palavras em caixa alta '
+                 'que completam o título sem repetir (o título conta, a capa provoca), com a palavra-chave principal da '
+                 'pesquisa quando couber, e "destaque" é a palavra do texto que vai em amarelo (o número ou a mais forte). ')
         if do_material:
-            return texto + ('Em vez de "cena", use "instante": o segundo do vídeo final com o quadro mais forte (um rosto, uma ação, '
-                            'contraste alto), pelos tempos da fala acima. O texto ocupa o alto da tela.')
+            return texto + ('Em vez de "cena", cada uma usa "instante": um segundo diferente do vídeo final com um quadro forte '
+                            '(um rosto, uma ação, contraste alto), pelos tempos da fala acima. O texto ocupa o alto da tela.')
         if video.get("estilo") == "mapa":
-            return texto + ('"cena" é o id da cena do roteiro (S01, S02...) com a imagem mais forte: um elemento central, o '
-                            'protagonista ou o medalhão dele, a ação ou o número na tela. O texto ocupa o alto da tela, então '
-                            'escolha uma cena em que o que importa fica do meio para baixo.')
-        return "- Capa: deixe sem o campo capa; a capa deste vídeo já saiu no quadro-chave."
+            return texto + ('"cena" é o id de uma cena do roteiro (S01, S02...), diferente em cada alternativa, com a imagem '
+                            'mais forte: um elemento central, o protagonista ou o medalhão dele, a foto, a ação ou o número '
+                            'desenhado. O painel desenha o momento mais cheio da cena, sem as legendas e os títulos do vídeo; o '
+                            'texto da capa ocupa o alto da tela, então escolha cenas em que o que importa fica do meio para baixo.')
+        return "- Capas: deixe sem o campo capas; a capa deste vídeo já saiu no quadro-chave."
 
-    def _montar_capa(self, video: dict, pasta: Path, pedido, do_material: bool, registrar) -> None:
-        """Tarefa 47: o quadro escolhido, sem legenda, com o texto da capa por cima, em capa.jpg. A capa é um extra do
-        pacote: se algo der errado, fica o aviso e o pacote sai assim mesmo."""
-        base = pasta / capa.BASE
-        try:
-            if do_material:
-                capa.quadro_do_video(roteiro_de_edicao.video_final(pasta).final, pedido.instante, base)
-            elif video.get("estilo") == "mapa":
-                ref = pedido.cena or (str(pedido.instante) if pedido.instante is not None else "S01")
-                registrar(f"Desenhando a base da capa ({ref}) sem a legenda...")
-                motor = self.ctx.motores.rodar("mapa", pasta, ["--capa", ref], self._ao_motor(registrar))
-                if not motor.ok:
-                    raise capa.CapaNaoSaiu(motor.mensagem or "o motor do mapa não desenhou a base")
-            else:
-                return
-            capa.compor(base, pedido.texto, pedido.destaque, pasta / capa.ARQUIVO, vertical=video["formato"] == "vertical")
-            registrar(f"Capa pronta: {capa.ARQUIVO} ({pedido.texto})")
-        except Exception as e:  # noqa: BLE001 (a capa não derruba o pacote)
-            registrar(f"Aviso: a capa não saiu ({e}). O pacote está pronto; dá para usar um quadro do vídeo.")
+    def _montar_capas(self, video: dict, pasta: Path, capas: list, do_material: bool, registrar) -> None:
+        """Tarefas 47 e 50: cada alternativa é o quadro escolhido, sem legenda, com o texto dela por cima (capa-1.jpg a
+        capa-3.jpg); a primeira que sair vira o capa.jpg, até você escolher outra na aba Pacote. A capa é um extra do
+        pacote: se uma der errado, fica o aviso e as outras (e o pacote) saem assim mesmo."""
+        if not do_material and video.get("estilo") != "mapa":
+            return  # o documentário faz a capa dele no quadro-chave
+        feitas = []
+        for n, pedido in enumerate(capas, 1):
+            base = pasta / capa.BASE_DA_ALTERNATIVA.format(n=n)
+            try:
+                if do_material:
+                    capa.quadro_do_video(roteiro_de_edicao.video_final(pasta).final, pedido.instante, base)
+                else:
+                    ref = pedido.cena or (str(pedido.instante) if pedido.instante is not None else "S01")
+                    registrar(f"Desenhando a base da capa {n} ({ref}), sem a legenda...")
+                    motor = self.ctx.motores.rodar("mapa", pasta, ["--capa", ref], self._ao_motor(registrar))
+                    if not motor.ok or not (pasta / capa.BASE).is_file():
+                        raise capa.CapaNaoSaiu(motor.mensagem or "o motor do mapa não desenhou a base")
+                    (pasta / capa.BASE).replace(base)
+                capa.compor(base, pedido.texto, pedido.destaque, pasta / capa.ALTERNATIVA.format(n=n),
+                            vertical=video["formato"] == "vertical")
+                feitas.append(n)
+                registrar(f"Capa {n} pronta: {pedido.texto}")
+            except Exception as e:  # noqa: BLE001 (a capa não derruba o pacote)
+                registrar(f"Aviso: a capa {n} não saiu ({e}).")
+        if feitas:
+            capa.escolher(pasta, feitas[0])
+            registrar(f"{len(feitas)} capa(s) para você escolher na aba Pacote; a {feitas[0]} já está no {capa.ARQUIVO}.")
+        else:
+            registrar("Aviso: nenhuma capa saiu. O pacote está pronto; dá para usar um quadro do vídeo.")
 
     # -------------------------------------------------------------- etapa 6M: o meu material (tarefa 20)
     def _executar_material(self, etapa: dict, video: dict, registrar) -> str | None:

@@ -2465,19 +2465,45 @@ def desenhar_quadros(proj, pasta, spec):
     progresso('pronto', arquivo=destino, quadros=len(ts))
     log(f'Pronto: {len(ts)} quadros em {destino}')
 
+TEXTOS_DO_VIDEO = ('titulo', 'faixa', 'curtir')  # a capa tem o texto dela: estes ficam de fora
+
+def projeto_da_capa(proj):
+    """O projeto sem a legenda e sem os textos do vídeo (título, faixa e o botão de curtir)."""
+    cenas = [{**c, 'elementos': [e for e in c.get('elementos', []) if e.get('tipo') not in TEXTOS_DO_VIDEO]}
+             for c in proj['cenas']]
+    return {**proj, 'legendas': False, 'cenas': cenas}
+
+def instante_mais_cheio(video, cid):
+    """Tarefa 50: o momento da cena com mais coisas inteiras na tela (já entraram e ainda não começaram a sair), depois
+    da viagem da câmera. No empate, o mais adiantado: o desenho já se completou. Em 10/11, a capa do vídeo 15 saiu com o
+    mapa vazio, porque o quadro era o de 0,8 s depois do começo da cena, antes de os desenhos entrarem."""
+    L = video.L
+    ini, fim = L.inicio[cid], L.fim_cena(cid)
+    i = L.ordem.index(cid)
+    t = ini + min(float(video.proj['cenas'][i].get('transicao', 0.9)) + 0.1, max(0.0, (fim - ini) / 2))
+    melhor, quando = -1, t
+    while t <= fim - 0.15:
+        n = sum(1 for e in video.elems if e.ativo(t) and e.k_in(t) >= 1 and e.k_out(t) >= 1)
+        if n >= melhor:
+            melhor, quando = n, t
+        t += 0.25
+    return quando
+
 def desenhar_capa(proj, pasta, ref):
-    """Tarefa 47: a base da capa, o quadro de uma cena (ou de um instante, em segundos) sem a legenda, em 1080x1920. O
-    painel escreve o texto da capa por cima. A marca d'água do canal fica, como no vídeo."""
-    sem_legenda = {**proj, 'legendas': False}
-    linha = Linha(sem_legenda, pasta, teste=True)  # com a narração gravada, os tempos dela; sem, o estimado pela fala
+    """Tarefa 47: a base da capa, o quadro de uma cena (ou de um instante, em segundos) sem a legenda nem os textos do
+    vídeo, em 1080x1920. O painel escreve o texto da capa por cima. A marca d'água do canal fica, como no vídeo."""
+    proj_capa = projeto_da_capa(proj)
+    linha = Linha(proj_capa, pasta, teste=True)  # com a narração gravada, os tempos dela; sem, o estimado pela fala
+    video = Video(proj_capa, linha)
     try:
         t = float(ref)
     except (TypeError, ValueError):
-        t = linha.tempo(str(ref), linha.ordem[0]) + 0.8  # um pouco depois do começo da cena: os elementos já entraram
+        cid = str(ref) if str(ref) in linha.inicio else linha.ordem[0]
+        t = instante_mais_cheio(video, cid)
     t = max(0.0, min(t, linha.total - 0.05))
     progresso('quadros', feito=0, total=1)
     destino = os.path.join(pasta, 'capa-base.png')
-    Video(sem_legenda, linha).quadro(t).convert('RGB').save(destino)
+    video.quadro(t).convert('RGB').save(destino)
     progresso('pronto', arquivo=destino, instante=round(t, 2))
     log(f'Base da capa ({t:.1f} s): {destino}')
 

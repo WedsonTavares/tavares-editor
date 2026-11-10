@@ -41,6 +41,18 @@ class Pacote(BaseModel):
     palavras_chave: list[str] = []
     comentario_fixado: str = ""
     capa: CapaDoPacote | None = None
+    capas: list[CapaDoPacote] = []  # tarefa 50: três alternativas para você escolher
+
+    @field_validator("capas", mode="before")
+    @classmethod
+    def capas_ok(cls, v):
+        """Até 3, só as que têm texto: a alternativa que veio quebrada fica de fora, sem barrar o pacote."""
+        if not isinstance(v, list):
+            return []
+        return [c for c in v if isinstance(c, dict) and isinstance(c.get("texto"), str) and c["texto"].strip()][:3]
+
+    def todas_as_capas(self) -> list[CapaDoPacote]:
+        return (self.capas or ([self.capa] if self.capa else []))[:3]
 
     @field_validator("titulos_alternativos", "palavras_chave")
     @classmethod
@@ -93,7 +105,7 @@ def lembretes(pasta: Path, p: Pacote) -> list[str]:
     """Os lembretes de sempre, mais os da capa e do comentário fixado quando o pacote traz."""
     extra = []
     if (pasta / CAPA).exists():
-        extra.append(f"Suba a {CAPA} desta pasta como capa (miniatura) do vídeo no YouTube Studio.")
+        extra.append(f"Suba a {CAPA} desta pasta (a capa que você escolheu na aba Pacote) como capa do vídeo no YouTube Studio.")
     if p.comentario_fixado:
         extra.append("Logo depois de publicar, escreva o comentário fixado do pacote e fixe ele no topo.")
     return LEMBRETES + extra

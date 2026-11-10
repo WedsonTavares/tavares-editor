@@ -740,6 +740,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/capas/{numero}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Capa Alternativa */
+        get: operations["ver_capa_alternativa_api_videos__video_id__capas__numero__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/capas/{numero}/escolher": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escolher Capa
+         * @description A alternativa escolhida vira o capa.jpg da pasta do vídeo.
+         */
+        post: operations["escolher_capa_api_videos__video_id__capas__numero__escolher_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/capa.jpg": {
         parameters: {
             query?: never;
@@ -1859,6 +1896,17 @@ export interface components {
             /** Calor */
             calor?: ("quente" | "aquecido") | null;
         };
+        /** CapaAlternativa */
+        CapaAlternativa: {
+            /** Numero */
+            numero: number;
+            /** Url */
+            url: string;
+            /** Texto */
+            texto: string;
+            /** Escolhida */
+            escolhida: boolean;
+        };
         /** ChaveNova */
         ChaveNova: {
             /** Chave */
@@ -2528,6 +2576,11 @@ export interface components {
             comentario_fixado?: string;
             /** Capa */
             capa?: string | null;
+            /**
+             * Capas
+             * @default []
+             */
+            capas?: components["schemas"]["CapaAlternativa"][];
         };
         /** ParteDaNarracao */
         ParteDaNarracao: {
@@ -2555,6 +2608,11 @@ export interface components {
             motivos?: string[];
             /** Transcrito */
             transcrito?: string | null;
+            /**
+             * Versao
+             * @default 0
+             */
+            versao?: number;
         };
         /** PastaEscolhida */
         PastaEscolhida: {
@@ -4600,6 +4658,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConferenciaDoVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_capa_alternativa_api_videos__video_id__capas__numero__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                numero: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_capa_api_videos__video_id__capas__numero__escolher_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                numero: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
                 };
             };
             /** @description Validation Error */

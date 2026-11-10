@@ -2120,6 +2120,107 @@
         }
       }
     },
+    "/api/videos/{video_id}/capas/{numero}.jpg": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Capa Alternativa",
+        "operationId": "ver_capa_alternativa_api_videos__video_id__capas__numero__jpg_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Numero"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/capas/{numero}/escolher": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Escolher Capa",
+        "description": "A alternativa escolhida vira o capa.jpg da pasta do vídeo.",
+        "operationId": "escolher_capa_api_videos__video_id__capas__numero__escolher_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Numero"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/capa.jpg": {
       "get": {
         "tags": [
@@ -5263,6 +5364,34 @@
         ],
         "title": "Candidato"
       },
+      "CapaAlternativa": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "escolhida": {
+            "type": "boolean",
+            "title": "Escolhida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "url",
+          "texto",
+          "escolhida"
+        ],
+        "title": "CapaAlternativa"
+      },
       "ChaveNova": {
         "properties": {
           "chave": {
@@ -7316,6 +7445,14 @@
               }
             ],
             "title": "Capa"
+          },
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaAlternativa"
+            },
+            "type": "array",
+            "title": "Capas",
+            "default": []
           }
         },
         "type": "object",
@@ -7397,6 +7534,11 @@
               }
             ],
             "title": "Transcrito"
+          },
+          "versao": {
+            "type": "integer",
+            "title": "Versao",
+            "default": 0
           }
         },
         "type": "object",

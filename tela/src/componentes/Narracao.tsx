@@ -127,7 +127,9 @@ export function PartesDaNarracao({ video }: { video: Video }) {
           ) : <p>{p.texto}</p>}
           {(p.motivos ?? []).length > 0 && <p className="erro-texto">{(p.motivos ?? []).join("; ")}</p>}
           {p.conferida === false && p.transcrito && <p className="dica">A voz leu: “{p.transcrito}”</p>}
-          {p.pronta && <audio controls preload="none" src={urlDeMidia(`/api/videos/${video.id}/narracao/${p.cena}.wav`)} />}
+          {/* a versão (quando o áudio foi gravado) troca o endereço e o player: a parte refeita toca o áudio novo */}
+          {p.pronta && <audio key={`${p.cena}-${p.versao ?? 0}`} controls preload="none"
+            src={urlDeMidia(`/api/videos/${video.id}/narracao/${p.cena}.wav?v=${p.versao ?? 0}`)} />}
         </div>
       ))}
     </div>

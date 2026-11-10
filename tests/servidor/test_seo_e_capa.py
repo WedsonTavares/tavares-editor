@@ -44,25 +44,58 @@ def test_o_pacote_pesquisa_as_palavras_chave_antes_do_claude(tmp_path):
     assert pesquisa["sugestoes"]["piratas"][0] == "piratas curiosidades"
 
 
-def test_o_pacote_traz_a_capa_os_titulos_e_o_comentario_fixado(tmp_path):
+def test_o_pacote_traz_tres_capas_os_titulos_e_o_comentario_fixado(tmp_path):
+    """Tarefa 50 (pedido do Wedson em 10/11: "gere três capas alternativas para eu escolher"): cada alternativa com o seu
+    gancho e a sua cena; a primeira já vira o capa.jpg."""
     app, _claude, motor, _ = painel(tmp_path)
     with cliente(app) as c:
         video = ate_o_pacote(c, tmp_path)
         esperar(c, video, 11, "concluida")
         pacote = c.get(f"/api/videos/{video['id']}/pacote").json()
-        imagem = c.get(pacote["capa"])
+        imagem = c.get(pacote["capas"][1]["url"])
 
-    assert ("mapa", ["--capa", "S02"]) in [(m, a) for m, _p, a in motor.chamadas]  # o quadro da cena escolhida, sem legenda
+    pasta = Path(video["pasta"])
+    assert [a for m, _p, a in motor.chamadas if m == "mapa" and "--capa" in a] == [
+        ["--capa", "S02"], ["--capa", "S01"], ["--capa", "S02"]]  # o quadro da cena de cada uma, sem legenda
+    assert [(c["numero"], c["texto"], c["escolhida"]) for c in pacote["capas"]] == [
+        (1, "ROMA CONTRA OS PIRATAS", True), (2, "3 MESES?", False), (3, "O FIM DOS PIRATAS", False)]
     assert len(pacote["titulos_alternativos"]) == 2 and pacote["palavras_chave"]
     assert "Comenta" in pacote["comentario_fixado"]
     assert imagem.status_code == 200 and imagem.headers["content-type"] == "image/jpeg"
-    capa = Image.open(Path(video["pasta"]) / "capa.jpg")
+    assert "no-store" in imagem.headers["cache-control"]  # a capa refeita tem o mesmo nome
+    assert (pasta / "capa.jpg").read_bytes() == (pasta / "capa-1.jpg").read_bytes()
+    capa = Image.open(pasta / "capa-1.jpg")
     assert capa.size == (1080, 1920)
-    base = Image.open(Path(video["pasta"]) / "capa-base.png").convert("RGB")
+    base = Image.open(pasta / "capa-base-1.png").convert("RGB")
     alto, baixo = (0, 0, 1080, 760), (0, 1500, 1080, 1920)
     assert ImageChops.difference(capa.convert("RGB").crop(alto), base.crop(alto)).getbbox() is not None  # o texto no alto
     assert ImageChops.difference(capa.convert("RGB").crop(baixo), base.crop(baixo)).convert("L").point(
         lambda v: 255 if v > 60 else 0).getbbox() is None  # embaixo, a imagem como estava
+
+
+def test_escolher_outra_capa_troca_o_capa_jpg(tmp_path):
+    app, *_ = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_o_pacote(c, tmp_path)
+        esperar(c, video, 11, "concluida")
+        r = c.post(f"/api/videos/{video['id']}/capas/2/escolher")
+        pacote = c.get(f"/api/videos/{video['id']}/pacote").json()
+        nao_existe = c.post(f"/api/videos/{video['id']}/capas/7/escolher")
+
+    pasta = Path(video["pasta"])
+    assert r.status_code == 200 and nao_existe.status_code == 404
+    assert (pasta / "capa.jpg").read_bytes() == (pasta / "capa-2.jpg").read_bytes()
+    assert [c["escolhida"] for c in pacote["capas"]] == [False, True, False]
+
+
+def test_o_pacote_com_uma_capa_so_continua_valendo(tmp_path):
+    app, _claude, motor, _ = painel(tmp_path, cenario="pacote_uma_capa")
+    with cliente(app) as c:
+        video = ate_o_pacote(c, tmp_path)
+        esperar(c, video, 11, "concluida")
+        pacote = c.get(f"/api/videos/{video['id']}/pacote").json()
+
+    assert [c["texto"] for c in pacote["capas"]] == ["ROMA CONTRA OS PIRATAS"] and pacote["capa"]
 
 
 def test_sem_internet_o_pacote_sai_assim_mesmo(tmp_path):
@@ -84,5 +117,5 @@ def test_pacote_sem_capa_continua_como_antes(tmp_path):
         pacote = c.get(f"/api/videos/{video['id']}/pacote").json()
 
     assert pacote["titulo"] == "Como Roma acabou com os piratas em 3 meses?"
-    assert pacote["capa"] is None and pacote["titulos_alternativos"] == []
+    assert pacote["capa"] is None and pacote["capas"] == [] and pacote["titulos_alternativos"] == []
     assert not any("--capa" in a for _m, _p, a in motor.chamadas)

@@ -31,3 +31,33 @@ def test_a_capa_pela_cena(short_minimo, ambiente):
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
     assert (short_minimo / "capa-base.png").is_file()
+
+
+def test_a_capa_da_cena_pega_o_momento_com_os_desenhos_e_sem_os_textos_do_video(tmp_path):
+    """Tarefa 50 (10/11): a capa do vídeo 15 saiu com o mapa vazio, porque o quadro era o de 0,8 s depois do começo da
+    cena, antes de os desenhos entrarem. Agora é o momento mais cheio da cena, sem título, faixa e botão de curtir (a capa
+    tem o texto dela)."""
+    import importlib.util
+
+    from tests.motores.conftest import VOZ
+    spec = importlib.util.spec_from_file_location("motor_mapa_capa", MOTOR_MAPA)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    proj = {"titulo": "Capa", "arquivo_saida": "c.mp4", "voz": VOZ, "cenas": [
+        {"id": "S01", "texto": "Roma ergueu a cúpula com concreto, e o templo continua de pé depois de tantos séculos.",
+         "camera": [12.5, 41.9, 2.4], "elementos": [
+             {"tipo": "titulo", "texto": "SEM AÇO?", "em": ":roma", "y": 300},
+             {"tipo": "icone", "icone": "greek-temple", "pos": [12.48, 41.89], "tam": 160, "em": ":templo"},
+             {"tipo": "curtir", "em": ":cúpula", "som": False}]}]}
+    pasta = tmp_path / "capa"
+    pasta.mkdir()
+    (pasta / "projeto.json").write_text(json.dumps(proj, ensure_ascii=False), encoding="utf-8")
+    capa = m.projeto_da_capa(proj)
+    video = m.Video(capa, m.Linha(capa, str(pasta), teste=True))
+
+    t = m.instante_mais_cheio(video, "S01")
+
+    (templo,) = [e for e in video.elems if e.s["tipo"] == "icone"]
+    assert t >= templo.t0 + templo.entra  # o templo já está na tela
+    assert {e.s["tipo"] for e in video.elems} == {"icone"} and capa["legendas"] is False
+    assert proj["cenas"][0]["elementos"][0]["tipo"] == "titulo"  # o projeto do vídeo não muda

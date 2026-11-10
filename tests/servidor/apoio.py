@@ -360,15 +360,19 @@ class ClaudeFalso:
                 (pedido.pasta / "banco-etiquetas.json").write_text(json.dumps({achado.group(1): ["general romano", "retrato"]}),
                                                                   encoding="utf-8")
             cenario = "pacote"
-        if cenario == "pacote_seo":  # tarefa 47: o pacote com as alternativas de título, as palavras-chave e a capa
+        if cenario in ("pacote_seo", "pacote_uma_capa"):  # tarefas 47 e 50: títulos alternativos, palavras-chave e capas
+            capas = ({"capa": {"texto": "ROMA CONTRA OS PIRATAS", "destaque": "PIRATAS", "cena": "S02"}}
+                     if cenario == "pacote_uma_capa" else
+                     {"capas": [{"texto": "ROMA CONTRA OS PIRATAS", "destaque": "PIRATAS", "cena": "S02"},
+                                {"texto": "3 MESES?", "destaque": "3", "cena": "S01"},
+                                {"texto": "O FIM DOS PIRATAS", "destaque": "FIM", "cena": "S02"}]})
             (pedido.pasta / "pacote.json").write_text(json.dumps({
                 "titulo": "Como Roma acabou com os piratas em 3 meses?",
                 "titulos_alternativos": ["Roma venceu os piratas em 90 dias?", "O plano de Roma contra os piratas"],
                 "descricao": "Piratas: como Roma limpou o mar em 3 meses.\n\nNo Roma em Mapas, a história no mapa.\n\n#shorts #roma",
                 "tags": ["piratas", "roma antiga", "pompeu", "Roma em Mapas"],
                 "palavras_chave": ["piratas", "roma antiga", "pompeu"],
-                "comentario_fixado": "Comenta: você teria entrado na frota de Pompeu?",
-                "capa": {"texto": "ROMA CONTRA OS PIRATAS", "destaque": "PIRATAS", "cena": "S02"}}, ensure_ascii=False),
+                "comentario_fixado": "Comenta: você teria entrado na frota de Pompeu?", **capas}, ensure_ascii=False),
                 encoding="utf-8")
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito, com SEO e capa.\n")

@@ -372,6 +372,14 @@ select.entrada { appearance: auto; }
 .capa-pacote { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
 .capa-pacote img { width: 180px; max-width: 100%; height: auto; border-radius: var(--raio); border: 1px solid var(--borda); }
 .capa-lado { display: grid; gap: 8px; flex: 1; min-width: 200px; }
+/* tarefa 50: as três capas alternativas, para escolher */
+.capas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.capa-opcao { display: grid; gap: 6px; align-content: start; padding: 8px; border: 2px solid var(--borda); border-radius: var(--raio); background: var(--fundo); }
+.capa-opcao.escolhida { border-color: var(--acento); }
+.capa-opcao img { width: 100%; height: auto; display: block; border-radius: var(--raio); }
+.capa-texto { font-size: 12px; font-weight: 600; }
+.capa-escolhida { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--acento); }
+.capa-opcao .botao { justify-self: start; }
 a.botao { text-decoration: none; justify-self: start; }
 .cartao-migracao { margin: auto 8px 8px; padding: 10px; display: grid; gap: 6px; border: 1px dashed var(--borda-forte); border-radius: var(--raio); background: var(--fundo); }
 .cartao-migracao .botao { justify-self: start; }

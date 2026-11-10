@@ -5,7 +5,10 @@ chamativa". O Claude do pacote escolhe o texto (de 2 a 4 palavras, diferente do 
 o motor desenha a cena sem a legenda (capa-base.png) e aqui o texto entra no alto, branco com contorno preto e a palavra de
 destaque em amarelo (o da legenda), sobre um escurecido suave. Embaixo, a imagem fica como está.
 """
+import itertools
+import json
 import re
+import shutil
 import subprocess
 import unicodedata
 from pathlib import Path
@@ -14,6 +17,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 FONTE = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "fontes" / "Montserrat-Black.ttf"
 ARQUIVO, BASE = "capa.jpg", "capa-base.png"
+# tarefa 50: as alternativas (capa-1.jpg a capa-3.jpg, cada uma com a sua base) e qual delas virou o capa.jpg
+ALTERNATIVA, BASE_DA_ALTERNATIVA, ESCOLHA = "capa-{n}.jpg", "capa-base-{n}.png", "capas.json"
 AMARELO, BRANCO, PRETO = (255, 216, 77), (255, 255, 255), (0, 0, 0)
 LINHAS_NO_MAXIMO = 3
 DURACAO = re.compile(r"Duration: (\d+):(\d+):([\d.]+)")
@@ -21,6 +26,23 @@ DURACAO = re.compile(r"Duration: (\d+):(\d+):([\d.]+)")
 
 class CapaNaoSaiu(Exception):
     pass
+
+
+def escolhida(pasta: Path) -> int:
+    """Qual alternativa é o capa.jpg (a primeira, se você ainda não escolheu)."""
+    try:
+        return int(json.loads((pasta / ESCOLHA).read_text(encoding="utf-8")).get("escolhida", 1))
+    except (OSError, ValueError, TypeError):
+        return 1
+
+
+def escolher(pasta: Path, n: int) -> None:
+    """A alternativa n vira o capa.jpg da pasta do vídeo (o que você sobe no YouTube)."""
+    origem = pasta / ALTERNATIVA.format(n=n)
+    if not origem.is_file():
+        raise CapaNaoSaiu(f"a capa {n} não existe")
+    shutil.copyfile(origem, pasta / ARQUIVO)
+    (pasta / ESCOLHA).write_text(json.dumps({"escolhida": n}), encoding="utf-8")
 
 
 def quadro_do_video(video: Path, instante: float | None, destino: Path) -> Path:
@@ -60,6 +82,22 @@ def _quebrar(palavras: list[str], fonte: ImageFont.FreeTypeFont, largura: float)
     return linhas
 
 
+def _equilibradas(palavras: list[str], fonte: ImageFont.FreeTypeFont, largura: float) -> list[list[str]] | None:
+    """Tarefa 50: a divisão em até 3 linhas que cabe na largura, com o menor número de linhas e, entre elas, as linhas
+    de largura mais parecida. A capa do vídeo 15 saía "1.900 / ANOS DE / PÉ"; assim sai "1.900 / ANOS / DE PÉ"."""
+    n = len(palavras)
+    for linhas in range(1, min(LINHAS_NO_MAXIMO, n) + 1):
+        melhor = None
+        for cortes in itertools.combinations(range(1, n), linhas - 1):
+            grupos = [palavras[a:b] for a, b in zip((0, *cortes), (*cortes, n))]
+            larguras = [fonte.getlength(" ".join(g)) for g in grupos]
+            if max(larguras) <= largura and (melhor is None or max(larguras) - min(larguras) < melhor[0]):
+                melhor = (max(larguras) - min(larguras), grupos)
+        if melhor:
+            return melhor[1]
+    return None
+
+
 def compor(base: Path, texto: str, destaque: str | None, destino: Path, vertical: bool = True) -> Path:
     """Escreve o texto da capa sobre a base e grava em destino (JPEG). Devolve o destino."""
     largura, altura = (1080, 1920) if vertical else (1280, 720)
@@ -73,12 +111,13 @@ def compor(base: Path, texto: str, destaque: str | None, destino: Path, vertical
     palavras = texto.upper().split()
     destaques = {_sem_acento(p) for p in (destaque or "").split()}
     tamanho = int(altura * (0.085 if vertical else 0.14))
-    while True:  # o maior tamanho em que o texto cabe em até 3 linhas, com 90% da largura
+    while True:  # o maior tamanho em que o texto cabe em até 3 linhas equilibradas, com 90% da largura
         fonte = ImageFont.truetype(str(FONTE), tamanho)
-        linhas = _quebrar(palavras, fonte, largura * 0.9)
-        if (len(linhas) <= LINHAS_NO_MAXIMO and max(fonte.getlength(" ".join(l)) for l in linhas) <= largura * 0.9) or tamanho <= 30:
+        linhas = _equilibradas(palavras, fonte, largura * 0.9) if len(palavras) <= 8 else None
+        if linhas or tamanho <= 30:
             break
         tamanho = int(tamanho * 0.92)
+    linhas = linhas or _quebrar(palavras, fonte, largura * 0.9)
     d = ImageDraw.Draw(im)
     contorno = max(3, int(tamanho * 0.08))
     espaco = fonte.getlength(" ")

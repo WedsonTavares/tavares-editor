@@ -129,6 +129,7 @@ class ParteDaNarracao(BaseModel):
     nota: int | None = None
     motivos: list[str] = []
     transcrito: str | None = None
+    versao: int = 0  # quando o áudio foi gravado: vai no endereço do player, e a parte refeita toca o áudio novo
 
 
 class Narracao(BaseModel):
@@ -508,7 +509,8 @@ def rotas(ctx) -> APIRouter:
                                           pronta=audio.exists(), duracao=duracao,
                                           conferida=c.conferida if c and audio.exists() else None,
                                           nota=c.nota if c else None, motivos=c.motivos if c else [],
-                                          transcrito=c.transcrito if c else None))
+                                          transcrito=c.transcrito if c else None,
+                                          versao=audio.stat().st_mtime_ns if audio.exists() else 0))
         return Narracao(partes=partes)
 
     @r.get("/videos/{video_id}/narracao/{cena}.wav")
@@ -517,7 +519,8 @@ def rotas(ctx) -> APIRouter:
         arq = pasta / f"{cena}.wav"
         if "/" in cena or "\\" in cena or arq.parent != pasta or not arq.is_file():
             raise HTTPException(404, "Parte da narração não encontrada.")
-        return FileResponse(arq, media_type="audio/wav")
+        # a parte refeita tem o mesmo nome: o navegador não guarda, senão toca o áudio antigo (pedido do Wedson, 10/11)
+        return FileResponse(arq, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
     @r.post("/videos/{video_id}/narracao/{cena}/refazer", response_model=Ok)
     def refazer_parte(video_id: int, cena: str):
@@ -805,6 +808,12 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "O vídeo final ainda não foi conferido.")
         return ConferenciaDoVideo(**json.loads(arq.read_text(encoding="utf-8")))
 
+    class CapaAlternativa(BaseModel):  # tarefa 50
+        numero: int
+        url: str
+        texto: str
+        escolhida: bool
+
     class PacoteDePublicacao(BaseModel):
         titulo: str
         descricao: str
@@ -815,6 +824,25 @@ def rotas(ctx) -> APIRouter:
         palavras_chave: list[str] = []
         comentario_fixado: str = ""
         capa: str | None = None  # o endereço da capa.jpg, quando ela existe
+        capas: list[CapaAlternativa] = []  # tarefa 50: as alternativas, para você escolher
+
+    @r.get("/videos/{video_id}/capas/{numero}.jpg")
+    def ver_capa_alternativa(video_id: int, numero: int):
+        from servidor import capa
+        arq = video_ou_404(video_id) / capa.ALTERNATIVA.format(n=numero)
+        if not arq.is_file():
+            raise HTTPException(404, "Essa capa não existe.")
+        return FileResponse(arq, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @r.post("/videos/{video_id}/capas/{numero}/escolher", response_model=Ok)
+    def escolher_capa(video_id: int, numero: int):
+        """A alternativa escolhida vira o capa.jpg da pasta do vídeo."""
+        from servidor import capa
+        try:
+            capa.escolher(video_ou_404(video_id), numero)
+        except capa.CapaNaoSaiu as e:
+            raise HTTPException(404, "Essa capa não existe.") from e
+        return Ok()
 
     @r.get("/videos/{video_id}/capa.jpg")
     def ver_capa(video_id: int):
@@ -831,10 +859,14 @@ def rotas(ctx) -> APIRouter:
             p = pacote.ler(video_ou_404(video_id))
         except pacote.PacoteInvalido as e:
             raise HTTPException(404, "O pacote de publicação ainda não está pronto.") from e
+        from servidor import capa
         pasta = video_ou_404(video_id)
+        escolhida = capa.escolhida(pasta)
+        capas = [CapaAlternativa(numero=n, url=f"/api/videos/{video_id}/capas/{n}.jpg", texto=c.texto, escolhida=n == escolhida)
+                 for n, c in enumerate(p.todas_as_capas(), 1) if (pasta / capa.ALTERNATIVA.format(n=n)).is_file()]
         return PacoteDePublicacao(titulo=p.titulo, descricao=p.descricao, tags=p.tags, lembretes=pacote.lembretes(pasta, p),
                                   titulos_alternativos=p.titulos_alternativos, palavras_chave=p.palavras_chave,
-                                  comentario_fixado=p.comentario_fixado,
+                                  comentario_fixado=p.comentario_fixado, capas=capas,
                                   capa=f"/api/videos/{video_id}/capa.jpg" if (pasta / "capa.jpg").is_file() else None)
 
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)

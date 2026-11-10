@@ -278,3 +278,24 @@ def test_trocar_a_frase_tambem_espera_a_aprovacao(tmp_path):
         assert c.post(f"/api/videos/{video['id']}/narracao/S02/fala", json={"fala": "Em três meses terminou."}).status_code == 200
 
         assert "S02" in esperar(c, video, 8, "esperando_aprovacao")["mensagem"]
+
+
+def test_a_parte_refeita_toca_o_audio_novo_na_aba_narracao(tmp_path):
+    """Pedido do Wedson (10/11): refazia a parte, o vídeo final saía com o áudio novo, mas a aba Narração continuava
+    tocando o antigo. O player usava sempre o mesmo endereço, e o navegador tocava a cópia guardada. Agora cada parte
+    tem a versão do arquivo (vai no endereço do player) e o áudio não fica guardado no navegador."""
+    app, *_ = painel_completo(tmp_path)
+    with cliente(app) as c:
+        video, _pasta = narrado_e_montado(c, tmp_path)
+        versoes = lambda: {p["cena"]: p["versao"] for p in c.get(f"/api/videos/{video['id']}/narracao").json()["partes"]}
+        antes = versoes()
+        ouvir = c.get(f"/api/videos/{video['id']}/narracao/S02.wav")
+
+        assert c.post(f"/api/videos/{video['id']}/narracao/S02/refazer").status_code == 200
+        esperar(c, video, 8, "esperando_aprovacao")
+        depois = versoes()
+
+    assert ouvir.status_code == 200 and "no-store" in ouvir.headers["cache-control"]
+    assert all(antes.values())
+    assert depois["S02"] != antes["S02"]  # o endereço do player muda: o navegador busca o áudio novo
+    assert depois["S01"] == antes["S01"]  # a parte que não foi refeita continua igual
