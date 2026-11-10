@@ -23,7 +23,7 @@ Opções extras:
 
 Precisa de: Python 3.10+, Pillow e FFmpeg. A narração usa a API local do VoiceStudio.
 """
-import difflib, json, math, os, random, re, shutil, subprocess, sys, time, unicodedata, urllib.request, uuid, wave
+import difflib, json, math, os, random, re, shutil, subprocess, sys, time, unicodedata, urllib.request, uuid, wave, zlib
 from multiprocessing import Pool, cpu_count
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
@@ -736,9 +736,33 @@ class Rotulo(Elemento):
         colar(q, im, x + S(dx), y + S(dy), 0.6 + 0.4 * k, a)
 
 class Icone(Elemento):
+    # tarefa 44 (pedido do Wedson, 09/11: "tá muito paradinho"): depois de entrar, o bonequinho sobe e desce uns pixels e
+    # inclina um pouco, cada um no seu ritmo; "movimento" aumenta (2), diminui (0,5) ou tira (0) o balanço
+    BALANCO_PX, BALANCO_GRAUS = 5, 3.0
+    RITMO_SOBE, RITMO_INCLINA = 0.55, 0.4  # voltas por segundo
+
     def preparar(self):
         if self.s.get('som', 'pop'):
             self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+        # a fase e o ritmo vêm do próprio ícone (e não do hash do Python, que muda entre os processos do render paralelo):
+        # o mesmo bonequinho mexe igual em todos os quadros, e dois lado a lado não mexem juntos
+        semente = zlib.crc32(json.dumps([self.s.get('icone'), self.s.get('pos'), self.s.get('desloc'), self.cena],
+                                        sort_keys=True, default=str).encode())
+        self.fase = (semente % 6283) / 1000.0
+        self.ritmo = 0.85 + ((semente // 6283) % 31) / 100.0
+
+    def balanco(self, t):
+        """(quanto desce, em px da tela, e quanto inclina, em graus) no instante t: nada durante a entrada."""
+        forca = float(self.s.get('movimento', 1.0))
+        if forca <= 0:
+            return 0.0, 0.0
+        idade = t - self.t0
+        liga = clamp((idade - self.entra) / 0.4)  # começa macio, depois que o ícone terminou de entrar
+        if liga <= 0:
+            return 0.0, 0.0
+        sobe = math.sin(idade * 2 * math.pi * self.RITMO_SOBE * self.ritmo + self.fase)
+        inclina = math.sin(idade * 2 * math.pi * self.RITMO_INCLINA * self.ritmo + self.fase * 1.7)
+        return S(self.BALANCO_PX) * forca * liga * sobe, self.BALANCO_GRAUS * forca * liga * inclina
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t), 2.2); a = self.k_out(t)
         if a <= 0 or k <= 0: return
@@ -758,6 +782,10 @@ class Icone(Elemento):
             x, y = lerp(x, x2, kk), lerp(y, y2, kk)
         if self.s.get('pulsar'):
             k = k * (1 + 0.06 * math.sin(t * 6))
+        desce, inclina = self.balanco(t)
+        y += desce
+        if abs(inclina) > 0.05:
+            im = im.rotate(inclina, resample=Image.BICUBIC, expand=True)
         colar(q, im, x, y, k, a)
         if self.s.get('riscar'):
             tr = self.L.tempo(self.s['riscar'], self.cena)

@@ -124,7 +124,7 @@ Texto preso a um ponto do mapa (`pos` [longitude, latitude]; `desloc` em pixels)
 
 ### icone
 
-Ícone (adesivo) num ponto do mapa. `cor` em hexadecimal; aceita `mover`, `pulsar`, `riscar` e `som`.
+Ícone (adesivo) num ponto do mapa. `cor` em hexadecimal; aceita `mover`, `pulsar`, `riscar` e `som`. Depois de entrar, ele balança de leve sozinho (sobe e desce uns pixels e inclina um pouco, cada um no seu ritmo, como os navios na água); `movimento` muda a força: `0` deixa parado, `0.5` mais calmo, `2` o dobro.
 
 ```json
 {"tipo": "icone", "icone": "greek-temple", "pos": [12.48, 41.89], "tam": 120, "cor": "#a8261f", "em": ":roma"}
