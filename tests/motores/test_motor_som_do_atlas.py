@@ -54,19 +54,76 @@ def video(m, pasta, proj, teste=True):
 LINHA = {"tipo": "linha", "pontos": [[-70.0, -50.0], [-60.0, -20.0]], "cor": "#ffd84d", "dur": 1.0}
 
 
+def tipo(nome):
+    """'atlas/clique/03' -> 'clique'; o nome antigo fica como está."""
+    return nome.split("/")[1] if nome.startswith("atlas/") else nome
+
+
+ICONE = {"tipo": "icone", "icone": "skull-crossed-bones", "pos": [-60.0, -20.0]}
+
+
 def test_no_atlas_os_efeitos_colados_viram_um_so_e_o_mesmo_som_nao_repete_logo(m, tmp_path):
-    juntos = [dict(LINHA, em="S01+0.5") for _ in range(5)]  # cinco whooshes no mesmo instante, como aos 16,2 s do Karl
-    seguidos = [{"tipo": "icone", "icone": "skull-crossed-bones", "pos": [-60.0, -20.0], "em": f"S01+{t}"}
-                for t in ("2.0", "2.1", "2.25", "2.5")]  # colado (sai), a 0,25 s do primeiro (sai) e a 0,5 s (fica)
+    juntos = [dict(ICONE, em="S01+0.5") for _ in range(5)]  # cinco no mesmo instante, como os whooshes aos 16,2 s do Karl
+    seguidos = [dict(ICONE, em=f"S01+{t}") for t in ("2.0", "2.1", "2.25", "2.5")]  # colado (sai), a 0,25 s (sai), a 0,5 s
     elementos = juntos + seguidos
 
     atlas = video(m, tmp_path / "atlas", projeto("atlas", elementos)).sfx()
     satelite = video(m, tmp_path / "satelite", projeto("satelite", elementos)).sfx()
 
     assert all(b[0] - a[0] >= 0.12 for a, b in zip(atlas, atlas[1:]))  # nada colado
-    assert all(not (a[1] == b[1] and b[0] - a[0] < 0.3) for a, b in zip(atlas, atlas[1:]))
-    assert sum(1 for e in atlas if e[1] == "whoosh") == 1 and sum(1 for e in atlas if e[1] == "pop") == 2
+    assert all(not (tipo(a[1]) == tipo(b[1]) and b[0] - a[0] < 0.3) for a, b in zip(atlas, atlas[1:]))
+    assert [round(e[0] - 0.25, 1) for e in atlas] == [0.5, 2.0, 2.5]
     assert len(satelite) == 9  # o Roma em Mapas continua igual
+
+
+def test_no_atlas_cada_coisa_tem_o_seu_som_na_hora_certa(m, tmp_path):
+    """Como no Short do Karl do GeoGlobeTales: o clique no que aparece (ícone, rótulo, título), o boom só no perigo que
+    acende em vermelho e no tremor (um a cada 6 s, no máximo), o ding no alfinete com bandeira (até dois, longe um do
+    outro) e a linha desenhada em silêncio."""
+    texto = " ".join(["palavra"] * 34)  # uma cena de uns 12 s
+    elementos = [dict(ICONE, em="S01+0.5"),
+                 dict(ICONE, em="S01+2.0", brilho="#ff283c"),
+                 dict(LINHA, em="S01+3.0"),
+                 {"tipo": "impacto", "em": "S01+3.5"},
+                 {"tipo": "rotulo", "texto": "Punta Arenas", "bandeira": "Chile", "pos": [-70.9, -53.2], "em": "S01+5.0"},
+                 {"tipo": "rotulo", "texto": "Santiago", "bandeira": "Chile", "pos": [-70.6, -33.4], "em": "S01+6.5"},
+                 {"tipo": "titulo", "texto": "1998", "em": "S01+7.5"},
+                 {"tipo": "impacto", "em": "S01+9.0"},
+                 {"tipo": "pintar", "pais": "Chile", "em": "S01+10.0",
+                  "eventos": [{"tipo": "mover", "em": "S01+10.5", "para": [-20.0, 10.0], "dur": 1.2}]}]
+    ev = video(m, tmp_path, projeto("atlas", elementos, texto)).sfx()
+
+    assert [(round(e[0] - 0.25, 1), tipo(e[1])) for e in ev] == [
+        (0.5, "clique"), (2.0, "boom"), (3.5, "clique"), (5.0, "ding"), (6.5, "clique"), (7.5, "clique"), (9.0, "boom"),
+        (10.0, "clique"), (10.5, "whoosh")]  # o país pintado aparece com o clique e, ao mudar de lugar, passa com o whoosh
+    assert all(e[1].startswith("atlas/") for e in ev)
+
+
+def test_no_atlas_o_whoosh_vai_na_viagem_o_riser_no_mergulho_e_o_som_segue_o_lado(m, tmp_path):
+    cenas = [{"id": "S01", "texto": "Tudo começou aqui, no meio do continente.", "camera": [-60.0, -20.0, 1.5], "elementos": []},
+             {"id": "S02", "texto": "Depois ele seguiu para o leste, perto do mar.", "camera": [-40.0, -15.0, 1.5], "elementos": []},
+             {"id": "S03", "texto": "E então chegou bem perto deste ponto aqui.", "camera": [-41.0, -15.5, 4.0], "elementos": []},
+             {"id": "S04", "texto": "Por fim voltou para o oeste, para a cordilheira.", "camera": [-70.0, -25.0, 1.5],
+              "elementos": []}]
+    v = video(m, tmp_path, {**projeto("atlas", []), "cenas": cenas})
+    ev = v.sfx()
+    ini = v.L.inicio
+
+    leste = [e for e in ev if tipo(e[1]) == "whoosh" and abs(e[0] - ini["S02"]) < 0.05]
+    oeste = [e for e in ev if tipo(e[1]) == "whoosh" and abs(e[0] - ini["S04"]) < 0.05]
+    assert len(leste) == 1 and not leste[0][3]  # a câmera vai para a direita: o som passa da esquerda para a direita
+    assert len(oeste) == 1 and oeste[0][3]      # para a esquerda: o som espelhado
+    viagem = v.viagens[2]
+    riser = [e for e in ev if tipo(e[1]) == "riser"]
+    assert len(riser) == 1 and not any(tipo(e[1]) == "whoosh" and abs(e[0] - ini["S03"]) < 0.05 for e in ev)
+    assert abs(riser[0][0] + m.duracao_do_som(riser[0][1]) - (ini["S03"] + viagem["dur"])) < 0.05  # acaba na chegada
+
+
+def test_no_atlas_as_versoes_de_cada_som_se_revezam(m, tmp_path):
+    elementos = [dict(ICONE, em=f"S01+{0.5 + i:.1f}") for i in range(5)]
+    ev = video(m, tmp_path, projeto("atlas", elementos)).sfx()
+
+    assert len({e[1] for e in ev}) >= 4  # cinco cliques, pelo menos quatro arquivos diferentes
 
 
 def efeitos_do_filtro(m, pasta, tema):

@@ -3783,6 +3783,8 @@ class Video:
         colar(q, im, x, y, 1.0, a, registrar=False)
 
     def sfx(self):
+        if self.tema == 'atlas':
+            return sons_do_atlas(self)  # tarefa 67: os sons do GeoGlobeTales, cada um na sua hora
         ev = []
         for e in self.elems:
             ev.extend(e.sfx)
@@ -3793,26 +3795,147 @@ class Video:
         for g in self.globos.values():
             ev.append((g['t0'], 'whoosh', 0.35))
             ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', 0.45))
-        ev = sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
-        return sem_efeitos_colados(ev) if self.tema == 'atlas' else ev
+        return sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
 
-# Tarefa 67 (o vídeo 01 do Lupa no Mapa: 33 vezes dois efeitos colados; aos 16,2 s, cinco whooshes juntos, que somam e
-# estouram): no Atlas, os efeitos colados viram um só (fica o mais forte) e o mesmo som não repete em menos de 0,3 s.
+# Tarefa 67 (pedido do Wedson em 11/11: "a gente não tá cuidando muito bem do áudio"; e, ao aprovar os sons: "usado com
+# cuidado, na hora certa, no local certo e no jeito certo"). Os sons do Atlas seguem os do Short do Karl do GeoGlobeTales,
+# medidos efeito por efeito: o clique curto em tudo o que aparece (69% dos efeitos deles); o whoosh só quando a câmera
+# viaja, o globo gira, o cartão 3D se endireita, um painel entra ou o país muda de lugar (nunca na linha que se desenha);
+# o riser no mergulho da câmera, acabando na chegada; o boom só no perigo que acende em vermelho e no tremor; o ding em
+# até dois alfinetes com bandeira. Os sons ficam em assets/sfx/atlas (Kenney, CC0, e gerados; ver LICENCA.txt), com
+# várias versões de cada que se revezam. Os efeitos colados (menos de 0,12 s) viram um só, o mais importante, e o mesmo
+# tipo não repete em menos de 0,3 s (o vídeo do Karl tinha cinco whooshes juntos aos 16,2 s, que somavam e estouravam).
+SONS_DO_ATLAS = os.path.join(ASSETS, 'sfx', 'atlas')
+GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8}
+PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'ding': 2, 'clique': 1, 'velho': 0}
 COLADO_S, MESMO_SOM_S = 0.12, 0.3
-# e cada repetição do mesmo efeito sai num tom um pouco diferente (o ouvido percebe a cópia idêntica)
+BOOM_A_CADA_S, DING_NO_MAXIMO, DING_A_CADA_S = 6.0, 2, 8.0
+MERGULHO_ZOOM = 2.2       # a viagem que aproxima isso ou mais é um mergulho: riser em vez de whoosh
+CAUDA_DO_WHOOSH = 0.4     # s: o fim de cada whoosh é a reverberação
+PAINEIS_QUE_ENTRAM = ('cartao', 'grafico', 'barras', 'lupa', 'corte', 'esquema')
+# e cada repetição do clique e do ding sai num tom um pouco diferente (o ouvido percebe a cópia idêntica)
 TONS_DO_EFEITO = (1.0, 0.94, 1.06, 0.97, 1.03, 0.91)
+_DURACOES = {}
 
-def sem_efeitos_colados(ev):
-    saida = []
-    for t, nome, ganho in ev:
-        if saida and t - saida[-1][0] < COLADO_S:
-            if ganho > saida[-1][2]:
-                saida[-1] = (saida[-1][0], nome, ganho)
+def duracao_do_som(nome):
+    """A duração, em segundos, de assets/sfx/<nome>.wav."""
+    if nome not in _DURACOES:
+        with wave.open(os.path.join(ASSETS, 'sfx', nome + '.wav')) as w:
+            _DURACOES[nome] = w.getnframes() / w.getframerate()
+    return _DURACOES[nome]
+
+def sons_de(tipo):
+    """As versões de um tipo de som do Atlas ('atlas/clique/01', ...), com a duração de cada."""
+    pasta = os.path.join(SONS_DO_ATLAS, tipo)
+    nomes = sorted(f[:-4] for f in os.listdir(pasta) if f.endswith('.wav')) if os.path.isdir(pasta) else []
+    return [(f'atlas/{tipo}/{n}', duracao_do_som(f'atlas/{tipo}/{n}')) for n in nomes]
+
+def perigo(s):
+    """O que acende em vermelho (o brilho da caveira, das algemas, do X): é o boom."""
+    try:
+        r, g, b = hexcor(s['brilho'])[:3]
+    except (KeyError, ValueError, TypeError, IndexError):
+        return False
+    return r >= 0xc0 and g <= 0x70 and b <= 0x80
+
+def tipo_do_som(e, t, nome):
+    """O som do Atlas para um efeito que o elemento pediu: 'clique', 'ding', 'whoosh', 'boom', 'velho' (o tique do botão
+    de curtir e o mar ficam como eram) ou None (sem som)."""
+    tipo = e.s['tipo']
+    if nome in ('tique', 'mar'):
+        return 'velho'
+    if tipo == 'linha':
+        return None
+    if tipo == 'impacto':
+        return 'boom'
+    no_comeco = abs(t - e.t0) < 1e-6
+    if tipo == 'pintar':
+        if no_comeco:
+            return 'boom' if perigo(e.s) else 'clique'
+        evento = next((ev for ev, te in e.eventos if abs(te - t) < 1e-6), {})
+        return 'whoosh' if evento.get('tipo') == 'mover' else 'clique'
+    if tipo in PAINEIS_QUE_ENTRAM:
+        return 'whoosh' if no_comeco else ('clique' if nome in ('pop', 'impacto') else None)
+    if tipo == 'frota':
+        return 'clique' if nome == 'pop' else None
+    return 'boom' if perigo(e.s) else 'clique'
+
+def sons_do_atlas(v):
+    ev = []  # (instante, tipo, detalhes)
+    for e in v.elems:
+        for t, nome, ganho in e.sfx:
+            if t is None:
+                continue
+            tipo = tipo_do_som(e, t, nome)
+            if tipo:
+                det = {'nome': nome, 'ganho': ganho}
+                if tipo == 'whoosh':  # o painel que entra é rápido; o país que muda de lugar dura o que o movimento dura
+                    movimento = next((ev for ev, te in getattr(e, 'eventos', []) if abs(te - t) < 1e-6), None)
+                    det['dur'] = float(movimento.get('dur', 1.6)) if movimento else 0.6
+                ev.append((t, tipo, det))
+        if e.s['tipo'] == 'rotulo':  # o rótulo (o nome do lugar) entrava mudo; no GeoGlobeTales, ele entra com o clique
+            ev.append((e.t0, 'ding' if e.s.get('bandeira') or e.s.get('alfinete') else 'clique', {}))
+    for i, viagem in v.viagens.items():
+        cid = v.L.ordem[i]
+        t0 = v.partida.get(i, v.L.inicio[cid])
+        ini, alvo = v.ini_forcado.get(i) or v.fim_da_cena(i - 1), v.cams[i]
+        chegada = t0 + viagem['dur']
+        if alvo[2] / max(ini[2], 0.1) >= MERGULHO_ZOOM and sons_de('riser'):
+            risers = sons_de('riser')
+            cabem = [r for r in risers if r[1] <= viagem['dur'] + 0.8]
+            nome, dur = max(cabem, key=lambda r: r[1]) if cabem else min(risers, key=lambda r: r[1])
+            ev.append((max(0.0, chegada - dur), 'riser', {'arquivo': nome}))
+        else:
+            ev.append((t0, 'whoosh', {'dur': viagem['dur'], 'espelhar': alvo[0] < ini[0]}))
+    for g in v.globos.values():
+        ev.append((g['t0'], 'whoosh', {'dur': 1.2}))
+        ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', {'dur': 0.9, 'espelhar': True}))
+    for c in v.proj['cenas']:
+        if c.get('cartao_3d'):
+            cfg = c['cartao_3d'] if isinstance(c['cartao_3d'], dict) else {}
+            ev.append((v.L.inicio[c['id']] + float(cfg.get('segura', 0.0)), 'whoosh', {'dur': float(cfg.get('dur', 1.2))}))
+    ev = sorted((x for x in ev if 0 <= x[0] < v.L.total), key=lambda x: (x[0], -PRIORIDADE_DO_SOM[x[1]]))
+    # com cuidado: o boom no máximo a cada 6 s, e o ding em dois alfinetes, longe um do outro; o resto vira clique
+    contido, ultimo_boom, dings = [], -1e9, []
+    for t, tipo, det in ev:
+        if tipo == 'boom':
+            if t - ultimo_boom < BOOM_A_CADA_S:
+                tipo = 'clique'
+            else:
+                ultimo_boom = t
+        elif tipo == 'ding':
+            if len(dings) >= DING_NO_MAXIMO or (dings and t - dings[-1] < DING_A_CADA_S):
+                tipo = 'clique'
+            else:
+                dings.append(t)
+        contido.append((t, tipo, det))
+    limpo = []
+    for t, tipo, det in contido:
+        if limpo and t - limpo[-1][0] < COLADO_S:
+            if PRIORIDADE_DO_SOM[tipo] > PRIORIDADE_DO_SOM[limpo[-1][1]]:
+                limpo[-1] = (limpo[-1][0], tipo, det)
             continue
-        if any(n == nome and t - tt < MESMO_SOM_S for tt, n, _g in saida[-4:]):
+        if any(tp == tipo and t - tt < MESMO_SOM_S for tt, tp, _d in limpo[-4:]):
             continue
-        saida.append((t, nome, ganho))
-    return saida
+        limpo.append((t, tipo, det))
+    saida, vezes = [], {}
+    for t, tipo, det in limpo:
+        if tipo == 'velho':
+            saida.append((t, det['nome'], det['ganho'], False))
+            continue
+        versoes = sons_de(tipo)
+        if not versoes:
+            continue
+        n = vezes.get(tipo, 0); vezes[tipo] = n + 1
+        if tipo == 'riser':
+            nome = det['arquivo']
+        elif tipo == 'whoosh':  # do tamanho da viagem: revezando as duas versões mais parecidas
+            perto = sorted(versoes, key=lambda s: abs(s[1] - CAUDA_DO_WHOOSH - det['dur']))[:2]
+            nome = perto[n % len(perto)][0]
+        else:
+            nome = versoes[n % len(versoes)][0]
+        saida.append((t, nome, GANHO_DO_ATLAS[tipo], bool(det.get('espelhar'))))
+    return sorted(saida, key=lambda x: x[0])
 
 # ----------------------------------------------------------------- render paralelo
 _V = None
@@ -3862,18 +3985,21 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
     rot2 = ['[narr]']
     vol_sfx = float(proj.get('volume_efeitos', 0.55))
     atlas, vezes = proj.get('tema') == 'atlas', {}
-    for (tt, nome, g) in video.sfx():
+    for efeito in video.sfx():
+        tt, nome, g = efeito[:3]
+        espelhar = len(efeito) > 3 and efeito[3]  # tarefa 67: o whoosh passa para o lado em que a câmera vai
         arq = os.path.join(ASSETS, 'sfx', nome + '.wav')
         if not os.path.exists(arq):
             continue
         entradas += ['-i', arq]
         ms = int(tt * 1000)
-        tom = ''
-        if atlas:  # tarefa 67: a repetição do mesmo efeito num tom um pouco diferente
-            f = TONS_DO_EFEITO[vezes.get(nome, 0) % len(TONS_DO_EFEITO)]
-            vezes[nome] = vezes.get(nome, 0) + 1
+        tom = 'aformat=channel_layouts=stereo,pan=stereo|c0=c1|c1=c0,' if espelhar else ''
+        tipo = nome.split('/')[1] if nome.startswith('atlas/') else nome
+        if atlas and tipo in ('clique', 'ding', 'pop'):  # tarefa 67: a repetição num tom um pouco diferente
+            f = TONS_DO_EFEITO[vezes.get(tipo, 0) % len(TONS_DO_EFEITO)]
+            vezes[tipo] = vezes.get(tipo, 0) + 1
             if f != 1.0:
-                tom = f'aresample=48000,asetrate={round(48000 * f)},aresample=48000,'
+                tom += f'aresample=48000,asetrate={round(48000 * f)},aresample=48000,'
         filtros.append(f'[{n}:a]{tom}volume={g * vol_sfx:.3f},adelay={ms}|{ms}[s{n}]'); rot2.append(f'[s{n}]'); n += 1
     musica = None
     md = os.path.join(pasta, 'musica')
