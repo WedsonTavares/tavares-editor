@@ -90,6 +90,7 @@ class Contexto:
     sugestoes: "object" = None  # servidor.seo.SugestoesDoYouTube (o autocompletar, para o SEO do pacote)
     mineradora: "object" = None  # servidor.mineracao.Mineradora (a pesquisa de nichos, ao lado da fila)
     conversas: "object" = None   # servidor.conversa.Conversas (a Conversa do Inspetor, ao lado da fila)
+    comfyui: "object" = None     # servidor.comfyui.ComfyUILocal (tarefa 61b: as figurinhas do Atlas)
 
 
 class CicloDeVida:
@@ -146,7 +147,7 @@ def _erro_em_portugues(erro: dict) -> str:
 
 def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
               voicestudio: VoiceStudio | None = None, claude: Claude | None = None, motores=None, conferente=None,
-              programas=None, atualizador=None, google=None, ytdlp=None, sugestoes=None) -> FastAPI:
+              programas=None, atualizador=None, google=None, ytdlp=None, sugestoes=None, comfyui=None) -> FastAPI:
     from servidor.contas import Contas
     from servidor.etapas import Etapas
     from servidor.fila import Fila
@@ -195,6 +196,10 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         from servidor.ytdlp import YtdlpDeVerdade
         ytdlp = YtdlpDeVerdade()
     ctx.ytdlp = ytdlp
+    if comfyui is None:  # tarefa 61b: o ComfyUI do D:, ligado só para preparar as figurinhas do Atlas
+        from servidor.comfyui import ComfyUILocal
+        comfyui = ComfyUILocal()
+    ctx.comfyui = comfyui
     if sugestoes is None:
         from servidor.seo import SugestoesDoYouTube
         sugestoes = SugestoesDoYouTube()

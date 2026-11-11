@@ -523,9 +523,10 @@ def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
     return arquivo_saida, arquivo_saida.replace(".mp4", "_previa.mp4")
 
 
-def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None) -> dict:
+def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
-    do canal (tarefa 53)."""
+    do canal (tarefa 53). Tarefa 61b: "figurinhas" (pasta, projeto) -> problemas prepara as figurinhas e os retratos do
+    Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa."""
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
         if tema and isinstance(bruto, dict):
@@ -545,7 +546,10 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
     if isinstance(bruto, dict):  # o ícone "autor/nome" que a IA achou no game-icons.net vem antes da conferência
         icones_da_internet.trazer(arquivo.parent, bruto)
         fotos = fotos_da_internet.trazer(arquivo.parent, bruto)  # tarefa 48: e a foto do Wikimedia Commons
-    if (problemas := fotos + _conferir_elementos(bruto, arquivo.parent)):
+    problemas = fotos + _conferir_elementos(bruto, arquivo.parent)
+    if not problemas and figurinhas is not None and isinstance(bruto, dict):
+        problemas = figurinhas(arquivo.parent, bruto)
+    if problemas:
         raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}

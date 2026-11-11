@@ -47,6 +47,46 @@ class SistemaFalso:
         self.pedidos.append(("lixeira", pasta))
 
 
+class ComfyUIFalso:
+    """Tarefa 61b: faz o papel do ComfyUI (o FLUX que desenha e o BiRefNet que recorta), instalado ou não. Anota o que fez."""
+    def __init__(self, instalado: bool = True, sem_memoria: bool = False):
+        self.instalado = instalado
+        self.sem_memoria = sem_memoria  # o PC sem memória livre para o FLUX: o ComfyUI não liga
+        self.chamadas: list[tuple] = []
+
+    def disponivel(self) -> bool:
+        return self.instalado
+
+    def onde(self) -> str:
+        return r"D:\ComfyUI\ComfyUI_windows_portable"
+
+    def sessao(self, registrar=None):
+        from contextlib import contextmanager
+
+        @contextmanager
+        def aberta():
+            if self.sem_memoria:
+                from servidor.comfyui import ComfyUIIndisponivel
+                raise ComfyUIIndisponivel("pouca memória livre para o FLUX: 11,7 GB (ele precisa de uns 20)")
+            self.chamadas.append(("liga",))
+            try:
+                yield self
+            finally:
+                self.chamadas.append(("desliga",))
+        return aberta()
+
+    def gerar(self, pedido: str, semente: int = 0):
+        from PIL import Image, ImageDraw
+        self.chamadas.append(("gerar", pedido))
+        im = Image.new("RGBA", (96, 128), (0, 0, 0, 0))
+        ImageDraw.Draw(im).ellipse((20, 10, 76, 118), fill=(200, 30, 30, 255))
+        return im
+
+    def recortar(self, imagem):
+        self.chamadas.append(("recortar", imagem.size))
+        return imagem.convert("RGBA")
+
+
 @dataclass
 class VoiceStudioFalso:
     """Faz o papel do VoiceStudio: vozes combinadas, ou fechado."""
@@ -680,7 +720,7 @@ class Painel:
 
 
 def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None, atualizador=None, google=None, ytdlp=None,
-           sugestoes=None, **config):
+           sugestoes=None, comfyui=None, **config):
     sistema = SistemaFalso(area_de_trabalho_=tmp_path / "Desktop")
     desligou = threading.Event()
     cfg = Config(pasta_dados=tmp_path / "dados", token=TOKEN, porta=8765, **config)
@@ -690,7 +730,7 @@ def montar(tmp_path, claude=None, motores=None, conferente=None, programas=None,
     conferente = conferente or ConferenteFalso()
     app = criar_app(cfg, sistema=sistema, ao_desligar=desligou.set, voicestudio=voicestudio, claude=claude, motores=motores, conferente=conferente,
                      programas=programas, atualizador=atualizador, google=google or GoogleFalso(), ytdlp=ytdlp or YtdlpFalso(),
-                     sugestoes=sugestoes or SugestoesFalsas())
+                     sugestoes=sugestoes or SugestoesFalsas(), comfyui=comfyui or ComfyUIFalso())
     app.state.voicestudio_falso = voicestudio
     app.state.claude_falso = claude
     app.state.motor_falso = motores

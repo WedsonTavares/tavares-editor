@@ -13,6 +13,7 @@ Leia junto: `HANDOFF.md` (histórico e estado de cada tarefa), `docs/decisoes.md
 | Banco, contas do Claude e chave do YouTube (fora do Git) | `%LOCALAPPDATA%\TavaresEditor` (`C:\Users\wedso\AppData\Local\TavaresEditor`) |
 | O código, para desenvolver (clone de trabalho do Claude Code) | `C:\Users\wedso\Desktop\Códigos Wedson Tavares\tavares-editor` |
 | Python do painel | `C:\Users\wedso\Desktop\Tavares Editor\.venv\Scripts\python.exe` |
+| ComfyUI (as figurinhas do Atlas, tarefa 61b), com o FLUX.1 schnell e o BiRefNet. O painel liga e desliga sozinho e pede uns 20 GB de memória livre | `D:\ComfyUI\ComfyUI_windows_portable` (outro lugar: a variável `TAVARES_COMFYUI`) |
 
 ## Como trabalhar no código
 
@@ -69,6 +70,8 @@ No Windows, uns dez testes são pulados de propósito, com o motivo na saída. E
 6. **Placa de vídeo.** O NVENC só existe no pcprincipal; no Linux tudo sai pela CPU. A conferência do vídeo final acusa a queda para a CPU pelo log ("CPU" no mapa, "processador (libx264)" no documentário).
 7. **yt-dlp.** Precisa estar atualizado e precisa do Deno. A versão de abril de 2024 devolve a aba de Shorts vazia. Com a de outubro de 2026, a busca do original do Short 02 no @MapExtraa funcionou (achou o `T28kXhmtyfo`).
 8. **FFmpeg.** O do winget (Gyan.FFmpeg) traz o ffprobe. O painel mede a mídia pelo `ffmpeg -i`, que funciona sem o ffprobe.
+9. **Saída dos motores (11/11).** No Windows, a saída por cano usava o cp1252, e o caminho com emoji ("a pé 🚶🌍") derrubava o motor no fim do quadro-chave. O painel manda os motores escreverem em UTF-8, cada motor se garante sozinho e a pasta nova não leva emoji.
+10. **Memória para o ComfyUI (11/11).** O FLUX carrega uns 17 GB. Com o VoiceStudio aberto sobravam de 8 a 12 GB de memória virtual, e o ComfyUI caía levando outros programas junto. A paginação ficou no C:, de 16 a 40 GB (a do D: o Windows nunca criou), e o painel não liga o ComfyUI com menos de 20 GB livres.
 
 ## Estado das tarefas em 08/11/2026
 

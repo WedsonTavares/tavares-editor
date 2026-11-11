@@ -1431,13 +1431,29 @@ class Etapas:
 
     @staticmethod
     def _creditos_das_fotos(pasta: Path) -> str:
-        """Tarefa 48: os créditos das fotos que o projeto do mapa usa (vazio sem foto)."""
-        from servidor import fotos_da_internet
+        """Tarefa 48: os créditos das fotos que o projeto do mapa usa (vazio sem foto). Tarefa 61b: e os das fotos do Commons
+        que viraram figurinha ou retrato no Atlas."""
+        from servidor import figurinhas, fotos_da_internet
         try:
             projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return ""
-        return fotos_da_internet.para_a_descricao(pasta, projeto) if isinstance(projeto, dict) else ""
+        if not isinstance(projeto, dict):
+            return ""
+        partes = [fotos_da_internet.para_a_descricao(pasta, projeto), figurinhas.para_a_descricao(pasta, projeto)]
+        return "\n".join(dict.fromkeys(linha for parte in partes for linha in parte.splitlines() if linha))
+
+    def _figurinhas(self, registrar):
+        """Tarefa 61b: prepara as figurinhas e os retratos do Atlas (Commons ou ComfyUI) antes do motor. O problema da
+        máquina (ComfyUI ausente, sem memória) para a etapa com o aviso para o Wedson, sem voltar para a IA."""
+        from servidor import figurinhas
+
+        def preparar(pasta, projeto):
+            try:
+                return figurinhas.preparar(pasta, projeto, self.ctx.comfyui, registrar)
+            except figurinhas.SemComfyUI as e:
+                raise FalhaDaEtapa(str(e)) from e
+        return preparar
 
     def _conta_do_youtube(self, video: dict):
         """A conta do YouTube do perfil (a chave e a cota), para os títulos mais vistos do tema. Sem perfil, nada."""
@@ -1719,7 +1735,8 @@ class Etapas:
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:
             self._exigir_contexto(pasta, marca, "o ajuste")
-            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"))
+            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"),
+                                self._figurinhas(registrar))
         except (FalhaDaEtapa, ProjetoInvalido) as e:
             shutil.copy2(guardar / "projeto.json", arquivo)
             registrar("O projeto anterior foi restaurado; o ajuste não foi aplicado.")
@@ -1856,7 +1873,8 @@ class Etapas:
         pasta = Path(video["pasta"])
         for tentativa in range(CORRECOES_DO_PROJETO + 1):
             try:
-                validar_e_completar(pasta / "projeto.json", self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"))
+                validar_e_completar(pasta / "projeto.json", self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
+                                    self._figurinhas(registrar))
                 return sessao
             except ProjetoInvalido as e:
                 if tentativa == CORRECOES_DO_PROJETO:
@@ -1913,7 +1931,8 @@ class Etapas:
                 registrar("A IA conferiu o desenho e não precisou mudar nada.")
                 break
             try:
-                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"))
+                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
+                                    self._figurinhas(registrar))
             except ProjetoInvalido as e:
                 raise FalhaDaEtapa(f"A revisão do desenho estragou o projeto: {e}") from e
             registrar("A IA corrigiu o projeto de cenas; conferindo de novo.")

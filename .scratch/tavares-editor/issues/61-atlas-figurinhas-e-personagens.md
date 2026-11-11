@@ -26,7 +26,8 @@ De onde vêm as imagens (tudo grátis, testado em 11/11 no D:):
 - [x] O projeto pede a imagem de cada figurinha de um destes jeitos (feito na 61a, como na foto):
   - `"imagem"`: o nome do arquivo no Commons, para a foto real;
   - `"gerar"`: o pedido em inglês, para o desenho ou o objeto em 3D.
-- [ ] Antes de validar, o painel traz a foto do Commons (nome e licença conferidos) ou gera a imagem no ComfyUI, recorta no BiRefNet e grava em `figurinhas/` na pasta do vídeo. Na revisão, a mesma imagem não é gerada de novo.
-- [ ] O painel liga o ComfyUI só durante o quadro-chave e desliga no fim, porque ele ocupa 17 GB de memória. Se o ComfyUI não estiver instalado, avisa em português. O caminho padrão é `D:\ComfyUI\ComfyUI_windows_portable`.
-- [ ] Os créditos das fotos vão para a descrição, como os das fotos de hoje.
-- [ ] Testes, com um ComfyUI de mentira.
+- [x] Antes de validar, o painel traz a foto do Commons (nome e licença conferidos) ou gera a imagem no ComfyUI, recorta no BiRefNet e grava em `figurinhas/` na pasta do vídeo (`servidor/figurinhas.py`, `servidor/comfyui.py`). Na revisão, a mesma imagem não é gerada de novo. A foto que não serve volta para a IA antes de ligar o ComfyUI.
+- [x] O painel liga o ComfyUI só durante o quadro-chave e desliga no fim, porque ele ocupa 17 GB de memória. O caminho padrão é `D:\ComfyUI\ComfyUI_windows_portable`. Com menos de 20 GB de memória livre, ele nem liga: o FLUX caiu uma vez com 12 GB livres e levou outros programas junto. O problema da máquina (não instalado, sem memória, caiu) para a etapa com o aviso para o Wedson, em vez de voltar para a IA trocar a figurinha por ícone.
+- [x] Os créditos das fotos vão para a descrição, como os das fotos de hoje.
+- [x] Testes, com um ComfyUI de mentira (`tests/servidor/test_figurinhas_preparo.py`).
+- [ ] Conferir com o ComfyUI de verdade depois de reiniciar o PC com a paginação nova (o teste de 11/11 caiu por falta de memória).
