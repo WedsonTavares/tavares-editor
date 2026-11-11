@@ -728,6 +728,22 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
         <dt>Formato</dt><dd>{NOME_DO_FORMATO[canal.formato]}</dd>
         <dt>Estilo</dt><dd>{estilos.find((e) => e.id === canal.estilo)?.nome ?? canal.estilo}</dd>
         <dt>Voz</dt><dd>{canal.voz.nome}</dd>
+        {canal.estilo === "mapa" && (
+          <>
+            <dt>Visual do mapa</dt>
+            <dd>
+              <select className="entrada" value={canal.tema_mapa ?? "pergaminho"} aria-label="Visual do mapa do canal" onChange={async (e) => {
+                const tema = e.target.value as "pergaminho" | "satelite";
+                const { data, error } = await api.PUT("/api/canais/{canal_id}/tema-do-mapa", { params: { path: { canal_id: canal.id } }, body: { tema } });
+                if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
+              }}>
+                <option value="pergaminho">Pergaminho (ilustrado)</option>
+                <option value="satelite">Satélite (realista, o mundo inteiro)</option>
+              </select>
+              <span className="dica"> Vale do próximo quadro-chave em diante.</span>
+            </dd>
+          </>
+        )}
         {canal.estilo === "documentario" && (
           <>
             <dt>Imagens</dt>

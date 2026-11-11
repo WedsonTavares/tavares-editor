@@ -7,6 +7,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `titulo`: o título do vídeo.
 - `arquivo_saida`: o nome do MP4 (o painel preenche).
 - `voz`: a voz do canal (o painel preenche; não precisa escrever).
+- `tema`: o visual do mapa, `pergaminho` (o ilustrado, o padrão) ou `satelite` (o realista). O painel preenche pelo canal; veja "O visual satélite".
 - `fps` 30, `respiro_inicial` 0.3, `pausa_entre_cenas` 0.12, `respiro_final` 1.2, `palavras_por_minuto` 165, `legendas` true: use estes valores.
 - `cenas`: a lista de cenas, na ordem da fala.
 - `pronuncia` (opcional): os nomes que a voz IA lê errado, com a grafia de pronúncia: `{"Arles": "Árlis"}`. Só a voz usa (palavra inteira, sem diferença de maiúscula); o `texto`, a `fala` e a legenda ficam com a grafia certa.
@@ -16,7 +17,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `id`: S01, S02, S03... (na ordem).
 - `texto`: a frase como aparece na legenda (números em algarismos: "3 meses").
 - `fala`: a mesma frase como a voz lê (números por extenso: "três meses").
-- `camera`: [longitude, latitude, zoom]. Zoom 1 mostra o Mediterrâneo inteiro; 2,4 aproxima a Itália. O zoom vai de 0,95 a 8 (acima de 6 a imagem já perde um pouco de nitidez). O mapa cobre de -14 a 46 de longitude e de 0 a 72 de latitude. A primeira cena precisa de câmera; numa cena sem `camera`, a câmera fica onde estava na cena anterior.
+- `camera`: [longitude, latitude, zoom]. Zoom 1 mostra o Mediterrâneo inteiro; 2,4 aproxima a Itália. O zoom vai de 0,95 a 8 (acima de 6 a imagem já perde um pouco de nitidez). O mapa de pergaminho cobre de -14 a 46 de longitude e de 0 a 72 de latitude; o satélite, o mundo inteiro (de -180 a 180 e de -85 a 85). A primeira cena precisa de câmera; numa cena sem `camera`, a câmera fica onde estava na cena anterior.
 - `elementos`: o que aparece na cena (lista abaixo).
 - `luz` (opcional): as cores do mapa no clima da cena (veja "Variedade do cenário"). Sem `luz`, a cena continua a luz da anterior; `"dia"` volta ao mapa de sempre. O projeto também aceita um `luz` para o vídeo todo.
 - `ambiente` (opcional): partículas por cima do mapa, só nesta cena: `brasas`, `neve`, `chuva`, `poeira` ou `fumaca`.
@@ -67,6 +68,16 @@ Pedido do Wedson em 10/11: "está um cenário muito repetitivo, de só um mapinh
  "elementos": [{"tipo": "impacto", "em": ":atacaram"}]}
 ```
 
+## O visual satélite (tarefa 53)
+
+Pedido do Wedson em 10/11, com uma imagem do Brasil em satélite: "quero o globo com esse nível no começo; se começar moderno, tem que ser moderno no Short todo". Com `"tema": "satelite"` (o painel põe pelo canal):
+
+- O mapa é o mundo como a NASA fotografou (mata, cerrado, deserto, neve, o mar com a profundidade em azul), com as fronteiras finas dos países e dos estados. Vale o mundo inteiro: a câmera vai a qualquer lugar.
+- O globo da abertura é a Terra no espaço, com atmosfera azul e estrelas, e mergulha no mesmo satélite do mapa.
+- O zoom quer dizer o mesmo do pergaminho (1 mostra uns 50 graus de largura); a imagem é nítida até o nível de país, estado ou região (zoom até uns 5). Detalhe menor (uma cidade, um vale) vai numa lupa.
+- O país ou o estado de que a fala trata entra com o `destaque` (abaixo). Fotos em cor (nada de gravura) e as luzes de cor combinam.
+- As `zonas` são só do pergaminho (desenhadas para o Mediterrâneo).
+
 ## O globo (na cena)
 
 A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
@@ -102,6 +113,14 @@ A foto demonstra o fato que a fala conta naquele momento (pedido do Wedson em 10
 ```json
 {"tipo": "foto", "imagem": "Pompey the Great, mid 1st cent. BCE, Ny Carlsberg Glyptotek, Copenhagen (36023583270).jpg",
  "legenda": "POMPEU, O GRANDE", "em": ":pompeu", "ate": ":lei", "y": 900}
+```
+
+### destaque
+
+O contorno de um país ou de um estado, branco com brilho, correndo em volta da fronteira (`entrada`, em segundos, padrão 1,4), com um véu claro por dentro depois que fecha. `pais`: o nome em português ("Brasil", "França", "Estados Unidos") ou o código ("BRA"); `estado`: o nome do estado ou província ("Bahia", "Texas"), com o `pais` quando o nome se repete. `cor` (padrão branco; amarelo `#ffd84d` para o segundo destaque), `larg` (padrão 5), `veu` (de 0 a 0,3; padrão 0,05). Vale nos dois visuais. Entra na palavra que nomeia o lugar e sai quando o assunto muda.
+
+```json
+{"tipo": "destaque", "pais": "Brasil", "em": ":brasil", "ate": "S03"}
 ```
 
 ### impacto

@@ -394,6 +394,7 @@ class Mapa:
         self.meta = json.load(open(os.path.join(ASSETS, 'mapa_meta.json')))
         m = self.meta
         self.k = m['k']; self.cx = m['cx']; self.lon0 = m['lon0']; self.lat1 = m['lat1']
+        self.k_zoom = self.k  # tarefa 53: o k que dá o sentido do zoom (no satélite, a base pode ter menos resolução)
         base = Image.open(os.path.join(ASSETS, 'mapa_base.jpg')).convert('RGB')
         self.BW, self.BH = base.size
         self.niveis = {1: base, 2: base.reduce(2), 3: base.reduce(3)}
@@ -402,6 +403,11 @@ class Mapa:
 
     def proj(self, lon, lat):
         return ((lon - self.lon0) * self.cx * self.k, (self.lat1 - lat) * self.k)
+
+    def proj_pergaminho(self, lon, lat):
+        """O ponto na base do pergaminho, onde estão as máscaras do mar e das zonas (tarefa 53: no satélite também)."""
+        m = getattr(self, '_pergaminho', None) or self.meta
+        return ((lon - m['lon0']) * m['cx'] * m['k'], (m['lat1'] - lat) * m['k'])
 
     def unproj(self, x, y):
         return (x / (self.cx * self.k) + self.lon0, self.lat1 - y / self.k)
@@ -468,6 +474,147 @@ class Mapa:
                 lay.putalpha(al)
             out.paste(lay.convert('RGB'), (px0, py0), lay)
         return out, cx
+
+# ----------------------------------------------------------------- tema satélite (tarefa 53)
+# Pedido do Wedson em 10/11 (com uma imagem do Brasil em satélite, contorno branco com brilho): "quero o globo com esse
+# nível no começo; se começar moderno, tem que ser moderno no Short todo; não esqueça o globo animado". O projeto com
+# "tema": "satelite" usa o mundo como a NASA fotografou (Blue Marble com relevo e batimetria) no globo e no mapa plano,
+# do mundo inteiro, com as fronteiras finas dos países e dos estados. Ver scripts/gerar_satelite.py.
+SATELITE = os.path.join(ASSETS, 'satelite')
+SAT_COLUNAS, SAT_LINHAS, SAT_LADO, SAT_PX_GRAU = 8, 4, 2700, 60.0  # 21600x10800 em blocos, 60 px por grau
+K_DO_ZOOM = 84.6       # px do mapa base por grau no zoom 1, o mesmo do pergaminho: o zoom quer dizer o mesmo nos dois temas
+BASE_MAXIMA = 9000     # px: a base maior que isso perde resolução (o vídeo que vai de um continente a outro)
+_FRONTEIRAS = None
+
+def fronteiras():
+    global _FRONTEIRAS
+    if _FRONTEIRAS is None:
+        _FRONTEIRAS = json.load(open(os.path.join(SATELITE, 'fronteiras.json'), encoding='utf-8'))
+    return _FRONTEIRAS
+
+def chave_de_nome(nome):
+    return unicodedata.normalize('NFKD', str(nome)).encode('ascii', 'ignore').decode().lower().strip()
+
+def aneis_de(pais=None, estado=None):
+    """Os contornos de um país ("Brasil", "Brazil" ou "BRA") ou de um estado ("Bahia"; com o país, quando o nome se
+    repete). None se não existir."""
+    f = fronteiras()
+    codigo = f['nomes'].get(chave_de_nome(pais)) if pais else None
+    if estado:
+        alvo = chave_de_nome(estado)
+        achados = [e for k, e in f['estados'].items() if k.split(':', 1)[1] == alvo and (codigo is None or e['pais'] == codigo)]
+        return achados[0]['aneis'] if achados else None
+    return f['paises'][codigo]['aneis'] if codigo else None
+
+def cameras_do_projeto(proj):
+    cams, atual = [], None
+    for c in proj['cenas']:
+        atual = tuple(c['camera']) if c.get('camera') else atual
+        if atual:
+            cams.append(atual)
+    return cams
+
+def recorte_do_mundo(lon0, lon1, lat0, lat1):
+    """O pedaço do mundo entre as longitudes e latitudes (60 px por grau), lendo só os blocos dele."""
+    x0, x1 = int((lon0 + 180) * SAT_PX_GRAU), int(math.ceil((lon1 + 180) * SAT_PX_GRAU))
+    y0, y1 = int((90 - lat1) * SAT_PX_GRAU), int(math.ceil((90 - lat0) * SAT_PX_GRAU))
+    saida = Image.new('RGB', (x1 - x0, y1 - y0))
+    for linha in range(y0 // SAT_LADO, (y1 - 1) // SAT_LADO + 1):
+        for coluna in range(x0 // SAT_LADO, (x1 - 1) // SAT_LADO + 1):
+            bloco = Image.open(os.path.join(SATELITE, 'blocos', f'b_{linha}_{coluna}.jpg'))
+            saida.paste(bloco, (coluna * SAT_LADO - x0, linha * SAT_LADO - y0))
+    return saida
+
+class MapaSatelite(Mapa):
+    """O mapa plano do tema satélite: a base é montada para a região que as câmeras do vídeo mostram (com folga), na
+    mesma projeção do pergaminho (x = longitude x cos(latitude do meio) x k; y = latitude x k), e por cima vão as
+    fronteiras finas, desenhadas a cada quadro (ficam nítidas em qualquer zoom). O território do pergaminho (camada
+    roma_67ac) é levado para esta projeção."""
+    def __init__(self, proj):
+        cams = cameras_do_projeto(proj)
+        self.cx = max(0.35, math.cos(math.radians(sum(c[1] for c in cams) / len(cams))))
+        lons, lats = [], []
+        for lon, lat, zoom in cams:
+            meia_l = 3.0 * 1080 / zoom / 2 / (self.cx * K_DO_ZOOM) * 1.3
+            meia_a = 3.0 * 1920 / zoom / 2 / K_DO_ZOOM * 1.3
+            lons += [lon - meia_l, lon + meia_l]; lats += [lat - meia_a, lat + meia_a]
+        lon0, lon1 = max(-180.0, min(lons)), min(180.0, max(lons))
+        lat0, lat1 = max(-85.0, min(lats)), min(85.0, max(lats))
+        lon0, lat1 = math.floor(lon0 * SAT_PX_GRAU) / SAT_PX_GRAU, math.ceil(lat1 * SAT_PX_GRAU) / SAT_PX_GRAU  # no pixel
+        larg, alt = (lon1 - lon0) * self.cx * K_DO_ZOOM, (lat1 - lat0) * K_DO_ZOOM
+        fator = min(1.0, BASE_MAXIMA / max(larg, alt))
+        self.k, self.k_zoom, self.lon0, self.lat1 = K_DO_ZOOM * fator, K_DO_ZOOM, lon0, lat1
+        base = recorte_do_mundo(lon0, lon1, lat0, lat1).resize((max(1, int(larg * fator)), max(1, int(alt * fator))), Image.LANCZOS)
+        self.BW, self.BH = base.size
+        self.niveis = {1: base, 2: base.reduce(2), 3: base.reduce(3)}
+        self.camadas, self.variantes = {}, {}
+        self._pergaminho = json.load(open(os.path.join(ASSETS, 'mapa_meta.json')))
+        self.meta = {**self._pergaminho, 'k': self.k, 'cx': self.cx, 'lon0': lon0, 'lat1': lat1, 'zonas_sementes': []}
+        self._linhas = self._preparar_fronteiras(lon0, lon1, lat0, lat1)
+
+    def caixa(self, cam):
+        lon, lat, zoom = cam
+        fator = self.k / self.k_zoom
+        cxp, cyp = self.proj(lon, lat)
+        vw = 3.0 * 1080 / zoom * fator; vh = 3.0 * 1920 / zoom * fator
+        x0 = clamp(cxp - vw / 2, 0, max(0.0, self.BW - vw)); y0 = clamp(cyp - vh / 2, 0, max(0.0, self.BH - vh))
+        return x0, y0, vw, vh
+
+    def camada(self, nome):
+        """A camada do pergaminho (feita para a base dele) levada para esta projeção: as duas são lineares na longitude e
+        na latitude, então basta escalar e mudar de lugar."""
+        if nome not in self.camadas:
+            im = Image.open(os.path.join(ASSETS, nome + '.png')).convert('RGBA')
+            e = self._pergaminho
+            ox, oy = e['camadas'][nome]
+            sx, sy = self.cx * self.k / (e['cx'] * e['k']), self.k / e['k']
+            im = im.resize((max(1, round(im.width * sx)), max(1, round(im.height * sy))), Image.BILINEAR)
+            im.putalpha(im.getchannel('A').point(lambda v: int(v * 0.72)))  # o relevo do satélite aparece por baixo da cor
+            off = ((ox / (e['cx'] * e['k']) + e['lon0'] - self.lon0) * self.cx * self.k, (self.lat1 - e['lat1'] + oy / e['k']) * self.k)
+            self.camadas[nome] = (im, off, {1: im, 2: im.reduce(2), 3: im.reduce(3)})
+        return self.camadas[nome]
+
+    def _preparar_fronteiras(self, lon0, lon1, lat0, lat1):
+        """As linhas dos estados e dos países que passam pela região, em px da base, com a caixa de cada uma."""
+        f, linhas = fronteiras(), []
+        for grupo, largura, alfa in ((f['estados'].values(), 1.5, 80), (f['paises'].values(), 2.2, 150)):
+            for item in grupo:
+                for anel in item['aneis']:
+                    xs = [p[0] for p in anel]; ys = [p[1] for p in anel]
+                    if max(xs) < lon0 or min(xs) > lon1 or max(ys) < lat0 or min(ys) > lat1:
+                        continue
+                    pts = [self.proj(lon, lat) for lon, lat in anel]
+                    bx = [q[0] for q in pts]; by = [q[1] for q in pts]
+                    linhas.append((pts, min(bx), min(by), max(bx), max(by), largura, alfa))
+        return linhas
+
+    def render(self, cam, fixas, fades):
+        out, caixa = super().render(cam, fixas, fades)
+        x0, y0, vw, vh = caixa
+        sx, sy = W / vw, H / vh
+        camada = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(camada)
+        for pts, ax, ay, bx, by, largura, alfa in self._linhas:
+            if bx < x0 or ax > x0 + vw or by < y0 or ay > y0 + vh:
+                continue
+            d.line([((x - x0) * sx, (y - y0) * sy) for x, y in pts], fill=(255, 255, 255, alfa), width=max(1, round(S(largura))))
+        out.paste(camada, (0, 0), camada)
+        return out, caixa
+
+_ESTRELAS = {}
+
+def estrelas(size):
+    """O céu do tema satélite: pontinhos de luz parados, sempre os mesmos (a semente é fixa)."""
+    if size not in _ESTRELAS:
+        w, h = size
+        r = random.Random(53)
+        im = Image.new('RGBA', size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for _ in range(int(320 * w * h / (1080 * 1920))):
+            x, y, t = r.random() * w, r.random() * h, r.choice((0.7, 0.9, 1.2, 1.6))
+            d.ellipse((x - S(t), y - S(t), x + S(t), y + S(t)), fill=(255, 255, 255, r.randint(60, 200)))
+        _ESTRELAS[size] = im
+    return _ESTRELAS[size]
 
 # ----------------------------------------------------------------- desenho
 _cache = {}
@@ -1143,7 +1290,7 @@ class Frota(Elemento):
             while len(pts) < n and tent < n * 400:
                 tent += 1
                 lon = rnd.uniform(bb[0], bb[2]); lat = rnd.uniform(bb[1], bb[3])
-                x, y = mapa.proj(lon, lat)
+                x, y = mapa.proj_pergaminho(lon, lat)  # as máscaras são da base do pergaminho, nos dois visuais
                 hx, hy = int(x / 2), int(y / 2)
                 if mask is not None:
                     if not (0 <= hx < mask.width and 0 <= hy < mask.height) or mask.getpixel((hx, hy)) < 128:
@@ -1874,6 +2021,45 @@ class Foto(Elemento):
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 900)))
         colar(q, card, x, y, 0.6 + 0.4 * k, a)
 
+class Destaque(Elemento):
+    """Tarefa 53: o contorno de um país ("pais": "Brasil") ou de um estado ("estado": "Bahia"), branco com brilho,
+    correndo em volta da fronteira, e um véu claro por dentro depois que o contorno fecha (como na imagem do Brasil que
+    o Wedson mandou em 10/11). Vale nos dois temas."""
+    Z = 3.6
+    def preparar(self):
+        self.aneis = aneis_de(self.s.get('pais'), self.s.get('estado'))
+        if not self.aneis:
+            die(f'País ou estado desconhecido no destaque: {self.s.get("estado") or self.s.get("pais")}')
+        maior = max(len(a) for a in self.aneis)
+        self.aneis = [a for a in self.aneis if len(a) >= max(4, maior * 0.02)]  # as ilhotas somem no contorno
+        self.entra = float(self.s.get('entrada', 1.4))
+        if self.s.get('som', 'whoosh'):
+            self.sfx.append((self.t0, self.s.get('som', 'whoosh'), self.s.get('volume', 0.35)))
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0.01 or t < self.t0:
+            return
+        corre = ease_in_out(self.k_in(t))
+        cor = hexcor(self.s.get('cor', '#ffffff'))[:3]
+        camada = Image.new('RGBA', q.size, (0, 0, 0, 0))
+        dc = ImageDraw.Draw(camada)
+        aneis = [[self.mapa.para_tela(cx, lon, lat) for lon, lat in anel] for anel in self.aneis]
+        veu = clamp((self.k_in(t) - 0.7) / 0.3) * float(self.s.get('veu', 0.05))  # sutil: o satélite aparece por baixo
+        if veu > 0:
+            for anel in aneis:
+                dc.polygon(anel, fill=cor + (int(255 * veu * a),))
+        largura = max(2, round(S(self.s.get('larg', 5))))
+        for anel in aneis:
+            parte = recortar(anel + [anel[0]], corre)
+            if len(parte) >= 2:
+                dc.line(parte, fill=cor + (int(255 * a),), width=largura, joint='curve')
+        meio = camada.resize((max(1, q.width // 2), max(1, q.height // 2)), Image.BILINEAR)
+        brilho = meio.filter(ImageFilter.GaussianBlur(S(7))).resize(q.size, Image.BILINEAR)  # o brilho, a meia resolução
+        q.alpha_composite(brilho)
+        q.alpha_composite(brilho)
+        q.alpha_composite(camada)
+
 class Impacto(Elemento):
     """O mapa treme e a tela pisca na palavra (uma explosão, a muralha que cai, o choque das frotas)."""
     Z = 50  # o clarão vai por cima de tudo, menos da legenda
@@ -1904,7 +2090,8 @@ class Impacto(Elemento):
 TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'seta': Seta, 'regua': Regua,
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
-         'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto}  # tarefa 48
+         'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto,  # tarefa 48
+         'destaque': Destaque}  # tarefa 53
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -1917,14 +2104,17 @@ GLOBO_DUR = 3.2            # s: a duração padrão da viagem pelo globo
 GLOBO_LONGE = 40.0         # graus: de lugar a lugar mais perto que isso, o globo não afasta até a Terra inteira
 FUNDO_DO_GLOBO = (24, 18, 14)
 HALO = (230, 214, 170)
-_TEXTURA = None
+_TEXTURAS = {}
+FUNDO_DO_ESPACO = (4, 7, 16)        # tarefa 53: o globo do tema satélite fica no espaço, com estrelas
+ATMOSFERA = (90, 150, 255)
 
-def textura_do_mundo():
-    """O mundo no estilo do mapa (assets/mundo.jpg, do Natural Earth, domínio público; ver scripts/gerar_mundo.py)."""
-    global _TEXTURA
-    if _TEXTURA is None:
-        _TEXTURA = np.asarray(Image.open(os.path.join(ASSETS, 'mundo.jpg')).convert('RGB'), dtype=np.float32)
-    return _TEXTURA
+def textura_do_mundo(tema='pergaminho'):
+    """O mundo no estilo do mapa (assets/mundo.jpg, do Natural Earth, domínio público; ver scripts/gerar_mundo.py) ou,
+    no tema satélite, como a NASA fotografou (assets/satelite/globo.jpg; ver scripts/gerar_satelite.py)."""
+    if tema not in _TEXTURAS:
+        arquivo = os.path.join(SATELITE, 'globo.jpg') if tema == 'satelite' else os.path.join(ASSETS, 'mundo.jpg')
+        _TEXTURAS[tema] = np.asarray(Image.open(arquivo).convert('RGB'), dtype=np.float32)
+    return _TEXTURAS[tema]
 
 def lonlat_xyz(lon, lat):
     lo, la = math.radians(lon), math.radians(lat)
@@ -1948,10 +2138,10 @@ def distancia_graus(a, b):
 def log_lerp(a, b, k):
     return math.exp(lerp(math.log(a), math.log(b), k))
 
-def desenhar_globo(lon0, lat0, R, cxs, cys):
+def desenhar_globo(lon0, lat0, R, cxs, cys, tema='pergaminho'):
     """A Terra em projeção ortográfica (como vista do espaço), centrada em lon0/lat0, com raio R e centro (cxs, cys) na
     tela. Luz suave de cima à esquerda e a borda escurecendo, sem exagero. Devolve uma imagem RGBA do tamanho da tela."""
-    tex = textura_do_mundo(); Ht, Wt = tex.shape[:2]
+    tex = textura_do_mundo(tema); Ht, Wt = tex.shape[:2]
     saida = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     x0, x1 = max(0, int(cxs - R) - 1), min(W, int(cxs + R) + 2)
     y0, y1 = max(0, int(cys - R) - 1), min(H, int(cys + R) + 2)
@@ -1982,7 +2172,8 @@ def desenhar_globo(lon0, lat0, R, cxs, cys):
 class Video:
     def __init__(self, proj, linha):
         self.proj = proj; self.L = linha
-        self.mapa = Mapa()
+        self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
+        self.mapa = MapaSatelite(proj) if self.tema == 'satelite' else Mapa()
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
         self._marca = None
         self.elems = []
@@ -2062,7 +2253,7 @@ class Video:
 
     def raio_do_plano(self, lat, zoom):
         """O raio do globo em que ele fica na escala do mapa plano naquele zoom: o mergulho não dá pulo."""
-        return self.mapa.k * zoom * ESCALA / 3.0 * 180.0 / math.pi
+        return self.mapa.k_zoom * zoom * ESCALA / 3.0 * 180.0 / math.pi
 
     ENTRA, SAI = 0.12, 0.86  # frações da viagem: a dissolução vinda do mapa plano e a ida para ele
 
@@ -2106,7 +2297,7 @@ class Video:
         if not dx and not dy:
             return cam
         por_px = 3.0 * 1080 / (cam[2] * W)  # px do mapa base por px da tela
-        return (cam[0] - dx * por_px / (self.mapa.cx * self.mapa.k), cam[1] + dy * por_px / self.mapa.k, cam[2])
+        return (cam[0] - dx * por_px / (self.mapa.cx * self.mapa.k_zoom), cam[1] + dy * por_px / self.mapa.k_zoom, cam[2])
 
     def cena_de(self, t):
         i = 0
@@ -2192,14 +2383,19 @@ class Video:
 
     def quadro_globo(self, t, lon, lat, R):
         """A Terra girando, com os painéis e a legenda por cima; o que é preso ao mapa espera o mergulho."""
-        q = Image.new('RGBA', (W, H), FUNDO_DO_GLOBO + (255,))
+        satelite = self.tema == 'satelite'
+        q = Image.new('RGBA', (W, H), (FUNDO_DO_ESPACO if satelite else FUNDO_DO_GLOBO) + (255,))
+        if satelite:
+            q.alpha_composite(estrelas(q.size))
         longe, perto = GLOBO_RAIO * ESCALA, max(GLOBO_RAIO * ESCALA * 1.01, self.raio_do_plano(lat, 1.0))
         cys = H * lerp(0.46, 0.5, clamp((R - longe) / (perto - longe)))  # sobe da legenda e desce até o centro do mapa
-        if R < H:  # o halo fraco em volta da Terra, enquanto ela cabe na tela
+        if R < H:  # o halo em volta da Terra, enquanto ela cabe na tela (no satélite, a atmosfera azul)
             halo = Image.new('L', (W, H), 0)
-            ImageDraw.Draw(halo).ellipse((W / 2 - R * 1.035, cys - R * 1.035, W / 2 + R * 1.035, cys + R * 1.035), fill=70)
-            q.paste(HALO + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
-        q.alpha_composite(desenhar_globo(lon, lat, R, W / 2, cys))
+            borda = 1.05 if satelite else 1.035
+            ImageDraw.Draw(halo).ellipse((W / 2 - R * borda, cys - R * borda, W / 2 + R * borda, cys + R * borda),
+                                         fill=150 if satelite else 70)
+            q.paste((ATMOSFERA if satelite else HALO) + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
+        q.alpha_composite(desenhar_globo(lon, lat, R, W / 2, cys, self.tema))
         q = self.luz(q.convert('RGB'), t).convert('RGBA')  # tarefa 48
         self.ambiente(q, t)
         cam = self.camera(t); cx = self.mapa.caixa(cam)

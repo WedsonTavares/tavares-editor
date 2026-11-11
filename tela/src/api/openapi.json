@@ -442,6 +442,59 @@
         }
       }
     },
+    "/api/canais/{canal_id}/tema-do-mapa": {
+      "put": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Mudar Tema Do Mapa",
+        "description": "Tarefa 53: o visual do mapa do canal (pergaminho ilustrado ou satélite realista). Vale do próximo quadro-chave\nem diante; os vídeos já desenhados ficam como estão.",
+        "operationId": "mudar_tema_do_mapa_api_canais__canal_id__tema_do_mapa_put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemaDoMapa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/tipo-imagem": {
       "put": {
         "tags": [
@@ -5100,6 +5153,17 @@
               }
             ],
             "title": "Tipo Imagem"
+          },
+          "tema_mapa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tema Mapa"
           }
         },
         "type": "object",
@@ -8612,6 +8676,23 @@
           "formato"
         ],
         "title": "SugestaoDeCanal"
+      },
+      "TemaDoMapa": {
+        "properties": {
+          "tema": {
+            "type": "string",
+            "enum": [
+              "pergaminho",
+              "satelite"
+            ],
+            "title": "Tema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tema"
+        ],
+        "title": "TemaDoMapa"
       },
       "TipoDoCanal": {
         "properties": {

@@ -129,7 +129,8 @@ class Banco:
     def _migrar(con) -> None:
         """Colunas que entraram depois: acrescenta no banco que já existia, sem perder nada."""
         novas = {"canal": [("voz_idioma", "TEXT"), ("youtube_link", "TEXT"), ("youtube_canal_id", "TEXT"), ("youtube_uploads", "TEXT"),
-                           ("tipo_imagem", "TEXT")],  # tarefa 14: pintura, gravura ou foto (a trava do documentário)
+                           ("tipo_imagem", "TEXT"),  # tarefa 14: pintura, gravura ou foto (a trava do documentário)
+                           ("tema_mapa", "TEXT")],   # tarefa 53: pergaminho (o padrão) ou satélite
                  "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
                  "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")],
                  # tarefa 24: o corte vertical filho e a versão de gancho. O filho vertical de um Longo tem formato próprio.

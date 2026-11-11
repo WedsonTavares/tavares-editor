@@ -150,6 +150,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/tema-do-mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mudar Tema Do Mapa
+         * @description Tarefa 53: o visual do mapa do canal (pergaminho ilustrado ou satélite realista). Vale do próximo quadro-chave
+         *     em diante; os vídeos já desenhados ficam como estão.
+         */
+        put: operations["mudar_tema_do_mapa_api_canais__canal_id__tema_do_mapa_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/tipo-imagem": {
         parameters: {
             query?: never;
@@ -1819,6 +1840,8 @@ export interface components {
             voz: components["schemas"]["Voz"];
             /** Tipo Imagem */
             tipo_imagem?: ("pintura" | "gravura" | "foto") | null;
+            /** Tema Mapa */
+            tema_mapa?: string | null;
         };
         /** CanalAchado */
         CanalAchado: {
@@ -3006,6 +3029,14 @@ export interface components {
              */
             formato: "vertical" | "longo";
         };
+        /** TemaDoMapa */
+        TemaDoMapa: {
+            /**
+             * Tema
+             * @enum {string}
+             */
+            tema: "pergaminho" | "satelite";
+        };
         /** TipoDoCanal */
         TipoDoCanal: {
             /**
@@ -3523,6 +3554,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Nicho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_tema_do_mapa_api_canais__canal_id__tema_do_mapa_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemaDoMapa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
                 };
             };
             /** @description Validation Error */

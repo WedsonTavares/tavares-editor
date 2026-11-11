@@ -4,14 +4,14 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from servidor import fotos_da_internet, icones_da_internet
 
 TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "icone", "seta", "regua",
                 "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir",
                 "area", "linha", "lupa", "corte",  # tarefa 34
-                "foto", "impacto"]  # tarefa 48
+                "foto", "impacto", "destaque"]  # tarefas 48 e 53
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 ESTILOS_DE_AREA = {"agua", "lama", "campo", "regiao"}
 EVENTOS_DE_AREA = {"encolher", "crescer", "sumir"}
@@ -19,6 +19,34 @@ EVENTOS_DE_AREA = {"encolher", "crescer", "sumir"}
 LUZES = ("dia", "noite", "fogo", "ouro", "frio", "antigo", "tempestade", "guerra")
 AMBIENTES = ("brasas", "neve", "chuva", "poeira", "fumaca")
 TRATAMENTOS = ("antigo", "cor")
+# tarefa 53: o visual do mapa. O pergaminho (ilustrado) cobre a Europa e o Mediterrâneo; o satélite, o mundo inteiro
+TEMAS = ("pergaminho", "satelite")
+LIMITES = {"pergaminho": (-14, 46, 0, 72), "satelite": (-180, 180, -85, 85)}
+SO_NO_PERGAMINHO = "só existe no visual pergaminho (é desenhado para o mapa do Mediterrâneo)"
+_FRONTEIRAS = None
+
+
+def fronteiras() -> dict:
+    global _FRONTEIRAS
+    if _FRONTEIRAS is None:
+        _FRONTEIRAS = json.loads((ASSETS_SATELITE / "fronteiras.json").read_text(encoding="utf-8"))
+    return _FRONTEIRAS
+
+
+def _chave(nome) -> str:
+    import unicodedata
+    return unicodedata.normalize("NFKD", str(nome)).encode("ascii", "ignore").decode().lower().strip()
+
+
+def existe_o_destaque(pais, estado) -> bool:
+    f = fronteiras()
+    codigo = f["nomes"].get(_chave(pais)) if pais else None
+    if pais and codigo is None:
+        return False
+    if estado:
+        return any(k.split(":", 1)[1] == _chave(estado) and (codigo is None or e["pais"] == codigo)
+                   for k, e in f["estados"].items())
+    return codigo is not None
 
 
 def _luz_ok(v):
@@ -71,9 +99,7 @@ class Cena(BaseModel):
     def camera_no_mapa(cls, v):
         if v is None:
             return v
-        lon, lat, zoom = v
-        if not (-14 <= lon <= 46 and 0 <= lat <= 72):
-            raise ValueError(f"câmera fora do mapa ({lon}, {lat}); o mapa vai de -14 a 46 de longitude e de 0 a 72 de latitude")
+        lon, lat, zoom = v  # o lugar é conferido pelo projeto, que sabe o visual do mapa (tarefa 53)
         if not ZOOM_MINIMO <= zoom <= ZOOM_MAXIMO:
             raise ValueError(f"zoom {zoom} fora do intervalo de {ZOOM_MINIMO} a {ZOOM_MAXIMO}".replace(".", ","))
         return v
@@ -85,11 +111,29 @@ class ProjetoMapa(BaseModel):
     cenas: list[Cena]
     pronuncia: dict[str, str] | None = None  # o nome que a voz lê errado e como ela deve ler ({"Arles": "Árlis"})
     luz: str | None = None  # tarefa 48: a luz do vídeo todo (cada cena pode trocar)
+    tema: str | None = None  # tarefa 53: o visual do mapa (o painel preenche pelo canal)
 
     @field_validator("luz")
     @classmethod
     def luz_ok(cls, v):
         return _luz_ok(v)
+
+    @field_validator("tema")
+    @classmethod
+    def tema_ok(cls, v):
+        if v is not None and v not in TEMAS:
+            raise ValueError(f"tema '{v}' (há: {', '.join(TEMAS)})")
+        return v
+
+    @model_validator(mode="after")
+    def cameras_no_mapa(self):
+        lon0, lon1, lat0, lat1 = LIMITES[self.tema or "pergaminho"]
+        for c in self.cenas:
+            if c.camera is not None and not (lon0 <= c.camera[0] <= lon1 and lat0 <= c.camera[1] <= lat1):
+                mundo = " (o visual satélite cobre o mundo inteiro)" if (self.tema or "pergaminho") == "pergaminho" else ""
+                raise ValueError(f"cena {c.id}: câmera fora do mapa ({c.camera[0]}, {c.camera[1]}); o mapa vai de {lon0} a {lon1} "
+                                 f"de longitude e de {lat0} a {lat1} de latitude{mundo}")
+        return self
 
     @field_validator("cenas")
     @classmethod
@@ -108,6 +152,7 @@ class ProjetoInvalido(Exception):
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "assets"
+ASSETS_SATELITE = ASSETS / "satelite"
 ICONES = {p.stem for p in (ASSETS / "icones").glob("*.png")}
 NAVIOS = {p.stem for p in (ASSETS / "navios").glob("*.png")}
 CAMADAS = set(json.loads((ASSETS / "mapa_meta.json").read_text(encoding="utf-8")).get("camadas", {}))
@@ -184,6 +229,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     inválidas e referência de tempo para uma cena que não existe. O ícone "autor/nome" vem da internet para a pasta do
     vídeo (icones_da_internet) antes desta conferência."""
     ids = {c["id"] for c in projeto["cenas"]}
+    satelite = projeto.get("tema") == "satelite"
     problemas: list[str] = []
     baixados = {p.stem.replace("--", "/") for p in (pasta / icones_da_internet.PASTA).glob("*.png")} if pasta else set()
 
@@ -205,6 +251,11 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                 problemas.append(f"{onde}: a foto precisa de \"imagem\" (o nome do arquivo no Wikimedia Commons)")
             if no.get("tratamento", "cor") not in TRATAMENTOS:
                 problemas.append(f"{onde}: tratamento '{no.get('tratamento')}' (há: {', '.join(TRATAMENTOS)})")
+        if no.get("tipo") == "destaque" and not existe_o_destaque(no.get("pais"), no.get("estado")):  # tarefa 53
+            problemas.append(f"{onde}: destaque de '{no.get('estado') or no.get('pais')}', que não existe (use o nome do país "
+                             "em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
+        if satelite and no.get("tipo") == "zonas":
+            problemas.append(f"{onde}: zonas {SO_NO_PERGAMINHO}")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:
             problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
         if (cor := no.get("cor")) is not None and not (isinstance(cor, str) and COR.match(cor)):
@@ -267,10 +318,13 @@ def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
     return arquivo_saida, arquivo_saida.replace(".mp4", "_previa.mp4")
 
 
-def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str) -> dict:
-    """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal e o nome do MP4."""
+def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None) -> dict:
+    """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
+    do canal (tarefa 53)."""
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
+        if tema and isinstance(bruto, dict):
+            bruto["tema"] = tema
         ProjetoMapa.model_validate(bruto)
     except FileNotFoundError as e:
         raise ProjetoInvalido("O Claude não entregou o projeto.json.") from e

@@ -278,7 +278,7 @@ class Etapas:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
             " c.estilo, c.canal_modelo, c.youtube_link AS canal_youtube, n.perfil_id,"
-            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem,"
+            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
@@ -1229,6 +1229,8 @@ class Etapas:
                       f"{hashtags}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
+        if self._projeto_no_satelite(pasta):  # tarefa 53: a NASA pede o crédito da imagem
+            extra += '\n- Termine a descrição com o crédito do mapa: "Mapa: NASA Earth Observatory (Blue Marble) e Natural Earth."'
         if (creditos := self._creditos_das_fotos(pasta)):  # tarefa 48: a licença CC BY pede o crédito do autor
             extra += f"\n- Termine a descrição com os créditos das fotos do Wikimedia Commons, como estão:\n{creditos}"
         # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil);
@@ -1369,6 +1371,25 @@ class Etapas:
                                "passa por ela: rode a etapa de novo.")
         registrar("Texto passado pela skill humanizer.")
         return de_novo.sessao or resultado.sessao
+
+    @staticmethod
+    def _visual_do_mapa(video: dict) -> str:
+        """Tarefa 53: o que o pedido do quadro-chave diz do visual do mapa do canal (vazio no pergaminho, o de sempre)."""
+        if video.get("tema_mapa") != "satelite":
+            return ""
+        return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
+                "dos estados; o globo da abertura também é de satélite, no espaço). O mapa é o mundo inteiro: a câmera vai de -180 "
+                "a 180 de longitude e de -85 a 85 de latitude. Para mostrar o país ou o estado de que a fala trata, use o "
+                "\"destaque\" (o contorno branco com brilho, como a referência explica). O visual é moderno do começo ao fim: "
+                "fotos em cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe "
+                "\"tema\": \"satelite\" no projeto.")
+
+    @staticmethod
+    def _projeto_no_satelite(pasta: Path) -> bool:
+        try:
+            return json.loads((pasta / "projeto.json").read_text(encoding="utf-8")).get("tema") == "satelite"
+        except (OSError, ValueError, AttributeError):
+            return False
 
     @staticmethod
     def _creditos_das_fotos(pasta: Path) -> str:
@@ -1660,7 +1681,7 @@ class Etapas:
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:
             self._exigir_contexto(pasta, marca, "o ajuste")
-            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"])
+            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"))
         except (FalhaDaEtapa, ProjetoInvalido) as e:
             shutil.copy2(guardar / "projeto.json", arquivo)
             registrar("O projeto anterior foi restaurado; o ajuste não foi aplicado.")
@@ -1762,14 +1783,15 @@ class Etapas:
         texto = (PEDIDOS / "quadro-chave-mapa.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
             comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
-            referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual)
+            referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual,
+            tema=self._visual_do_mapa(video))
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
         voz = self._voz_do_canal(video)
         try:
-            validar_e_completar(pasta / "projeto.json", voz, nome_do_mp4(video))
+            validar_e_completar(pasta / "projeto.json", voz, nome_do_mp4(video), video.get("tema_mapa"))
         except ProjetoInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         sessao, restam = self._revisar_o_desenho(video, resultado.sessao, registrar)
@@ -1833,7 +1855,7 @@ class Etapas:
                 registrar("A IA conferiu o desenho e não precisou mudar nada.")
                 break
             try:
-                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video))
+                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"))
             except ProjetoInvalido as e:
                 raise FalhaDaEtapa(f"A revisão do desenho estragou o projeto: {e}") from e
             registrar("A IA corrigiu o projeto de cenas; conferindo de novo.")

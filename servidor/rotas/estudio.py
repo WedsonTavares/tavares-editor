@@ -90,6 +90,10 @@ class TipoDoCanal(BaseModel):
     tipo_imagem: TipoDeImagem
 
 
+class TemaDoMapa(BaseModel):  # tarefa 53
+    tema: Literal["pergaminho", "satelite"]
+
+
 class Canal(BaseModel):
     id: int
     numero: int
@@ -100,6 +104,7 @@ class Canal(BaseModel):
     estilo: str
     voz: Voz
     tipo_imagem: TipoDeImagem | None = None  # só no documentário: o tipo único das imagens
+    tema_mapa: str | None = None  # tarefa 53: no mapa, o visual (pergaminho ou satélite; vazio é pergaminho)
 
 
 class Nicho(BaseModel):
@@ -118,7 +123,7 @@ def _canal(linha) -> Canal:
     d = dict(linha)
     return Canal(id=d["id"], numero=d["numero"], nome=d["nome"], pasta=d["pasta"], canal_modelo=d["canal_modelo"],
                  formato=d["formato"], estilo=d["estilo"], voz=Voz(id=d["voz_id"], nome=d["voz_nome"], idioma=d["voz_idioma"]),
-                 tipo_imagem=d.get("tipo_imagem"))
+                 tipo_imagem=d.get("tipo_imagem"), tema_mapa=d.get("tema_mapa"))
 
 
 def conferir_estilo(novo: "CanalNovo") -> None:
@@ -202,6 +207,20 @@ def rotas(ctx) -> APIRouter:
             except ERROS_DE_PASTA as e:
                 raise erro_de_pasta(e) from e
         return Nicho(id=nicho_id, nome=nome, pasta=str(pasta), adotada=True)
+
+    @r.put("/canais/{canal_id}/tema-do-mapa", response_model=Canal)
+    def mudar_tema_do_mapa(canal_id: int, pedido: TemaDoMapa):
+        """Tarefa 53: o visual do mapa do canal (pergaminho ilustrado ou satélite realista). Vale do próximo quadro-chave
+        em diante; os vídeos já desenhados ficam como estão."""
+        with ctx.banco.conexao() as con:
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+            if not linha:
+                raise HTTPException(404, "Canal não encontrado.")
+            if linha["estilo"] != "mapa":
+                raise HTTPException(400, "O visual do mapa é só do estilo mapa ilustrado.")
+            con.execute("UPDATE canal SET tema_mapa = ? WHERE id = ?", (pedido.tema, canal_id))
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+        return _canal(linha)
 
     @r.put("/canais/{canal_id}/tipo-imagem", response_model=Canal)
     def mudar_tipo_de_imagem(canal_id: int, pedido: TipoDoCanal):
