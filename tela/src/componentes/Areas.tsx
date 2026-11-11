@@ -744,6 +744,22 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
             </dd>
           </>
         )}
+        {canal.formato === "vertical" && (
+          <>
+            <dt>Duração do Short</dt>
+            <dd>
+              <select className="entrada" value={String(canal.duracao_short ?? 60)} aria-label="Duração do Short do canal" onChange={async (e) => {
+                const segundos = Number(e.target.value) as 60 | 90;
+                const { data, error } = await api.PUT("/api/canais/{canal_id}/duracao-do-short", { params: { path: { canal_id: canal.id } }, body: { segundos } });
+                if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
+              }}>
+                <option value="60">1 minuto (até 150 palavras de fala)</option>
+                <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
+              </select>
+              <span className="dica"> Vale do próximo roteiro em diante.</span>
+            </dd>
+          </>
+        )}
         {canal.estilo === "documentario" && (
           <>
             <dt>Imagens</dt>

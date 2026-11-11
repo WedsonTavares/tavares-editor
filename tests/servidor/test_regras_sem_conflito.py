@@ -23,7 +23,7 @@ PROJETO = RAIZ / "motores" / "mapa" / "PROJETO.md"
 
 # (frase antiga, a regra que vale agora)
 NA_SKILL = [
-    ("250 a 320 palavras", "o Short vai até 1 minuto, 150 palavras (tarefa 46)"),
+    ("250 a 320 palavras", "o Short vai até 1 minuto, 150 palavras (tarefa 46), ou 1 minuto e meio pelo canal (tarefa 58)"),
     ("sem numpy", "o globo do motor usa o numpy (tarefa 38); os tipos estão no PROJETO.md"),
     ("Antes do pacote, o painel pesquisa", "a pesquisa de palavras-chave vem antes do roteiro (tarefa 51)"),
     ("há até 3 semanas", "a pesquisa de nichos olha os últimos 12 a 15 dias (tarefa 42)"),

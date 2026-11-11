@@ -1,4 +1,4 @@
-O roteiro.md desta pasta ficou com {palavras} palavras de fala, perto de {segundos} segundos de narração. Regra da Fábrica (pedido do Wedson, 10/11): o Short tem no máximo 1 minuto, ou seja, até {limite} palavras de fala, contando o pedido de like e inscrição e a pergunta do fim.
+O roteiro.md desta pasta ficou com {palavras} palavras de fala, perto de {segundos} segundos de narração. Regra do canal (pedidos do Wedson em 10/11 e 11/11): o Short tem no máximo {duracao}, ou seja, até {limite} palavras de fala, contando o pedido de like e inscrição e a pergunta do fim.
 
 Corte o roteiro.md para caber nesse limite:
 - Tire o que repete, o que só enfeita e o detalhe que não muda a história. Junte frases curtas quando der.

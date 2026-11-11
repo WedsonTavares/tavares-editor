@@ -171,6 +171,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/duracao-do-short": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mudar Duracao Do Short
+         * @description Tarefa 58: o limite do Short do canal (1 minuto, o padrão, ou 1 minuto e meio). Vale do próximo roteiro em
+         *     diante; os roteiros já escritos ficam como estão.
+         */
+        put: operations["mudar_duracao_do_short_api_canais__canal_id__duracao_do_short_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/tipo-imagem": {
         parameters: {
             query?: never;
@@ -1842,6 +1863,8 @@ export interface components {
             tipo_imagem?: ("pintura" | "gravura" | "foto") | null;
             /** Tema Mapa */
             tema_mapa?: string | null;
+            /** Duracao Short */
+            duracao_short?: number | null;
         };
         /** CanalAchado */
         CanalAchado: {
@@ -2047,6 +2070,14 @@ export interface components {
             retencao: number | null;
             /** Ctr */
             ctr: number | null;
+        };
+        /** DuracaoDoShort */
+        DuracaoDoShort: {
+            /**
+             * Segundos
+             * @enum {integer}
+             */
+            segundos: 60 | 90;
         };
         /** Escolha */
         Escolha: {
@@ -3579,6 +3610,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TemaDoMapa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_duracao_do_short_api_canais__canal_id__duracao_do_short_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuracaoDoShort"];
             };
         };
         responses: {

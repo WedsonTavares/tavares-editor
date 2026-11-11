@@ -495,6 +495,59 @@
         }
       }
     },
+    "/api/canais/{canal_id}/duracao-do-short": {
+      "put": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Mudar Duracao Do Short",
+        "description": "Tarefa 58: o limite do Short do canal (1 minuto, o padrão, ou 1 minuto e meio). Vale do próximo roteiro em\ndiante; os roteiros já escritos ficam como estão.",
+        "operationId": "mudar_duracao_do_short_api_canais__canal_id__duracao_do_short_put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuracaoDoShort"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/tipo-imagem": {
       "put": {
         "tags": [
@@ -5164,6 +5217,17 @@
               }
             ],
             "title": "Tema Mapa"
+          },
+          "duracao_short": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao Short"
           }
         },
         "type": "object",
@@ -5814,6 +5878,23 @@
           "ctr"
         ],
         "title": "DoStudio"
+      },
+      "DuracaoDoShort": {
+        "properties": {
+          "segundos": {
+            "type": "integer",
+            "enum": [
+              60,
+              90
+            ],
+            "title": "Segundos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segundos"
+        ],
+        "title": "DuracaoDoShort"
       },
       "Escolha": {
         "properties": {

@@ -517,8 +517,9 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Roteiro escrito pelo Claude.\n")
             return ResultadoClaude(ok=True, sessao="sessao-1")
-        if cenario in ("escreve_longo", "corta"):  # tarefa 46: um roteiro de Short longo demais, e ele cortado para 1 minuto
-            palavras = 200 if cenario == "escreve_longo" else 120
+        if cenario in ("escreve_longo", "escreve_muito_longo", "corta"):  # tarefa 46: um roteiro de Short longo demais, e ele cortado
+            # para 1 minuto; tarefa 58: o de 260 palavras passa até do limite de 1 minuto e meio (225)
+            palavras = {"escreve_longo": 200, "escreve_muito_longo": 260}.get(cenario, 120)
             fala = " ".join(f"palavra{i}" for i in range(palavras))
             (pedido.pasta / "roteiro.md").write_text(f"# Roteiro\n\n| Cena | Narração |\n|---|---|\n| S01 | {fala} |\n\n## Fontes\n\n- "
                                                      + "fonte " * 80 + "\n", encoding="utf-8")

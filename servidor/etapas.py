@@ -43,6 +43,15 @@ FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "W
 # tarefa 46 (pedido do Wedson, 10/11): o Short tem no máximo 1 minuto. 150 palavras de fala dão uns 55 segundos de voz (a
 # 165 por minuto), e as pausas entre as cenas e os respiros do começo e do fim completam o minuto
 PALAVRAS_DO_SHORT = 150
+# tarefa 58 (11/11): o canal pode escolher 1 minuto e meio (o Lupa no Mapa, que modela Shorts de 63 a 127 s), com a mesma
+# conta de palavras por segundo. Vazio é 1 minuto.
+DURACOES_DO_SHORT = {60: "1 minuto", 90: "1 minuto e meio"}
+
+
+def limite_do_short(video: dict) -> tuple[int, str]:
+    """As palavras de fala e o nome da duração do Short do canal do vídeo."""
+    segundos = video.get("duracao_short") or 60
+    return round(PALAVRAS_DO_SHORT * segundos / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
 
 
 def nome_do_mp4(video: dict) -> str:
@@ -279,7 +288,7 @@ class Etapas:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
             " c.estilo, c.canal_modelo, c.youtube_link AS canal_youtube, n.perfil_id,"
-            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa, n.nome AS nicho_nome,"
+            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa, c.duracao_short, n.nome AS nicho_nome,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
@@ -2015,8 +2024,10 @@ class Etapas:
         pauta = ("\nEste vídeo nasceu de uma pauta aprovada do canal, em pauta.md nesta pasta: siga os fatos dela e confira em "
                  "fonte, antes de escrever, tudo o que ela marca como \"a conferir\". O que não der para confirmar fica fora da fala.\n"
                  if (Path(video["pasta"]) / pautas.PAUTA_DO_VIDEO).exists() else "")
+        palavras_do_short, duracao_do_short = limite_do_short(video)  # tarefa 58
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
+            palavras_do_short=palavras_do_short, duracao_do_short=duracao_do_short,
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
             original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
@@ -2066,7 +2077,7 @@ class Etapas:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
         sessao = self._garantir_humanizer(video, resultado, "o texto do roteiro.md (as falas que a voz vai ler)", registrar)
         sessao = self._conferir_embalagem(video, roteiro, sessao, registrar)  # tarefa 51
-        if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto
+        if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto (tarefa 58: ou 1 minuto e meio, pelo canal)
             sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
             raise PrecisaOuvir(f"Roteiro pronto, mas ele repete: {repeticao.resumo(repetidos)}. Confira antes de aprovar: "
@@ -2079,24 +2090,26 @@ class Etapas:
         return sum(len(re.findall(r"\w+", fala)) for _lugar, fala in repeticao.falas_do_roteiro(roteiro.read_text(encoding="utf-8")))
 
     def _roteiro_de_um_minuto(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
-        """Tarefa 46: a fala do Short passou de 1 minuto? Uma rodada de corte, na mesma sessão do Claude. Se continuar longa,
-        a etapa para com o aviso (você corta na aba Roteiro ou aprova assim)."""
+        """Tarefa 46: a fala do Short passou do limite do canal (1 minuto, ou 1 minuto e meio pela tarefa 58)? Uma rodada de
+        corte, na mesma sessão do Claude. Se continuar longa, a etapa para com o aviso (você corta na aba Roteiro ou aprova
+        assim)."""
+        limite, duracao = limite_do_short(video)
         palavras = self._palavras_da_fala(roteiro)
-        if palavras <= PALAVRAS_DO_SHORT:
+        if palavras <= limite:
             return sessao
         segundos = round(palavras / conferencia.PALAVRAS_POR_MINUTO * 60)
-        registrar(f"O roteiro tem {palavras} palavras de fala (uns {segundos} s): pedindo ao Claude para cortar até 1 minuto...")
+        registrar(f"O roteiro tem {palavras} palavras de fala (uns {segundos} s): pedindo ao Claude para cortar até {duracao}...")
         texto = (PEDIDOS / "roteiro-de-um-minuto.md").read_text(encoding="utf-8").format(
-            palavras=palavras, segundos=segundos, limite=PALAVRAS_DO_SHORT)
+            palavras=palavras, segundos=segundos, limite=limite, duracao=duracao)
         resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
                                                        sessao=sessao), video["perfil_id"], registrar)
         sessao = resultado.sessao or sessao
         if resultado.ok:
             sessao = self._garantir_humanizer(video, resultado, "as falas que você cortou no roteiro.md", registrar) or sessao
         depois = self._palavras_da_fala(roteiro)
-        if depois > PALAVRAS_DO_SHORT:
+        if depois > limite:
             raise PrecisaOuvir(f"Roteiro pronto, mas com {depois} palavras de fala (uns {round(depois / conferencia.PALAVRAS_POR_MINUTO * 60)} s):"
-                               f" passa de 1 minuto (o limite é {PALAVRAS_DO_SHORT} palavras). Corte na aba Roteiro (Editar), peça "
+                               f" passa de {duracao} (o limite é {limite} palavras). Corte na aba Roteiro (Editar), peça "
                                "correção ou aprove assim.", sessao=sessao)
-        registrar(f"Roteiro cortado para {depois} palavras de fala (cabe em 1 minuto).")
+        registrar(f"Roteiro cortado para {depois} palavras de fala (cabe em {duracao}).")
         return sessao
