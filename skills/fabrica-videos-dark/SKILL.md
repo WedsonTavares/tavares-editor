@@ -5,6 +5,18 @@ description: "Use quando o Wedson pedir para minerar nichos, criar, montar ou ed
 
 # Fábrica de Vídeos Dark
 
+## Quando duas regras divergem
+
+As regras vêm de vários lugares, e a mais nova do Wedson é a que vale. Na dúvida, nesta ordem:
+
+1. O pedido da etapa (o texto que o painel manda agora).
+2. As regras que o Wedson aprovou na Conversa (`regras-aprovadas.md`, nesta pasta).
+3. Esta skill da Fábrica.
+4. A skill do canal (nasce do estudo do canal modelo e pode ter ficado velha) e o CONTEXTO.md do canal (é um diário: a anotação mais nova vale sobre a mais antiga).
+5. A referência do motor (`motores/mapa/PROJETO.md`) manda no que o motor sabe desenhar.
+
+Se a skill do canal disser uma coisa e esta skill outra (o tamanho do Short, o pedido de like, o molde do título, as fotos), siga esta skill e anote a diferença no CONTEXTO.md, para o Wedson atualizar a do canal.
+
 ## Dentro do painel Tavares Editor (o que vale nas etapas)
 
 Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um vídeo do painel Tavares Editor"), vale isto, junto com todas as regras desta skill:
@@ -28,14 +40,14 @@ Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um
 - Duração do Short (pedido do Wedson em 10/11): no máximo 1 minuto, ou seja, até 150 palavras de fala, contando a pergunta e o pedido de like do fim. O painel pede um corte ao Claude quando passa. Os modelos gringos (de 63 a 127 s) dão a história; o nosso conta a mesma em menos tempo.
 - Abertura: o gancho na tela já na primeira palavra (a pergunta do título ou o número que surpreende), junto do lugar.
 - Fechamento: a última cena termina limpa, com o número ou a imagem final da história.
-- Embalagem (pedido do Wedson em 10/11: "o título e a foto são a embalagem, têm que ser chamativos"): decidida antes do roteiro, com a pesquisa de palavras-chave. A palavra-chave é o nome exato que as pessoas buscam (o lugar, a obra, a pessoa: "Panteão", e não "Roma"); o título é extremamente impactante e verdadeiro, com a palavra-chave nas primeiras palavras e um gancho que só o vídeo fecha (o segredo, a pergunta, o número que surpreende, o contraste), até 60 caracteres, sem repetir o molde dos títulos recentes do canal. A primeira fala diz a palavra-chave nas primeiras oito palavras (os três primeiros segundos). O pacote lapida o título, traz 2 alternativos e termina a descrição com três hashtags do assunto. A capa leva de 2 a 4 palavras em caixa alta que completam o título sem repetir, com a palavra mais forte em amarelo, sobre a cena mais forte sem legenda. Antes do pacote, o painel pesquisa o que as pessoas digitam no YouTube sobre o assunto; palavras-chave, tags e a primeira frase da descrição saem dessa pesquisa, e o nome do canal entra na descrição e nas tags. O comentário fixado repete a pergunta do fim.
+- Embalagem (pedido do Wedson em 10/11: "o título e a foto são a embalagem, têm que ser chamativos"): decidida antes do roteiro, com a pesquisa de palavras-chave. A palavra-chave é o nome exato que as pessoas buscam (o lugar, a obra, a pessoa: "Panteão", e não "Roma"); o título é extremamente impactante e verdadeiro, com a palavra-chave nas primeiras palavras e um gancho que só o vídeo fecha (o segredo, a pergunta, o número que surpreende, o contraste), até 60 caracteres, sem repetir o molde dos títulos recentes do canal. A primeira fala diz a palavra-chave nas primeiras oito palavras (os três primeiros segundos). O pacote lapida o título, traz 2 alternativos e termina a descrição com três hashtags do assunto. As capas são três alternativas (o número, a pergunta, o conflito), de 2 a 4 palavras em caixa alta que completam o título sem repetir, com a palavra mais forte em amarelo, sobre a cena mais forte sem legenda. Antes do roteiro, o painel pesquisa o que as pessoas digitam no YouTube sobre o assunto (o pacote reaproveita a mesma pesquisa); palavras-chave, tags e a primeira frase da descrição saem dela, e o nome do canal entra na descrição e nas tags. O comentário fixado repete a pergunta do fim.
 - Depois de montar o projeto, o painel desenha todas as cenas em folhas e mede o que estraga o vídeo; confira as folhas e corrija antes da aprovação.
 - A voz: o perfil do VoiceStudio precisa ter o texto da amostra igual ao que a amostra fala, palavra por palavra. A palavra a mais vira fala a mais no começo de cada parte (tarefa 30).
 
 ## Onde fica tudo
 
 - PC de produção: Windows "pcprincipal", RTX 4070 Ti SUPER. Pasta principal: `C:\Users\wedso\Desktop\Videos Dark Tavares`.
-- PC Linux (VS Code com Claude Code): pasta `Videos`, com o painel em `Tavares Editor/`. O histórico completo da conversa que montou tudo está em `Tavares Editor/HANDOFF.md`.
+- O painel instalado fica em `C:\Users\wedso\Desktop\Tavares Editor` (não se mexe nele: muda pelo botão Atualizar) e o código para desenvolver em `C:\Users\wedso\Desktop\Códigos Wedson Tavares\tavares-editor`. O histórico completo está no `HANDOFF.md` do painel.
 - Antes de começar, ler `ANOTACOES.md` na pasta principal: lá estão as decisões, o estado de cada vídeo e o plano do painel local.
 - Planilha de canais: `Canais - Documentário e História Bíblica.xlsx`. Status possíveis: A analisar, Iniciado, Modelar, Em teste, Descartado.
 - Documentos de referência: "Fábrica de Nichos — Passo a Passo" e "Canal 1 — A Bíblia e as tradições brasileiras" (cópias .md na pasta principal).
@@ -53,11 +65,11 @@ Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um
 
 ## Mineração de nichos
 
-- Procurar canais gringos (inglês, espanhol, alemão, francês) criados, ou com o 1º vídeo, há até 3 semanas.
-- Validar: 3 ou mais vídeos com 100 mil+ views. Um hit isolado não conta.
+- Procurar canais gringos (inglês, espanhol, alemão, francês) novos: a pesquisa de nichos do painel olha os últimos 12 dias (até 15) (tarefa 42).
+- Validar pela velocidade: quente com 10 mil views por dia ou um vídeo de 100 mil; aquecido com 2 mil por dia ou um vídeo de 20 mil. Vários canais novos no mesmo assunto são o sinal mais forte de nicho quente.
 - Só temas universais que dá para adaptar à cultura brasileira. Conferir se o título traduzido já existe no YouTube Brasil.
 - Nichos do Wedson: documentário e história bíblica (Canal 1) e Shorts de história, guerras, impérios e geopolítica em mapa ilustrado (Canal 2). Não usar canais de "fé em IA" ou milagres.
-- Visual: um estilo só do começo ao fim, igual à referência escolhida. Misturar pinturas, fotos e gravuras reprovou o Vídeo 01.
+- Visual: o fundo e o estilo principal são um só do começo ao fim, igual à referência escolhida (misturar pinturas, fotos e gravuras como fundo reprovou o Vídeo 01). No mapa, a foto entra só no painel `foto`, em cor e mostrando o fato da fala.
 - Evitar: compilação de clipes de terceiros, rosto ou voz de famosos, personagens com dono.
 - Registrar cada canal achado na planilha.
 
@@ -76,7 +88,7 @@ Quando você roda numa etapa do painel (o pedido diz "Você está na pasta de um
 
 - Modelo: Map Extra (youtube.com/@MapExtraa), 6 Shorts de 63 a 127 s sobre Roma resolvendo problemas; o de piratas fez 2,7 mi em 8 dias.
 - Estrutura do roteiro: pergunta no título → problema em números → solução em passos com nome ("primeiro passo") → resultado → número final que surpreende. Adaptar com referência brasileira ("quase a largura do Brasil").
-- Motor próprio: `motor/mapa_shorts.py` (Pillow + FFmpeg, sem numpy). Cada Short é um `projeto.json` com cenas (texto da legenda, `fala` com números por extenso, câmera [lon, lat, zoom]) e elementos sincronizados pela palavra falada (`"em": ":fome+0.3"`). Tipos: territorio, frota, zonas, titulo, faixa, rotulo, icone, seta, regua, cartao, grafico, medalhao, pergaminho, barras, escurecer.
+- Motor próprio: `motores/mapa/mapa_shorts.py` no painel. Cada Short é um `projeto.json` com cenas (texto da legenda, `fala` com números por extenso, câmera [lon, lat, zoom]) e elementos sincronizados pela palavra falada (`"em": ":fome+0.3"`). Os elementos, as luzes, os ambientes e os visuais (pergaminho e satélite) estão na referência do motor, `motores/mapa/PROJETO.md`, que é a que vale.
 - Rodar: `python mapa_shorts.py "<pasta do short>"` (narração + sincronização + vídeo 1080x1920 a 30 qps), `--rapido` para prévia 540x960, `--teste` sem VoiceStudio.
 - Roteiros passam pela skill humanizer antes de gravar.
 

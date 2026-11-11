@@ -2005,8 +2005,10 @@ class Etapas:
             arq = Path(outro["pasta"]) / "roteiro.md"
             if arq.is_file() and (texto := arq.read_text(encoding="utf-8").strip()):
                 copia = "\n".join("    " + linha for linha in texto[:4000].splitlines())
+                tamanho = (" O tamanho não: o Short vai até 1 minuto (150 palavras de fala), e o exemplo pode ser de antes dessa "
+                           "regra." if video["formato"] == "vertical" else "")
                 return (f"\nExemplo do canal: o roteiro aprovado do vídeo {outro['numero']:02d} (\"{outro['titulo']}\"). Siga o tom, "
-                        f"o ritmo e a estrutura dele; o assunto e os fatos são os deste vídeo.\n\n{copia}\n")
+                        f"o ritmo e a estrutura dele; o assunto e os fatos são os deste vídeo.{tamanho}\n\n{copia}\n")
         return ""
 
     def _regras_da_fabrica(self) -> str:
@@ -2021,7 +2023,10 @@ class Etapas:
         arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
         texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
         if com_skill and (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill
-            texto += f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue:\n\n{skill[1].strip()}"
+            texto += (f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue. Ela nasce do estudo do canal "
+                      "modelo e pode ter ficado velha: se algo nela divergir deste pedido ou da skill fabrica-videos-dark, vale a "
+                      "skill fabrica-videos-dark e o pedido (são as regras mais novas do Wedson; tarefa 54), e você anota a "
+                      f"diferença no CONTEXTO.md.\n\n{skill[1].strip()}")
         if com_skill:
             texto += self._regras_da_fabrica()
         return "\n".join("    " + linha for linha in texto.splitlines())

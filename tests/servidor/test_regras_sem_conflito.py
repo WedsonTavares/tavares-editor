@@ -1,0 +1,101 @@
+"""Tarefa 54: as regras que a IA lê não se contradizem. Pedido do Wedson em 10/11: "faça uma análise geral na fábrica para
+ver se as informações não estão conflitando; conforme eu vou adicionando novas coisas, não quero que entre em conflito para
+a IA errar".
+
+Duas proteções, que falham aqui antes de a IA errar lá:
+- frases de regra antiga que não podem voltar à skill da Fábrica nem aos pedidos (cada uma diz a regra que vale e de onde);
+- o que o motor do mapa sabe desenhar, o que a validação do painel aceita e o que a referência (PROJETO.md) ensina à IA
+  andam juntos: um elemento, uma luz ou um ambiente novo que entra num lugar e falta no outro quebra este teste.
+"""
+import importlib.util
+import re
+import typing
+from pathlib import Path
+
+import pytest
+
+from servidor import projeto_mapa
+
+RAIZ = Path(__file__).resolve().parents[2]
+SKILL = RAIZ / "skills" / "fabrica-videos-dark" / "SKILL.md"
+PEDIDOS = RAIZ / "servidor" / "pedidos"
+PROJETO = RAIZ / "motores" / "mapa" / "PROJETO.md"
+
+# (frase antiga, a regra que vale agora)
+NA_SKILL = [
+    ("250 a 320 palavras", "o Short vai até 1 minuto, 150 palavras (tarefa 46)"),
+    ("sem numpy", "o globo do motor usa o numpy (tarefa 38); os tipos estão no PROJETO.md"),
+    ("Antes do pacote, o painel pesquisa", "a pesquisa de palavras-chave vem antes do roteiro (tarefa 51)"),
+    ("há até 3 semanas", "a pesquisa de nichos olha os últimos 12 a 15 dias (tarefa 42)"),
+    ("3 ou mais vídeos com 100 mil", "o canal é quente ou aquecido pelas views por dia (tarefa 42)"),
+]
+NOS_PEDIDOS = [
+    ("molde do canal modelo", "o título segue a embalagem, sem repetir o molde (tarefa 51)"),
+    ("duas hashtags", "a descrição termina com três hashtags do assunto (tarefa 51)"),
+    ("tratamento\": \"antigo\" (o padrão", "a foto sai em cor por padrão (tarefa 52)"),
+]
+
+
+@pytest.mark.parametrize("frase, vale", NA_SKILL)
+def test_a_skill_da_fabrica_nao_traz_regra_antiga(frase, vale):
+    assert frase not in SKILL.read_text(encoding="utf-8"), f"a skill da Fábrica ainda diz \"{frase}\"; vale: {vale}"
+
+
+@pytest.mark.parametrize("frase, vale", NOS_PEDIDOS)
+def test_os_pedidos_nao_trazem_regra_antiga(frase, vale):
+    for pedido in sorted(PEDIDOS.glob("*.md")) + [PROJETO]:
+        assert frase not in pedido.read_text(encoding="utf-8"), f"{pedido.name} ainda diz \"{frase}\"; vale: {vale}"
+
+
+def test_o_like_falado_so_no_fim():
+    """O pedido falado de like no meio fazia as pessoas saírem (tarefa 46): onde se fala do like no meio do vídeo, é o botão
+    em silêncio."""
+    for arquivo in [SKILL, PROJETO, *PEDIDOS.glob("*.md")]:
+        for linha in arquivo.read_text(encoding="utf-8").splitlines():
+            if re.search(r"primeiro momento de valor", linha):
+                assert re.search(r"sil[eê]ncio|sem (fala|som)|\"som\": false", linha), f"{arquivo.name}: {linha[:160]}"
+
+
+@pytest.fixture(scope="module")
+def motor():
+    spec = importlib.util.spec_from_file_location("motor_mapa_regras", RAIZ / "motores" / "mapa" / "mapa_shorts.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_o_motor_a_validacao_e_a_referencia_conhecem_os_mesmos_elementos(motor):
+    aceitos = set(typing.get_args(projeto_mapa.TIPOS))
+    referencia = PROJETO.read_text(encoding="utf-8")
+
+    assert set(motor.TIPOS) == aceitos  # o que o motor desenha é o que o painel aceita
+    sem_doc = sorted(t for t in aceitos if f"### {t}\n" not in referencia)
+    assert not sem_doc, f"elementos sem seção na referência da IA (PROJETO.md): {sem_doc}"
+
+
+def test_luzes_ambientes_e_visuais_iguais_no_motor_e_no_painel(motor):
+    referencia = PROJETO.read_text(encoding="utf-8")
+
+    assert set(motor.LUZES) | {"dia"} == set(projeto_mapa.LUZES)
+    assert set(motor.AMBIENTES) == set(projeto_mapa.AMBIENTES)
+    for nome in [*projeto_mapa.LUZES, *projeto_mapa.AMBIENTES, *projeto_mapa.TRATAMENTOS, *projeto_mapa.TEMAS]:
+        assert f"`{nome}`" in referencia, f"\"{nome}\" não está explicado na referência da IA (PROJETO.md)"
+
+
+def test_a_skill_do_canal_cede_as_regras_novas_da_fabrica(tmp_path):
+    """A skill do canal nasce do estudo do canal modelo e pode ficar velha (a do Roma em Mapas, de 09/11, ainda pedia o like
+    falado no meio e 250 a 320 palavras); o pedido diz que, se divergir, vale a Fábrica."""
+    from types import SimpleNamespace
+
+    from servidor import skill_do_canal
+    from servidor.etapas import Etapas
+    canal = tmp_path / "canal"
+    canal.mkdir()
+    skill_do_canal.instalar(canal, "Roma em Mapas", "## Roteiro\n\n- O like entra no meio.\n", "teste")
+    etapas = Etapas.__new__(Etapas)
+    etapas.ctx = SimpleNamespace(cfg=SimpleNamespace(pasta_skills=tmp_path / "skills"))
+
+    texto = " ".join(etapas._contexto_do_canal({"canal_pasta": str(canal)}).split())
+
+    assert "O like entra no meio." in texto
+    assert "vale a skill fabrica-videos-dark e o pedido" in texto
