@@ -36,7 +36,7 @@ def test_o_quadro_chave_e_a_montagem_saem_pelo_motor_de_edicao(tmp_path):
     assert [a for _m, _p, a in motor.chamadas] == [["--quadros", "10%,50%,90%"], ["--rapido"], []]  # prévia antes do final
     assert saida == f"{video['numero']:02d}_Minha_viagem_a_Roma.mp4"  # o nome do MP4 é do painel, como no outro jeito
     assert (pasta / saida).exists() and (pasta / "timeline_premiere.xml").exists()
-    assert player.status_code == 206 and previa.status_code == 200
+    assert player.status_code == 206 and previa.status_code == 404  # tarefa 64: pronto o final, a prévia sai
     assert conferente.chamadas[-1][0] == pasta / saida and abs(conferente.chamadas[-1][2] - 4.5) < 0.01  # dura o que o roteiro diz
     assert "Vídeo final conferido" in (final["mensagem"] or "") or final["estado"] == "esperando_aprovacao"
 

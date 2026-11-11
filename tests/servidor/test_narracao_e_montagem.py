@@ -207,8 +207,10 @@ def test_montagem_entra_sozinha_e_gera_previa_e_video_final(tmp_path):
 
         args = [a for (_, _, a) in motor.chamadas if not {"--quadros", "--narracao", "--revisao"} & set(a)]
         assert args[0] == ["--rapido"] and args[1] == []
-        assert c.get(f"/api/videos/{video['id']}/video", params={"previa": True}).status_code == 200
         assert c.get(f"/api/videos/{video['id']}/video").status_code == 200
+        # tarefa 64: pronto o final, a prévia sai da pasta (a tela mostra o final), e os quadros dela também
+        assert c.get(f"/api/videos/{video['id']}/video", params={"previa": True}).status_code == 404
+        assert not (Path(video["pasta"]) / "_render").exists()
 
 
 def test_quando_cai_para_a_cpu_o_log_avisa(tmp_path):

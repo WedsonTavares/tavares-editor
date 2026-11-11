@@ -255,6 +255,9 @@ class MotorFalso:
             nome = projeto.get("arquivo_saida", "video.mp4")
             if "--rapido" in args:
                 nome = nome.replace(".mp4", "_previa.mp4")
+                quadros = pasta / "_render" / "quadros_540x960_15"  # como o motor de verdade: os quadros da prévia ficam
+                quadros.mkdir(parents=True, exist_ok=True)
+                (quadros / "00000.jpg").write_bytes(b"\xff\xd8\xff\xe0")
             for feito in (30, 60):
                 ao_progresso({"fase": "quadros", "feito": feito, "total": 60, "falta_s": 60 - feito})
             if self.aviso_cpu and "--rapido" not in args:

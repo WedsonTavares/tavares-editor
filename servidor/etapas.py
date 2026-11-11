@@ -2,7 +2,8 @@
 
 Estados: bloqueada, pronta, na_fila, rodando, esperando_resposta, esperando_aprovacao, concluida, falhou,
 desatualizada. Etapa com aprovação para em "esperando_aprovacao"; as outras concluem e liberam a próxima.
-Nada é apagado: refazer guarda a saída anterior em versoes/.
+Refazer guarda a saída anterior em versoes/. Só o que é de trabalho sai (tarefa 64, em sobras.py): pronto o vídeo final,
+apagam-se a prévia, os quadros e os vídeos guardados mais velhos que o último.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from typing import Callable
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
-                      troca_de_fala)
+                      sobras, troca_de_fala)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -1215,6 +1216,14 @@ class Etapas:
         if not saida.exists():
             raise FalhaDaEtapa(f"O motor terminou, mas o {saida.name} não apareceu. Veja o log.")
         registrar(f"Vídeo pronto: {saida.name}")
+        self._limpar_sobras(pasta, registrar)
+
+    @staticmethod
+    def _limpar_sobras(pasta: Path, registrar) -> None:
+        """Tarefa 64: pronto o vídeo final, saem a prévia, os arquivos de trabalho e os vídeos guardados mais velhos que
+        o último."""
+        if (liberado := sobras.depois_do_final(pasta)) >= 1024 ** 2:
+            registrar(f"Arquivos de trabalho apagados: {liberado / 1024 ** 2:.0f} MB liberados.")
 
     # -------------------------------------------------------------- etapa 11: pacote de publicação
     def _executar_pacote(self, etapa: dict, video: dict, registrar) -> str | None:
@@ -1638,6 +1647,7 @@ class Etapas:
         if not final.exists():
             raise FalhaDaEtapa(f"O motor terminou, mas o {final.name} não apareceu na pasta. Veja o log e rode de novo.")
         registrar(f"Vídeo pronto: {final.name}, com a timeline do Premiere ao lado.")
+        self._limpar_sobras(pasta, registrar)
 
     def _ajustes_material(self, etapa: dict, video: dict, registrar) -> str | None:
         """Como no outro jeito: o pedido de ajuste vale uma vez. O Claude edita o roteiro de edição (só o que foi pedido),
@@ -2022,6 +2032,7 @@ class Etapas:
             registrar("Aviso: as legendas não saíram (o VoiceStudio estava fechado?). O vídeo está pronto; "
                       "refaça a montagem com o VoiceStudio aberto para ter a legenda.")
         registrar(f"Vídeo pronto: {saida.name}")
+        self._limpar_sobras(pasta, registrar)
 
     def _ajustes_documentario(self, etapa: dict, video: dict, registrar) -> str | None:
         """Como no mapa: o pedido vale uma vez; narra só o que mudou de fala; remonta se o vídeo saiu da pasta; confere."""
