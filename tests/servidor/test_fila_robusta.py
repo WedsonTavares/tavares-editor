@@ -97,7 +97,7 @@ def test_o_claude_so_escreve_na_pasta_do_video(painel):
 
     pedido = painel.claude.chamadas[0]
     assert pedido.pastas_extras == []
-    assert "Público: 45+." in pedido.texto  # o contexto do canal vai no pedido, sem dar acesso à pasta do canal
+    assert "Público: 45+." not in pedido.texto  # tarefa 55: cada vídeo começa do zero, sem o diário do canal
 
 
 def bloco(c, video: dict, numero: int) -> dict:

@@ -2,10 +2,10 @@ Você está na pasta de um vídeo do painel Tavares Editor (Fábrica de Vídeos 
 
 Canal: {canal} ({formato}). Vídeo: "{titulo}".
 
-Contexto do canal (cópia do CONTEXTO.md do canal, com a skill do canal):
+Regras do canal (a skill do canal e as regras aprovadas; o diário do canal não entra):
 {contexto_canal}
 
-Antes de começar, leia o CONTEXTO.md deste vídeo. Siga a skill fabrica-videos-dark e a skill do canal (no contexto acima).
+Antes de começar, leia o CONTEXTO.md deste vídeo. Siga a skill fabrica-videos-dark e a skill do canal (nas regras acima).
 {comentario}
 O material, medido na etapa 6M (material/inventario.json):
 {material}

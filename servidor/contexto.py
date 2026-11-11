@@ -1,7 +1,8 @@
 """CONTEXTO.md de cada pasta (decisão Q35): o que foi decidido, as aprovações, o estado e o próximo passo.
 
-Toda etapa do Claude lê o contexto do canal e do vídeo antes de começar e atualiza o do vídeo no fim.
-Assim, trocar de conta, de sessão ou de PC não perde nada.
+Toda etapa do Claude lê o contexto do vídeo antes de começar e atualiza no fim. Assim, trocar de conta, de sessão ou de
+PC não perde nada. Do canal, o vídeo leva só a skill e as regras aprovadas (tarefa 55: cada vídeo começa do zero); o
+diário do canal é para as etapas do canal e para a etapa 12.
 """
 from datetime import datetime
 from pathlib import Path

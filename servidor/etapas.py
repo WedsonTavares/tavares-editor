@@ -34,6 +34,7 @@ REFERENCIA_DA_EDICAO = Path(__file__).resolve().parents[1] / "motores" / "edicao
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 RODADAS_DE_REVISAO = 2     # tarefa 33: quantas vezes a IA confere e corrige o desenho antes da aprovação
 PROBLEMAS_NO_PEDIDO = 40   # o resto fica no relatório, que ela pode abrir
+CORRECOES_DO_PROJETO = 2   # tarefa 55: quantas vezes o projeto recusado pelo painel volta para a IA antes de a etapa falhar
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
@@ -1789,12 +1790,8 @@ class Etapas:
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
-        voz = self._voz_do_canal(video)
-        try:
-            validar_e_completar(pasta / "projeto.json", voz, nome_do_mp4(video), video.get("tema_mapa"))
-        except ProjetoInvalido as e:
-            raise FalhaDaEtapa(str(e)) from e
-        sessao, restam = self._revisar_o_desenho(video, resultado.sessao, registrar)
+        sessao = self._projeto_aceito(video, resultado.sessao, registrar)
+        sessao, restam = self._revisar_o_desenho(video, sessao, registrar)
         registrar("Projeto de cenas conferido. Desenhando os quadros do começo, do meio e do fim...")
         motor = self.ctx.motores.rodar("mapa", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE],
                                        lambda ev: registrar(ev.get("mensagem") or f"{ev.get('fase')}: {ev.get('feito', '')}/{ev.get('total', '')}"))
@@ -1813,6 +1810,30 @@ class Etapas:
         if avisos:
             raise PrecisaOuvir("Quadro-chave pronto, mas " + " Além disso, ".join(avisos), sessao=sessao)
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
+        return sessao
+
+    def _projeto_aceito(self, video: dict, sessao: str | None, registrar) -> str | None:
+        """Tarefa 55: o painel confere o projeto.json (os elementos e as fotos do Commons). O que ele recusa volta para a
+        IA na mesma sessão, com o motivo e os nomes parecidos da foto, até CORRECOES_DO_PROJETO vezes; só então a etapa
+        falha. No Short 16 a IA deixou a foto de fora por não ter certeza do nome, e um nome errado derrubava a etapa."""
+        pasta = Path(video["pasta"])
+        for tentativa in range(CORRECOES_DO_PROJETO + 1):
+            try:
+                validar_e_completar(pasta / "projeto.json", self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"))
+                return sessao
+            except ProjetoInvalido as e:
+                if tentativa == CORRECOES_DO_PROJETO:
+                    raise FalhaDaEtapa(str(e)) from e
+                registrar(f"O painel recusou o projeto ({e}); a IA corrige na mesma sessão.")
+                texto = (f"O painel conferiu o projeto.json e ele não serve: {e}\n\nCorrija no projeto.json só o que esse "
+                         "motivo aponta. Numa foto, troque pelo nome certo do arquivo no Commons (de preferência um dos "
+                         "parecidos que o painel achou, se mostrar a mesma coisa) ou por outra foto que demonstre o mesmo fato. "
+                         "Anote a correção no CONTEXTO.md deste vídeo.")
+                resultado = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                               sessao=sessao), video["perfil_id"], registrar)
+                if not resultado.ok:
+                    raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro ao corrigir o projeto.") from e
+                sessao = resultado.sessao or sessao
         return sessao
 
     def _relatorio_do_desenho(self, pasta: Path, registrar) -> dict:
@@ -1990,26 +2011,8 @@ class Etapas:
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
-            exemplo=self._roteiro_de_exemplo(video), original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
+            original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
             if (Path(video["pasta"]) / original.ARQUIVO).exists() else "")
-
-    def _roteiro_de_exemplo(self, video: dict) -> str:
-        """O roteiro aprovado mais recente de outro vídeo do canal (no Roma em Mapas, o do Short 01): a referência de tom,
-        ritmo e estrutura do canal que já foi ao ar. Vai copiado, porque o Claude só lê a pasta deste vídeo."""
-        with self.ctx.banco.conexao() as con:
-            outros = con.execute(
-                "SELECT v.numero, v.titulo, v.pasta FROM video v JOIN etapa e ON e.alvo_tipo = 'video' AND e.alvo_id = v.id"
-                " AND e.chave = 'roteiro' WHERE v.canal_id = ? AND v.id != ? AND e.estado = 'concluida' ORDER BY v.numero DESC",
-                (video["canal_id"], video["id"])).fetchall()
-        for outro in outros:
-            arq = Path(outro["pasta"]) / "roteiro.md"
-            if arq.is_file() and (texto := arq.read_text(encoding="utf-8").strip()):
-                copia = "\n".join("    " + linha for linha in texto[:4000].splitlines())
-                tamanho = (" O tamanho não: o Short vai até 1 minuto (150 palavras de fala), e o exemplo pode ser de antes dessa "
-                           "regra." if video["formato"] == "vertical" else "")
-                return (f"\nExemplo do canal: o roteiro aprovado do vídeo {outro['numero']:02d} (\"{outro['titulo']}\"). Siga o tom, "
-                        f"o ritmo e a estrutura dele; o assunto e os fatos são os deste vídeo.{tamanho}\n\n{copia}\n")
-        return ""
 
     def _regras_da_fabrica(self) -> str:
         """As regras da Fábrica que você aprovou na Conversa (tarefa 32), para ir no pedido. Vazio se não houver."""
@@ -2018,17 +2021,26 @@ class Etapas:
                 if regras else "")
 
     def _contexto_do_canal(self, video: dict, com_skill: bool = True) -> str:
-        """O contexto do canal vai copiado no pedido: o Claude lê sem ganhar acesso à pasta do canal. Vão junto a skill
-        do canal e as regras da Fábrica que você aprovou na Conversa (tarefa 32)."""
-        arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
-        texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
-        if com_skill and (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill
+        """O que o vídeo leva do canal, copiado no pedido (o Claude lê sem ganhar acesso à pasta do canal).
+
+        Tarefa 55, pedido do Wedson em 10/11: cada vídeo começa do zero. Vão só as regras curadas: a skill do canal (com
+        versões, aprovada por ele) e as regras da Fábrica aprovadas na Conversa (tarefa 32). O diário do canal (o CONTEXTO.md
+        dele, com anotações desde a criação) fica de fora: era ele que trazia regra velha de volta no Short 16. Só a etapa 12
+        (com_skill=False), que propõe a skill nova a partir dos resultados, lê o diário."""
+        if not com_skill:
+            arq = Path(video["canal_pasta"]) / contexto.ARQUIVO
+            texto = arq.read_text(encoding="utf-8").strip() if arq.exists() else "(o canal ainda não tem contexto)"
+            return "\n".join("    " + linha for linha in texto.splitlines())
+        texto = ("Este vídeo começa do zero: o diário do canal e os outros vídeos não entram. Valem este pedido, a skill "
+                 "fabrica-videos-dark e as regras do canal abaixo.")
+        if (skill := skill_do_canal.atual(Path(video["canal_pasta"]))):  # Q36: todo vídeo do canal segue a skill
             texto += (f"\n\nSkill do canal (versão {skill[0]}), regras que todo vídeo do canal segue. Ela nasce do estudo do canal "
                       "modelo e pode ter ficado velha: se algo nela divergir deste pedido ou da skill fabrica-videos-dark, vale a "
                       "skill fabrica-videos-dark e o pedido (são as regras mais novas do Wedson; tarefa 54), e você anota a "
                       f"diferença no CONTEXTO.md.\n\n{skill[1].strip()}")
-        if com_skill:
-            texto += self._regras_da_fabrica()
+        else:
+            texto += "\n\n(O canal ainda não tem skill: siga a skill fabrica-videos-dark e este pedido.)"
+        texto += self._regras_da_fabrica()
         return "\n".join("    " + linha for linha in texto.splitlines())
 
     def _executar_roteiro(self, etapa: dict, video: dict, registrar) -> str | None:

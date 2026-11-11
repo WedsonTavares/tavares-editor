@@ -3,9 +3,8 @@ Você está na pasta de um vídeo do painel Tavares Editor (Fábrica de Vídeos 
 Canal: {canal} ({formato}, estilo {estilo}). Canal gringo modelo: {canal_modelo}.
 Vídeo: "{titulo}".
 
-Contexto do canal (cópia do CONTEXTO.md do canal; os arquivos do canal que ele cita não estão ao seu alcance, e o que importa deles vem aqui ou em pauta.md):
+Regras do canal (a skill do canal e as regras aprovadas; o diário do canal não entra, e os fatos do vídeo estão em pauta.md):
 {contexto_canal}
-{exemplo}
 Antes de começar, leia o CONTEXTO.md deste vídeo.
 {pauta}{original}{comentario}
 Antes de escrever, leia tudo e veja se ficou alguma escolha que é do Wedson (o gancho, o fecho, um fato a conferir que você não confirmou, a duração, o tom). No vídeo que segue um original (original.md), a história, o gancho e o fecho já vêm dele: não pergunte isso. Se ficou alguma escolha, pergunte primeiro, do jeito explicado no fim deste pedido.

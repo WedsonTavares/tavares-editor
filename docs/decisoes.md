@@ -57,7 +57,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 
 ## Contexto, regras do canal e frescor (rodada 5)
 
-- Cada pasta (nicho, canal, vídeo) tem um `CONTEXTO.md` no formato do `handoff`: decisões, aprovações, estado e próximo passo. Toda etapa do Claude lê esse contexto antes e atualiza depois, então trocar de conta, sessão ou PC não perde nada. (Q35, e a exigência da Q32)
+- Cada pasta (nicho, canal, vídeo) tem um `CONTEXTO.md` no formato do `handoff`: decisões, aprovações, estado e próximo passo. Toda etapa do Claude lê esse contexto antes e atualiza depois, então trocar de conta, sessão ou PC não perde nada. (Q35, e a exigência da Q32) Mudança de 10/11 (tarefa 55, pedido do Wedson): cada vídeo começa do zero. As etapas de um vídeo leem o CONTEXTO.md do próprio vídeo e, do canal, só a skill do canal e as regras aprovadas; o diário do canal e os roteiros de outros vídeos não entram. Só a etapa 12, que propõe a skill nova, lê o diário do canal.
 - O que a etapa 4 aprende do canal modelo vira a skill do canal, com versões. Todo vídeo segue essa skill, e um vídeo validado propõe atualizá-la. (Q36)
 - Ressalva do Wedson na Q36: o que viraliza muda muito rápido. Por isso, a mineração vale 7 dias e depois avisa que está desatualizada. Antes de cada lote de pautas, o painel confere o que mais cresceu no nicho nos últimos 7 dias, com os números do dia. Uma regra do canal com mais de 30 dias sem vídeo validado vai para revisão. (Q36)
 

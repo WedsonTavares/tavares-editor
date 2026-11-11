@@ -2,7 +2,7 @@ Você está na pasta de um vídeo do painel Tavares Editor (Fábrica de Vídeos 
 
 Canal: {canal}. Vídeo: "{titulo}". Tipo de imagem do canal: {tipo_imagem} (só esse tipo; misturar tipos reprovou o Vídeo 01).
 
-Contexto do canal (cópia do CONTEXTO.md do canal):
+Regras do canal (a skill do canal e as regras aprovadas; o diário do canal não entra):
 {contexto_canal}
 
 Antes de começar, leia o CONTEXTO.md deste vídeo. Siga a skill fabrica-videos-dark.

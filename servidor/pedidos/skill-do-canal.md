@@ -7,7 +7,7 @@ Por que {quem} diz que validou: {porque}
 Números do vídeo (cada leitura com a data, da mais antiga para a mais nova):
 {metricas}
 
-Contexto do canal (cópia do CONTEXTO.md do canal):
+Diário do canal (cópia do CONTEXTO.md do canal). As anotações antigas podem ter ficado velhas: quando uma divergir da skill fabrica-videos-dark, vale a Fábrica, e a proposta não traz a regra velha de volta.
 {contexto_canal}
 
 A skill do canal em uso (versão {versao}):

@@ -12,7 +12,7 @@ As regras vêm de vários lugares, e a mais nova do Wedson é a que vale. Na dú
 1. O pedido da etapa (o texto que o painel manda agora).
 2. As regras que o Wedson aprovou na Conversa (`regras-aprovadas.md`, nesta pasta).
 3. Esta skill da Fábrica.
-4. A skill do canal (nasce do estudo do canal modelo e pode ter ficado velha) e o CONTEXTO.md do canal (é um diário: a anotação mais nova vale sobre a mais antiga).
+4. A skill do canal (nasce do estudo do canal modelo e pode ter ficado velha) e o CONTEXTO.md do canal (é um diário: a anotação mais nova vale sobre a mais antiga). Cada vídeo começa do zero (pedido do Wedson em 10/11): as etapas de um vídeo recebem só a skill do canal e as regras aprovadas, sem o diário do canal nem o roteiro de outro vídeo.
 5. A referência do motor (`motores/mapa/PROJETO.md`) manda no que o motor sabe desenhar.
 
 Se a skill do canal disser uma coisa e esta skill outra (o tamanho do Short, o pedido de like, o molde do título, as fotos), siga esta skill e anote a diferença no CONTEXTO.md, para o Wedson atualizar a do canal.

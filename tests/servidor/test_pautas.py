@@ -167,7 +167,9 @@ def test_o_numero_ocupado_por_outro_video_aparece_na_pauta(tmp_path):
     assert pautas[1]["numero_ocupado_por"] is None
 
 
-def test_o_roteiro_recebe_o_roteiro_aprovado_do_canal_como_exemplo(tmp_path):
+def test_o_roteiro_da_pauta_nao_recebe_o_roteiro_de_outro_video(tmp_path):
+    """Tarefa 55: cada vídeo começa do zero. O roteiro aprovado de outro vídeo ia como exemplo e puxava o tamanho e o molde
+    antigos; o tom e a estrutura do canal estão na skill do canal."""
     claude = ClaudeFalso(cenarios=["escreve"])
     app, *_ = montar(tmp_path, claude=claude)
     with cliente(app) as c:
@@ -182,5 +184,6 @@ def test_o_roteiro_recebe_o_roteiro_aprovado_do_canal_como_exemplo(tmp_path):
         esperar(c, segundo, 6, "esperando_aprovacao")
 
     pedido = [p for p in claude.chamadas if p.pasta == Path(segundo["pasta"])][0].texto
-    assert "Texto do roteiro." in pedido  # o roteiro aprovado do 01 (o Claude falso reescreveu o arquivo)
-    assert "exemplo" in pedido.lower()
+    assert "Texto do roteiro." not in pedido  # o roteiro aprovado do 01 (o Claude falso reescreveu o arquivo)
+    assert "Exemplo do canal" not in pedido
+    assert "pauta.md" in pedido  # os fatos vêm da pauta deste vídeo
