@@ -28,10 +28,27 @@ GERAR_EM_S = 600
 # 11/11: o FLUX carrega uns 17 GB. Com o VoiceStudio e o resto abertos sobravam uns 12 GB de memória virtual, o ComfyUI caiu
 # ao carregar o modelo e o Windows derrubou outros programas junto. Com menos que isto livre, o painel nem liga o ComfyUI.
 MEMORIA_MINIMA_GB = 20
+GB = 1024 ** 3
+
+
+def folga_da_paginacao(entradas: list[str], paginacao_atual: int, livre_no_disco) -> int:
+    """Bytes que a paginação ainda pode crescer sozinha (11/11, pedido do Wedson: "usar a memória disponível de forma
+    dinâmica"): até o máximo configurado de cada arquivo ("C:\\pagefile.sys 16384 40960", em MB), sem passar do espaço
+    livre no disco dele, com 2 GB de sobra. A paginação gerenciada pelo Windows ("0 0" ou "?:") não conta: o máximo
+    dela é incerto."""
+    maximo = espaco = 0
+    for entrada in entradas:
+        partes = entrada.split()
+        if len(partes) < 3 or partes[0].startswith("?") or int(partes[-1]) <= 0:
+            return 0
+        maximo += int(partes[-1]) * 1024 ** 2
+        espaco += max(0, livre_no_disco(partes[0][:3]) - 2 * GB)
+    return max(0, min(maximo - paginacao_atual, espaco))
 
 
 def memoria_livre_gb() -> float | None:
-    """A memória virtual livre do Windows (RAM e paginação), em GB; None fora do Windows."""
+    """A memória virtual livre do Windows (RAM e paginação), em GB, contando o que a paginação ainda pode crescer
+    sozinha; None fora do Windows."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -44,7 +61,16 @@ def memoria_livre_gb() -> float | None:
     estado = Estado(dwLength=ctypes.sizeof(Estado))
     if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(estado)):
         return None
-    return estado.ullAvailPageFile / 1024 ** 3
+    livre = estado.ullAvailPageFile
+    try:  # a paginação de agora é o limite menos a RAM; o que ela ainda cresce vem da configuração no registro
+        import shutil
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management") as k:
+            entradas = winreg.QueryValueEx(k, "PagingFiles")[0]
+        livre += folga_da_paginacao(entradas, estado.ullTotalPageFile - estado.ullTotalPhys, lambda d: shutil.disk_usage(d).free)
+    except (OSError, ValueError):
+        pass  # sem ler a configuração, vale só o que está livre agora
+    return livre / GB
 
 
 class ComfyUIIndisponivel(Exception):
@@ -112,8 +138,8 @@ class ComfyUILocal:
         if not self._vivo():
             livre = memoria_livre_gb()
             if livre is not None and livre < MEMORIA_MINIMA_GB:
-                raise ComfyUIIndisponivel(f"pouca memória livre para o FLUX: {livre:.1f} GB (ele precisa de uns "
-                                          f"{MEMORIA_MINIMA_GB})")
+                raise ComfyUIIndisponivel(f"pouca memória livre para o FLUX: {livre:.1f} GB, já contando o que a paginação "
+                                          f"ainda pode crescer (ele precisa de uns {MEMORIA_MINIMA_GB})")
             registrar("Ligando o ComfyUI no D: para as figurinhas (uns 30 segundos)...")
             log = open(self.pasta / "tavares-comfyui.log", "a", encoding="utf-8", errors="replace")
             sem_janela = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0

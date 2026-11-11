@@ -143,3 +143,15 @@ def test_o_quadro_chave_sem_memoria_para_e_avisa_o_wedson(tmp_path):
 
     assert "memória" in falha["mensagem"] and "ComfyUI" in falha["mensagem"]
     assert len(claude.chamadas) == 2  # o roteiro e o projeto: o problema não voltou para a IA trocar a figurinha
+
+
+def test_a_memoria_conta_o_que_a_paginacao_ainda_pode_crescer():
+    """11/11: com o VoiceStudio aberto sobravam 15,2 GB, e a trava recusava; mas a paginação do C: cresce sozinha de 16 até
+    40 GB. Agora conta a folga até o máximo configurado, sem passar do espaço livre no disco."""
+    from servidor.comfyui import GB, folga_da_paginacao
+
+    no_c = [r"C:\pagefile.sys 16384 40960"]
+    assert folga_da_paginacao(no_c, 16 * GB, lambda d: 124 * GB) == 24 * GB  # cresce até os 40 GB
+    assert folga_da_paginacao(no_c, 16 * GB, lambda d: 10 * GB) == 8 * GB    # o disco quase cheio limita
+    assert folga_da_paginacao([r"?:\pagefile.sys"], 16 * GB, lambda d: 124 * GB) == 0  # a do Windows: incerta, não conta
+    assert folga_da_paginacao([r"C:\pagefile.sys 0 0"], 16 * GB, lambda d: 124 * GB) == 0
