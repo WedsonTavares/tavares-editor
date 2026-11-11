@@ -155,19 +155,20 @@ def test_a_foto_entra_num_quadro_no_meio_da_tela(motor, tmp_path):
     assert diferente(com.quadro(t), com.quadro(t + 1.0), caixa=(300, 700, 780, 1100), limiar=4)  # o zoom lento por dentro
 
 
-def test_a_foto_ganha_o_tom_do_mapa(motor, tmp_path):
-    """No tratamento "antigo" (o padrão), o azul e o vermelho da foto viram os tons de papel e tinta do mapa."""
-    pasta = pasta_com_foto(tmp_path)
-    antigo = video(motor, pasta, elementos=[FOTO])
-    cor = video(motor, pasta_com_foto(tmp_path, "cor"), elementos=[{**FOTO, "tratamento": "cor"}])
-    (foto,) = [e for e in antigo.elems if e.s["tipo"] == "foto"]
+def test_a_foto_sai_em_cor_e_o_sepia_so_quando_pedido(motor, tmp_path):
+    """Tarefa 52 (pedido do Wedson em 10/11: "nada de fotos muito antigas"): o padrão é a foto em cor, viva como ela é;
+    o tratamento "antigo" (papel e tinta, sépia) só quando a cena pede a gravura."""
+    padrao = video(motor, pasta_com_foto(tmp_path), elementos=[FOTO])
+    antigo = video(motor, pasta_com_foto(tmp_path, "antigo"), elementos=[{**FOTO, "tratamento": "antigo"}])
+    (foto,) = [e for e in padrao.elems if e.s["tipo"] == "foto"]
     t = foto.t0 + 1.0
     caixa = (440, 820, 640, 980)
+    r_p, g_p, b_p = media(padrao.quadro(t), caixa)
     r_a, g_a, b_a = media(antigo.quadro(t), caixa)
-    r_c, g_c, b_c = media(cor.quadro(t), caixa)
 
-    assert max(r_a, g_a, b_a) - min(r_a, g_a, b_a) < max(r_c, g_c, b_c) - min(r_c, g_c, b_c)  # menos saturada
-    assert r_a >= b_a  # puxada para o sépia
+    assert max(r_a, g_a, b_a) - min(r_a, g_a, b_a) < max(r_p, g_p, b_p) - min(r_p, g_p, b_p)  # o padrão tem cor
+    assert r_a >= b_a  # o antigo puxa para o sépia
+    assert max(r_p, g_p, b_p) - min(r_p, g_p, b_p) > 40  # a cor da foto aparece, não lavada
 
 
 def test_foto_que_falta_para_o_motor_com_o_aviso(motor, tmp_path):

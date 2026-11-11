@@ -1804,10 +1804,11 @@ def desenhar_ambiente(q, nome, t, alfa):
     q.alpha_composite(camada)
 
 def tom_do_mapa(im, tratamento):
-    """A foto no tom do mapa: "antigo" (o padrão) vira papel e tinta, como uma gravura; "cor" guarda as cores, mais suaves."""
-    if tratamento == 'cor':
-        im = ImageEnhance.Color(im).enhance(0.85)
-        return Image.blend(im, Image.new('RGB', im.size, PAPEL), 0.1)
+    """A foto: "cor" (o padrão desde a tarefa 52, pedido do Wedson em 10/11: "nada de fotos muito antigas") fica com as
+    cores dela, nítida, com um contraste leve; "antigo" vira papel e tinta, como uma gravura, só quando a cena pede."""
+    if tratamento != 'antigo':
+        im = ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.05)).enhance(1.05)
+        return Image.blend(im, Image.new('RGB', im.size, PAPEL), 0.03)  # um toque do papel: a foto conversa com o mapa
     cinza = ImageOps.autocontrast(im.convert('L'), cutoff=1)
     return ImageOps.colorize(cinza, black=(40, 28, 20), white=(250, 238, 212), mid=(150, 112, 74))
 
@@ -1836,7 +1837,7 @@ class Foto(Elemento):
             alt = S(self.s['alt']) if 'alt' in self.s else larg * clamp(im.height / im.width, 0.62, 1.3)
             folga = 1.18
             big = ImageOps.fit(im, (int(larg * folga), int(alt * folga)), Image.LANCZOS)
-            self._base = (tom_do_mapa(big, self.s.get('tratamento', 'antigo')), int(larg), int(alt))
+            self._base = (tom_do_mapa(big, self.s.get('tratamento', 'cor')), int(larg), int(alt))
         return self._base
 
     def desenhar(self, t, q, d, cx, cam):

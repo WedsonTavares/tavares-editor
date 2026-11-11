@@ -203,7 +203,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
         if no.get("tipo") == "foto":  # tarefa 48
             if not isinstance(no.get("imagem"), str) or not no["imagem"].strip():
                 problemas.append(f"{onde}: a foto precisa de \"imagem\" (o nome do arquivo no Wikimedia Commons)")
-            if no.get("tratamento", "antigo") not in TRATAMENTOS:
+            if no.get("tratamento", "cor") not in TRATAMENTOS:
                 problemas.append(f"{onde}: tratamento '{no.get('tratamento')}' (há: {', '.join(TRATAMENTOS)})")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:
             problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
