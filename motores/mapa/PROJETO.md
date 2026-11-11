@@ -99,6 +99,8 @@ A linha do Atlas sai limpa, sem a borda de papel.
 A câmera do Atlas também anda como a do GeoGlobeTales (tarefa 62):
 
 - A rota que atravessa o mapa leva `seguir` na `linha`: a câmera anda com a ponta enquanto ela se desenha, em vez de pular de cena em cena, e fica no fim da rota até a próxima cena com câmera própria.
+- Se a linha ainda se desenha quando a cena seguinte começa, a câmera continua com a ponta e a viagem da cena seguinte sai do fim da rota quando a linha acaba. Se a linha começa enquanto o globo da cena gira, ela espera o globo pousar, e ele pousa no começo dela.
+- A rota do personagem é uma só: cada linha começa onde a anterior parou, a do nado também. Se a narração pula um trecho (ele foi da fronteira do Irã até Aktau), o trecho ainda vai na linha; senão, o personagem salta de um lugar para outro.
 - A viagem entre cenas demora conforme a distância e se afasta no meio.
 - Para um lugar muito longe (mais de uns 45 graus), a viagem vai sozinha pelo globo: afasta, gira e aproxima, como na abertura. Não precisa pôr `globo` para isso.
 
@@ -213,7 +215,7 @@ Só no visual Atlas. A figurinha do GeoGlobeTales: a pessoa ou o objeto recortad
 - A imagem vem de um destes jeitos:
   - `imagem`: o nome do arquivo no Wikimedia Commons ("Karl Bushby 2014.jpg"), para a pessoa ou a coisa real. O painel confere a licença, como na `foto`, e recorta.
   - `gerar`: o pedido do desenho em inglês, para o objeto da piada ou o desenho com cara. O painel desenha no ComfyUI (FLUX) e recorta. Exemplos: "a cartoon red chili pepper, 3D render, plain white background" e "a cartoon hand pointing with the index finger, 3D render, plain white background". Peça sempre "plain white background", que é o que deixa o recorte limpo.
-- `pos` ([longitude, latitude] ou {"x", "y"}; padrão no meio, embaixo) e `tam` (a altura em px, padrão 520).
+- `pos` ([longitude, latitude] ou {"x", "y"}; padrão no meio, embaixo) e `tam` (a altura em px, padrão 520). Presa na tela ({"x", "y"}, sem `pos` ou em `tela_cheia`), ela aparece também por cima do globo, na palavra; presa no mapa, espera o globo pousar.
 - A entrada (`entrada_tipo`): `pulo` (o padrão), `desliza` (de fora da tela; `de_lado`: "esquerda" ou "direita") ou `surge`. `virar` espelha; `movimento` (padrão 1; 0 tira o balanço); `contorno` (padrão 8).
 - `nome`: o nome em branco com a seta desenhada à mão apontando para a figura (`nome_lado`: "esquerda", o padrão, ou "direita").
 - `fala`: o balão branco que sai da figura, com `fala_em` (o tempo; padrão logo depois da entrada). Use para a tirada curta, até 2 por vídeo.

@@ -598,6 +598,9 @@ def viagem_da_camera(ini, alvo, transicao=0.9, atlas=False, dada=False):
     if not atlas:
         dist = math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1])
         return {'dur': transicao, 'afasta': min(0.5, dist / 40), 'globo': False}
+    if abs(alvo[0] - ini[0]) > 180:  # tarefa 65: pela linha de data (o Bering), no mapa plano seria o mundo inteiro;
+        dist = distancia_graus(ini, alvo)  # vai pelo globo, no tempo da distância de verdade
+        return {'dur': clamp(2.2 + dist / 90, 2.2, 3.6), 'afasta': 0.0, 'globo': True}
     dist = math.hypot((alvo[0] - ini[0]) * math.cos(math.radians((alvo[1] + ini[1]) / 2)), alvo[1] - ini[1])
     if dist > LONGE_DO_GLOBO:
         return {'dur': clamp(2.2 + dist / 90, 2.2, 3.6), 'afasta': 0.0, 'globo': True}
@@ -1964,6 +1967,13 @@ class Traco(Elemento):
         if self.t_fluxo is not None:
             self.sfx.append((self.t_fluxo, 'whoosh', 0.45))
 
+    def adiar(self, t0):
+        """Tarefa 65: a linha seguida que começava escondida pelo globo começa quando ele chega; o som vai junto."""
+        self.t0_pedido = getattr(self, 't0_pedido', self.t0)
+        self.sfx = [(t0 if abs(s - self.t0) < 1e-6 else s, nome, vol) for s, nome, vol in self.sfx]
+        self.t0 = t0
+        self.t1 = max(self.t1, self.t0 + float(self.s.get('minimo', 0.9)))
+
     def tela(self, cx):
         pts = [(S(p['x']), S(p['y'])) if isinstance(p, dict) else self.mapa.para_tela(cx, p[0], p[1]) for p in self.s['pontos']]
         return suavizar(pts) if self.s.get('suave', True) else pts
@@ -3292,9 +3302,47 @@ class Video:
             dur = max(1.0, min(float(g.get('dur', GLOBO_DUR)), linha.fim_cena(cid) - t0 - 0.2))
             self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
                                 'distancia': distancia_graus(origem, alvo)}
+        self.globos_das_cenas = {k: dict(g) for k, g in self.globos.items()}  # os pedidos ("globo" na cena)
         self.sair_antes_da_viagem()
-        self.preparar_seguir()
-        self.preparar_viagens()
+        self.preparar_camera()
+
+    def preparar_camera(self):
+        """As linhas seguidas, as viagens e os globos. Tarefa 65: se uma linha seguida começava escondida pelo globo, ela
+        passa a começar quando ele chega, e tudo é refeito com o tempo novo (até ficar igual)."""
+        for _ in range(4):
+            self.globos = {k: dict(g) for k, g in self.globos_das_cenas.items()}
+            self.preparar_seguir()
+            self.preparar_viagens()
+            if not self.seguir_depois_do_globo():
+                return
+
+    def seguir_depois_do_globo(self):
+        """Tarefa 65 (o vídeo 01 do Lupa no Mapa: a rota da Sibéria ao Irã se desenhava por baixo do globo, que pousava na
+        Sibéria, e o vídeo pulava para o Irã): a linha seguida que começa enquanto o globo da cena gira espera ele chegar,
+        e o globo (e a cena) pousam no começo dela. Devolve True se mudou alguma coisa."""
+        mudou = False
+        for e in self.elems:
+            if not (isinstance(e, Traco) and e.s.get('seguir')) or any(isinstance(p, dict) for p in e.s['pontos']):
+                continue
+            g = self.globos.get(e.cena)
+            pedido = getattr(e, 't0_pedido', e.t0)
+            comeca = pedido
+            if g and pedido < g['t0'] + g['dur'] - 1e-6:
+                comeca = g['t0'] + g['dur']
+                i = self.L.ordem.index(e.cena)
+                s = e.s['seguir']
+                zoom = float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) else self.cams[i][2]
+                comeco = (float(e.s['pontos'][0][0]), float(e.s['pontos'][0][1]), zoom)
+                if self.cams[i] != comeco:
+                    self.cams[i] = comeco
+                    if e.cena in self.globos_das_cenas:
+                        pedida = self.globos_das_cenas[e.cena]
+                        pedida['alvo'], pedida['distancia'] = comeco, distancia_graus(pedida['origem'], comeco)
+                    mudou = True
+            if abs(e.t0 - comeca) > 1e-6:
+                e.adiar(comeca)
+                mudou = True
+        return mudou
 
     SEGUIR_ENTRA_S = 0.6  # s: a câmera sai do enquadramento da cena e alcança a ponta da linha, sem pulo
 
@@ -3306,7 +3354,7 @@ class Video:
         """Tarefa 62 (pedido do Wedson em 11/11, no vídeo 01 do Lupa no Mapa: "o mapa muda simplesmente para outro lugar
         quando deveria ir seguindo a linha"): a linha com "seguir" leva a câmera junto com a ponta enquanto se desenha;
         depois, a câmera fica no fim da rota até a próxima cena com câmera própria, e a viagem sai de lá."""
-        self.seguidas, self.ini_forcado = [], {}
+        self.seguidas, self.ini_forcado, self.partida = [], {}, {}
         ordem = self.L.ordem
         for e in self.elems:
             if not (isinstance(e, Traco) and e.s.get('seguir')) or any(isinstance(p, dict) for p in e.s['pontos']):
@@ -3321,13 +3369,19 @@ class Video:
             solta = self.L.total
             for j in range(i + 1, len(ordem)):
                 c = self.proj['cenas'][j]
-                if self.L.inicio[ordem[j]] >= fim - 1e-6 and (c.get('camera') or c.get('globo') is not None):
-                    solta = self.L.inicio[ordem[j]]
+                if c.get('camera') or c.get('globo') is not None:
+                    # tarefa 65: a cena que começa com a linha ainda se desenhando (o Darién, 0,6 s antes de a rota
+                    # chegar) espera: a viagem dela sai do fim da rota quando a linha acaba, não de onde a câmera estava
+                    solta = max(self.L.inicio[ordem[j]], fim)
+                    if solta > self.L.inicio[ordem[j]] + 1e-6:
+                        self.partida[j] = solta
                     final = (m[-1][0] / cx, m[-1][1], zoom * (1 + self.empurrao))
                     self.ini_forcado[j] = final
                     g = self.globos.get(ordem[j])
                     if g and g['plano']:  # o globo da cena seguinte sai do fim da rota, não de onde a cena estava
                         g['origem'] = final; g['distancia'] = distancia_graus(final, g['alvo'])
+                    if g and solta > g['t0']:
+                        g['dur'] = max(1.0, min(g['dur'], self.L.fim_cena(ordem[j]) - solta - 0.2)); g['t0'] = solta
                     break
             self.seguidas.append({'t0': e.t0, 'dur': e.dur, 'solta': solta, 'caminho': m, 'cx': cx, 'zoom': zoom})
 
@@ -3343,7 +3397,7 @@ class Video:
                 continue
             cena = self.proj['cenas'][i]
             v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), self.tema == 'atlas', 'transicao' in cena)
-            T0, T1 = self.L.inicio[cid], self.L.fim_cena(cid)
+            T0, T1 = self.partida.get(i, self.L.inicio[cid]), self.L.fim_cena(cid)  # tarefa 65: depois da linha
             if v['globo'] and np is not None and T1 - T0 > 2.0:
                 dur = max(1.0, min(v['dur'], T1 - T0 - 0.2))
                 self.globos[cid] = {'t0': T0, 'dur': dur, 'origem': ini, 'alvo': alvo, 'plano': True,
@@ -3483,7 +3537,7 @@ class Video:
             lon, lat, z = self.cams[j]
             return (lon, lat, z * (1 + self.empurrao))
         alvo = self.cams[i]
-        T0 = L.inicio[ordem[i]]; T1 = L.fim_cena(ordem[i])
+        T0 = self.partida.get(i, L.inicio[ordem[i]]); T1 = L.fim_cena(ordem[i])  # tarefa 65: a viagem sai quando a linha acaba
         viagem = self.viagens.get(i)
         dur_tr = viagem['dur'] if viagem else float(self.proj['cenas'][i].get('transicao', 0.9))
         if ordem[i] in self.globos or i == 0:
@@ -3543,13 +3597,23 @@ class Video:
         cam = self.camera(t); cx = self.mapa.caixa(cam)
         d = ImageDraw.Draw(q)
         for e in self.elems:
-            if e.s['tipo'] in PAINEIS and e.ativo(t):
+            if self.no_globo(e) and e.ativo(t):
                 e.desenhar(t, q, d, cx, cam)
                 d = ImageDraw.Draw(q)
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
         self.carimbar(q)
         return q.convert('RGB')
+
+    def no_globo(self, e):
+        """O que aparece por cima do globo: os painéis e, no Atlas (tarefa 65), o que é preso na tela, não ao mapa (a
+        figurinha sem lugar no mapa, a de tela cheia, e o ícone, o rótulo ou a etiqueta em {"x", "y"}). O Karl Bushby da
+        abertura entra quando o nome dele é dito, com a Terra ainda girando."""
+        if e.s['tipo'] in PAINEIS:
+            return True
+        if self.tema != 'atlas' or e.s['tipo'] not in NO_MAPA:
+            return False
+        return isinstance(e.s.get('pos'), dict) or (e.s['tipo'] == 'figurinha' and ('pos' not in e.s or bool(e.s.get('tela_cheia'))))
 
     def quadro_plano(self, t, cam=None):
         cam = cam or self.camera(t)
@@ -3615,11 +3679,11 @@ class Video:
         cam = self.camera(t); cx = self.mapa.caixa(cam)
         tela = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(tela)
         globo = self.globo_em(t) if self.globos else None
-        tipos = PAINEIS if globo and globo[3] >= 0.999 else PAINEIS + NO_MAPA  # no globo, o que é do mapa não aparece
+        so_globo = bool(globo and globo[3] >= 0.999)  # no globo, o que é do mapa não aparece
         _REG = []
         try:
             for e in self.elems:
-                if e.s['tipo'] in tipos and e.ativo(t):
+                if (self.no_globo(e) if so_globo else e.s['tipo'] in PAINEIS + NO_MAPA) and e.ativo(t):
                     _ATUAL = e
                     e.desenhar(t, tela, d, cx, cam)
                     d = ImageDraw.Draw(tela)
