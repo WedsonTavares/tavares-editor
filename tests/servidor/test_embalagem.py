@@ -81,7 +81,7 @@ def test_a_pesquisa_vem_antes_do_roteiro_e_o_pedido_pede_a_embalagem(tmp_path):
         esperar(c, video, 6, "esperando_aprovacao")
 
     pedido = claude.chamadas[0].texto
-    assert sugestoes.chamadas == ["piratas"] and "piratas curiosidades" in pedido
+    assert sugestoes.chamadas == ["piratas", "roma", "historia"] and "piratas curiosidades" in pedido  # o assunto e o nicho (tarefa 57)
     assert "Palavra-chave:" in pedido and "três primeiros segundos" in pedido and "embalagem" in pedido
     assert json.loads((Path(video["pasta"]) / "seo.json").read_text(encoding="utf-8"))["versao"] == seo.VERSAO
 
@@ -124,7 +124,7 @@ def test_o_pacote_usa_a_embalagem_e_a_pesquisa_do_roteiro(tmp_path):
     pedido = claude.chamadas[2].texto
     assert 'Título: "O segredo do Panteão"' in pedido and 'Palavra-chave: "Panteão"' in pedido
     assert "três hashtags" in pedido
-    assert sugestoes.chamadas == ["piratas"]  # o pacote usou a pesquisa do roteiro, sem buscar de novo
+    assert sugestoes.chamadas == ["piratas", "roma", "historia"]  # o pacote usou a pesquisa do roteiro, sem buscar de novo
 
 
 def test_a_embalagem_nao_conta_como_fala():

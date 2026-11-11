@@ -279,7 +279,7 @@ class Etapas:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
             " c.estilo, c.canal_modelo, c.youtube_link AS canal_youtube, n.perfil_id,"
-            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa,"
+            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa, n.nome AS nicho_nome,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
@@ -1238,10 +1238,13 @@ class Etapas:
         # tarefa 51: a pesquisa feita antes do roteiro é reaproveitada (a mesma palavra-chave do título e da abertura)
         if (pesquisa := seo.ler(pasta)):
             registrar("Usando a pesquisa de palavras-chave feita antes do roteiro.")
+            if "nicho" not in pesquisa:  # tarefa 57: a pesquisa de antes não tinha as buscas amplas do nicho
+                pesquisa = seo.pesquisar_nicho(pasta, pesquisa, self.ctx.sugestoes, self._nicho_do_seo(video))
         else:
             pesquisa = self._pesquisar_seo(video, registrar)
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
-            canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
+            canal=video["canal_nome"], nicho=video.get("nicho_nome") or "", formato=video["formato"],
+            canal_modelo=video["canal_modelo"], titulo=video["titulo"],
             contexto_canal=self._contexto_do_canal(video), extra_formato=extra, seo=seo.para_o_pedido(pesquisa),
             embalagem=self._embalagem_para_o_pacote(roteiro), recentes=self._titulos_recentes(video),
             capa=self._pedido_da_capa(video, do_material),
@@ -1290,10 +1293,15 @@ class Etapas:
                             for arq in (pasta / pautas.PAUTA_DO_VIDEO, pasta / "roteiro.md") if arq.is_file())
         registrar("Pesquisando as palavras-chave no YouTube...")
         pesquisa = seo.pesquisar(pasta, video["titulo"], self.ctx.sugestoes, self._conta_do_youtube(video),
-                                 curto=video["formato"] == "vertical", assunto=assunto)
+                                 curto=video["formato"] == "vertical", assunto=assunto, nicho=self._nicho_do_seo(video))
         for aviso in pesquisa["avisos"]:
             registrar(f"Aviso: {aviso}")
         return pesquisa
+
+    @staticmethod
+    def _nicho_do_seo(video: dict) -> str:
+        """Tarefa 57: de onde saem as buscas amplas do nicho (o nome do canal e o do nicho)."""
+        return f"{video.get('canal_nome') or ''}\n{video.get('nicho_nome') or ''}"
 
     @staticmethod
     def _pesquisa_feita(video: dict) -> str:

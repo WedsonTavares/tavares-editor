@@ -37,7 +37,7 @@ def test_o_pacote_pesquisa_as_palavras_chave_antes_do_claude(tmp_path):
         esperar(c, video, 11, "concluida")
 
     pedido = claude.chamadas[2].texto
-    assert sugestoes.chamadas == ["piratas"]
+    assert sugestoes.chamadas == ["piratas", "roma", "historia"]  # o assunto e o nicho (tarefa 57)
     assert "piratas curiosidades" in pedido and "Roma em Mapas" in pedido  # o que se busca e o nome do canal
     assert "embalagem" in pedido and "capa" in pedido
     pesquisa = json.loads((Path(video["pasta"]) / "seo.json").read_text(encoding="utf-8"))
