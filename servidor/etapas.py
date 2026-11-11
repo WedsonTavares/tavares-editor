@@ -19,7 +19,7 @@ from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       troca_de_fala)
-from servidor.projeto_mapa import ProjetoInvalido, saidas_do_video, validar_e_completar
+from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude, usou_a_skill
@@ -1392,7 +1392,19 @@ class Etapas:
 
     @staticmethod
     def _visual_do_mapa(video: dict) -> str:
-        """Tarefa 53: o que o pedido do quadro-chave diz do visual do mapa do canal (vazio no pergaminho, o de sempre)."""
+        """Tarefa 53: o que o pedido do quadro-chave diz do visual do mapa do canal (vazio no pergaminho, o de sempre).
+        Tarefa 59: o Atlas (o satélite com os países pintados) tem o texto dele; o do satélite não muda."""
+        if video.get("tema_mapa") == "atlas":
+            return ("\n- Visual do mapa deste canal: Atlas, o satélite com os países pintados (o mundo como a NASA fotografou, com "
+                    "as fronteiras finas dos países e dos estados; o globo da abertura também é de satélite, no espaço). O mapa é o "
+                    "mundo inteiro: a câmera vai de -180 a 180 de longitude e de -85 a 85 de latitude. O recurso principal deste "
+                    "visual é o país pintado: o país ou o estado de que a fala trata entra pintado com o \"pintar\" (cor sólida e o "
+                    "nome por cima), na palavra que o nomeia. Quando a história muda de dono, a cor muda num evento \"cor\"; quando "
+                    "ela se espalha de um lugar para outro, a tinta sai do ponto \"de\". Cada lado da história tem a sua cor viva "
+                    "(verde e laranja, como a referência mostra). O \"destaque\" (o contorno branco com brilho) chama a atenção para "
+                    "um país sem pintar. São as fronteiras de hoje: o território de outra época vai com área ou linha. O visual é "
+                    "moderno do começo ao fim: fotos em cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe "
+                    "\"tema\": \"atlas\" no projeto.")
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
@@ -1405,7 +1417,7 @@ class Etapas:
     @staticmethod
     def _projeto_no_satelite(pasta: Path) -> bool:
         try:
-            return json.loads((pasta / "projeto.json").read_text(encoding="utf-8")).get("tema") == "satelite"
+            return json.loads((pasta / "projeto.json").read_text(encoding="utf-8")).get("tema") in SATELITES
         except (OSError, ValueError, AttributeError):
             return False
 

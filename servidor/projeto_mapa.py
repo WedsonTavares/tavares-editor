@@ -12,7 +12,8 @@ TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "ic
                 "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir",
                 "area", "linha", "lupa", "corte",  # tarefa 34
                 "foto", "impacto", "destaque",  # tarefas 48 e 53
-                "esquema"]  # tarefa 56
+                "esquema",  # tarefa 56
+                "pintar"]  # tarefa 59
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 # tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
 FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
@@ -25,8 +26,10 @@ LUZES = ("dia", "noite", "fogo", "ouro", "frio", "antigo", "tempestade", "guerra
 AMBIENTES = ("brasas", "neve", "chuva", "poeira", "fumaca")
 TRATAMENTOS = ("antigo", "cor")
 # tarefa 53: o visual do mapa. O pergaminho (ilustrado) cobre a Europa e o Mediterrâneo; o satélite, o mundo inteiro
-TEMAS = ("pergaminho", "satelite")
-LIMITES = {"pergaminho": (-14, 46, 0, 72), "satelite": (-180, 180, -85, 85)}
+# tarefa 59: o Atlas é o satélite com os países pintados (o visual do GeoGlobeTales, do canal Lupa no Mapa)
+TEMAS = ("pergaminho", "satelite", "atlas")
+SATELITES = ("satelite", "atlas")  # os visuais com a base de satélite: o mundo inteiro, o globo no espaço
+LIMITES = {"pergaminho": (-14, 46, 0, 72), "satelite": (-180, 180, -85, 85), "atlas": (-180, 180, -85, 85)}
 SO_NO_PERGAMINHO = "só existe no visual pergaminho (é desenhado para o mapa do Mediterrâneo)"
 _FRONTEIRAS = None
 
@@ -275,12 +278,55 @@ def _esquema(no: dict, onde: str) -> list[str]:
     return problemas
 
 
+def lugares_para_pintar(no: dict) -> list[tuple[str | None, str | None]] | None:
+    """Tarefa 59: os (país, estado) de um "pintar": "pais" ou "paises", ou "estado" ou "estados" (com o "pais" do estado,
+    quando o nome se repete). None se "paises" ou "estados" não for uma lista."""
+    estados, paises = no.get("estados"), no.get("paises")
+    if estados is not None or paises is not None:
+        lista = estados if estados is not None else paises
+        if not isinstance(lista, list):
+            return None
+        return [(no.get("pais"), e) for e in lista] if estados is not None else [(p, None) for p in lista]
+    if no.get("estado"):
+        return [(no.get("pais"), no["estado"])]
+    return [(no["pais"], None)] if no.get("pais") else []
+
+
+def _pintar(no: dict, onde: str, tema: str | None) -> list[str]:
+    """Tarefa 59: o que o país pintado precisa. Só vale no visual Atlas (o canal escolhe no seletor): o Roma em Mapas, no
+    satélite ou no pergaminho, mostra o país com o destaque."""
+    if tema != "atlas":
+        return [f"{onde}: o \"pintar\" é só do visual Atlas (o canal escolhe no Inspetor); neste visual, mostre o país com o "
+                "\"destaque\""]
+    problemas = []
+    lugares = lugares_para_pintar(no)
+    if lugares is None:
+        problemas.append(f"{onde}: \"paises\" e \"estados\" são uma lista de nomes, como [\"Brasil\", \"Argentina\"]")
+    elif not lugares:
+        problemas.append(f"{onde}: o pintar precisa de \"pais\" (ou \"paises\": [...]) ou de \"estado\" (ou \"estados\")")
+    for pais, estado in lugares or []:
+        if not isinstance(estado or pais, str) or not existe_o_destaque(pais, estado):
+            problemas.append(f"{onde}: '{estado or pais}' não existe para pintar (use o nome do país em português, como "
+                             "\"Brasil\", ou o do estado, com o \"pais\" quando o nome se repete)")
+    if "de" in no and not _numeros(no["de"], 2):
+        problemas.append(f"{onde}: \"de\" '{no['de']}' (o ponto de onde a tinta se espalha: [longitude, latitude])")
+    for i, ev in enumerate(no.get("eventos") or []):
+        if not (isinstance(ev, dict) and ev.get("tipo") == "cor" and isinstance(ev.get("em"), str)
+                and isinstance(ev.get("cor"), str) and COR.match(ev["cor"])):
+            problemas.append(f"{onde}.eventos[{i}]: evento '{ev}' (tipo \"cor\", com \"em\" e a \"cor\" nova em #RRGGBB)")
+    if "opacidade" in no and not (isinstance(no["opacidade"], (int, float)) and 0.2 <= no["opacidade"] <= 1):
+        problemas.append(f"{onde}: opacidade '{no['opacidade']}' (de 0,2 a 1)")
+    if "escalonar" in no and not (isinstance(no["escalonar"], (int, float)) and 0 <= no["escalonar"] <= 3):
+        problemas.append(f"{onde}: escalonar '{no['escalonar']}' (os segundos entre um lugar e o seguinte, de 0 a 3)")
+    return problemas
+
+
 def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     """O que passaria pelo esquema e quebraria o motor: ícone, camada ou navio que não existem, cor ou posição
     inválidas e referência de tempo para uma cena que não existe. O ícone "autor/nome" vem da internet para a pasta do
     vídeo (icones_da_internet) antes desta conferência."""
     ids = {c["id"] for c in projeto["cenas"]}
-    satelite = projeto.get("tema") == "satelite"
+    satelite = projeto.get("tema") in SATELITES
     problemas: list[str] = []
     baixados = {p.stem.replace("--", "/") for p in (pasta / icones_da_internet.PASTA).glob("*.png")} if pasta else set()
 
@@ -305,6 +351,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
         if no.get("tipo") == "destaque" and not existe_o_destaque(no.get("pais"), no.get("estado")):  # tarefa 53
             problemas.append(f"{onde}: destaque de '{no.get('estado') or no.get('pais')}', que não existe (use o nome do país "
                              "em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
+        if no.get("tipo") == "pintar":  # tarefa 59
+            problemas.extend(_pintar(no, onde, projeto.get("tema")))
         if satelite and no.get("tipo") == "zonas":
             problemas.append(f"{onde}: zonas {SO_NO_PERGAMINHO}")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:

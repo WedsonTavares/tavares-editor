@@ -8764,7 +8764,8 @@
             "type": "string",
             "enum": [
               "pergaminho",
-              "satelite"
+              "satelite",
+              "atlas"
             ],
             "title": "Tema"
           }

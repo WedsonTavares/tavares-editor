@@ -481,6 +481,9 @@ class Mapa:
 # "tema": "satelite" usa o mundo como a NASA fotografou (Blue Marble com relevo e batimetria) no globo e no mapa plano,
 # do mundo inteiro, com as fronteiras finas dos países e dos estados. Ver scripts/gerar_satelite.py.
 SATELITE = os.path.join(ASSETS, 'satelite')
+# tarefa 59: o "atlas" é o satélite com os países pintados (o visual do GeoGlobeTales, do canal Lupa no Mapa): a mesma
+# base, o mesmo globo no espaço; o elemento "pintar" só vale nele
+SATELITES = ('satelite', 'atlas')
 SAT_COLUNAS, SAT_LINHAS, SAT_LADO, SAT_PX_GRAU = 8, 4, 2700, 60.0  # 21600x10800 em blocos, 60 px por grau
 K_DO_ZOOM = 84.6       # px do mapa base por grau no zoom 1, o mesmo do pergaminho: o zoom quer dizer o mesmo nos dois temas
 BASE_MAXIMA = 9000     # px: a base maior que isso perde resolução (o vídeo que vai de um continente a outro)
@@ -2293,6 +2296,170 @@ class Destaque(Elemento):
         q.alpha_composite(brilho)
         q.alpha_composite(camada)
 
+def mascara_par_impar(aneis, largura, altura):
+    """Tarefa 59: a máscara (L, 0 ou 255) dos anéis na tela pela regra par-ímpar (o Lesoto é um buraco na África do Sul),
+    só na caixa que eles ocupam: (máscara, x0, y0), ou None se nada aparece. Cada anel é desenhado na caixa dele e
+    combinado por diferença, que entre 0 e 255 é o "ou exclusivo"."""
+    xs = [x for anel in aneis for x, _ in anel]; ys = [y for anel in aneis for _, y in anel]
+    if not xs:
+        return None
+    x0, y0 = max(0, int(min(xs)) - 2), max(0, int(min(ys)) - 2)
+    x1, y1 = min(largura, int(max(xs)) + 3), min(altura, int(max(ys)) + 3)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return None
+    m = Image.new('L', (x1 - x0, y1 - y0), 0)
+    for anel in aneis:
+        if len(anel) < 3:
+            continue
+        ax = [x for x, _ in anel]; ay = [y for _, y in anel]
+        if max(ax) - min(ax) < 1.5 and max(ay) - min(ay) < 1.5:
+            continue  # uma ilhota menor que um pixel
+        bx0, by0 = max(x0, int(min(ax))), max(y0, int(min(ay)))
+        bx1, by1 = min(x1, int(max(ax)) + 2), min(y1, int(max(ay)) + 2)
+        if bx1 - bx0 < 1 or by1 - by0 < 1:
+            continue  # fora da tela
+        r = Image.new('L', (bx1 - bx0, by1 - by0), 0)
+        ImageDraw.Draw(r).polygon([(x - bx0, y - by0) for x, y in anel], fill=255)
+        caixa = (bx0 - x0, by0 - y0, bx1 - x0, by1 - y0)
+        m.paste(ImageChops.difference(m.crop(caixa), r), caixa[:2])
+    return m, x0, y0
+
+def centro_do_lugar(aneis):
+    """O meio do maior anel (pela área), em [lon, lat]: onde vai o nome do lugar pintado."""
+    melhor, area_max = None, -1.0
+    for anel in aneis:
+        a = cx = cy = 0.0
+        for (xa, ya), (xb, yb) in zip(anel, anel[1:] + anel[:1]):
+            c = xa * yb - xb * ya; a += c; cx += (xa + xb) * c; cy += (ya + yb) * c
+        if abs(a) > area_max:
+            area_max = abs(a)
+            melhor = ((cx / (3 * a), cy / (3 * a)) if abs(a) > 1e-9
+                      else (sum(p[0] for p in anel) / len(anel), sum(p[1] for p in anel) / len(anel)))
+    return melhor
+
+def nome_do_lugar(pais, estado):
+    """O nome em português que vai por cima da tinta ("Brasil", "Bahia")."""
+    if estado:
+        return str(estado)
+    f = fronteiras()
+    codigo = f['nomes'].get(chave_de_nome(pais))
+    return f['paises'][codigo]['nome'] if codigo else str(pais)
+
+def lugares_para_pintar(s):
+    """Os (país, estado) de um "pintar": "pais" ou "paises", ou "estado" ou "estados" (com o "pais" do estado)."""
+    if s.get('estados') is not None:
+        return [(s.get('pais'), e) for e in s['estados']]
+    if s.get('paises') is not None:
+        return [(p, None) for p in s['paises']]
+    if s.get('estado'):
+        return [(s.get('pais'), s['estado'])]
+    return [(s.get('pais'), None)]
+
+def rotulo_pintado(texto, f):
+    """O nome do lugar pintado: letra branca com contorno escuro, como no GeoGlobeTales."""
+    k = ('pintado', texto, id(f))
+    if k not in _cache:
+        contorno = max(2, round(S(5)))
+        x0, y0, x1, y1 = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), texto, font=f, stroke_width=contorno)
+        im = Image.new('RGBA', (x1 - x0 + 4, y1 - y0 + 4), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((2 - x0, 2 - y0), texto, font=f, fill=(255, 255, 255, 255), stroke_width=contorno,
+                                stroke_fill=(24, 24, 24, 235))
+        _cache[k] = im
+    return _cache[k]
+
+class Pintar(Elemento):
+    """Tarefa 59, o visual Atlas: países (ou estados) pintados de cor sólida sobre o satélite, como no GeoGlobeTales (o
+    Brasil verde, a Espanha laranja), com o nome por cima. "escalonar": segundos entre um lugar e o seguinte; "de":
+    [lon, lat] faz a tinta se espalhar a partir dali; os eventos "cor" trocam a cor na palavra. As fronteiras são as de
+    hoje, as mesmas do destaque, e o buraco (o Lesoto) fica sem tinta."""
+    Z = 3.3  # por cima do mapa e por baixo do destaque, das áreas, das linhas e dos ícones
+    COR = '#3fbf3f'
+
+    def preparar(self):
+        self.lugares = []
+        for pais, estado in lugares_para_pintar(self.s):
+            aneis = aneis_de(pais, estado)
+            if not aneis:
+                die(f'País ou estado desconhecido no pintar: {estado or pais}')
+            self.lugares.append((nome_do_lugar(pais, estado), aneis, centro_do_lugar(aneis)))
+        self.entra = float(self.s.get('entrada', 0.8))
+        self.passo = float(self.s.get('escalonar', 0))
+        self.eventos = sorted(((dict(ev), self.L.tempo(ev['em'], self.cena)) for ev in self.s.get('eventos', [])),
+                              key=lambda e: e[1])
+        rotulo = self.s.get('rotulo', len(self.lugares) == 1)
+        self.rotulos = ([rotulo] if isinstance(rotulo, str) else [n for n, _, _ in self.lugares]) if rotulo else []
+        if self.s.get('som', 'whoosh'):
+            self.sfx.append((self.t0, self.s.get('som', 'whoosh'), self.s.get('volume', 0.3)))
+        for _ev, te in self.eventos:
+            self.sfx.append((te, 'whoosh', 0.3))
+
+    def cor_em(self, t):
+        cor = hexcor(self.s.get('cor', self.COR))[:3]
+        for ev, te in self.eventos:
+            if t <= te:
+                break
+            k = ease_in_out(clamp((t - te) / max(0.05, float(ev.get('dur', 0.6)))))
+            nova = hexcor(ev['cor'])[:3]
+            cor = tuple(int(round(lerp(a, b, k))) for a, b in zip(cor, nova))
+        return cor
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0.01 or t < self.t0:
+            return
+        cor = self.cor_em(t)
+        borda = tuple(int(v * 0.55) for v in cor)
+        opac = float(self.s.get('opacidade', 0.92))  # quase liso: as linhas dos estados do satélite somem por baixo
+        de = self.mapa.para_tela(cx, *self.s['de']) if self.s.get('de') else None
+        larg = max(1, round(S(self.s.get('larg', 3))))
+        for i, (_nome, aneis, _centro) in enumerate(self.lugares):
+            k = clamp((t - (self.t0 + i * self.passo)) / self.entra) if self.entra > 0 else 1.0
+            if k <= 0:
+                continue
+            tela = [[self.mapa.para_tela(cx, lon, lat) for lon, lat in anel] for anel in aneis]
+            achado = mascara_par_impar(tela, q.width, q.height)
+            if achado is None:
+                continue
+            m, x0, y0 = achado
+            circulo = None
+            if de is not None:  # a tinta se espalha a partir do ponto "de"
+                cantos = [(x0, y0), (x0 + m.width, y0), (x0, y0 + m.height), (x0 + m.width, y0 + m.height)]
+                raio = ease_in_out(k) * max(math.hypot(x - de[0], y - de[1]) for x, y in cantos)  # anda por igual
+                circulo = Image.new('L', m.size, 0)
+                ImageDraw.Draw(circulo).ellipse((de[0] - x0 - raio, de[1] - y0 - raio, de[0] - x0 + raio, de[1] - y0 + raio),
+                                                fill=255)
+                m = ImageChops.multiply(m, circulo)
+                alfa = a
+            else:
+                alfa = a * ease_out(k)
+            tinta = Image.new('RGBA', m.size, cor + (0,))
+            tinta.putalpha(m.point(lambda v, f=opac * alfa: int(v * f)))
+            linhas = Image.new('RGBA', m.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(linhas)
+            for anel in tela:
+                if len(anel) >= 3 and (max(x for x, _ in anel) - min(x for x, _ in anel) >= 1.5
+                                       or max(y for _, y in anel) - min(y for _, y in anel) >= 1.5):
+                    dl.line([(x - x0, y - y0) for x, y in anel + anel[:1]], fill=borda + (int(255 * alfa),), width=larg,
+                            joint='curve')
+            if circulo is not None:
+                linhas.putalpha(ImageChops.multiply(linhas.getchannel('A'), circulo))
+            q.alpha_composite(tinta, (x0, y0))
+            q.alpha_composite(linhas, (x0, y0))
+        self.desenhar_rotulos(t, q, cx, a)
+
+    def desenhar_rotulos(self, t, q, cx, a):
+        """O nome por cima da tinta, em branco com contorno escuro, quando a tinta já cobriu o lugar."""
+        if not self.rotulos:
+            return
+        f = fonte('texto', self.s.get('tam', 54))
+        lugares = self.lugares[:len(self.rotulos)]
+        for i, ((_nome, _aneis, centro), texto) in enumerate(zip(lugares, self.rotulos)):
+            k = clamp((t - (self.t0 + i * self.passo) - self.entra * 0.6) / 0.35)
+            if k <= 0:
+                continue
+            lon, lat = self.s.get('rotulo_em') or centro
+            x, y = self.mapa.para_tela(cx, lon, lat)
+            colar(q, rotulo_pintado(texto, f), x, y, 0.85 + 0.15 * ease_back(k), a * k)
+
 class Impacto(Elemento):
     """O mapa treme e a tela pisca na palavra (uma explosão, a muralha que cai, o choque das frotas)."""
     Z = 50  # o clarão vai por cima de tudo, menos da legenda
@@ -2325,7 +2492,8 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
          'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto,  # tarefa 48
          'destaque': Destaque,  # tarefa 53
-         'esquema': Esquema}  # tarefa 56
+         'esquema': Esquema,  # tarefa 56
+         'pintar': Pintar}  # tarefa 59
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -2345,6 +2513,7 @@ ATMOSFERA = (90, 150, 255)
 def textura_do_mundo(tema='pergaminho'):
     """O mundo no estilo do mapa (assets/mundo.jpg, do Natural Earth, domínio público; ver scripts/gerar_mundo.py) ou,
     no tema satélite, como a NASA fotografou (assets/satelite/globo.jpg; ver scripts/gerar_satelite.py)."""
+    tema = 'satelite' if tema in SATELITES else 'pergaminho'  # o atlas usa a mesma textura (uma cópia só na memória)
     if tema not in _TEXTURAS:
         arquivo = os.path.join(SATELITE, 'globo.jpg') if tema == 'satelite' else os.path.join(ASSETS, 'mundo.jpg')
         _TEXTURAS[tema] = np.asarray(Image.open(arquivo).convert('RGB'), dtype=np.float32)
@@ -2407,7 +2576,7 @@ class Video:
     def __init__(self, proj, linha):
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
-        self.mapa = MapaSatelite(proj) if self.tema == 'satelite' else Mapa()
+        self.mapa = MapaSatelite(proj) if self.tema in SATELITES else Mapa()
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
         self._marca = None
         self.elems = []
@@ -2617,7 +2786,7 @@ class Video:
 
     def quadro_globo(self, t, lon, lat, R):
         """A Terra girando, com os painéis e a legenda por cima; o que é preso ao mapa espera o mergulho."""
-        satelite = self.tema == 'satelite'
+        satelite = self.tema in SATELITES
         q = Image.new('RGBA', (W, H), (FUNDO_DO_ESPACO if satelite else FUNDO_DO_GLOBO) + (255,))
         if satelite:
             q.alpha_composite(estrelas(q.size))
@@ -2970,7 +3139,7 @@ def nome_do_elemento(e):
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
-             'foto': 'a foto', 'esquema': 'o esquema'}
+             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado'}
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):

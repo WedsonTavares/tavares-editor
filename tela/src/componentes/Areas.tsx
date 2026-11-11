@@ -733,12 +733,13 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
             <dt>Visual do mapa</dt>
             <dd>
               <select className="entrada" value={canal.tema_mapa ?? "pergaminho"} aria-label="Visual do mapa do canal" onChange={async (e) => {
-                const tema = e.target.value as "pergaminho" | "satelite";
+                const tema = e.target.value as "pergaminho" | "satelite" | "atlas";
                 const { data, error } = await api.PUT("/api/canais/{canal_id}/tema-do-mapa", { params: { path: { canal_id: canal.id } }, body: { tema } });
                 if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
               }}>
                 <option value="pergaminho">Pergaminho (ilustrado)</option>
                 <option value="satelite">Satélite (realista, o mundo inteiro)</option>
+                <option value="atlas">Atlas (satélite com os países pintados, como o GeoGlobeTales)</option>
               </select>
               <span className="dica"> Vale do próximo quadro-chave em diante.</span>
             </dd>

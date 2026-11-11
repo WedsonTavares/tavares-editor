@@ -78,6 +78,10 @@ Pedido do Wedson em 10/11, com uma imagem do Brasil em satélite: "quero o globo
 - O país ou o estado de que a fala trata entra com o `destaque` (abaixo). Fotos em cor (nada de gravura) e as luzes de cor combinam.
 - As `zonas` são só do pergaminho (desenhadas para o Mediterrâneo).
 
+## O visual Atlas (tarefa 59)
+
+`"tema": "atlas"` (o visual `atlas`, que o painel põe pelo canal) é o satélite com os países pintados, o visual dos Shorts de geografia do GeoGlobeTales. Vale tudo o que o satélite tem (o mundo inteiro, o globo no espaço, as fotos em cor), e mais o `pintar`: o país ou o estado de que a fala trata entra pintado de cor sólida, com o nome por cima, na palavra que o nomeia. Cada lado da história tem a sua cor viva (o Brasil verde, a Espanha laranja). Quando a história muda de dono, a cor muda num evento; quando ela se espalha de um lugar para outro, a tinta sai de um ponto. O `pintar` só existe neste visual: no pergaminho e no satélite, mostre o país com o `destaque`.
+
 ## O globo (na cena)
 
 A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
@@ -121,6 +125,24 @@ O contorno de um país ou de um estado, branco com brilho, correndo em volta da 
 
 ```json
 {"tipo": "destaque", "pais": "Brasil", "em": ":brasil", "ate": "S03"}
+```
+
+### pintar
+
+Só no visual Atlas. O país pintado de cor sólida sobre o satélite, com o nome em branco por cima, como nos Shorts do GeoGlobeTales. São as fronteiras de hoje (as mesmas do `destaque`): o território de outra época vai com `area` ou `linha`.
+
+- O lugar: `pais` ("Brasil", "França", "Estados Unidos" ou o código "BRA"), `paises` (lista, para pintar vários de uma vez) ou `estado`/`estados` (com o `pais` quando o nome se repete).
+- `cor` (padrão verde `#3fbf3f`; use cores vivas e diferentes para cada lado), `opacidade` (de 0,2 a 1; padrão 0,92, quase liso), `larg` do contorno (padrão 3).
+- A entrada: `entrada` (segundos, padrão 0,8) faz a tinta aparecer; com `de` ([longitude, latitude]), a tinta se espalha a partir desse ponto no mesmo tempo (use uns 2 segundos). `escalonar`: os segundos entre um lugar da lista e o seguinte (de 0 a 3), para pintar um a um.
+- `rotulo`: o nome por cima (padrão quando é um lugar só; `false` tira; um texto troca o nome). `tam` (padrão 54) e `rotulo_em` ([longitude, latitude]) quando o meio do país não é um bom lugar.
+- `eventos`: `{"tipo": "cor", "em": ..., "cor": "#e07b1a", "dur": 0.6}` troca a cor na palavra (o dono que muda).
+- Fica até o fim da cena; `fica` deixa até o fim do vídeo, `ate` tira antes. Some no globo e volta depois do mergulho.
+
+```json
+{"tipo": "pintar", "pais": "Brasil", "cor": "#3fbf3f", "em": ":brasil", "fica": true,
+ "eventos": [{"tipo": "cor", "em": "S05:independente", "cor": "#ffd84d"}]}
+{"tipo": "pintar", "paises": ["Argentina", "Chile", "Peru"], "cor": "#e07b1a", "em": ":vizinhos", "escalonar": 0.15, "rotulo": false}
+{"tipo": "pintar", "pais": "Espanha", "cor": "#e07b1a", "de": [-3.7, 40.4], "entrada": 2.0, "em": ":espanha"}
 ```
 
 ### impacto
@@ -350,6 +372,6 @@ Por assunto (os nomes são os do game-icons.net):
 
 ## Limites
 
-- Só existe a camada de território `roma_67ac` (Roma em 67 a.C.). Se o vídeo precisar de outro território ou de uma região fora do mapa, pergunte ao Wedson antes (perguntas.json).
+- Só existe a camada de território `roma_67ac` (Roma em 67 a.C.). Se o vídeo precisar de outro território ou de uma região fora do mapa, pergunte ao Wedson antes (perguntas.json). No visual Atlas, os países e os estados de hoje vão com o `pintar`, sem perguntar.
 - Lago, pântano, campo e o contorno de um lugar pequeno (um vale, uma cidade) não são território: desenhe com `area`, no mapa ou numa `lupa`.
 - O mapa é o centro do começo ao fim: a foto é um painel de passagem, a luz e o ambiente só mudam o clima em volta dele.

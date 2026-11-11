@@ -3066,7 +3066,7 @@ export interface components {
              * Tema
              * @enum {string}
              */
-            tema: "pergaminho" | "satelite";
+            tema: "pergaminho" | "satelite" | "atlas";
         };
         /** TipoDoCanal */
         TipoDoCanal: {
