@@ -343,9 +343,13 @@ def _pintar(no: dict, onde: str, tema: str | None) -> list[str]:
     if "de" in no and not _numeros(no["de"], 2):
         problemas.append(f"{onde}: \"de\" '{no['de']}' (o ponto de onde a tinta se espalha: [longitude, latitude])")
     for i, ev in enumerate(no.get("eventos") or []):
-        if not (isinstance(ev, dict) and ev.get("tipo") == "cor" and isinstance(ev.get("em"), str)
-                and isinstance(ev.get("cor"), str) and COR.match(ev["cor"])):
-            problemas.append(f"{onde}.eventos[{i}]: evento '{ev}' (tipo \"cor\", com \"em\" e a \"cor\" nova em #RRGGBB)")
+        cor_ok = (isinstance(ev, dict) and ev.get("tipo") == "cor" and isinstance(ev.get("em"), str)
+                  and isinstance(ev.get("cor"), str) and COR.match(ev["cor"]))
+        mover_ok = (isinstance(ev, dict) and ev.get("tipo") == "mover" and isinstance(ev.get("em"), str)  # tarefa 62
+                    and _numeros(ev.get("para"), 2) and isinstance(ev.get("girar", 0), (int, float)))
+        if not (cor_ok or mover_ok):
+            problemas.append(f"{onde}.eventos[{i}]: evento '{ev}' (tipo \"cor\", com \"em\" e a \"cor\" nova em #RRGGBB, ou "
+                             "tipo \"mover\", com \"em\" e \"para\" [longitude, latitude], e \"girar\" em graus se precisar)")
     if "opacidade" in no and not (isinstance(no["opacidade"], (int, float)) and 0.2 <= no["opacidade"] <= 1):
         problemas.append(f"{onde}: opacidade '{no['opacidade']}' (de 0,2 a 1)")
     if "escalonar" in no and not (isinstance(no["escalonar"], (int, float)) and 0 <= no["escalonar"] <= 3):

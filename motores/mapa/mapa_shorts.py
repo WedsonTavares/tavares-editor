@@ -2639,6 +2639,24 @@ def lugares_para_pintar(s):
         return [(s.get('pais'), s['estado'])]
     return [(s.get('pais'), None)]
 
+def aneis_movidos(aneis, de, para, girar=0.0):
+    """Tarefa 62: os anéis levados do ponto "de" ao "para" ([lon, lat]), girados "girar" graus, no tamanho real em km no
+    lugar novo: cada ponto vira a distância ao centro (em graus do equador, os km / 111) e volta a graus na latitude de
+    chegada. Sem isso, o Chile levado até a Europa chegaria com outro tamanho."""
+    lon0, lat0 = de
+    lon1, lat1 = para
+    c, s = math.cos(math.radians(girar)), math.sin(math.radians(girar))
+    saida = []
+    for anel in aneis:
+        novo = []
+        for lon, lat in anel:
+            dx, dy = (lon - lon0) * math.cos(math.radians(lat)), lat - lat0
+            rx, ry = dx * c - dy * s, dx * s + dy * c
+            la = max(-85.0, min(85.0, lat1 + ry))
+            novo.append((lon1 + rx / max(0.05, math.cos(math.radians(la))), la))
+        saida.append(novo)
+    return saida
+
 def rotulo_pintado(texto, f):
     """O nome do lugar pintado: letra branca com contorno escuro, como no GeoGlobeTales."""
     k = ('pintado', texto, id(f))
@@ -2677,9 +2695,22 @@ class Pintar(Elemento):
         for _ev, te in self.eventos:
             self.sfx.append((te, 'whoosh', 0.3))
 
+    def onde_esta(self, t):
+        """Tarefa 62: (o ponto, o giro) do país no instante t, pelos eventos "mover", um depois do outro."""
+        ponto, giro = self.lugares[0][2], 0.0
+        for ev, te in self.eventos:
+            if ev.get('tipo') != 'mover' or t <= te:
+                continue
+            k = ease_in_out(clamp((t - te) / max(0.05, float(ev.get('dur', 1.6)))))
+            destino, giro_final = tuple(ev['para']), giro + float(ev.get('girar', 0))
+            ponto, giro = (lerp(ponto[0], destino[0], k), lerp(ponto[1], destino[1], k)), lerp(giro, giro_final, k)
+        return ponto, giro
+
     def cor_em(self, t):
         cor = hexcor(self.s.get('cor', self.COR))[:3]
         for ev, te in self.eventos:
+            if ev.get('tipo', 'cor') != 'cor':
+                continue  # tarefa 62: o "mover" não troca a cor
             if t <= te:
                 break
             k = ease_in_out(clamp((t - te) / max(0.05, float(ev.get('dur', 0.6)))))
@@ -2697,10 +2728,15 @@ class Pintar(Elemento):
         opac = float(self.s.get('opacidade', 0.92))  # quase liso: as linhas dos estados do satélite somem por baixo
         de = self.mapa.para_tela(cx, *self.s['de']) if self.s.get('de') else None
         larg = max(1, round(S(self.s.get('larg', 3))))
+        ponto, giro = self.onde_esta(t)
+        ancora = self.lugares[0][2]
+        movido = ponto != ancora or abs(giro) > 0.01  # tarefa 62: o país que mudou de lugar
         for i, (_nome, aneis, _centro) in enumerate(self.lugares):
             k = clamp((t - (self.t0 + i * self.passo)) / self.entra) if self.entra > 0 else 1.0
             if k <= 0:
                 continue
+            if movido:
+                aneis = aneis_movidos(aneis, ancora, ponto, giro)
             tela = [[self.mapa.para_tela(cx, lon, lat) for lon, lat in anel] for anel in aneis]
             achado = mascara_par_impar(tela, q.width, q.height)
             if achado is None:
@@ -2746,6 +2782,9 @@ class Pintar(Elemento):
             if k <= 0:
                 continue
             lon, lat = self.s.get('rotulo_em') or centro
+            ponto, giro = self.onde_esta(t)
+            if ponto != self.lugares[0][2] or abs(giro) > 0.01:  # o nome vai junto com o país que mudou de lugar
+                lon, lat = aneis_movidos([[(lon, lat)]], self.lugares[0][2], ponto, giro)[0][0]
             x, y = self.mapa.para_tela(cx, lon, lat)
             im = rotulo_pintado(texto, f)
             if self.s.get('brilho'):

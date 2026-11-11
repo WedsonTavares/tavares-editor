@@ -182,6 +182,7 @@ Só no visual Atlas. O país pintado de cor sólida sobre o satélite, com o nom
 - A entrada: `entrada` (segundos, padrão 0,8) faz a tinta aparecer; com `de` ([longitude, latitude]), a tinta se espalha a partir desse ponto no mesmo tempo (use uns 2 segundos). `escalonar`: os segundos entre um lugar da lista e o seguinte (de 0 a 3), para pintar um a um.
 - `rotulo`: o nome por cima (padrão quando é um lugar só; `false` tira; um texto troca o nome). `tam` (padrão 54) e `rotulo_em` ([longitude, latitude]) quando o meio do país não é um bom lugar.
 - `eventos`: `{"tipo": "cor", "em": ..., "cor": "#e07b1a", "dur": 0.6}` troca a cor na palavra (o dono que muda).
+- `{"tipo": "mover", "em": ..., "para": [longitude, latitude], "girar": 50, "dur": 1.8}` solta o país e o leva até o ponto, no tamanho real em km no lugar novo, com o nome junto. É a comparação de tamanho do GeoGlobeTales ("o Chile iria de Londres a Bagdá"). `girar` é em graus, e o positivo gira para a esquerda (anti-horário). A câmera tem de mostrar o caminho e a chegada, com um zoom baixo ou uma cena com `camera` no destino. No Brasil, compare com o que o brasileiro conhece: o país em cima do Brasil, ou o Brasil levado até a Europa.
 - Fica até o fim da cena; `fica` deixa até o fim do vídeo, `ate` tira antes. Some no globo e volta depois do mergulho.
 
 ```json

@@ -79,3 +79,13 @@ def test_so_o_pedido_do_atlas_ensina_a_pintar():
 
     assert "\"pintar\"" in atlas and "\"tema\": \"atlas\"" in atlas and "-180 a 180" in atlas
     assert "pintar" not in satelite and "\"tema\": \"satelite\"" in satelite  # o Roma em Mapas não muda
+
+
+def test_o_pais_que_muda_de_lugar_passa_e_o_errado_volta(tmp_path):
+    """Tarefa 62: o evento "mover" leva o país até o ponto "para" no tamanho real (o Chile de Londres a Bagdá)."""
+    mover = {**BOM, "eventos": [{"tipo": "mover", "em": ":laranja", "para": [10.0, 45.0], "girar": 30, "dur": 1.8}]}
+
+    assert validar(tmp_path, mover)["cenas"][0]["elementos"][0]["eventos"][0]["tipo"] == "mover"
+    with pytest.raises(ProjetoInvalido) as erro:
+        validar(tmp_path, {**BOM, "eventos": [{"tipo": "mover", "em": ":laranja"}]})
+    assert "\"para\" [longitude, latitude]" in str(erro.value)
