@@ -104,6 +104,21 @@ A câmera do Atlas também anda como a do GeoGlobeTales (tarefa 62):
 
 Os painéis do Atlas (cartão, gráfico, barras, esquema, lupa, corte e a moldura da foto) saem como cartão branco, com texto escuro e letra moderna. O `pergaminho` e o `medalhao` são do visual antigo e não existem aqui: use o `cartao` e o `retrato`.
 
+O brilho do GeoGlobeTales é a opção `brilho` (a cor do halo, em #RRGGBB) no `pintar`, no `icone` e na `linha`. Com ela, a região acende, com o contorno e o nome brilhando, e o ícone e a linha ganham halo. Com `pulsar: true`, o halo pulsa.
+
+Use para o que a fala marca como especial ou perigoso:
+
+- o lugar de que a história trata, aceso em verde, com `opacidade` de uns 0,55;
+- o X ou a caveira do perigo, em vermelho pulsando;
+- a estrada ou a rota principal.
+
+Sem exagero: um ou dois brilhos por cena.
+
+```json
+{"tipo": "pintar", "pais": "Panamá", "cor": "#2ecc40", "opacidade": 0.55, "brilho": "#7dff9a", "rotulo": "Darién", "em": ":darien"}
+{"tipo": "icone", "icone": "cross-mark", "pos": [-77.6, 8.0], "tam": 110, "cor": "#ffffff", "brilho": "#ff283c", "pulsar": true, "em": ":perigo"}
+```
+
 O ritmo é o do GeoGlobeTales: algo muda a cada 1 ou 2 segundos, na palavra que a fala diz. Pode ser o país pintado, a linha andando, um ícone, um rótulo, uma etiqueta, a figurinha ou a câmera indo ao ponto. A conferência do desenho acusa o trecho de mais de 2,5 s sem nada novo.
 
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:

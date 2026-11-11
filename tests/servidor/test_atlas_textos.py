@@ -106,3 +106,22 @@ def test_no_atlas_o_papel_antigo_vira_cartao_e_retrato(tmp_path, elemento, trech
         validar(tmp_path, elemento)
 
     assert trecho in str(erro.value)
+
+
+def test_o_brilho_passa_no_atlas_e_fica_fora_do_satelite(tmp_path):
+    """Tarefa 62: o halo do GeoGlobeTales no ícone, na linha e no país pintado; só no Atlas, em #RRGGBB."""
+    icone = {"tipo": "icone", "icone": "cross-mark", "pos": [-77.6, 8.0], "brilho": "#ff283c", "pulsar": True}
+
+    assert validar(tmp_path, icone)["cenas"][0]["elementos"][0]["brilho"] == "#ff283c"
+    with pytest.raises(ProjetoInvalido) as fora:
+        validar(tmp_path, icone, tema="satelite")
+    with pytest.raises(ProjetoInvalido) as torto:
+        validar(tmp_path, {**icone, "brilho": "vermelho"})
+
+    assert "o brilho é só do visual Atlas" in str(fora.value)
+    assert "brilho 'vermelho'" in str(torto.value)
+
+
+def test_o_pedido_do_atlas_ensina_o_brilho_e_o_satelite_nao():
+    assert "\"brilho\"" in Etapas._visual_do_mapa({"tema_mapa": "atlas"})
+    assert "\"brilho\"" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})  # o destaque já tinha "com brilho"

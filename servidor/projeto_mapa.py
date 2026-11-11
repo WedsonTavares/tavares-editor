@@ -370,6 +370,8 @@ def _do_atlas(no: dict) -> str | None:
         return "o texto na linha"
     if tipo == "linha" and no.get("seguir"):
         return "a câmera que segue a linha"  # tarefa 62
+    if no.get("brilho") and tipo in ("pintar", "icone", "linha"):
+        return "o brilho"  # tarefa 62
     return None
 
 
@@ -475,6 +477,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
             problemas.append(f"{onde}: o navio '{no.get('tipo_navio')}' não existe")
         if (cor := no.get("cor")) is not None and not (isinstance(cor, str) and COR.match(cor)):
             problemas.append(f"{onde}: cor '{cor}' (use #RRGGBB)")
+        if (brilho := no.get("brilho")) is not None and not (isinstance(brilho, str) and COR.match(brilho)):
+            problemas.append(f"{onde}: brilho '{brilho}' (a cor do halo, em #RRGGBB)")  # tarefa 62
         if "pos" in no and not _posicao(no["pos"], na_tela=True):
             problemas.append(f"{onde}: pos '{no['pos']}' (use [longitude, latitude] ou {{\"x\": ..., \"y\": ...}})")
         for campo in ("de", "para"):  # a seta aceita ponto do mapa ou da tela; a régua, só do mapa (como o motor)

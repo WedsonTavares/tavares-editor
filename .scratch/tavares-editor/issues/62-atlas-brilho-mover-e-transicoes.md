@@ -16,7 +16,7 @@
 
 - [x] O ritmo (11/11): no Atlas, a conferência do desenho acusa o trecho de mais de 2,5 s sem nada entrar, sair, mudar ou se mexer (`tests/motores/test_motor_ritmo_do_atlas.py`).
 - [x] Os painéis modernos no Atlas: o esquema, o cartão, o gráfico e o pergaminho ainda saem em papel e letra antiga (visto no vídeo 01 do Lupa no Mapa, no painel "A REGRA"); no Atlas, eles ganham o cartão branco e a letra moderna, num lugar só (`usar_estilo`), e o pergaminho e o medalhão viram cartão e retrato (`tests/motores/test_motor_paineis_modernos.py`).
-- [ ] O brilho (`brilho`) no pintar, na linha e no ícone, e o pulso.
+- [x] O brilho (`brilho`, a cor do halo) no pintar, na linha e no ícone, e o pulso (`pulsar`), com `com_brilho` (`tests/motores/test_motor_brilho.py`).
 - [ ] O país que se solta e muda de lugar no tamanho real.
 - [x] A câmera que segue a linha (11/11, antes do resto, pedido do Wedson no vídeo 01: "o mapa muda simplesmente para outro lugar quando deveria ir seguindo a linha"): `seguir` na `linha`, a câmera anda com a ponta e fica no fim da rota até a próxima cena com câmera (`tests/motores/test_motor_camera_segue_a_linha.py`).
 - [x] A viagem do Atlas pela distância (11/11, pedido do Wedson: "quando for mostrar um ponto em outro lugar do mapa, deve ser mais devagar, com o globo se distanciando e depois se aproximando"): demora conforme a distância e se afasta no meio; mais de 45 graus vai sozinha pelo globo. O pergaminho e o satélite continuam com a viagem de 0,9 s.

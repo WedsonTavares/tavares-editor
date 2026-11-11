@@ -778,6 +778,22 @@ def colar(dst, im, cx, cy, escala=1.0, alfa=1.0, registrar=True):
 def texto_contorno(d, xy, txt, f, cor=(255, 255, 255), contorno=(30, 22, 16), larg=6, anchor='mm'):
     d.text(xy, txt, font=f, fill=cor, stroke_width=int(S(larg)), stroke_fill=contorno, anchor=anchor)
 
+def com_brilho(im, cor, raio, forca=1.0):
+    """Tarefa 62: o desenho com o halo da cor em volta, o neon do GeoGlobeTales (o Darién que acende, o X vermelho): a
+    forma borrada e tingida, por trás, duas vezes."""
+    pad = int(raio * 2)
+    base = Image.new('RGBA', (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    base.alpha_composite(im, (pad, pad))
+    alfa = base.getchannel('A').filter(ImageFilter.GaussianBlur(raio)).point(lambda v, f=forca: min(255, int(v * 1.8 * f)))
+    halo = Image.new('RGBA', base.size, tuple(hexcor(cor)[:3]) + (0,)); halo.putalpha(alfa)
+    out = Image.new('RGBA', base.size, (0, 0, 0, 0))
+    out.alpha_composite(halo); out.alpha_composite(halo); out.alpha_composite(base)
+    return out
+
+def forca_do_brilho(s, t):
+    """O halo pulsa com "pulsar" (o perigo que chama a atenção); sem ele, fica firme."""
+    return 0.65 + 0.35 * math.sin(t * 5.0) if s.get('pulsar') else 1.0
+
 def no_atlas(mapa):
     """Tarefa 60: o visual Atlas usa o texto moderno do GeoGlobeTales (Montserrat branca, sombra suave)."""
     return getattr(mapa, 'tema', 'pergaminho') == 'atlas'
@@ -1162,6 +1178,8 @@ class Icone(Elemento):
             k = k * (1 + 0.06 * math.sin(t * 6))
         desce, inclina = self.balanco(t)
         y += desce
+        if self.s.get('brilho'):  # tarefa 62: o halo do Atlas
+            im = com_brilho(im, self.s['brilho'], S(14), forca_do_brilho(self.s, t))
         if abs(inclina) > 0.05:
             im = im.rotate(inclina, resample=Image.BICUBIC, expand=True)
         colar(q, im, x, y, k, a)
@@ -1925,6 +1943,13 @@ class Traco(Elemento):
                         (xb + math.cos(ang - 2.5) * L, yb + math.sin(ang - 2.5) * L)], fill=cor)
         if a < 0.999:
             camada.putalpha(camada.getchannel('A').point(lambda v: int(v * a)))
+        if self.s.get('brilho'):  # tarefa 62: o halo do Atlas, a meia resolução (como o do destaque)
+            meio = camada.getchannel('A').resize((max(1, q.width // 2), max(1, q.height // 2)), Image.BILINEAR)
+            forca = forca_do_brilho(self.s, t if t is not None else 0.0)
+            alfa = meio.filter(ImageFilter.GaussianBlur(S(6))).resize(q.size, Image.BILINEAR).point(
+                lambda v, f=forca: min(255, int(v * 1.8 * f)))
+            halo = Image.new('RGBA', q.size, tuple(hexcor(self.s['brilho'])[:3]) + (0,)); halo.putalpha(alfa)
+            q.alpha_composite(halo); q.alpha_composite(halo)
         q.alpha_composite(camada)
 
 class MapaLocal:
@@ -2667,7 +2692,8 @@ class Pintar(Elemento):
         if a <= 0.01 or t < self.t0:
             return
         cor = self.cor_em(t)
-        borda = tuple(int(v * 0.55) for v in cor)
+        brilho = self.s.get('brilho')  # tarefa 62: a região que acende, como o Darién do GeoGlobeTales
+        borda = tuple(hexcor(brilho)[:3]) if brilho else tuple(int(v * 0.55) for v in cor)
         opac = float(self.s.get('opacidade', 0.92))  # quase liso: as linhas dos estados do satélite somem por baixo
         de = self.mapa.para_tela(cx, *self.s['de']) if self.s.get('de') else None
         larg = max(1, round(S(self.s.get('larg', 3))))
@@ -2702,7 +2728,11 @@ class Pintar(Elemento):
             if circulo is not None:
                 linhas.putalpha(ImageChops.multiply(linhas.getchannel('A'), circulo))
             q.alpha_composite(tinta, (x0, y0))
-            q.alpha_composite(linhas, (x0, y0))
+            if brilho:
+                raio = S(10)
+                q.alpha_composite(com_brilho(linhas, brilho, raio, forca_do_brilho(self.s, t)), (x0 - int(raio * 2), y0 - int(raio * 2)))
+            else:
+                q.alpha_composite(linhas, (x0, y0))
         self.desenhar_rotulos(t, q, cx, a)
 
     def desenhar_rotulos(self, t, q, cx, a):
@@ -2717,7 +2747,10 @@ class Pintar(Elemento):
                 continue
             lon, lat = self.s.get('rotulo_em') or centro
             x, y = self.mapa.para_tela(cx, lon, lat)
-            colar(q, rotulo_pintado(texto, f), x, y, 0.85 + 0.15 * ease_back(k), a * k)
+            im = rotulo_pintado(texto, f)
+            if self.s.get('brilho'):
+                im = com_brilho(texto_moderno(texto, f, (255, 255, 255), 1), self.s['brilho'], S(9), forca_do_brilho(self.s, t))
+            colar(q, im, x, y, 0.85 + 0.15 * ease_back(k), a * k)
 
 # ----------------------------------------------------------------- figurinhas e retratos (tarefa 61)
 FIGURINHAS = 'figurinhas'  # a pasta do vídeo onde o painel deixa os recortes (e o registro.json)
