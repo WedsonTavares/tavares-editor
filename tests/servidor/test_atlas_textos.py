@@ -68,3 +68,29 @@ def test_so_o_pedido_do_atlas_ensina_os_textos_dele():
 
     assert "\"etiqueta\"" in atlas and "\"bandeira\"" in atlas and "\"so_texto\"" in atlas
     assert "etiqueta" not in satelite and "bandeira" not in satelite
+
+
+ROTA = {"tipo": "linha", "pontos": [[-72.5, -42.0], [-70.5, -22.0], [-79.5, -4.0]], "seguir": True, "dur": 3.0}
+
+
+def test_a_camera_que_segue_a_linha_passa_no_atlas(tmp_path):
+    projeto = validar(tmp_path, ROTA, {**ROTA, "seguir": 1.5})
+
+    assert [e.get("seguir") for e in projeto["cenas"][0]["elementos"]] == [True, 1.5]
+
+
+@pytest.mark.parametrize("elemento, tema, trecho", [
+    (ROTA, "satelite", "a câmera que segue a linha é só do visual Atlas"),
+    ({**ROTA, "pontos": [{"x": 100, "y": 200}, {"x": 900, "y": 1500}]}, "atlas", "pontos do mapa"),
+    ({**ROTA, "seguir": 20}, "atlas", "de 1 a 8"),
+])
+def test_a_camera_que_segue_errada_diz_o_que_falta(tmp_path, elemento, tema, trecho):
+    with pytest.raises(ProjetoInvalido) as erro:
+        validar(tmp_path, elemento, tema=tema)
+
+    assert trecho in str(erro.value)
+
+
+def test_o_pedido_do_atlas_ensina_a_camera_que_segue_e_o_satelite_nao():
+    assert "\"seguir\"" in Etapas._visual_do_mapa({"tema_mapa": "atlas"})
+    assert "seguir" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})

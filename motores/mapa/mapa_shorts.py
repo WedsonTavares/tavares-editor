@@ -205,6 +205,42 @@ def pontos_de_corte(falas, palavras, dados, params):
         cortes.append(min(vale, key=lambda e: e[1])[0] if vale else (a + b) / 2)
     return cortes
 
+COMECO_SOLTO_ATE_S = 1.6  # s: o começo da fala que passa disso não é som solto, é a transcrição que errou
+PROCURA_DO_COMECO = 3      # a primeira palavra do texto tem de estar entre as 3 primeiras ouvidas
+
+def parecida(a, b):
+    """A palavra do texto e a ouvida: iguais, ou quase ("Karl" e "Carl", "Búxbi" e "Buxby")."""
+    return a == b or (len(a) >= 3 and len(b) >= 3 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.75)
+
+def comeco_da_fala(fala, palavras):
+    """Onde a fala do texto começa no áudio (s), ou None para não mexer. A voz às vezes solta um som antes da primeira
+    palavra (o "1" e o "Um" do vídeo 01 do Lupa no Mapa, em 11/11) ou demora a começar (1,4 s na S05). A transcrição mostra
+    onde está a primeira palavra do texto; só vale se ela estiver entre as 3 primeiras ouvidas."""
+    esperadas = [norm(p) for p in fala.split() if norm(p)][:PROCURA_DO_COMECO]
+    ouvidas = [(norm(w.get('word', '')), float(w.get('start', 0))) for w in palavras if norm(w.get('word', ''))]
+    for i, (ouvida, inicio) in enumerate(ouvidas[:PROCURA_DO_COMECO]):
+        if any(parecida(ouvida, e) for e in esperadas):
+            return inicio if (i > 0 or inicio > 0.35) and inicio <= COMECO_SOLTO_ATE_S else None
+    return None
+
+def sem_o_som_solto(audio, fala, pasta):
+    """A cena narrada sozinha, sem o som solto antes da primeira palavra (pela transcrição). Na dúvida, fica como veio."""
+    tmp = os.path.join(pasta, 'audio', '_conferir.wav')
+    try:
+        open(tmp, 'wb').write(audio)
+        inicio = comeco_da_fala(fala, transcrever(tmp, fala).get('words') or [])
+        if inicio is None:
+            return audio
+        params, dados = ler_wav(tmp)
+        gravar_trecho(tmp, params, dados, max(0.0, inicio - MARGEM_DO_CORTE), params.nframes / params.framerate)
+        log(f'  o som solto antes da fala ({inicio:.2f} s) saiu')
+        return open(tmp, 'rb').read()
+    except Exception:  # noqa: BLE001 - sem a transcrição, a cena fica como veio
+        return audio
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
 def gravar_trecho(caminho, params, dados, t0, t1):
     """O pedaço [t0, t1] do WAV, sem o silêncio além da margem nas pontas e com 10 ms de fade (o corte não estala)."""
     import array
@@ -259,12 +295,14 @@ def gerar_narracao(proj, pasta):
             try:
                 open(arq, 'wb').write(sintetizar(voz, ' '.join(falas)))
                 params, dados = ler_wav(arq)
-                cortes = pontos_de_corte(falas, transcrever(arq, ' '.join(falas)).get('words') or [], dados, params)
+                ouvidas = transcrever(arq, ' '.join(falas)).get('words') or []
+                cortes = pontos_de_corte(falas, ouvidas, dados, params)
             except Exception as e:  # noqa: BLE001 - sem o bloco, as cenas saem uma a uma
                 log(f'  aviso: o bloco {ids} não deu certo ({e}); narrando uma a uma')
                 cortes = None
             if cortes is not None:
-                limites = [0.0] + cortes + [params.nframes / params.framerate]
+                inicio = comeco_da_fala(falas[0], ouvidas)  # 11/11: o som solto antes da primeira palavra do bloco sai
+                limites = [max(0.0, inicio - MARGEM_DO_CORTE) if inicio else 0.0] + cortes + [params.nframes / params.framerate]
                 for c, t0, t1 in zip(bloco, limites, limites[1:]):
                     tmp = os.path.join(pasta, 'audio', '_gerando.wav')
                     gravar_trecho(tmp, params, dados, t0, t1)
@@ -278,7 +316,7 @@ def gerar_narracao(proj, pasta):
             log(f'  aviso: a emenda entre as cenas de {ids} não apareceu na transcrição; narrando uma a uma')
         for c in bloco:
             log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
-            gravar(c, sintetizar(voz, fala_de(c)))
+            gravar(c, sem_o_som_solto(sintetizar(voz, fala_de(c)), fala_de(c), pasta))
     progresso('narracao', feito=len(faltam), total=len(faltam))
 
 def transcrever(path, prompt=''):
@@ -534,6 +572,37 @@ def cameras_do_projeto(proj):
             cams.append(atual)
     return cams
 
+def regiao_das_cameras(proj):
+    """As câmeras das cenas e os pontos das linhas que a câmera segue (tarefa 62): a base do satélite tem de cobrir os
+    lugares por onde a câmera passa, não só os enquadramentos das cenas."""
+    cams = cameras_do_projeto(proj)
+    zoom_de = {}
+    atual = None
+    for c in proj['cenas']:
+        atual = c.get('camera') or atual
+        for e in c.get('elementos', []):
+            if isinstance(e, dict) and e.get('tipo') == 'linha' and e.get('seguir') and atual:
+                z = e['seguir'] if isinstance(e['seguir'], (int, float)) and not isinstance(e['seguir'], bool) else atual[2]
+                cams += [(float(p[0]), float(p[1]), float(z)) for p in e.get('pontos', []) if not isinstance(p, dict)]
+    return cams
+
+LONGE_DO_GLOBO = 45.0  # graus: no Atlas, a viagem mais longa que isso vai pelo globo (afasta, gira e aproxima)
+
+def viagem_da_camera(ini, alvo, transicao=0.9, atlas=False, dada=False):
+    """A viagem da câmera entre duas cenas: a duração, quanto ela se afasta no meio e se vai pelo globo. Fora do Atlas,
+    a de sempre (0,9 s, quase sem afastar). No Atlas (pedido do Wedson em 11/11: "quando for mostrar um ponto em outro
+    lugar do mapa, deve ser mais devagar, com o globo se distanciando e depois se aproximando"), demora conforme a
+    distância e se afasta mais; muito longe, vai pelo globo."""
+    if not atlas:
+        dist = math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1])
+        return {'dur': transicao, 'afasta': min(0.5, dist / 40), 'globo': False}
+    dist = math.hypot((alvo[0] - ini[0]) * math.cos(math.radians((alvo[1] + ini[1]) / 2)), alvo[1] - ini[1])
+    if dist > LONGE_DO_GLOBO:
+        return {'dur': clamp(2.2 + dist / 90, 2.2, 3.6), 'afasta': 0.0, 'globo': True}
+    if dist < 1.0:
+        return {'dur': transicao, 'afasta': min(0.5, dist / 40), 'globo': False}
+    return {'dur': transicao if dada else clamp(0.9 + dist / 18, 0.9, 2.6), 'afasta': min(2.5, dist / 12), 'globo': False}
+
 def recorte_do_mundo(lon0, lon1, lat0, lat1):
     """O pedaço do mundo entre as longitudes e latitudes (60 px por grau), lendo só os blocos dele."""
     x0, x1 = int((lon0 + 180) * SAT_PX_GRAU), int(math.ceil((lon1 + 180) * SAT_PX_GRAU))
@@ -551,7 +620,7 @@ class MapaSatelite(Mapa):
     fronteiras finas, desenhadas a cada quadro (ficam nítidas em qualquer zoom). O território do pergaminho (camada
     roma_67ac) é levado para esta projeção."""
     def __init__(self, proj):
-        cams = cameras_do_projeto(proj)
+        cams = regiao_das_cameras(proj)  # tarefa 62: e as rotas que a câmera segue
         self.cx = max(0.35, math.cos(math.radians(sum(c[1] for c in cams) / len(cams))))
         lons, lats = [], []
         for lon, lat, zoom in cams:
@@ -3063,6 +3132,64 @@ class Video:
             self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
                                 'distancia': distancia_graus(origem, alvo)}
         self.sair_antes_da_viagem()
+        self.preparar_seguir()
+        self.preparar_viagens()
+
+    SEGUIR_ENTRA_S = 0.6  # s: a câmera sai do enquadramento da cena e alcança a ponta da linha, sem pulo
+
+    def fim_da_cena(self, j):
+        lon, lat, z = self.cams[j]
+        return (lon, lat, z * (1 + self.empurrao))
+
+    def preparar_seguir(self):
+        """Tarefa 62 (pedido do Wedson em 11/11, no vídeo 01 do Lupa no Mapa: "o mapa muda simplesmente para outro lugar
+        quando deveria ir seguindo a linha"): a linha com "seguir" leva a câmera junto com a ponta enquanto se desenha;
+        depois, a câmera fica no fim da rota até a próxima cena com câmera própria, e a viagem sai de lá."""
+        self.seguidas, self.ini_forcado = [], {}
+        ordem = self.L.ordem
+        for e in self.elems:
+            if not (isinstance(e, Traco) and e.s.get('seguir')) or any(isinstance(p, dict) for p in e.s['pontos']):
+                continue
+            i = ordem.index(e.cena)
+            cx = self.mapa.cx
+            m = [(float(p[0]) * cx, float(p[1])) for p in e.s['pontos']]
+            m = suavizar(m) if e.s.get('suave', True) else m
+            s = e.s['seguir']
+            zoom = float(s) if isinstance(s, (int, float)) and not isinstance(s, bool) else self.cams[i][2]
+            fim = e.t0 + e.dur
+            solta = self.L.total
+            for j in range(i + 1, len(ordem)):
+                c = self.proj['cenas'][j]
+                if self.L.inicio[ordem[j]] >= fim - 1e-6 and (c.get('camera') or c.get('globo') is not None):
+                    solta = self.L.inicio[ordem[j]]
+                    final = (m[-1][0] / cx, m[-1][1], zoom * (1 + self.empurrao))
+                    self.ini_forcado[j] = final
+                    g = self.globos.get(ordem[j])
+                    if g and g['plano']:  # o globo da cena seguinte sai do fim da rota, não de onde a cena estava
+                        g['origem'] = final; g['distancia'] = distancia_graus(final, g['alvo'])
+                    break
+            self.seguidas.append({'t0': e.t0, 'dur': e.dur, 'solta': solta, 'caminho': m, 'cx': cx, 'zoom': zoom})
+
+    def preparar_viagens(self):
+        """Tarefa 62: a viagem de cada cena (a duração e quanto se afasta). No Atlas, a muito longe vira globo."""
+        self.viagens = {}
+        for i, cid in enumerate(self.L.ordem):
+            if i == 0 or cid in self.globos:
+                continue
+            ini = self.ini_forcado.get(i) or self.fim_da_cena(i - 1)
+            alvo = self.cams[i]
+            if ini == alvo:
+                continue
+            cena = self.proj['cenas'][i]
+            v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), self.tema == 'atlas', 'transicao' in cena)
+            T0, T1 = self.L.inicio[cid], self.L.fim_cena(cid)
+            if v['globo'] and np is not None and T1 - T0 > 2.0:
+                dur = max(1.0, min(v['dur'], T1 - T0 - 0.2))
+                self.globos[cid] = {'t0': T0, 'dur': dur, 'origem': ini, 'alvo': alvo, 'plano': True,
+                                    'distancia': distancia_graus(ini, alvo)}
+                continue
+            v['dur'] = max(0.3, min(v['dur'], (T1 - T0) * 0.8))
+            self.viagens[i] = v
 
     def sair_antes_da_viagem(self):
         """Short 06 (09/11): a lupa sumia aos poucos com a câmera já andando, e a ligação dela com o mapa varria a tela.
@@ -3171,6 +3298,21 @@ class Video:
         desenhar_ambiente(q, nome, t, alfa)
 
     def _camera(self, t):
+        """A câmera no instante t: a das cenas, ou, enquanto uma linha com "seguir" se desenha e depois dela, a ponta da
+        linha (tarefa 62)."""
+        base = self._camera_das_cenas(t)
+        for s in self.seguidas:
+            if s['t0'] <= t < s['solta']:
+                prog = ease_in_out(clamp((t - s['t0']) / max(0.1, s['dur'])))
+                x, y = recortar(s['caminho'], prog)[-1]
+                w = ease_in_out(clamp((t - s['t0']) / self.SEGUIR_ENTRA_S))
+                depois = clamp((t - s['t0'] - s['dur']) / max(0.1, s['solta'] - s['t0'] - s['dur']))
+                z = s['zoom'] * (1 + self.empurrao * depois)
+                return (lerp(base[0], x / s['cx'], w), lerp(base[1], y, w),
+                        max(1.0, math.exp(lerp(math.log(base[2]), math.log(z), w))))
+        return base
+
+    def _camera_das_cenas(self, t):
         L = self.L; ordem = L.ordem
         i = 0
         for j, cid in enumerate(ordem):
@@ -3181,14 +3323,18 @@ class Video:
             return (lon, lat, z * (1 + self.empurrao))
         alvo = self.cams[i]
         T0 = L.inicio[ordem[i]]; T1 = L.fim_cena(ordem[i])
-        dur_tr = float(self.proj['cenas'][i].get('transicao', 0.9))
-        ini = fim(i - 1) if i > 0 and ordem[i] not in self.globos else alvo  # com globo, quem viaja é o globo
+        viagem = self.viagens.get(i)
+        dur_tr = viagem['dur'] if viagem else float(self.proj['cenas'][i].get('transicao', 0.9))
+        if ordem[i] in self.globos or i == 0:
+            ini = alvo  # com globo, quem viaja é o globo
+        else:
+            ini = self.ini_forcado.get(i) or fim(i - 1)  # tarefa 62: depois da linha seguida, a viagem sai do fim dela
         if t < T0 + dur_tr and ini != alvo:
             k = ease_in_out((t - T0) / dur_tr)
-            # zoom em escala log, com leve afastamento no meio para viagens longas
+            # zoom em escala log, afastando no meio da viagem (no Atlas, mais, conforme a distância)
             z = math.exp(lerp(math.log(ini[2]), math.log(alvo[2]), k))
-            dist = math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1])
-            z = z / (1 + min(0.5, dist / 40) * math.sin(k * math.pi))
+            afasta = viagem['afasta'] if viagem else min(0.5, math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1]) / 40)
+            z = z / (1 + afasta * math.sin(k * math.pi))
             return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(1.0, z))
         base_t = T0 + (dur_tr if ini != alvo else 0)
         k = clamp((t - base_t) / max(0.1, T1 - base_t))

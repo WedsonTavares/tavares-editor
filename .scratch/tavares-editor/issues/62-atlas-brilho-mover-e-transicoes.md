@@ -17,5 +17,7 @@
 - [ ] Os painéis modernos no Atlas: o esquema, o cartão, o gráfico e o pergaminho ainda saem em papel e letra antiga (visto no vídeo 01 do Lupa no Mapa, no painel "A REGRA"); no Atlas, eles ganham o cartão limpo e a letra moderna.
 - [ ] O brilho (`brilho`) no pintar, na linha e no ícone, e o pulso.
 - [ ] O país que se solta e muda de lugar no tamanho real.
-- [ ] As transições: o cartão 3D, o mergulho, a neblina e a câmera que segue a linha.
+- [x] A câmera que segue a linha (11/11, antes do resto, pedido do Wedson no vídeo 01: "o mapa muda simplesmente para outro lugar quando deveria ir seguindo a linha"): `seguir` na `linha`, a câmera anda com a ponta e fica no fim da rota até a próxima cena com câmera (`tests/motores/test_motor_camera_segue_a_linha.py`).
+- [x] A viagem do Atlas pela distância (11/11, pedido do Wedson: "quando for mostrar um ponto em outro lugar do mapa, deve ser mais devagar, com o globo se distanciando e depois se aproximando"): demora conforme a distância e se afasta no meio; mais de 45 graus vai sozinha pelo globo. O pergaminho e o satélite continuam com a viagem de 0,9 s.
+- [ ] As transições que faltam: o cartão 3D, o mergulho e a neblina.
 - [ ] Validação, referência, pedido do Atlas e testes.

@@ -368,6 +368,8 @@ def _do_atlas(no: dict) -> str | None:
         return "o alfinete com bandeira"
     if tipo == "linha" and (no.get("texto") or no.get("so_texto")):
         return "o texto na linha"
+    if tipo == "linha" and no.get("seguir"):
+        return "a câmera que segue a linha"  # tarefa 62
     return None
 
 
@@ -420,6 +422,11 @@ def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[st
                          "\"Reino Unido\")")
     if tipo == "linha" and no.get("so_texto") and not (isinstance(no.get("texto"), str) and no["texto"].strip()):
         problemas.append(f"{onde}: \"so_texto\" precisa do \"texto\" que segue a linha")
+    if tipo == "linha" and (seguir := no.get("seguir")):  # tarefa 62: a câmera anda com a ponta da linha
+        if any(not _numeros(p, 2) for p in no.get("pontos") or []):
+            problemas.append(f"{onde}: a linha com \"seguir\" usa pontos do mapa ([longitude, latitude]), não da tela")
+        if not (seguir is True or (isinstance(seguir, (int, float)) and 1 <= seguir <= 8)):
+            problemas.append(f"{onde}: \"seguir\" é true (o zoom da cena) ou o zoom da câmera enquanto segue, de 1 a 8")
     return problemas
 
 

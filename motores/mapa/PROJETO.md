@@ -96,6 +96,12 @@ Três coisas só existem no Atlas:
 
 A linha do Atlas sai limpa, sem a borda de papel.
 
+A câmera do Atlas também anda como a do GeoGlobeTales (tarefa 62):
+
+- A rota que atravessa o mapa leva `seguir` na `linha`: a câmera anda com a ponta enquanto ela se desenha, em vez de pular de cena em cena, e fica no fim da rota até a próxima cena com câmera própria.
+- A viagem entre cenas demora conforme a distância e se afasta no meio.
+- Para um lugar muito longe (mais de uns 45 graus), a viagem vai sozinha pelo globo: afasta, gira e aproxima, como na abertura. Não precisa pôr `globo` para isso.
+
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
 - a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;
@@ -371,6 +377,13 @@ Túnel, canal, aqueduto, estrada ou rota, desenhada aos poucos (`dur`) pelos `po
 ```
 
 Só no visual Atlas: `texto` escreve o nome ao longo da linha, cada letra virada com o caminho e aparecendo quando a linha passa por ela (`tam_texto`, padrão 40). Os `pontos` vão no sentido da leitura. Com `so_texto`, a linha não aparece, e as letras se espalham pelo caminho inteiro: é o "LOOOOONGO" ao longo do Chile.
+
+Só no visual Atlas: `seguir` faz a câmera andar com a ponta da linha enquanto ela se desenha. Use na rota de uma viagem (a caminhada, a estrada, o navio), com `dur` longo (de 2 a 6 segundos) e `fica`. Pontos do mapa, no sentido da viagem. `true` mantém o zoom da cena; um número (de 1 a 8) é o zoom enquanto segue (mais baixo mostra mais do caminho em volta). Quando a linha acaba, a câmera fica no fim da rota até a próxima cena com `camera`, e a viagem sai de lá. Para o `retrato` andar junto, use os mesmos pontos no `caminho` e o mesmo tempo no `andar`.
+
+```json
+{"tipo": "linha", "pontos": [[-70.9, -53.2], [-70.6, -33.4], [-77.0, -12.0], [-79.5, 9.0]], "cor": "#ffd84d", "larg": 9,
+ "em": ":subiu", "dur": 4.0, "fica": true, "seguir": 1.4}
+```
 
 ```json
 {"tipo": "linha", "pontos": [[-72.5, -42.0], [-70.5, -22.0], [-79.5, -4.0]], "texto": "Rodovia Pan-Americana", "cor": "#ffd84d", "em": ":estrada"}
