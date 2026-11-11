@@ -1849,6 +1849,239 @@ class Corte(Elemento):
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
         colar(q, im, x, y, 0.7 + 0.3 * k, a)
 
+# ----------------------------------------------------------------- esquema (tarefa 56)
+# Pedido do Wedson em 10/11, no Short 17 (o Coliseu): "senti falta de ilustrações animadas nas explicações; a partir do
+# segundo 5 ele deveria fazer ilustrações da explicação, bonitinho, de como funcionava". A lupa e o corte são de
+# geografia; o esquema desenha o mecanismo (a planta do Coliseu com as 80 portas e o público saindo, o ingresso que leva
+# ao setor, a escada por dentro): as partes se desenham na palavra delas e os fluxos andam pelos caminhos.
+MATERIAIS = {'pedra': (206, 192, 162), 'areia': (228, 200, 146), 'agua': (63, 111, 143), 'madeira': (150, 104, 62),
+             'grama': (126, 154, 84), 'terra': (150, 108, 66), 'telha': (176, 86, 54), 'papel': (243, 233, 207),
+             'tinta': (46, 34, 25), 'vermelho': (168, 38, 31), 'ouro': (200, 150, 46), 'ferro': (110, 112, 118),
+             'vazio': None}
+FORMAS = ('elipse', 'caixa', 'poligono', 'linha', 'anel', 'icone', 'texto')
+VERMELHO = (168, 38, 31)
+PULSO_S = 1.4  # s: quanto dura o destaque ("pulsar") de uma parte
+
+def _colar_dentro(dst, im, x, y, escala=1.0, alfa=1.0):
+    """Cola dentro de um painel sem contar na medida da revisão (que mede o painel inteiro, na tela)."""
+    global _REG
+    guardado, _REG = _REG, None
+    try:
+        colar(dst, im, x, y, escala, alfa)
+    finally:
+        _REG = guardado
+
+def _contorno_da_forma(p, P):
+    """Os pontos do contorno de uma forma do esquema, em pixels da janela (fechado, menos na linha)."""
+    forma = p.get('forma')
+    if forma in ('elipse', 'anel'):
+        (cx, cy), (rx, ry) = p['centro'], p['raios']
+        return [P(cx + rx * math.cos(2 * math.pi * i / 96), cy + ry * math.sin(2 * math.pi * i / 96)) for i in range(97)]
+    if forma == 'caixa':
+        x0, y0, x1, y1 = p['caixa']
+        return [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), P(x0, y0)]
+    pts = [P(*q) for q in p.get('pontos', [])]
+    return pts + [pts[0]] if forma == 'poligono' and pts else pts
+
+def _meio_da_forma(p):
+    """Onde vai o rótulo da forma, de 0 a 1."""
+    forma = p.get('forma')
+    if forma in ('elipse', 'anel'):
+        return p['centro']
+    if forma == 'caixa':
+        x0, y0, x1, y1 = p['caixa']
+        return ((x0 + x1) / 2, (y0 + y1) / 2)
+    pts = p.get('pontos') or [[0.5, 0.5]]
+    if forma == 'linha':
+        return pts[len(pts) // 2]
+    return (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
+
+def _ponta(dc, pts, cor, larg):
+    """A ponta de seta no fim do traço (o rumo dos dois últimos pontos que não são o mesmo)."""
+    xb, yb = pts[-1]
+    for xa, ya in reversed(pts[:-1]):
+        if math.hypot(xb - xa, yb - ya) > 1:
+            break
+    else:
+        return
+    ang = math.atan2(yb - ya, xb - xa); L = larg * 2.8
+    dc.polygon([(xb + math.cos(ang) * L * 0.5, yb + math.sin(ang) * L * 0.5), (xb + math.cos(ang + 2.5) * L, yb + math.sin(ang + 2.5) * L),
+                (xb + math.cos(ang - 2.5) * L, yb + math.sin(ang - 2.5) * L)], fill=cor)
+
+class Esquema(Elemento):
+    """O mecanismo desenhado e animado: um painel de papel, como o corte, com as "partes" (elipse, caixa, polígono,
+    linha, anel de marcas, ícone e texto) que se desenham na palavra delas e os "fluxos" (pontos que andam pelos
+    caminhos: a gente, a água, a tropa). Coordenadas de 0 a 1, como no corte: x da esquerda para a direita, y de baixo
+    para cima."""
+    Z = 6
+    def _tempos(self):
+        """Quando cada parte se desenha e cada fluxo anda (sem "em", uma depois da outra, logo que o painel entra)."""
+        base = self.t0 + 0.35
+        self.partes = []
+        for i, p in enumerate(self.s.get('partes', [])):
+            tp = self.L.tempo(p.get('em'), self.cena, base + 0.22 * i)
+            dur = float(p.get('dur', {'linha': 0.9, 'anel': 1.4}.get(p.get('forma'), 0.7)))
+            tf = self.L.tempo(p['ate'], self.cena) if p.get('ate') else None
+            tpul = self.L.tempo(p['pulsar'], self.cena) if p.get('pulsar') else None
+            self.partes.append((p, tp, dur, tf, tpul))
+        self.fluxos = [(f, self.L.tempo(f.get('em'), self.cena, base + 0.6),
+                        self.L.tempo(f['ate'], self.cena) if f.get('ate') else None) for f in self.s.get('fluxos', [])]
+
+    def preparar(self):
+        self._tempos()
+        tempos = [tp for _, tp, *_ in self.partes] + [te for _, te, _ in self.fluxos]
+        if tempos and self.entrar_junto(min(tempos)):  # como a lupa: o painel não fica vazio esperando o primeiro desenho
+            self._tempos()
+        self.sfx.append((self.t0, 'faixa', 0.5))
+        for p, tp, *_ in self.partes:
+            if p.get('em'):
+                self.sfx.append((tp, 'whoosh' if p.get('forma') == 'linha' else 'pop', 0.3))
+        for _f, te, _tf in self.fluxos:
+            self.sfx.append((te, 'whoosh', 0.35))
+
+    @staticmethod
+    def caminhos(f):
+        """Os caminhos de um fluxo, de 0 a 1: os "pontos" dele, ou os raios de dentro para fora ("radial")."""
+        r = f.get('radial')
+        if isinstance(r, dict):
+            (cx, cy), de, para = r.get('centro', [0.5, 0.5]), r.get('de', [0.1, 0.1]), r.get('para', [0.45, 0.45])
+            n, giro = max(1, int(r.get('caminhos', 12))), math.radians(float(r.get('giro', 0)))
+            out = []
+            for i in range(n):
+                ang = 2 * math.pi * (i + 0.5) / n + giro
+                out.append([(cx + de[0] * math.cos(ang), cy + de[1] * math.sin(ang)),
+                            (cx + para[0] * math.cos(ang), cy + para[1] * math.sin(ang))])
+            return out
+        return [f.get('pontos', [])]
+
+    def _parte(self, jan, p, P, t, tp, dur, tf, tpul):
+        if t < tp:
+            return
+        prog = ease_in_out(clamp((t - tp) / max(0.05, dur)))
+        alfa = 1.0 if tf is None else 1 - clamp((t - tf) / 0.3)
+        if alfa <= 0.01:
+            return
+        pulso = math.sin(math.pi * clamp((t - tpul) / PULSO_S)) if tpul is not None and t >= tpul else 0.0
+        camada = Image.new('RGBA', jan.size, (0, 0, 0, 0)); dc = ImageDraw.Draw(camada)
+        forma, larg = p.get('forma'), S(p.get('larg', 5))
+        if forma in ('elipse', 'caixa', 'poligono'):
+            pts = _contorno_da_forma(p, P)
+            mat = MATERIAIS.get(p.get('material', 'pedra'), MATERIAIS['pedra'])
+            if mat is not None and prog > 0.4:  # o contorno se desenha e a cor enche depois
+                dc.polygon(pts, fill=mat + (int(255 * clamp((prog - 0.4) / 0.6)),))
+            if pulso > 0:
+                dc.line(pts, fill=VERMELHO + (int(210 * pulso),), width=int(larg + S(14) * pulso), joint='curve')
+            parte = recortar(pts, prog)
+            if len(parte) >= 2:
+                dc.line(parte, fill=hexcor(p['cor']) if p.get('cor') else TINTA + (255,), width=int(larg), joint='curve')
+        elif forma == 'linha':
+            pts = [P(*q) for q in p['pontos']]
+            pts = suavizar(pts) if len(pts) >= 3 else pts
+            parte = recortar(pts, prog)
+            cor = hexcor(p['cor']) if p.get('cor') else VERMELHO + (255,)
+            if len(parte) >= 2:
+                if p.get('tracejada'):
+                    for sg in tracos(parte, S(22), S(14)):
+                        dc.line(sg, fill=cor, width=int(larg), joint='curve')
+                else:
+                    dc.line(parte, fill=(255, 250, 238, 255), width=int(larg + S(5)), joint='curve')
+                    dc.line(parte, fill=cor, width=int(larg + S(6) * pulso), joint='curve')
+                if p.get('ponta') and prog > 0.1:
+                    _ponta(dc, parte, cor, larg)
+        elif forma == 'anel':  # as marcas em volta (as 80 portas), uma depois da outra
+            (cxr, cyr), (rx, ry) = p['centro'], p['raios']
+            n = max(1, int(p.get('n', 24))); giro = math.radians(float(p.get('giro', 0)))
+            destacar = {int(i) for i in (p.get('destacar') or [])}
+            tam = S(p.get('tam', 12)) * (1 + 0.5 * pulso)
+            cor = hexcor(p.get('cor', '#2e2219'))[:3]
+            for i in range(int(round(n * prog))):
+                ang = 2 * math.pi * i / n + giro
+                x, y = P(cxr + rx * math.cos(ang), cyr + ry * math.sin(ang))
+                dc.ellipse((x - tam / 2, y - tam / 2, x + tam / 2, y + tam / 2), fill=(VERMELHO if i + 1 in destacar else cor) + (255,),
+                           outline=(255, 250, 238, 255), width=max(1, int(S(2))))
+        elif forma == 'icone':
+            kk = ease_back(clamp((t - tp) / 0.45), 2.0) * (1 + 0.15 * pulso)
+            if kk > 0.05:
+                x, y = P(*p['pos'])
+                _colar_dentro(camada, adesivo(p['icone'], S(p.get('tam', 70)), p.get('cor', '#2e2219')), x, y, kk)
+        elif forma == 'texto':
+            kk = clamp((t - tp) / 0.35)
+            texto_contorno(dc, P(*p['pos']), p['texto'], fonte('texto', p.get('tam', 34) * (1 + 0.15 * pulso)),
+                           cor=(255, 250, 238, int(255 * kk)), contorno=TINTA + (int(255 * kk),), larg=5)
+        if p.get('rotulo') and prog >= 0.6:
+            kr = clamp((prog - 0.6) / 0.4)
+            texto_contorno(dc, P(*_meio_da_forma(p)), p['rotulo'], fonte('texto', p.get('tam_rotulo', 34)),
+                           cor=(255, 250, 238, int(255 * kr)), contorno=TINTA + (int(255 * kr),), larg=5)
+        if alfa < 0.999:
+            camada.putalpha(camada.getchannel('A').point(lambda v: int(v * alfa)))
+        jan.alpha_composite(camada)
+
+    def _fluxo(self, jan, f, P, t, te, tf):
+        if t < te:
+            return
+        alfa = 1.0 if tf is None else 1 - clamp((t - tf) / 0.3)
+        if alfa <= 0.01:
+            return
+        n, dur = max(1, int(f.get('n', 6))), max(0.3, float(f.get('dur', 2.2)))
+        tam = S(f.get('tam', 18)); cor = hexcor(f.get('cor', '#a8261f'))[:3]
+        camada = Image.new('RGBA', jan.size, (0, 0, 0, 0)); dc = ImageDraw.Draw(camada)
+        for ic, caminho in enumerate(self.caminhos(f)):
+            pts = [P(*q) for q in caminho]
+            pts = suavizar(pts) if len(pts) >= 3 else pts
+            if len(pts) < 2:
+                continue
+            if f.get('rastro', True):  # o corredor por onde passam, bem fraco
+                dc.line(pts, fill=cor + (55,), width=max(2, int(tam * 0.45)), joint='curve')
+            for j in range(n):
+                if f.get('uma_vez'):  # cada um passa uma vez e some: o lugar esvazia
+                    atraso = dur * 1.2 * (((j + 0.37 * ic) % n) / n)
+                    s = (t - te - atraso) / dur
+                    if not 0 <= s <= 1:
+                        continue
+                else:
+                    s = ((t - te) / dur + j / n + 0.13 * ic) % 1.0
+                x, y = recortar(pts, max(1e-3, s))[-1]
+                ka = clamp(s / 0.08) * clamp((1 - s) / 0.08)
+                if ka <= 0.02:
+                    continue
+                dc.ellipse((x - tam / 2, y - tam / 2, x + tam / 2, y + tam / 2), fill=cor + (int(255 * ka),),
+                           outline=(255, 250, 238, int(255 * ka)), width=max(1, int(S(2))))
+        if alfa < 0.999:
+            camada.putalpha(camada.getchannel('A').point(lambda v: int(v * alfa)))
+        jan.alpha_composite(camada)
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t)
+        if a <= 0.01: return
+        w, h = S(self.s.get('larg', 940)), S(self.s.get('alt', 680))
+        topo = S(70) if self.s.get('titulo') else S(26)
+        wx0, wy0, ww, wh = S(30), topo, w - S(60), h - topo - S(30)
+        im = Image.new('RGBA', (int(w + S(30)), int(h + S(30))), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((S(10), S(16), w + S(10), h + S(16)), S(26), fill=(20, 14, 10, 110))
+        im = im.filter(ImageFilter.GaussianBlur(S(8))); dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
+        if self.s.get('titulo'):
+            dd.text((w / 2, S(40)), self.s['titulo'], font=fonte('faixa', 40), fill=(120, 30, 24), anchor='mm')
+        janela = Image.new('RGBA', (int(ww), int(wh)), (238, 229, 203, 255))
+        dj = ImageDraw.Draw(janela)
+        for i in range(0, int(max(ww, wh)), max(4, int(S(40)))):  # a quadrícula fraca do papel de desenho técnico
+            dj.line((i, 0, i, wh), fill=(225, 213, 184, 255), width=1)
+            dj.line((0, i, ww, i), fill=(225, 213, 184, 255), width=1)
+        P = lambda x, y: (x * ww, (1 - y) * wh)
+        for p, tp, dur, tf, tpul in self.partes:
+            self._parte(janela, p, P, t, tp, dur, tf, tpul)
+        for f, te, tf in self.fluxos:
+            self._fluxo(janela, f, P, t, te, tf)
+        mascara = Image.new('L', janela.size, 0)
+        ImageDraw.Draw(mascara).rounded_rectangle((0, 0, janela.width - 1, janela.height - 1), int(S(14)), fill=255)
+        janela.putalpha(mascara)
+        im.alpha_composite(janela, (int(wx0), int(wy0)))
+        dd = ImageDraw.Draw(im)
+        dd.rounded_rectangle((wx0, wy0, wx0 + ww, wy0 + wh), S(14), outline=TINTA + (255,), width=int(S(3)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
+        colar(q, im, x, y, 0.7 + 0.3 * k, a)
+
 # ----------------------------------------------------------------- cenário (tarefa 48)
 # Pedido do Wedson em 10/11: "está um cenário muito repetitivo, de só um mapinha; juntar umas cores, melhorar as
 # animações, pode procurar fotos na internet, sem perder o centro do vídeo". O mapa continua o centro: a luz muda as cores
@@ -2091,7 +2324,8 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
          'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto,  # tarefa 48
-         'destaque': Destaque}  # tarefa 53
+         'destaque': Destaque,  # tarefa 53
+         'esquema': Esquema}  # tarefa 56
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -2705,7 +2939,8 @@ def desenhar_capa(proj, pasta, ref):
     log(f'Base da capa ({t:.1f} s): {destino}')
 
 # ----------------------------------------------------------------- revisão (tarefa 33)
-PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto')
+PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto',
+           'esquema')
 NO_MAPA = ('icone', 'rotulo')
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
@@ -2718,7 +2953,11 @@ PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
 PASSO_DA_MEDIDA = 0.5  # s
 ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
 ABERTURA_LIMPA_S = 5.0 # na primeira cena (de 3 a 5 s), só o movimento e o gancho: os quadrinhos entram depois
-QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa', 'foto')
+QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa', 'foto', 'esquema')
+# tarefa 56 (Short 17): da cena que passa dos 5 s em diante, a explicação aparece desenhada; cena só com estes fica pobre
+SO_TEXTO = ('titulo', 'faixa', 'cartao', 'pergaminho', 'rotulo', 'curtir', 'escurecer', 'impacto')
+EXPLICACAO_DESDE_S = 5.0
+CENA_CURTA_S = 2.0     # a batida curta ("A solução? Números.") pode ser só o título
 COLADOS = 60           # px: dois painéis mais perto que isso, um sobre o outro ou lado a lado, parecem um painel só
 CAMERA_PARADA_S = 15.0 # o mesmo enquadramento por mais que isso deixa o vídeo parado (Short 07: 23 s)
 LUPA_VAZIA_S = 1.2     # a lupa na tela há tanto tempo sem nada dentro
@@ -2731,7 +2970,7 @@ def nome_do_elemento(e):
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
-             'foto': 'a foto'}
+             'foto': 'a foto', 'esquema': 'o esquema'}
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):
@@ -2873,6 +3112,14 @@ def revisar(proj, pasta):
             # a sobra do último segundo não conta: o painel que mostra o último número a tempo passa um pouco da cena
             cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < e.t1 - Elemento.MOSTRA] or [e.cena]
             n = len(set(cenas) | {e.cena})
+            if n >= CENAS_DEMAIS and e.s['tipo'] == 'esquema':  # tarefa 56: ele atravessa os passos, se cada um acrescenta
+                novos = [tp for _, tp, *_ in e.partes] + [te for _, te, _ in e.fluxos]
+                paradas = [c for c in cenas if c != e.cena and not any(linha.inicio[c] - 0.05 <= x < linha.fim_cena(c) for x in novos)]
+                if paradas:
+                    anotar(('demais', id(e)), 'fica_demais', paradas[0], linha.inicio[paradas[0]],
+                           f'{nome_do_elemento(e)} fica na tela por {n} cenas e não ganha nada novo em {", ".join(paradas)}. '
+                           'Acrescente nessa cena a parte de que a fala trata (com "em" na palavra), ou tire o esquema com "ate".')
+                continue
             if n >= CENAS_DEMAIS:
                 ultima = cenas[-1]
                 anotar(('demais', id(e)), 'fica_demais', e.cena, e.t0,
@@ -2911,6 +3158,20 @@ def revisar(proj, pasta):
             camera_parada(grupo)
             grupo = [cid]
     camera_parada(grupo)
+    # tarefa 56, Short 17: dos 5 s em diante, a porta, o ingresso e o fluxo do Coliseu ficaram em título, cartão e texto.
+    # A cena do meio (nem o gancho, nem o fecho) que só mostra texto sobre o mapa volta para a IA desenhar o que a fala conta.
+    for cid in linha.ordem[1:-1]:
+        a, b = linha.inicio[cid], linha.fim_cena(cid)
+        if b <= EXPLICACAO_DESDE_S or b - a < CENA_CURTA_S or cid in video.globos:
+            continue
+        na_tela = [e for e in video.elems if e.t0 < b - 0.3 and e.t1 > a + 0.3]
+        if not [e for e in na_tela if e.s['tipo'] not in SO_TEXTO]:
+            textos = {id(e): nome_do_elemento(e) for e in na_tela}
+            anotar(('so_texto', cid), 'so_texto', cid, a,
+                   f'Na cena {cid} a explicação fica só no texto' + (' ({nomes})' if textos else '') + ', sem desenho. '
+                   'Desenhe o que a fala conta: o funcionamento num "esquema" (as partes entrando na palavra e o fluxo '
+                   'andando), o lugar numa "lupa", o relevo num "corte", o caminho numa "linha"; o texto só dá nome ao desenho.',
+                   textos)
     ultima = linha.ordem[-1]
     t_fim = max(linha.inicio[ultima], linha.total - 0.2)
     velhos = {id(e): nome_do_elemento(e) for e, _ in video.medir(t_fim)[0]

@@ -113,7 +113,9 @@ def test_o_bloco_mostra_o_estado_real_da_etapa_e_o_motivo(tmp_path):
         video = criar_video(c, criar_canal(c, tmp_path))
         rodar_roteiro(c, video)
         esperar(c, video, 6, "esperando_conta")
-        esperando = bloco(c, video, 6)
+        fim = time.monotonic() + 5  # a etapa muda um instante antes de o bloco gravar a hora em que terminou
+        while (esperando := bloco(c, video, 6))["terminado_em"] is None and time.monotonic() < fim:
+            time.sleep(0.05)
 
     assert esperando["etapa_estado"] == "esperando_conta"
     assert "libera" in esperando["mensagem"]

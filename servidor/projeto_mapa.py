@@ -11,8 +11,13 @@ from servidor import fotos_da_internet, icones_da_internet
 TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "icone", "seta", "regua",
                 "cartao", "grafico", "medalhao", "pergaminho", "barras", "escurecer", "curtir",
                 "area", "linha", "lupa", "corte",  # tarefa 34
-                "foto", "impacto", "destaque"]  # tarefas 48 e 53
+                "foto", "impacto", "destaque",  # tarefas 48 e 53
+                "esquema"]  # tarefa 56
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
+# tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
+FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
+MATERIAIS = ("pedra", "areia", "agua", "madeira", "grama", "terra", "telha", "papel", "tinta", "vermelho", "ouro", "ferro",
+             "vazio")
 ESTILOS_DE_AREA = {"agua", "lama", "campo", "regiao"}
 EVENTOS_DE_AREA = {"encolher", "crescer", "sumir"}
 # tarefa 48: o clima da cena (as cores do mapa), as partículas e o tratamento da foto, como o motor desenha
@@ -158,7 +163,7 @@ NAVIOS = {p.stem for p in (ASSETS / "navios").glob("*.png")}
 CAMADAS = set(json.loads((ASSETS / "mapa_meta.json").read_text(encoding="utf-8")).get("camadas", {}))
 COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 REFERENCIA_DE_CENA = re.compile(r"^(S\d+[a-z]?)(?=$|[:+\-])")
-CAMPOS_DE_TEMPO = ("em", "ate", "queda")
+CAMPOS_DE_TEMPO = ("em", "ate", "queda", "pulsar")
 
 
 def _numeros(valor, quantos: int) -> bool:
@@ -221,6 +226,52 @@ def _desenho(no: dict, onde: str) -> list[str]:
         if tunel is not None and not (isinstance(tunel, dict) and all(
                 _numeros(tunel.get(c), 2) and all(_fracao(v) for v in tunel[c]) for c in ("de", "para"))):
             problemas.append(f"{onde}: tunel precisa de \"de\" e \"para\" [x, y], de 0 a 1")
+    elif tipo == "esquema":
+        problemas += _esquema(no, onde)
+    return problemas
+
+
+def _ponto(v) -> bool:
+    return _numeros(v, 2) and all(_fracao(x) for x in v)
+
+
+def _esquema(no: dict, onde: str) -> list[str]:
+    """Tarefa 56: as partes e os fluxos do esquema, em coordenadas de 0 a 1 (x da esquerda, y de baixo)."""
+    problemas, partes, fluxos = [], no.get("partes") or [], no.get("fluxos") or []
+    if not isinstance(partes, list) or not isinstance(fluxos, list) or not (partes or fluxos):
+        return [f"{onde}: o esquema precisa de \"partes\" (e, se quiser, \"fluxos\"); a referência mostra como"]
+    for i, p in enumerate(partes):
+        aqui = f"{onde}.partes[{i}]"
+        forma = p.get("forma") if isinstance(p, dict) else None
+        if forma not in FORMAS:
+            problemas.append(f"{aqui}: forma '{forma}' (há: {', '.join(FORMAS)})")
+            continue
+        if forma in ("elipse", "anel"):
+            raios = p.get("raios")
+            if not (_ponto(p.get("centro")) and _numeros(raios, 2) and all(0 < r <= 1 for r in raios)):
+                problemas.append(f"{aqui}: {forma} precisa de \"centro\" [x, y] e \"raios\" [rx, ry], de 0 a 1")
+        elif forma == "caixa":
+            caixa = p.get("caixa")
+            if not (_numeros(caixa, 4) and all(_fracao(v) for v in caixa) and caixa[0] < caixa[2] and caixa[1] < caixa[3]):
+                problemas.append(f"{aqui}: caixa precisa de \"caixa\" [x0, y0, x1, y1], de 0 a 1 (x0 < x1, y0 < y1)")
+        elif forma in ("poligono", "linha"):
+            minimo = 3 if forma == "poligono" else 2
+            pontos = p.get("pontos")
+            if not (isinstance(pontos, list) and len(pontos) >= minimo and all(_ponto(q) for q in pontos)):
+                problemas.append(f"{aqui}: {forma} precisa de {minimo} \"pontos\" [x, y] ou mais, de 0 a 1")
+        elif not _ponto(p.get("pos")) or not p.get(forma):  # o ícone precisa de "icone"; o texto, de "texto"
+            problemas.append(f'{aqui}: {forma} precisa de "pos" [x, y], de 0 a 1, e do "{forma}"')
+        if p.get("material", "pedra") not in MATERIAIS:
+            problemas.append(f"{aqui}: material '{p.get('material')}' (há: {', '.join(MATERIAIS)})")
+    for i, f in enumerate(fluxos):
+        aqui = f"{onde}.fluxos[{i}]"
+        radial = f.get("radial") if isinstance(f, dict) else None
+        if isinstance(radial, dict):
+            if not (_ponto(radial.get("centro", [0.5, 0.5])) and _numeros(radial.get("de"), 2) and _numeros(radial.get("para"), 2)):
+                problemas.append(f"{aqui}: radial precisa de \"centro\" [x, y], \"de\" e \"para\" [rx, ry], de 0 a 1")
+        elif not (isinstance(f, dict) and isinstance(f.get("pontos"), list) and len(f["pontos"]) >= 2
+                  and all(_ponto(q) for q in f["pontos"])):
+            problemas.append(f"{aqui}: o fluxo precisa de 2 \"pontos\" [x, y] ou mais, de 0 a 1 (ou de \"radial\")")
     return problemas
 
 

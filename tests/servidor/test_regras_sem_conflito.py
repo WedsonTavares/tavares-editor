@@ -82,6 +82,16 @@ def test_luzes_ambientes_e_visuais_iguais_no_motor_e_no_painel(motor):
         assert f"`{nome}`" in referencia, f"\"{nome}\" não está explicado na referência da IA (PROJETO.md)"
 
 
+def test_formas_e_materiais_do_esquema_iguais_no_motor_e_no_painel(motor):
+    """Tarefa 56: o esquema que a referência ensina é o que o motor desenha e o que o painel aceita."""
+    referencia = PROJETO.read_text(encoding="utf-8")
+
+    assert set(motor.FORMAS) == set(projeto_mapa.FORMAS)
+    assert set(motor.MATERIAIS) == set(projeto_mapa.MATERIAIS)
+    for nome in [*projeto_mapa.FORMAS, *projeto_mapa.MATERIAIS]:
+        assert f"`{nome}`" in referencia, f"\"{nome}\" não está explicado na referência da IA (PROJETO.md)"
+
+
 def test_a_skill_do_canal_cede_as_regras_novas_da_fabrica(tmp_path):
     """A skill do canal nasce do estudo do canal modelo e pode ficar velha (a do Roma em Mapas, de 09/11, ainda pedia o like
     falado no meio e 250 a 320 palavras); o pedido diz que, se divergir, vale a Fábrica."""

@@ -303,6 +303,30 @@ O lugar visto de lado (o "corte" do terreno), para mostrar por que a água não 
  "rotulos": [{"x": 0.16, "y": 0.75, "texto": "LAGO"}, {"x": 0.55, "y": 0.97, "texto": "MONTE SALVIANO"}, {"x": 0.9, "y": 0.45, "texto": "VALE"}]}
 ```
 
+### esquema
+
+O funcionamento desenhado e animado (pedido do Wedson em 10/11, no Short 17: "senti falta de ilustrações animadas nas explicações; a partir do segundo 5, ilustrações bonitinhas de como funcionava"). É a planta ou o corte de uma obra ou de um sistema (as portas e os corredores do Coliseu, o ingresso que leva ao setor, a escada por dentro, as camadas de uma estrada, o cano do aqueduto), num painel de papel como o do corte. A lupa e o corte são de geografia; o esquema é do mecanismo. É um painel: um por vez, `titulo`, `y` (padrão 960), `larg` (padrão 940) e `alt` (padrão 680). Coordenadas de 0 a 1, como no corte: x da esquerda para a direita, y de baixo para cima.
+
+`partes` são os desenhos, cada um com `forma`:
+- `elipse` (`centro` [x, y], `raios` [rx, ry]), `caixa` (`caixa` [x0, y0, x1, y1]) e `poligono` (`pontos`, 3 ou mais): o contorno se desenha e a cor enche. `material`: `pedra` (o padrão), `areia`, `agua`, `madeira`, `grama`, `terra`, `telha`, `papel`, `tinta`, `vermelho`, `ouro`, `ferro` ou `vazio` (só o contorno). `rotulo` escreve o nome no meio da forma.
+- `linha` (`pontos`, 2 ou mais): o caminho desenhado aos poucos, vermelho por padrão; `ponta` põe a seta no fim, `tracejada` faz o caminho por dentro ou por baixo.
+- `anel` (`centro`, `raios`, `n`): as marcas em volta, uma depois da outra (as 80 portas, as colunas, os assentos); `destacar` pinta de vermelho as marcas pelo número (de 1 a n).
+- `icone` (`icone`, `pos`, `tam`) e `texto` (`texto`, `pos`, `tam`).
+
+Cada parte entra no `em` dela (sem `em`, uma depois da outra, logo que o painel entra), leva `dur` segundos para se desenhar, sai com `ate` e pode `pulsar` (um destaque vermelho, na palavra). `fluxos` são os pontos que andam pelos caminhos (a gente, a água, a tropa): `pontos` (o caminho) ou `radial` (`centro`, `de` e `para` [rx, ry], `caminhos`: os raios de dentro para fora), `n` pontos por caminho, `dur` (segundos para atravessar), `cor`, `em` e `ate`. Com `uma_vez`, cada ponto passa uma vez e some: o lugar esvazia. Sem, eles andam sem parar.
+
+Monte o esquema como a explicação: cada parte entra na palavra que a nomeia, e o fluxo anda quando a fala diz o movimento. Título, faixa e cartão só dão nome ao que o desenho mostra.
+
+```json
+{"tipo": "esquema", "titulo": "COMO O COLISEU ESVAZIAVA", "em": ":primeiro", "ate": "S08:fim",
+ "partes": [{"forma": "elipse", "centro": [0.5, 0.5], "raios": [0.46, 0.44], "material": "pedra"},
+            {"forma": "elipse", "centro": [0.5, 0.5], "raios": [0.2, 0.17], "material": "areia", "rotulo": "ARENA"},
+            {"forma": "anel", "centro": [0.5, 0.5], "raios": [0.46, 0.44], "n": 80, "em": ":oitenta", "destacar": [1, 21, 41, 61]},
+            {"forma": "texto", "texto": "76 PORTAS NUMERADAS", "pos": [0.5, 0.06], "em": ":setenta"}],
+ "fluxos": [{"radial": {"centro": [0.5, 0.5], "de": [0.22, 0.19], "para": [0.47, 0.45], "caminhos": 20},
+             "n": 4, "dur": 2.4, "uma_vez": true, "em": "S08:fluxo"}]}
+```
+
 ## Ícones disponíveis
 
 Por assunto (os nomes são os do game-icons.net):
