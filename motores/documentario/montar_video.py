@@ -21,6 +21,12 @@ na narração da seção. Entra no instante da palavra (o tempo vem da transcri�
 
 Precisa de: Python 3.9+, FFmpeg instalado (o ffprobe é opcional) e Pillow (pip install pillow).
 """
+import sys as _sys
+# 11/11: a saída do motor é sempre UTF-8, que é como o painel lê. No Windows, a saída por cano usava o padrão antigo (cp1252),
+# e o caminho com emoji ("a pé 🚶🌍") derrubava o motor no fim do quadro-chave; rodando pelo terminal, vale o mesmo.
+for _fluxo in (_sys.stdout, _sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8", errors="replace")
 import argparse
 import concurrent.futures as cf
 import hashlib

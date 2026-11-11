@@ -17,15 +17,15 @@ De onde vêm as imagens (tudo grátis, testado em 11/11 no D:):
 
 ## 61a: no motor (com o PNG pronto na pasta do vídeo)
 
-- [ ] `figurinha`: o PNG recortado com contorno branco e sombra. Fica no mapa ou na tela, entra pulando ou deslizando, balança de leve, pode virar de lado. Pode ter `nome` com seta desenhada à mão e `fala` (o balão).
-- [ ] `retrato`: a foto no hexágono ou no círculo, com borda branca, presa ao mapa. Entra grande no meio da tela e encolhe até o lugar, pode andar por um `caminho` e pode ter `fala`.
-- [ ] Só no Atlas: validação, referência (PROJETO.md), pedido do Atlas e testes.
+- [x] `figurinha`: o PNG recortado com contorno branco e sombra. Fica no mapa ou na tela, entra pulando ou deslizando, balança de leve, pode virar de lado. Pode ter `nome` com seta desenhada à mão e `fala` (o balão).
+- [x] `retrato`: a foto no hexágono ou no círculo, com borda branca, presa ao mapa. Entra grande no meio da tela e encolhe até o lugar, pode andar por um `caminho` e pode ter `fala`.
+- [x] Só no Atlas: validação, referência (PROJETO.md), pedido do Atlas e testes (`tests/motores/test_motor_figurinhas.py`, `tests/servidor/test_figurinhas_no_projeto.py`).
 
 ## 61b: no painel (de onde vêm as imagens)
 
-- [ ] O projeto pede a imagem de cada figurinha de um destes jeitos:
-  - `{"commons": "File:..."}`: a foto real;
-  - `{"gerar": "prompt em inglês"}`: o desenho ou objeto em 3D.
+- [x] O projeto pede a imagem de cada figurinha de um destes jeitos (feito na 61a, como na foto):
+  - `"imagem"`: o nome do arquivo no Commons, para a foto real;
+  - `"gerar"`: o pedido em inglês, para o desenho ou o objeto em 3D.
 - [ ] Antes de validar, o painel traz a foto do Commons (nome e licença conferidos) ou gera a imagem no ComfyUI, recorta no BiRefNet e grava em `figurinhas/` na pasta do vídeo. Na revisão, a mesma imagem não é gerada de novo.
 - [ ] O painel liga o ComfyUI só durante o quadro-chave e desliga no fim, porque ele ocupa 17 GB de memória. Se o ComfyUI não estiver instalado, avisa em português. O caminho padrão é `D:\ComfyUI\ComfyUI_windows_portable`.
 - [ ] Os créditos das fotos vão para a descrição, como os das fotos de hoje.

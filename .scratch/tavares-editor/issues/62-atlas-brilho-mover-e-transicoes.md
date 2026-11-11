@@ -14,6 +14,7 @@
 
 **Status:** a fazer
 
+- [ ] Os painéis modernos no Atlas: o esquema, o cartão, o gráfico e o pergaminho ainda saem em papel e letra antiga (visto no vídeo 01 do Lupa no Mapa, no painel "A REGRA"); no Atlas, eles ganham o cartão limpo e a letra moderna.
 - [ ] O brilho (`brilho`) no pintar, na linha e no ícone, e o pulso.
 - [ ] O país que se solta e muda de lugar no tamanho real.
 - [ ] As transições: o cartão 3D, o mergulho, a neblina e a câmera que segue a linha.

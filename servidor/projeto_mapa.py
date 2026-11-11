@@ -14,7 +14,8 @@ TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "ic
                 "foto", "impacto", "destaque",  # tarefas 48 e 53
                 "esquema",  # tarefa 56
                 "pintar",  # tarefa 59
-                "etiqueta"]  # tarefa 60
+                "etiqueta",  # tarefa 60
+                "figurinha", "retrato"]  # tarefa 61
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 # tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
 FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
@@ -36,9 +37,16 @@ _FRONTEIRAS = None
 
 
 def fronteiras() -> dict:
+    """As fronteiras do satélite, com os apelidos (11/11): o nome do Brasil e o inglês que o Natural Earth não tinha ("Irã",
+    "EUA", "Alaska"). O motor lê o mesmo arquivo, para os dois aceitarem os mesmos nomes."""
     global _FRONTEIRAS
     if _FRONTEIRAS is None:
-        _FRONTEIRAS = json.loads((ASSETS_SATELITE / "fronteiras.json").read_text(encoding="utf-8"))
+        f = json.loads((ASSETS_SATELITE / "fronteiras.json").read_text(encoding="utf-8"))
+        apelidos = ASSETS_SATELITE / "apelidos.json"
+        extra = json.loads(apelidos.read_text(encoding="utf-8")) if apelidos.exists() else {}
+        f["nomes"] = {**extra.get("paises", {}), **f["nomes"]}
+        f["apelidos_estados"] = extra.get("estados", {})
+        _FRONTEIRAS = f
     return _FRONTEIRAS
 
 
@@ -53,9 +61,30 @@ def existe_o_destaque(pais, estado) -> bool:
     if pais and codigo is None:
         return False
     if estado:
+        alvo = f["apelidos_estados"].get(_chave(estado), "")  # "alaska" -> "USA:alasca"
+        if alvo in f["estados"]:
+            return codigo is None or f["estados"][alvo]["pais"] == codigo
         return any(k.split(":", 1)[1] == _chave(estado) and (codigo is None or e["pais"] == codigo)
                    for k, e in f["estados"].items())
     return codigo is not None
+
+
+def nomes_parecidos(nome, estado: bool = False) -> list[str]:
+    """Até 3 países (ou estados) com nome parecido, para a IA corrigir na rodada seguinte, como a foto do Commons."""
+    import difflib
+    f = fronteiras()
+    if estado:
+        nomes = {k.split(":", 1)[1]: e["nome"] for k, e in f["estados"].items()}
+    else:
+        nomes = {k: f["paises"][c]["nome"] for k, c in f["nomes"].items() if c in f["paises"]}
+    return list(dict.fromkeys(nomes[k] for k in difflib.get_close_matches(_chave(nome), list(nomes), n=5, cutoff=0.75)))[:3]
+
+
+def _lugar_que_nao_existe(pais, estado) -> str:
+    """O nome que não existe e os parecidos, para a mensagem do pintar e do destaque."""
+    nome = estado or pais
+    parecidos = nomes_parecidos(nome, estado=bool(estado))
+    return f"'{nome}'" + (f" (parecidos: {', '.join(parecidos)})" if parecidos else "")
 
 
 def _luz_ok(v):
@@ -306,9 +335,11 @@ def _pintar(no: dict, onde: str, tema: str | None) -> list[str]:
     elif not lugares:
         problemas.append(f"{onde}: o pintar precisa de \"pais\" (ou \"paises\": [...]) ou de \"estado\" (ou \"estados\")")
     for pais, estado in lugares or []:
-        if not isinstance(estado or pais, str) or not existe_o_destaque(pais, estado):
-            problemas.append(f"{onde}: '{estado or pais}' não existe para pintar (use o nome do país em português, como "
-                             "\"Brasil\", ou o do estado, com o \"pais\" quando o nome se repete)")
+        if not isinstance(estado or pais, str):
+            problemas.append(f"{onde}: '{estado or pais}' não é um nome de lugar")
+        elif not existe_o_destaque(pais, estado):
+            problemas.append(f"{onde}: {_lugar_que_nao_existe(pais, estado)} não existe para pintar (use o nome do país em "
+                             "português, como \"Brasil\", ou o do estado, com o \"pais\" quando o nome se repete)")
     if "de" in no and not _numeros(no["de"], 2):
         problemas.append(f"{onde}: \"de\" '{no['de']}' (o ponto de onde a tinta se espalha: [longitude, latitude])")
     for i, ev in enumerate(no.get("eventos") or []):
@@ -338,6 +369,42 @@ def _do_atlas(no: dict) -> str | None:
     if tipo == "linha" and (no.get("texto") or no.get("so_texto")):
         return "o texto na linha"
     return None
+
+
+ENTRADAS_DA_FIGURINHA = ("pulo", "desliza", "surge")
+FORMAS_DO_RETRATO = ("hexagono", "circulo")
+_PORTUGUES = {"uma", "um", "de", "com", "para", "do", "da", "dos", "das", "em", "no", "na", "que", "fundo", "branco", "sobre"}
+
+
+def _figurinha(no: dict, onde: str, tema: str | None) -> list[str]:
+    """Tarefa 61: a figurinha e o retrato do GeoGlobeTales. Só no Atlas; a imagem vem do Commons ("imagem", o nome do
+    arquivo) ou é gerada no ComfyUI ("gerar", o pedido em inglês)."""
+    tipo = no.get("tipo")
+    if tema != "atlas":
+        return [f"{onde}: {'a figurinha' if tipo == 'figurinha' else 'o retrato'} é só do visual Atlas (o canal escolhe no "
+                "Inspetor); neste visual, use a foto ou o ícone"]
+    problemas = []
+    imagem, gerar = no.get("imagem"), no.get("gerar")
+    if imagem and gerar:
+        problemas.append(f"{onde}: use ou \"imagem\" ou \"gerar\", não os dois")
+    elif not (isinstance(imagem, str) and imagem.strip()) and not (tipo == "figurinha" and isinstance(gerar, str) and gerar.strip()):
+        problemas.append(f"{onde}: {tipo} precisa de \"imagem\" (o nome do arquivo no Wikimedia Commons)"
+                         + (" ou de \"gerar\" (o pedido do desenho, em inglês)" if tipo == "figurinha" else ""))
+    if isinstance(gerar, str) and (re.search(r"[ãõçáéíóúâêô]", gerar.lower())
+                                   or len(_PORTUGUES & set(re.findall(r"[a-zà-ú]+", gerar.lower()))) >= 2):
+        problemas.append(f"{onde}: o \"gerar\" vai em inglês (o FLUX entende inglês), como \"a cartoon red chili pepper, "
+                         "3D render, plain white background\"")
+    if no.get("entrada_tipo", "pulo") not in ENTRADAS_DA_FIGURINHA:
+        problemas.append(f"{onde}: entrada_tipo '{no.get('entrada_tipo')}' (há: {', '.join(ENTRADAS_DA_FIGURINHA)})")
+    if no.get("forma", "hexagono") not in FORMAS_DO_RETRATO:
+        problemas.append(f"{onde}: forma '{no.get('forma')}' (há: {', '.join(FORMAS_DO_RETRATO)})")
+    if "caminho" in no and not (isinstance(no["caminho"], list) and len(no["caminho"]) >= 2
+                                and all(_numeros(p, 2) for p in no["caminho"])):
+        problemas.append(f"{onde}: o caminho é uma lista de 2 ou mais [longitude, latitude]")
+    for campo in ("fala", "nome"):
+        if campo in no and not (isinstance(no[campo], str) and no[campo].strip()):
+            problemas.append(f"{onde}: \"{campo}\" é um texto curto")
+    return problemas
 
 
 def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[str]:
@@ -384,10 +451,12 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
             if no.get("tratamento", "cor") not in TRATAMENTOS:
                 problemas.append(f"{onde}: tratamento '{no.get('tratamento')}' (há: {', '.join(TRATAMENTOS)})")
         if no.get("tipo") == "destaque" and not existe_o_destaque(no.get("pais"), no.get("estado")):  # tarefa 53
-            problemas.append(f"{onde}: destaque de '{no.get('estado') or no.get('pais')}', que não existe (use o nome do país "
-                             "em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
+            problemas.append(f"{onde}: destaque de {_lugar_que_nao_existe(no.get('pais'), no.get('estado'))}, que não existe "
+                             "(use o nome do país em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
         if no.get("tipo") == "pintar":  # tarefa 59
             problemas.extend(_pintar(no, onde, projeto.get("tema")))
+        if no.get("tipo") in ("figurinha", "retrato"):  # tarefa 61
+            problemas.extend(_figurinha(no, onde, projeto.get("tema")))
         if (nome := _do_atlas(no)) is not None:  # tarefa 60
             problemas.extend(_texto_do_atlas(no, onde, projeto.get("tema"), nome))
         if satelite and no.get("tipo") == "zonas":

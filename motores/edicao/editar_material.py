@@ -17,6 +17,12 @@ Uso:
 O formato do roteiro está em ROTEIRO.md, nesta pasta. Cada trecho montado fica em _montagem/edicao/: rodar de novo
 aproveita os que não mudaram.
 """
+import sys as _sys
+# 11/11: a saída do motor é sempre UTF-8, que é como o painel lê. No Windows, a saída por cano usava o padrão antigo (cp1252),
+# e o caminho com emoji ("a pé 🚶🌍") derrubava o motor no fim do quadro-chave; rodando pelo terminal, vale o mesmo.
+for _fluxo in (_sys.stdout, _sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8", errors="replace")
 import argparse
 import hashlib
 import json

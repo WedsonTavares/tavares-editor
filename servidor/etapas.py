@@ -1406,7 +1406,12 @@ class Etapas:
                     "também é o deles: a legenda sai pequena e branca, e o título vira o ano grande em letra moderna; para o número "
                     "que surpreende, use a \"etiqueta\" (\"27 anos\" na caixa vermelha e \"andando\" embaixo); para a cidade, o "
                     "\"rotulo\" com \"bandeira\" (o alfinete com a bandeira do país); para o nome da estrada ou do rio, o \"texto\" "
-                    "na \"linha\" (com \"so_texto\", só as letras ao longo do país). O visual é moderno do começo ao fim: fotos em "
+                    "na \"linha\" (com \"so_texto\", só as letras ao longo do país). Os personagens também são os deles: a pessoa real "
+                    "vira \"figurinha\" (recortada com contorno branco, com \"nome\" e seta, e \"fala\" no balão; \"tela_cheia\" "
+                    "destaca a pessoa na própria foto) ou \"retrato\" (a foto no hexágono, que entra grande e encolhe até o lugar "
+                    "e anda pelo \"caminho\"); a foto vem do Commons pelo nome do arquivo em \"imagem\". O objeto ou o desenho "
+                    "para a piada (a pimenta deitada sobre o Chile, o país com olhos) vira \"figurinha\" com \"gerar\", o pedido "
+                    "em inglês, que o painel desenha e recorta. O visual é moderno do começo ao fim: fotos em "
                     "cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe \"tema\": \"atlas\" no projeto.")
         if video.get("tema_mapa") != "satelite":
             return ""

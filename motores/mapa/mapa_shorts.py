@@ -25,6 +25,12 @@ Opções extras:
 
 Precisa de: Python 3.10+, Pillow e FFmpeg. A narração usa a API local do VoiceStudio.
 """
+import sys as _sys
+# 11/11: a saída do motor é sempre UTF-8, que é como o painel lê. No Windows, a saída por cano usava o padrão antigo (cp1252),
+# e o caminho com emoji ("a pé 🚶🌍") derrubava o motor no fim do quadro-chave; rodando pelo terminal, vale o mesmo.
+for _fluxo in (_sys.stdout, _sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8", errors="replace")
 import difflib, json, math, os, random, re, shutil, subprocess, sys, time, unicodedata, urllib.request, uuid, wave, zlib
 from multiprocessing import Pool, cpu_count
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance, ImageOps
@@ -490,9 +496,16 @@ BASE_MAXIMA = 9000     # px: a base maior que isso perde resolução (o vídeo q
 _FRONTEIRAS = None
 
 def fronteiras():
+    """As fronteiras do satélite, com os apelidos (11/11): o nome do Brasil e o inglês que o Natural Earth não tinha ("Irã",
+    "EUA", "Alaska"). O painel lê o mesmo arquivo (servidor/projeto_mapa.py), para os dois aceitarem os mesmos nomes."""
     global _FRONTEIRAS
     if _FRONTEIRAS is None:
-        _FRONTEIRAS = json.load(open(os.path.join(SATELITE, 'fronteiras.json'), encoding='utf-8'))
+        f = json.load(open(os.path.join(SATELITE, 'fronteiras.json'), encoding='utf-8'))
+        arq = os.path.join(SATELITE, 'apelidos.json')
+        extra = json.load(open(arq, encoding='utf-8')) if os.path.exists(arq) else {}
+        f['nomes'] = {**extra.get('paises', {}), **f['nomes']}
+        f['apelidos_estados'] = extra.get('estados', {})
+        _FRONTEIRAS = f
     return _FRONTEIRAS
 
 def chave_de_nome(nome):
@@ -505,6 +518,10 @@ def aneis_de(pais=None, estado=None):
     codigo = f['nomes'].get(chave_de_nome(pais)) if pais else None
     if estado:
         alvo = chave_de_nome(estado)
+        canonico = f['apelidos_estados'].get(alvo, '')  # "alaska" -> "USA:alasca"
+        if canonico in f['estados']:
+            e = f['estados'][canonico]
+            return e['aneis'] if codigo is None or e['pais'] == codigo else None
         achados = [e for k, e in f['estados'].items() if k.split(':', 1)[1] == alvo and (codigo is None or e['pais'] == codigo)]
         return achados[0]['aneis'] if achados else None
     return f['paises'][codigo]['aneis'] if codigo else None
@@ -2612,6 +2629,266 @@ class Pintar(Elemento):
             x, y = self.mapa.para_tela(cx, lon, lat)
             colar(q, rotulo_pintado(texto, f), x, y, 0.85 + 0.15 * ease_back(k), a * k)
 
+# ----------------------------------------------------------------- figurinhas e retratos (tarefa 61)
+FIGURINHAS = 'figurinhas'  # a pasta do vídeo onde o painel deixa os recortes (e o registro.json)
+
+def chave_da_figurinha(s):
+    """A chave da figurinha no registro: o nome do arquivo no Commons (sem "File:"), ou "gerar:" e o pedido do desenho.
+    O painel (servidor/figurinhas.py) usa a mesma conta."""
+    if s.get('gerar'):
+        return 'gerar:' + ' '.join(str(s['gerar']).split())
+    return re.sub(r'^(file|arquivo|ficheiro):', '', str(s.get('imagem', '')).strip(), flags=re.I).strip().replace('_', ' ')
+
+def figurinha_do_registro(pasta, s):
+    """O recorte (PNG com transparência) e a foto original (ou None) que o painel preparou em figurinhas/."""
+    arq = os.path.join(pasta, FIGURINHAS, 'registro.json')
+    registro = json.load(open(arq, encoding='utf-8')) if os.path.exists(arq) else {}
+    item = registro.get(chave_da_figurinha(s))
+    if not item or not os.path.exists(os.path.join(pasta, FIGURINHAS, item['arquivo'])):
+        die(f'A figurinha "{chave_da_figurinha(s)}" não foi preparada pelo painel (figurinhas/registro.json)')
+    original = os.path.join(pasta, FIGURINHAS, item['original']) if item.get('original') else None
+    return os.path.join(pasta, FIGURINHAS, item['arquivo']), (original if original and os.path.exists(original) else None)
+
+def recorte_com_contorno(im, b):
+    """O recorte com o contorno branco de figurinha e a sombra embaixo (a mesma conta do adesivo dos ícones)."""
+    b = max(2, int(b))
+    canvas = Image.new('RGBA', (im.width + 4 * b, im.height + 4 * b), (0, 0, 0, 0))
+    mm = Image.new('L', canvas.size, 0); mm.paste(im.getchannel('A'), (2 * b, 2 * b))
+    grosso = mm.filter(ImageFilter.GaussianBlur(b / 1.9)).point(lambda v: 255 if v > 8 else 0).filter(ImageFilter.GaussianBlur(1))
+    sombra = grosso.filter(ImageFilter.GaussianBlur(b)).point(lambda v: int(v * 0.55))
+    canvas.paste((20, 20, 20, 255), (int(b * 0.5), int(b * 1.1)), sombra)
+    canvas.paste((255, 255, 255, 255), (0, 0), grosso)
+    canvas.alpha_composite(im, (2 * b, 2 * b))
+    return canvas
+
+def balao_de_fala(texto, tam=40, largura=440):
+    """O balão do GeoGlobeTales: branco, cantos redondos, letra preta, com o bico embaixo à esquerda. Devolve a imagem e
+    a ponta do bico (x, y) dentro dela."""
+    k = ('balao', texto, tam, largura)
+    if k not in _cache:
+        f = fonte('texto', tam)
+        medir = ImageDraw.Draw(Image.new('L', (1, 1)))
+        linhas, atual = [], ''
+        for palavra in str(texto).split():
+            tenta = (atual + ' ' + palavra).strip()
+            if atual and medir.textlength(tenta, font=f) > S(largura):
+                linhas.append(atual); atual = palavra
+            else:
+                atual = tenta
+        linhas.append(atual)
+        alt_linha = f.size * 1.18
+        w = max(medir.textlength(ln, font=f) for ln in linhas) + S(44)
+        h = alt_linha * len(linhas) + S(30)
+        bico = S(26)
+        im = Image.new('RGBA', (int(w + S(16)), int(h + bico + S(16))), (0, 0, 0, 0))
+        sombra = Image.new('L', im.size, 0); ds = ImageDraw.Draw(sombra)
+        ds.rounded_rectangle((S(6), S(10), w + S(6), h + S(10)), radius=S(26), fill=140)
+        im.paste((20, 20, 20, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(6))))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((0, 0, w, h), radius=S(26), fill=(255, 255, 255, 255))
+        d.polygon([(S(34), h - S(4)), (S(70), h - S(4)), (S(22), h + bico)], fill=(255, 255, 255, 255))
+        for i, ln in enumerate(linhas):
+            d.text((w / 2, S(15) + alt_linha * (i + 0.5)), ln, font=f, fill=(20, 20, 20, 255), anchor='mm')
+        _cache[k] = (im, (S(22), h + bico))
+    return _cache[k]
+
+def seta_a_mao(q, p0, p1, alfa=1.0, prog=1.0):
+    """A seta curva desenhada à mão, branca com sombra, do nome até a figura (a do "Karl Bushby")."""
+    (x0, y0), (x1, y1) = p0, p1
+    dx, dy = x1 - x0, y1 - y0
+    cxp, cyp = (x0 + x1) / 2 - dy * 0.35, (y0 + y1) / 2 + dx * 0.35  # o controle para o lado: a curva da mão
+    pts = [((1 - u) ** 2 * x0 + 2 * (1 - u) * u * cxp + u * u * x1, (1 - u) ** 2 * y0 + 2 * (1 - u) * u * cyp + u * u * y1)
+           for u in [i / 24 * prog for i in range(25)]]
+    camada = Image.new('RGBA', q.size, (0, 0, 0, 0)); dc = ImageDraw.Draw(camada)
+    larg = max(2, round(S(5)))
+    dc.line([(x + S(2), y + S(3)) for x, y in pts], fill=(0, 0, 0, 110), width=larg, joint='curve')
+    dc.line(pts, fill=(255, 255, 255, 255), width=larg, joint='curve')
+    if prog >= 0.98:
+        (xa, ya), (xb, yb) = pts[-3], pts[-1]
+        ang = math.atan2(yb - ya, xb - xa); L = S(22)
+        for lado in (2.6, -2.6):
+            dc.line([(xb, yb), (xb + math.cos(ang + lado) * L, yb + math.sin(ang + lado) * L)], fill=(255, 255, 255, 255),
+                    width=larg)
+    if alfa < 0.999:
+        camada.putalpha(camada.getchannel('A').point(lambda v: int(v * alfa)))
+    q.alpha_composite(camada)
+
+def forma_do_retrato(lado, forma):
+    """A máscara (L) do hexágono de ponta para cima ou do círculo, do tamanho "lado"."""
+    m = Image.new('L', (lado, lado), 0); d = ImageDraw.Draw(m)
+    if forma == 'circulo':
+        d.ellipse((0, 0, lado - 1, lado - 1), fill=255)
+    else:
+        r = lado / 2
+        d.polygon([(r + r * math.sin(math.radians(a)), r - r * math.cos(math.radians(a))) for a in range(0, 360, 60)], fill=255)
+    return m
+
+def recorte_quadrado(im, lado):
+    """O miolo quadrado da foto, do tamanho "lado" (o rosto costuma ficar no terço de cima)."""
+    w, h = im.size; c = min(w, h)
+    x0 = (w - c) // 2; y0 = max(0, int((h - c) * 0.3))
+    return im.crop((x0, y0, x0 + c, y0 + c)).resize((lado, lado), Image.LANCZOS)
+
+class ComFala:
+    """O balão de fala e o nome com a seta, que a figurinha e o retrato dividem."""
+    def desenhar_fala(self, t, q, ancora, a):
+        if not self.s.get('fala'):
+            return
+        te = self.L.tempo(self.s.get('fala_em'), self.cena, self.t0 + self.entra + 0.3)
+        k = clamp((t - te) / 0.3)
+        if k <= 0:
+            return
+        im, (bx, by) = balao_de_fala(self.s['fala'], self.s.get('tam_fala', 40))
+        x, y = ancora
+        colar(q, im, x - bx + im.width / 2 + S(8), y - by + im.height / 2 - S(8), 0.6 + 0.4 * ease_back(k), a * k)
+
+class Figurinha(Elemento, ComFala):
+    """Tarefa 61, só no Atlas: a figurinha do GeoGlobeTales. O recorte (foto do Commons ou desenho do ComfyUI, recortado pelo
+    BiRefNet) com o contorno branco, no mapa ou na tela, entrando pulando ou deslizando e balançando de leve. Com
+    "tela_cheia", a foto original ocupa a tela e a pessoa recortada dela ganha o contorno no mesmo lugar (o "Karl Bushby").
+    "nome" põe o nome com a seta desenhada à mão; "fala", o balão."""
+    Z = 8
+    RITMO_SOBE, RITMO_INCLINA = 0.5, 0.35
+
+    def preparar(self):
+        self.recorte, self.original = figurinha_do_registro(self.L.pasta, self.s)
+        self.entra = float(self.s.get('entrada', 0.45))
+        semente = zlib.crc32(json.dumps([chave_da_figurinha(self.s), self.cena], default=str).encode())
+        self.fase = (semente % 6283) / 1000.0
+        if self.s.get('som', 'pop'):
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def imagem(self, altura):
+        k = ('figurinha', self.recorte, int(altura), bool(self.s.get('virar')), self.s.get('contorno', 8))
+        if k not in _cache:
+            im = Image.open(self.recorte).convert('RGBA')
+            caixa = im.getchannel('A').getbbox() or (0, 0, im.width, im.height)
+            im = im.crop(caixa)
+            im = im.resize((max(1, round(im.width * altura / im.height)), max(1, int(altura))), Image.LANCZOS)
+            if self.s.get('virar'):
+                im = ImageOps.mirror(im)
+            _cache[k] = recorte_com_contorno(im, S(self.s.get('contorno', 8)))
+        return _cache[k]
+
+    def tela_cheia(self, t, q, a):
+        """A foto original na tela inteira e, no mesmo lugar, a pessoa recortada dela com o contorno branco."""
+        orig = Image.open(self.original).convert('RGBA')
+        esc = max(q.width / orig.width, q.height / orig.height) * (1 + 0.04 * clamp((t - self.t0) / 6))
+        w, h = round(orig.width * esc), round(orig.height * esc)
+        x0, y0 = (q.width - w) / 2, (q.height - h) / 2
+        fundo = orig.resize((w, h), Image.BILINEAR)
+        colar(q, fundo, q.width / 2, q.height / 2, 1.0, a * clamp(self.k_in(t) * 2), registrar=False)
+        k = ('cheia', self.recorte, w, h, self.s.get('contorno', 8))
+        if k not in _cache:
+            rec = Image.open(self.recorte).convert('RGBA').resize((w, h), Image.BILINEAR)
+            _cache[k] = recorte_com_contorno(rec, S(self.s.get('contorno', 8)))
+        fig = _cache[k]
+        kk = ease_back(clamp((self.k_in(t) - 0.3) / 0.7))
+        b = max(2, int(S(self.s.get('contorno', 8))))
+        colar(q, fig, x0 - 2 * b + fig.width / 2, y0 - 2 * b + fig.height / 2, 0.92 + 0.08 * kk, a * clamp(kk * 2))
+        caixa = fig.getchannel('A').getbbox() or (0, 0, fig.width, fig.height)
+        return x0 - 2 * b + (caixa[0] + caixa[2]) / 2, y0 - 2 * b + caixa[1]
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0.01 or t < self.t0:
+            return
+        if self.s.get('tela_cheia') and self.original:
+            topo = self.tela_cheia(t, q, a)
+        else:
+            im = self.imagem(S(self.s.get('tam', 520)))
+            x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 1100)))
+            kin = self.k_in(t)
+            jeito = self.s.get('entrada_tipo', 'pulo')
+            escala, alfa = 1.0, a
+            if jeito == 'desliza':
+                lado = {'esquerda': -1, 'direita': 1}.get(self.s.get('de_lado', 'direita'), 1)
+                x += lado * (1 - ease_out(kin)) * (q.width / 2 + im.width / 2)
+            elif jeito == 'surge':
+                alfa = a * ease_out(kin)
+            else:
+                escala = 0.3 + 0.7 * ease_back(kin, 2.0)
+            idade = t - self.t0
+            liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 1.0))
+            y += S(6) * liga * math.sin(idade * 2 * math.pi * self.RITMO_SOBE + self.fase)
+            inclina = 2.5 * liga * math.sin(idade * 2 * math.pi * self.RITMO_INCLINA + self.fase * 1.7)
+            if abs(inclina) > 0.05:
+                im = im.rotate(inclina, resample=Image.BICUBIC, expand=True)
+            colar(q, im, x, y, escala, alfa)
+            topo = (x, y - im.height * escala / 2 + S(10))
+        if self.s.get('nome'):
+            kn = clamp((t - self.t0 - self.entra) / 0.35)
+            if kn > 0:
+                lado = -1 if self.s.get('nome_lado', 'esquerda') == 'esquerda' else 1
+                nx, ny = topo[0] + lado * S(250), topo[1] - S(150)
+                nome = texto_moderno(self.s['nome'], fonte('legenda', self.s.get('tam_nome', 52)), (255, 255, 255), 2)
+                colar(q, nome, nx, ny, 0.8 + 0.2 * ease_back(kn), a * kn)
+                seta_a_mao(q, (nx - lado * S(-30), ny + nome.height / 2 - S(8)), (topo[0] + lado * S(30), topo[1] + S(12)),
+                           a * kn, clamp(kn * 1.5))
+        self.desenhar_fala(t, q, (topo[0] + S(40), topo[1]), a)
+
+class Retrato(Elemento, ComFala):
+    """Tarefa 61, só no Atlas: o retrato do GeoGlobeTales, a foto num hexágono (ou círculo) com borda branca, preso ao
+    mapa. Entra grande no meio da tela e encolhe até o lugar ("grande"), pode andar por um "caminho" ("andar": {"em",
+    "dur"}) e pode ter "fala"."""
+    Z = 8
+
+    def preparar(self):
+        self.recorte, self.original = figurinha_do_registro(self.L.pasta, self.s)
+        self.entra = float(self.s.get('entrada', 0.9 if self.s.get('grande', True) else 0.4))
+        anda = self.s.get('andar') or {}
+        self.t_anda = self.L.tempo(anda.get('em'), self.cena, self.t0 + self.entra) if self.s.get('caminho') else None
+        self.dur_anda = float(anda.get('dur', 2.0))
+        if self.s.get('som', 'pop'):
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def imagem(self, lado):
+        forma = self.s.get('forma', 'hexagono')
+        k = ('retrato', self.recorte, int(lado), forma)
+        if k not in _cache:
+            lado = max(8, int(lado))
+            if self.original:
+                foto = Image.open(self.original).convert('RGB')
+            else:  # o recorte sobre um fundo claro
+                rec = Image.open(self.recorte).convert('RGBA')
+                foto = Image.new('RGB', rec.size, (226, 232, 238)); foto.paste(rec, (0, 0), rec)
+            borda = max(3, round(lado * 0.07))
+            miolo = recorte_quadrado(foto, lado - 2 * borda).convert('RGBA')
+            miolo.putalpha(forma_do_retrato(lado - 2 * borda, forma))
+            im = Image.new('RGBA', (int(lado + S(16)), int(lado + S(16))), (0, 0, 0, 0))
+            sombra = forma_do_retrato(lado, forma).filter(ImageFilter.GaussianBlur(S(5))).point(lambda v: int(v * 0.5))
+            im.paste((0, 0, 0, 255), (int(S(5)), int(S(9))), sombra)
+            im.paste((255, 255, 255, 255), (0, 0), forma_do_retrato(lado, forma))
+            im.alpha_composite(miolo, (borda, borda))
+            _cache[k] = im
+        return _cache[k]
+
+    def onde(self, t, cx):
+        """O lugar do retrato no mapa no instante t: o "pos" ou, andando, o ponto do "caminho"."""
+        if self.t_anda is None or t <= self.t_anda:
+            return self.pos(cx)
+        pts = [self.mapa.para_tela(cx, lon, lat) for lon, lat in self.s['caminho']]
+        total = sum(math.hypot(xb - xa, yb - ya) for (xa, ya), (xb, yb) in zip(pts, pts[1:]))
+        x, y, _ang = ponto_no_caminho(pts, total * ease_in_out(clamp((t - self.t_anda) / self.dur_anda)))
+        return x, y
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0.01 or t < self.t0:
+            return
+        x, y = self.onde(t, cx)
+        lado = S(self.s.get('tam', 120))
+        kin = ease_in_out(self.k_in(t))
+        if self.s.get('grande', True) and kin < 1:  # entra grande no meio da tela e encolhe até o lugar
+            grande = S(self.s.get('tam_grande', 420))
+            x, y = lerp(q.width / 2, x, kin), lerp(q.height * 0.42, y, kin)
+            im = self.imagem(lerp(grande, lado, kin))
+            colar(q, im, x, y, 0.85 + 0.15 * ease_back(clamp(self.k_in(t) * 6)), a * clamp(self.k_in(t) * 12))  # aparece de uma vez
+        else:
+            im = self.imagem(lado)
+            colar(q, im, x, y, 1.0, a)
+        self.desenhar_fala(t, q, (x + im.width * 0.35, y - im.height * 0.4), a)
+
 class Impacto(Elemento):
     """O mapa treme e a tela pisca na palavra (uma explosão, a muralha que cai, o choque das frotas)."""
     Z = 50  # o clarão vai por cima de tudo, menos da legenda
@@ -2646,7 +2923,8 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'destaque': Destaque,  # tarefa 53
          'esquema': Esquema,  # tarefa 56
          'pintar': Pintar,  # tarefa 59
-         'etiqueta': Etiqueta}  # tarefa 60
+         'etiqueta': Etiqueta,  # tarefa 60
+         'figurinha': Figurinha, 'retrato': Retrato}  # tarefa 61
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -3281,7 +3559,7 @@ def desenhar_capa(proj, pasta, ref):
 # ----------------------------------------------------------------- revisão (tarefa 33)
 PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto',
            'esquema')
-NO_MAPA = ('icone', 'rotulo', 'etiqueta')
+NO_MAPA = ('icone', 'rotulo', 'etiqueta', 'figurinha', 'retrato')
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
 COBRE_NO_MAPA = 0.35   # ícone ou rótulo embaixo (ou em cima) de outro elemento
@@ -3310,7 +3588,7 @@ def nome_do_elemento(e):
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
-             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta'}
+             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta', 'figurinha': 'a figurinha', 'retrato': 'o retrato'}
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):

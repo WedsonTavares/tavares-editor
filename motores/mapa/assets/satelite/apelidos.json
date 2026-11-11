@@ -1,0 +1,24 @@
+{
+  "_sobre": "Os nomes que a IA escreve em português do Brasil ou em inglês e que as fronteiras (Natural Earth, em português de Portugal) não tinham. O motor e o painel leem este arquivo junto com o fronteiras.json, para aceitarem os mesmos nomes no pintar, no destaque e na bandeira. Fora de propósito: a Guiana Francesa (nas fronteiras ela é parte da França) e Tristão da Cunha (é parte de Santa Helena, com Ascensão).",
+  "paises": {
+    "eua": "USA", "estados unidos da america": "USA", "ira": "IRN", "vietna": "VNM", "barein": "BHR", "tchequia": "CZE",
+    "republica tcheca": "CZE", "cingapura": "SGP", "mianmar": "MMR", "birmania": "MMR", "tadjiquistao": "TJK",
+    "turcomenistao": "TKM", "suazilandia": "SWZ", "malaui": "MWI", "djibuti": "DJI", "holanda": "NLD",
+    "emirados arabes": "ARE", "bosnia": "BIH", "malvinas": "FLK", "antartica": "ATA", "groelandia": "GRL"
+  },
+  "estados": {
+    "alaska": "USA:alasca", "hawaii": "USA:havai", "new york": "USA:nova iorque", "nova york": "USA:nova iorque",
+    "new jersey": "USA:nova jersia", "nova jersey": "USA:nova jersia", "louisiana": "USA:luisiana",
+    "pennsylvania": "USA:pensilvania", "new mexico": "USA:novo mexico", "new hampshire": "USA:nova hampshire",
+    "north carolina": "USA:carolina do norte", "south carolina": "USA:carolina do sul", "north dakota": "USA:dakota do norte",
+    "south dakota": "USA:dakota do sul", "west virginia": "USA:virginia ocidental",
+    "western australia": "AUS:australia ocidental", "northern territory": "AUS:territorio do norte",
+    "south australia": "AUS:australia meridional", "victoria": "AUS:vitoria", "new south wales": "AUS:nova gales do sul",
+    "british columbia": "CAN:columbia britanica", "colombia britanica": "CAN:columbia britanica",
+    "new brunswick": "CAN:novo brunswick", "newfoundland and labrador": "CAN:terra nova e labrador",
+    "nova scotia": "CAN:nova escocia", "northwest territories": "CAN:territorios do noroeste",
+    "prince edward island": "CAN:ilha do principe eduardo", "quebec": "CAN:quebeque",
+    "western cape": "ZAF:cabo ocidental", "eastern cape": "ZAF:cabo oriental", "northern cape": "ZAF:cabo setentrional",
+    "free state": "ZAF:estado livre"
+  }
+}

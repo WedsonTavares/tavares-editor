@@ -3,6 +3,7 @@
 Os motores e o formato dos eventos estão em motores/README.md.
 """
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -45,8 +46,11 @@ class ExecutorDeMotor:
         if self._parado:
             return ResultadoMotor(ok=False, mensagem="O painel está fechando.")
         cmd = [sys.executable, str(self._motores[motor]), str(pasta), *args, "--progresso-json"]
+        # 11/11: o motor escreve em UTF-8, que é como o painel lê. Sem isso, no Windows a saída por cano usava o cp1252, e o
+        # caminho com emoji ("a pé 🚶🌍") derrubava o motor no fim do quadro-chave (e os acentos chegavam trocados)
+        ambiente = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
         proc = self._proc = subprocess.Popen(cmd, cwd=pasta, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                             encoding="utf-8", errors="replace", **GRUPO_PROPRIO)
+                                             encoding="utf-8", errors="replace", env=ambiente, **GRUPO_PROPRIO)
         ultimo: dict | None = None
         sinal = {"em": time.monotonic(), "travou": False}
 

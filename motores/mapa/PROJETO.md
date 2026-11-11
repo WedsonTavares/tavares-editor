@@ -96,6 +96,13 @@ Três coisas só existem no Atlas:
 
 A linha do Atlas sai limpa, sem a borda de papel.
 
+Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
+
+- a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;
+- o `retrato`: a foto no hexágono, que vira o alfinete da pessoa no mapa.
+
+A foto real vem do Wikimedia Commons, pelo nome do arquivo. O objeto ou o desenho, para a piada ou para dar cara ao lugar, é gerado pelo painel a partir do pedido em inglês.
+
 ## O globo (na cena)
 
 A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
@@ -165,6 +172,40 @@ Só no visual Atlas. A etiqueta de duas cores do GeoGlobeTales: `texto` numa cai
 
 ```json
 {"tipo": "etiqueta", "texto": "27 anos", "complemento": "andando", "pos": [25.0, 50.0], "em": ":anos"}
+```
+
+### figurinha
+
+Só no visual Atlas. A figurinha do GeoGlobeTales: a pessoa ou o objeto recortado, com contorno branco e sombra, que entra e balança de leve.
+
+- A imagem vem de um destes jeitos:
+  - `imagem`: o nome do arquivo no Wikimedia Commons ("Karl Bushby 2014.jpg"), para a pessoa ou a coisa real. O painel confere a licença, como na `foto`, e recorta.
+  - `gerar`: o pedido do desenho em inglês, para o objeto da piada ou o desenho com cara. O painel desenha no ComfyUI (FLUX) e recorta. Exemplos: "a cartoon red chili pepper, 3D render, plain white background" e "a cartoon hand pointing with the index finger, 3D render, plain white background". Peça sempre "plain white background", que é o que deixa o recorte limpo.
+- `pos` ([longitude, latitude] ou {"x", "y"}; padrão no meio, embaixo) e `tam` (a altura em px, padrão 520).
+- A entrada (`entrada_tipo`): `pulo` (o padrão), `desliza` (de fora da tela; `de_lado`: "esquerda" ou "direita") ou `surge`. `virar` espelha; `movimento` (padrão 1; 0 tira o balanço); `contorno` (padrão 8).
+- `nome`: o nome em branco com a seta desenhada à mão apontando para a figura (`nome_lado`: "esquerda", o padrão, ou "direita").
+- `fala`: o balão branco que sai da figura, com `fala_em` (o tempo; padrão logo depois da entrada). Use para a tirada curta, até 2 por vídeo.
+- `tela_cheia`: a foto original ocupa a tela inteira, e a pessoa recortada dela ganha o contorno no mesmo lugar. É a apresentação da pessoa, como o "Karl Bushby". Só com `imagem` do Commons.
+
+```json
+{"tipo": "figurinha", "imagem": "Karl Bushby 2014.jpg", "tela_cheia": true, "nome": "Karl Bushby", "em": ":karl"}
+{"tipo": "figurinha", "gerar": "a cartoon red chili pepper, 3D render, plain white background", "pos": [-71.0, -33.0],
+ "tam": 700, "nome": "Pimenta", "em": ":chile"}
+{"tipo": "figurinha", "imagem": "Karl Bushby 2014.jpg", "pos": {"x": 540, "y": 1150}, "fala": "Só volto para casa a pé", "em": ":promessa"}
+```
+
+### retrato
+
+Só no visual Atlas. O retrato do GeoGlobeTales: a foto (`imagem`, do Commons) num hexágono de ponta para cima (`forma`: `hexagono`, o padrão, ou `circulo`) com borda branca, preso ao lugar (`pos` [longitude, latitude]).
+
+- Entra grande no meio da tela e encolhe até o lugar em `entrada` segundos (padrão 0,9). `grande: false` faz ele só aparecer no lugar.
+- `tam`: o tamanho no lugar, padrão 120; `tam_grande`, padrão 420.
+- Com `caminho` (2 ou mais [longitude, latitude]) e `andar` ({"em": ..., "dur": ...}), ele anda pela rota. Para andar junto com uma `linha`, use os mesmos pontos e o mesmo tempo.
+- `fala`: o balão, como na figurinha.
+
+```json
+{"tipo": "retrato", "imagem": "Karl Bushby 2014.jpg", "pos": [-70.9, -53.2], "em": ":homem", "fica": true,
+ "caminho": [[-70.9, -53.2], [-70.6, -33.4], [-77.0, -12.0]], "andar": {"em": ":andou", "dur": 3.0}}
 ```
 
 ### impacto
