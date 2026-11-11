@@ -125,3 +125,24 @@ def test_o_brilho_passa_no_atlas_e_fica_fora_do_satelite(tmp_path):
 def test_o_pedido_do_atlas_ensina_o_brilho_e_o_satelite_nao():
     assert "\"brilho\"" in Etapas._visual_do_mapa({"tema_mapa": "atlas"})
     assert "\"brilho\"" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})  # o destaque já tinha "com brilho"
+
+
+@pytest.mark.parametrize("cartao, tema, trecho", [
+    (True, "satelite", "o cartão 3D é só do visual Atlas"),
+    ({"dur": 9}, "atlas", "cartao_3d é true ou"),
+])
+def test_o_cartao_3d_so_no_atlas_e_com_tempo_certo(tmp_path, cartao, tema, trecho):
+    arquivo = tmp_path / "projeto.json"
+    arquivo.write_text(json.dumps({"titulo": "X", "cenas": [{"id": "S01", "texto": "Vamos dar uma olhada.", "cartao_3d": cartao,
+                                                            "camera": [-58.0, -20.0, 1.2], "elementos": []}]}), encoding="utf-8")
+    with pytest.raises(ProjetoInvalido) as erro:
+        validar_e_completar(arquivo, VOZ, "01_X.mp4", tema)
+
+    assert trecho in str(erro.value)
+
+
+def test_o_pedido_do_atlas_ensina_o_cartao_3d_e_a_neblina():
+    atlas = Etapas._visual_do_mapa({"tema_mapa": "atlas"})
+
+    assert "\"cartao_3d\"" in atlas and "\"fumaca\"" in atlas
+    assert "cartao_3d" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})

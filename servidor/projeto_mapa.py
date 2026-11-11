@@ -498,6 +498,12 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
 
     for c in projeto["cenas"]:
         olhar(c.get("elementos", []), f"cena {c['id']}")
+        if (cfg := c.get("cartao_3d")):  # tarefa 62: o mapa deitado como cartão, que se endireita
+            if projeto.get("tema") != "atlas":
+                problemas.append(f"cena {c['id']}: o cartão 3D é só do visual Atlas")
+            elif not (cfg is True or (isinstance(cfg, dict) and all(isinstance(cfg.get(k, 1), (int, float)) for k in ("dur", "segura"))
+                                       and 0.3 <= cfg.get("dur", 1.2) <= 3 and 0 <= cfg.get("segura", 0) <= 6)):
+                problemas.append(f"cena {c['id']}: cartao_3d é true ou {{\"dur\": de 0,3 a 3, \"segura\": de 0 a 6}} (segundos)")
     problemas += _globos(projeto["cenas"])
     if (fotos := len(fotos_da_internet.nomes_no_projeto(projeto))) > fotos_da_internet.FOTOS_NO_MAXIMO:
         problemas.append(f"{fotos} fotos: no máximo {fotos_da_internet.FOTOS_NO_MAXIMO} (o mapa continua o centro do vídeo)")

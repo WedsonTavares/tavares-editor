@@ -794,6 +794,73 @@ def forca_do_brilho(s, t):
     """O halo pulsa com "pulsar" (o perigo que chama a atenção); sem ele, fica firme."""
     return 0.65 + 0.35 * math.sin(t * 5.0) if s.get('pulsar') else 1.0
 
+def coeficientes_da_perspectiva(destino, origem):
+    """Os 8 coeficientes do Image.PERSPECTIVE que levam cada canto da tela (destino) ao canto da imagem (origem)."""
+    linhas = []
+    for (x, y), (u, v) in zip(destino, origem):
+        linhas.append([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
+        linhas.append([0, 0, 0, x, y, 1, -v * x, -v * y, v])
+    for i in range(8):  # eliminação de Gauss, com o maior pivô
+        piv = max(range(i, 8), key=lambda r: abs(linhas[r][i]))
+        linhas[i], linhas[piv] = linhas[piv], linhas[i]
+        for r in range(8):
+            if r != i and linhas[i][i]:
+                f = linhas[r][i] / linhas[i][i]
+                linhas[r] = [a - f * b for a, b in zip(linhas[r], linhas[i])]
+    return [linhas[i][8] / linhas[i][i] for i in range(8)]
+
+_PLANTA = {}
+
+def fundo_de_planta(size):
+    """O fundo azul quadriculado em volta do cartão 3D, como a planta do GeoGlobeTales."""
+    if size not in _PLANTA:
+        w, h = size
+        im = Image.new('RGBA', size, (22, 58, 107, 255)); d = ImageDraw.Draw(im)
+        passo = max(8, int(S(60)))
+        for x in range(0, w, passo):
+            d.line((x, 0, x, h), fill=(42, 90, 153, 255), width=1)
+        for y in range(0, h, passo):
+            d.line((0, y, w, y), fill=(42, 90, 153, 255), width=1)
+        _PLANTA[size] = im
+    return _PLANTA[size]
+
+def cartao_3d(q, inclinado):
+    """Tarefa 62: o quadro como um cartão deitado sobre a planta azul, como o "Let's take a look" do GeoGlobeTales.
+    "inclinado" 1 é o cartão deitado; 0, a tela cheia de sempre."""
+    if inclinado <= 0.001:
+        return q
+    w, h = q.size
+    base = w * (1 - 0.10 * inclinado); topo = base * (1 - 0.30 * inclinado)  # deitado numa mesa, quase simétrico
+    y0, y1 = h * 0.20 * inclinado, h * (1 - 0.08 * inclinado)
+    ang, mx, my = math.radians(-2.5 * inclinado), w / 2, (y0 + y1) / 2
+    cantos = [(mx - topo / 2, y0), (mx + topo / 2, y0), (mx + base / 2, y1), (mx - base / 2, y1)]
+    cantos = [(mx + (x - mx) * math.cos(ang) - (y - my) * math.sin(ang), my + (x - mx) * math.sin(ang) + (y - my) * math.cos(ang))
+              for x, y in cantos]
+    coef = coeficientes_da_perspectiva(cantos, [(0, 0), (w, 0), (w, h), (0, h)])
+    plano = q.transform((w, h), Image.PERSPECTIVE, coef, Image.BICUBIC)
+    mascara = Image.new('L', (w, h), 255).transform((w, h), Image.PERSPECTIVE, coef, Image.BILINEAR)
+    saida = fundo_de_planta((w, h)).copy()
+    saida.paste((0, 0, 0, 255), (int(S(10)), int(S(18))), mascara.filter(ImageFilter.GaussianBlur(S(14))).point(lambda v: int(v * 0.5)))
+    saida.paste(plano, (0, 0), mascara)
+    ImageDraw.Draw(saida).line(cantos + cantos[:1], fill=(255, 255, 255, 255), width=max(2, int(S(5))), joint='curve')
+    return saida
+
+MERGULHO_LIMIAR = 0.9  # ln(zoom) por segundo: aproximando mais rápido que isso (2,5 vezes em 1 s), entra o borrão
+
+def desfoque_de_zoom(q, forca):
+    """Tarefa 62: o borrão do mergulho, como o da selva do Darién no GeoGlobeTales: o quadro misturado com cópias um
+    pouco maiores, a partir do centro. "forca" de 0 a 1."""
+    if forca <= 0.01:
+        return q
+    w, h = q.size
+    saida = q
+    for i, passo in enumerate((0.02, 0.04, 0.06), 1):
+        esc = 1 + passo * forca * 2
+        cw, ch = int(w / esc), int(h / esc)
+        x0, y0 = (w - cw) // 2, (h - ch) // 2
+        saida = Image.blend(saida, q.crop((x0, y0, x0 + cw, y0 + ch)).resize((w, h), Image.BILINEAR), 1 / (i + 1))
+    return saida
+
 def no_atlas(mapa):
     """Tarefa 60: o visual Atlas usa o texto moderno do GeoGlobeTales (Montserrat branca, sombra suave)."""
     return getattr(mapa, 'tema', 'pergaminho') == 'atlas'
@@ -3495,10 +3562,29 @@ class Video:
             if not isinstance(e, Territorio) and e.ativo(t):
                 e.desenhar(t, q, d, cx, cam)
                 d = ImageDraw.Draw(q)
+        if self.tema == 'atlas':  # tarefa 62: o mergulho e o cartão 3D; a legenda continua reta por cima
+            q = cartao_3d(desfoque_de_zoom(q, self.forca_do_mergulho(t)), self.inclinacao(t))
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
         self.carimbar(q)
         return q.convert('RGB')
+
+    def forca_do_mergulho(self, t):
+        """Tarefa 62: de 0 a 1, quanto a câmera está mergulhando (aproximando rápido) no instante t."""
+        z0, z1 = self.camera(max(0.0, t - 1 / 30))[2], self.camera(t)[2]
+        rapidez = (math.log(z1) - math.log(z0)) * 30
+        return clamp((rapidez - MERGULHO_LIMIAR) / 2.0) if rapidez > MERGULHO_LIMIAR else 0.0
+
+    def inclinacao(self, t):
+        """Tarefa 62: o cartão 3D da cena com "cartao_3d" (true ou {"dur", "segura"}): deitado no começo da cena, por
+        "segura" segundos, e se endireitando em "dur" segundos até a tela cheia."""
+        i = self.cena_de(t)
+        cfg = self.proj['cenas'][i].get('cartao_3d')
+        if not cfg:
+            return 0.0
+        cfg = cfg if isinstance(cfg, dict) else {}
+        passou = t - self.L.inicio[self.L.ordem[i]] - float(cfg.get('segura', 0.0))
+        return 1.0 if passou <= 0 else 1.0 - ease_in_out(clamp(passou / max(0.1, float(cfg.get('dur', 1.2)))))
 
     def carimbar(self, q):
         """Tarefa 41: a marca d'água do canal, por cima de tudo (depois da vinheta, que a escureceria)."""

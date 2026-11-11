@@ -119,6 +119,12 @@ Sem exagero: um ou dois brilhos por cena.
 {"tipo": "icone", "icone": "cross-mark", "pos": [-77.6, 8.0], "tam": 110, "cor": "#ffffff", "brilho": "#ff283c", "pulsar": true, "em": ":perigo"}
 ```
 
+As transições do Atlas:
+
+- O cartão 3D: `"cartao_3d": true` na cena (ou `{"segura": 1.5, "dur": 1.2}`) faz a cena começar com o mapa deitado como um cartão sobre a planta azul quadriculada, parado por `segura` segundos, e se endireitar até a tela cheia em `dur` segundos. É o "vamos dar uma olhada" do GeoGlobeTales: use na abertura de um assunto novo ou numa lista, no máximo duas vezes por vídeo. A legenda continua reta por cima.
+- O mergulho: quando a câmera aproxima rápido (a próxima cena com zoom bem maior, como da América do Sul até a selva do Darién), o quadro ganha sozinho o borrão do zoom.
+- A neblina da cena dramática ("mas qual é o motivo?"): já existe, com `"luz": "tempestade"` ou `"noite"`, `"ambiente": "fumaca"` e o `escurecer`, e o lugar do perigo em vermelho com `brilho` e `pulsar`.
+
 O ritmo é o do GeoGlobeTales: algo muda a cada 1 ou 2 segundos, na palavra que a fala diz. Pode ser o país pintado, a linha andando, um ícone, um rótulo, uma etiqueta, a figurinha ou a câmera indo ao ponto. A conferência do desenho acusa o trecho de mais de 2,5 s sem nada novo.
 
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
