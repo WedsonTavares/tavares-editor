@@ -82,6 +82,7 @@ Resumo das rodadas 1 a 3 de perguntas (07/11/2026). Entre parênteses, a pergunt
 - Edit Labs AI: faz a montagem nos estilos 4 a 7 e só funciona com o Higgsfield conectado. O código dele não é copiado, porque o repositório não tem licença. (Q16, Q22)
 - ComfyUI, na versão 2: FLUX.1 schnell para as imagens, BiRefNet para o recorte de fundo e Wan 2.2 para vídeo, se algum estilo pedir. (Q22)
 - Música: a Biblioteca de Áudio do YouTube, guardada na pasta `musica\` do canal. (Q22)
+- Claude (11/11, tarefa 66): sempre o Opus 5.5, em toda chamada, sem cair para outro modelo. Esforço xhigh nas etapas que decidem a qualidade (micropúblico, formato, pautas, roteiro, quadro-chave, decupagem, ajustes e métricas) e medium nas simples (pacote, Conversa, pesquisa de nichos). O teto é o Opus 5.5 em xhigh. O log de cada etapa registra o modelo, o esforço e, se outro modelo responder, um aviso.
 
 ## Estilos
 

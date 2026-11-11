@@ -7,6 +7,7 @@ apagam-se a prévia, os quadros e os vídeos guardados mais velhos que o último
 """
 from __future__ import annotations
 
+import contextvars
 import re
 import shutil
 import sys
@@ -23,7 +24,7 @@ from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contex
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
-from servidor.claude import ClaudeNaoInstalado, PedidoClaude, usou_a_skill
+from servidor.claude import ESFORCO_PADRAO, NOME_DO_MODELO, ClaudeNaoInstalado, PedidoClaude, usou_a_skill
 from servidor.voicestudio import IDIOMA_DA_NARRACAO, VoiceStudioFechado, VozNaoEncontrada
 from servidor.contas import PADRAO, SemContaComLogin, SemContaLivre, quando
 from servidor.nomes import nome_de_pasta
@@ -117,6 +118,17 @@ ETAPAS_DO_MATERIAL = [
     Definicao(9, "montagem-material", "Montagem", False, "render", guardar_ao_rodar=False, rotulo="9M"),
 ]
 POR_CHAVE = {d.chave: d for d in ETAPAS_DO_VIDEO + ETAPAS_DO_CANAL + ETAPAS_DO_MATERIAL}
+
+# Tarefa 66 (pedido do Wedson em 11/11): o esforço xhigh nas etapas que decidem a qualidade (o estudo do canal, o roteiro,
+# o projeto do quadro-chave, a decupagem, os ajustes e a proposta da skill nas métricas) e o médio nas simples (o pacote,
+# a Conversa, a pesquisa de nichos). O modelo é sempre o Opus 5.5 (servidor/claude.py).
+ESFORCO_ALTO = "xhigh"
+ETAPAS_DE_QUALIDADE = frozenset({"micropublico", "formato", "pautas", "roteiro", "quadro-chave", "decupagem", "ajustes", "metricas"})
+ESFORCO_DA_ETAPA = contextvars.ContextVar("esforco_da_etapa", default=ESFORCO_PADRAO)  # o da etapa que está rodando
+
+
+def esforco_da_etapa(chave: str) -> str:
+    return ESFORCO_ALTO if chave in ETAPAS_DE_QUALIDADE else ESFORCO_PADRAO
 
 
 def etapas_do_jeito(jeito: str) -> list[Definicao]:
@@ -812,8 +824,12 @@ class Etapas:
         with open(log_path, "a", encoding="utf-8") as arq:
             registrar = self._registrador(arq, item)
             registrar(f"Começando: {etapa['nome']} de {video['titulo']}")
+            esforco = ESFORCO_DA_ETAPA.set(esforco_da_etapa(etapa["chave"]))  # tarefa 66: vale para todo Claude da etapa
             try:
-                sessao = self.executores[etapa["chave"]](etapa, video, registrar)
+                try:
+                    sessao = self.executores[etapa["chave"]](etapa, video, registrar)
+                finally:
+                    ESFORCO_DA_ETAPA.reset(esforco)
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado. A etapa volta para a fila na próxima abertura.")
                     return False
@@ -884,6 +900,8 @@ class Etapas:
         """Roda na primeira conta livre do perfil. No limite, bloqueia a conta e continua a mesma sessão na próxima.
         `claude`: outro executor (a pesquisa de nichos roda ao lado da fila, num processo próprio)."""
         claude = claude or self.ctx.claude
+        pedido = replace(pedido, esforco=pedido.esforco or ESFORCO_DA_ETAPA.get())  # tarefa 66
+        modelo = f"{NOME_DO_MODELO}, esforço {pedido.esforco}"
         while True:
             try:
                 conta = self.ctx.contas.escolher(perfil_id)
@@ -892,9 +910,10 @@ class Etapas:
             except SemContaComLogin as e:
                 raise FalhaDaEtapa(SemContaComLogin.mensagem) from e
             tentativa = replace(pedido, config_dir=conta.pasta if conta else None)  # um pedido por conta, sem mexer no anterior
-            if conta:
-                registrar(f"Usando a conta {conta.nome} do Claude.")
+            registrar(f"Usando a conta {conta.nome} do Claude ({modelo})." if conta else f"Usando o Claude deste PC ({modelo}).")
             resultado = claude.rodar(tentativa, registrar)
+            if resultado.modelo and not resultado.modelo.startswith(pedido.modelo):  # o registro para não perder qualidade
+                registrar(f"Atenção: quem respondeu foi o {resultado.modelo}, não o {NOME_DO_MODELO} pedido.")
             if resultado.limite and not conta:  # o login padrão (sem conta cadastrada) bateu no limite: espera, não falha
                 ate = self.ctx.contas.bloquear_padrao(resultado.renova_em)
                 registrar(f"O Claude deste PC bateu no limite de uso (libera {quando(ate)}).")

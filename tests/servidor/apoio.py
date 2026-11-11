@@ -336,6 +336,7 @@ class ClaudeFalso:
     # "corrige" tira o cartão da S02 na palavra certa, "estraga" deixa o projeto sem cenas. O último se repete.
     revisoes: list = field(default_factory=lambda: ["nada"])
     revisoes_feitas: list = field(default_factory=list)
+    modelo: str | None = None  # tarefa 66: quem respondeu, como o executor diz (None: não disse)
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
     parado: threading.Event = field(default_factory=threading.Event)
@@ -369,6 +370,8 @@ class ClaudeFalso:
         resultado = self._cenario(pedido, ao_evento, cenario)
         if skills:
             resultado.skills = [] if skills == "sem_humanizer" else ["humanizer"]
+        if self.modelo:
+            resultado.modelo = self.modelo
         return resultado
 
     def _cenario(self, pedido, ao_evento, cenario):

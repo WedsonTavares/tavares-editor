@@ -16,6 +16,13 @@ from pathlib import Path
 from typing import Callable
 
 
+# Tarefa 66 (pedido do Wedson em 11/11: "use sempre o Opus 5.5"): sem isso, cada conta usava o padrão dela (uma etapa saiu
+# no Sonnet) e o esforço era o médio. O modelo vai em toda chamada, sem cair para outro; o esforço é o da etapa.
+MODELO = "claude-opus-5-5"
+NOME_DO_MODELO = "Opus 5.5"
+ESFORCO_PADRAO = "medium"
+
+
 @dataclass
 class PedidoClaude:
     pasta: Path                  # onde o Claude trabalha (cwd)
@@ -25,6 +32,8 @@ class PedidoClaude:
     sessao: str | None = None    # retoma esta sessão
     config_dir: Path | None = None  # conta do Claude (tarefa 06)
     so_leitura: bool = False     # a Conversa (tarefa 26): o Claude só lê, nada de escrever, editar ou rodar comandos
+    modelo: str = MODELO         # tarefa 66
+    esforco: str | None = None   # tarefa 66: low, medium, high, xhigh ou max (None: o da etapa que está rodando, ou o médio)
 
 
 PROIBIDAS_NA_LEITURA = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")
@@ -46,6 +55,7 @@ class ResultadoClaude:
     renova_em: datetime | None = None   # quando a conta libera, se o Claude disse
     texto: str = ""                     # a resposta final do Claude (a Conversa mostra)
     skills: list[str] | None = None     # tarefa 49: as skills que o Claude carregou (None: o executor não sabe dizer)
+    modelo: str | None = None           # tarefa 66: o modelo que respondeu de fato (None: o executor não sabe dizer)
 
 
 # "You've hit your weekly limit", "hit your session limit", "5-hour limit reached", "usage limit", "rate_limit"
@@ -130,6 +140,32 @@ def usou_a_skill(skills: list[str] | None, nome: str) -> bool:
     return any(s.split(":")[-1] == nome for s in skills or [])
 
 
+def _modelo(evento: dict) -> str | None:
+    """Tarefa 66: o modelo que o Claude informa (no início e em cada resposta); a mensagem interna ("<synthetic>") não conta."""
+    if evento.get("type") == "assistant":
+        modelo = (evento.get("message") or {}).get("model")
+    else:
+        modelo = evento.get("model") if evento.get("type") == "system" else None
+    return modelo if isinstance(modelo, str) and modelo and not modelo.startswith("<") else None
+
+
+def comando(exe: str, pedido: PedidoClaude) -> list[str]:
+    """A linha de comando do `claude -p` para o pedido: sempre com o modelo e o esforço (tarefa 66)."""
+    cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--model", pedido.modelo,
+           "--effort", pedido.esforco or ESFORCO_PADRAO,
+           "--permission-mode", "default" if pedido.so_leitura else "acceptEdits",
+           "--allowedTools", ",".join(pedido.ferramentas)]
+    if pedido.so_leitura:
+        cmd += ["--disallowedTools", ",".join(PROIBIDAS_NA_LEITURA)]
+    elif (sem_terminal := [t for t in TERMINAL if t not in pedido.ferramentas]):
+        cmd += ["--disallowedTools", ",".join(sem_terminal), "--append-system-prompt", AVISO_DAS_ETAPAS]
+    for extra in pedido.pastas_extras:
+        cmd += ["--add-dir", str(extra)]
+    if pedido.sessao:
+        cmd += ["--resume", pedido.sessao]
+    return cmd
+
+
 def _texto_do_evento(evento: dict) -> str:
     return " ".join(b.get("text", "") for b in evento.get("message", {}).get("content", []) if b.get("type") == "text")
 
@@ -152,17 +188,7 @@ class ExecutorClaude:
         exe = self.executavel or shutil.which("claude")
         if not exe:
             raise ClaudeNaoInstalado()
-        cmd = [exe, "-p", "--output-format", "stream-json", "--verbose",
-               "--permission-mode", "default" if pedido.so_leitura else "acceptEdits",
-               "--allowedTools", ",".join(pedido.ferramentas)]
-        if pedido.so_leitura:
-            cmd += ["--disallowedTools", ",".join(PROIBIDAS_NA_LEITURA)]
-        elif (sem_terminal := [t for t in TERMINAL if t not in pedido.ferramentas]):
-            cmd += ["--disallowedTools", ",".join(sem_terminal), "--append-system-prompt", AVISO_DAS_ETAPAS]
-        for extra in pedido.pastas_extras:
-            cmd += ["--add-dir", str(extra)]
-        if pedido.sessao:
-            cmd += ["--resume", pedido.sessao]
+        cmd = comando(exe, pedido)
         env = dict(os.environ)
         if pedido.config_dir:
             env["CLAUDE_CONFIG_DIR"] = str(pedido.config_dir)
@@ -178,7 +204,7 @@ class ExecutorClaude:
     def _acompanhar(self, proc: subprocess.Popen, pedido: PedidoClaude, ao_evento) -> ResultadoClaude:
         proc.stdin.write(pedido.texto)  # o pedido vai pela entrada padrão: sem limite de linha de comando
         proc.stdin.close()
-        sessao, resultado, aviso_de_limite, skills = pedido.sessao, None, None, []
+        sessao, resultado, aviso_de_limite, skills, modelo = pedido.sessao, None, None, [], None
         for linha in proc.stdout:
             linha = linha.strip()
             if not linha:
@@ -190,6 +216,7 @@ class ExecutorClaude:
                     ao_evento(linha[:300])
                 continue
             sessao = evento.get("session_id") or sessao
+            modelo = _modelo(evento) or modelo
             if evento.get("error") == "rate_limit" and aviso_de_limite is None:
                 aviso_de_limite = _texto_do_evento(evento) or "limit reached"
             skills += _skills(evento)
@@ -207,11 +234,11 @@ class ExecutorClaude:
             limite, renova = ler_limite(texto_final) if deu_erro else (False, None)
         if limite:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
-                                   limite=True, renova_em=renova, skills=skills)
+                                   limite=True, renova_em=renova, skills=skills, modelo=modelo)
         if resultado is None:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).",
-                                   skills=skills)
+                                   skills=skills, modelo=modelo)
         if resultado.get("is_error"):
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=str(resultado.get("result") or "O Claude terminou com erro.")[:500],
-                                   skills=skills)
-        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip(), skills=skills)
+                                   skills=skills, modelo=modelo)
+        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip(), skills=skills, modelo=modelo)
