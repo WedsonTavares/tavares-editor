@@ -80,7 +80,8 @@ export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecion
                   <span className="numero numeros">{doisDigitos(c.numero)}</span>
                   <span className="texto-cortado">{c.nome}</span>
                 </button>
-                <span className="selo"><IconeDoFormato formato={c.formato} tamanho={11} />{NOME_DO_FORMATO[c.formato]}</span>
+                <span className="selo" role="img" title={NOME_DO_FORMATO[c.formato]} aria-label={NOME_DO_FORMATO[c.formato]}>
+                  <IconeDoFormato formato={c.formato} tamanho={13} /></span>
                 <span className="acoes-linha">
                   <button className="botao icone mini" title="Apagar o canal" onClick={() => setApagando({ tipo: "canal", id: c.id, nome: c.nome })}>
                     <Trash2 size={13} /></button>

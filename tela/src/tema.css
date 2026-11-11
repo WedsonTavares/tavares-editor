@@ -427,6 +427,15 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .marcador { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto); cursor: pointer; }
 .linha-arvore.canal .canal-botao { flex: 1; font-weight: 400; color: inherit; }
 .linha-arvore.canal .selo { margin-left: auto; }
+/* pedido do Wedson em 11/11: o nome do nicho e do canal não pode ficar cortado à toa. Na árvore, os botões da linha saem do
+   fluxo e aparecem por cima do fim da linha só com o mouse ou o foco, e o formato é só o ícone (o nome vai na dica) */
+.arvore .linha-arvore { position: relative; }
+.arvore .linha-arvore.nicho > .sem-borda { flex: 1; }
+.arvore .acoes-linha { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding-left: 14px;
+  pointer-events: none; background: linear-gradient(to right, transparent, var(--elevado) 14px); }
+.arvore .linha-arvore:hover .acoes-linha, .arvore .acoes-linha:focus-within { pointer-events: auto; }
+.arvore .linha-arvore.canal.ativo .acoes-linha { background: linear-gradient(to right, transparent, var(--acento-suave) 14px); }
+.arvore .selo { border: 0; padding: 0 2px; flex-shrink: 0; }
 .cartao-video-linha { display: flex; align-items: center; gap: 6px; }
 .cartao-video-linha .cartao-video { flex: 1; min-width: 0; }
 .cartao-video-linha > .apagar-video { opacity: 0; }
