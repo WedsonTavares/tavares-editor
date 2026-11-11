@@ -13,7 +13,8 @@ TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "ic
                 "area", "linha", "lupa", "corte",  # tarefa 34
                 "foto", "impacto", "destaque",  # tarefas 48 e 53
                 "esquema",  # tarefa 56
-                "pintar"]  # tarefa 59
+                "pintar",  # tarefa 59
+                "etiqueta"]  # tarefa 60
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 # tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
 FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
@@ -321,6 +322,40 @@ def _pintar(no: dict, onde: str, tema: str | None) -> list[str]:
     return problemas
 
 
+def existe_a_bandeira(nome) -> bool:
+    """Tarefa 60: a bandeira do país, pelo mesmo nome do pintar e do destaque (assets/bandeiras/<ISO3>.png)."""
+    codigo = fronteiras()["nomes"].get(_chave(nome)) if isinstance(nome, str) else None
+    return bool(codigo) and (ASSETS / "bandeiras" / f"{codigo}.png").exists()
+
+
+def _do_atlas(no: dict) -> str | None:
+    """Tarefa 60: o nome do texto do GeoGlobeTales que o elemento usa (None se não usa nenhum)."""
+    tipo = no.get("tipo")
+    if tipo == "etiqueta":
+        return "a etiqueta"
+    if tipo == "rotulo" and (no.get("bandeira") or no.get("alfinete")):
+        return "o alfinete com bandeira"
+    if tipo == "linha" and (no.get("texto") or no.get("so_texto")):
+        return "o texto na linha"
+    return None
+
+
+def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[str]:
+    """Tarefa 60: a etiqueta, o alfinete com bandeira e o texto na linha são do visual Atlas (o Roma em Mapas não muda)."""
+    if tema != "atlas":
+        return [f"{onde}: {nome} é só do visual Atlas (o canal escolhe no Inspetor); neste visual, use o rótulo, a faixa ou "
+                "o título"]
+    problemas, tipo = [], no.get("tipo")
+    if tipo == "etiqueta" and not (isinstance(no.get("texto"), str) and no["texto"].strip()):
+        problemas.append(f"{onde}: a etiqueta precisa de \"texto\" (o que vai na caixa colorida, como \"27 anos\")")
+    if tipo == "rotulo" and no.get("bandeira") and not existe_a_bandeira(no["bandeira"]):
+        problemas.append(f"{onde}: a bandeira de '{no['bandeira']}' não existe (use o nome do país em português, como "
+                         "\"Reino Unido\")")
+    if tipo == "linha" and no.get("so_texto") and not (isinstance(no.get("texto"), str) and no["texto"].strip()):
+        problemas.append(f"{onde}: \"so_texto\" precisa do \"texto\" que segue a linha")
+    return problemas
+
+
 def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     """O que passaria pelo esquema e quebraria o motor: ícone, camada ou navio que não existem, cor ou posição
     inválidas e referência de tempo para uma cena que não existe. O ícone "autor/nome" vem da internet para a pasta do
@@ -353,6 +388,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                              "em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
         if no.get("tipo") == "pintar":  # tarefa 59
             problemas.extend(_pintar(no, onde, projeto.get("tema")))
+        if (nome := _do_atlas(no)) is not None:  # tarefa 60
+            problemas.extend(_texto_do_atlas(no, onde, projeto.get("tema"), nome))
         if satelite and no.get("tipo") == "zonas":
             problemas.append(f"{onde}: zonas {SO_NO_PERGAMINHO}")
         if no.get("tipo") == "frota" and no.get("tipo_navio", "pirata") not in NAVIOS:

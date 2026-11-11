@@ -11,8 +11,10 @@
 
 **Bloqueado por:** 59.
 
-**Status:** a fazer
+**Status:** done (11/11)
 
-- [ ] Legenda no estilo do Atlas (só no Atlas; o pergaminho e o satélite continuam com a de hoje).
-- [ ] Ano grande, etiqueta de duas cores, texto que segue a linha, alfinete com bandeira e medida na linha.
-- [ ] Validação, referência (PROJETO.md), pedido do Atlas e testes.
+- [x] A legenda no estilo do Atlas: pequena, branca, sem caixa alta, sem pontuação e sem a palavra em amarelo, a 71% da altura. Só no Atlas; o pergaminho e o satélite continuam com a de hoje.
+- [x] O título vira o ano grande (letra moderna, sombra suave), e a faixa usa a mesma letra.
+- [x] A `etiqueta` de duas cores, o `rotulo` com `bandeira` (o alfinete; 237 bandeiras de domínio público do flagcdn em `assets/bandeiras`, por `scripts/baixar_bandeiras.py`) e o `texto` na `linha` (com `so_texto`, só as letras espalhadas). A linha do Atlas sai sem a borda de papel.
+- [x] Validação (só no Atlas), referência (PROJETO.md), pedido do Atlas e testes em `tests/servidor/test_atlas_textos.py` e `tests/motores/test_motor_atlas_textos.py`.
+- A medida na linha ficou com a `regua` de hoje; o estilo do Atlas para ela vai na tarefa 62.

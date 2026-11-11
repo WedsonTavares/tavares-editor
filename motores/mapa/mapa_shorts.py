@@ -670,10 +670,10 @@ def navio_img(tipo, tam, alfa=1.0, espelho=False):
         im = im.copy(); im.putalpha(im.getchannel('A').point(lambda v: int(v * alfa)))
     return im
 
-def colar(dst, im, cx, cy, escala=1.0, alfa=1.0):
+def colar(dst, im, cx, cy, escala=1.0, alfa=1.0, registrar=True):
     if escala <= 0.01 or alfa <= 0.01:
         return
-    if _REG is not None and alfa > 0.5 and escala > 0.5:  # revisão (tarefa 33): onde cada elemento ocupa a tela
+    if registrar and _REG is not None and alfa > 0.5 and escala > 0.5:  # revisão (tarefa 33): onde cada elemento ocupa a tela
         bb = im.getchannel('A').point(lambda v: 255 if v > 90 else 0).getbbox()  # só o que aparece, sem a sombra
         if bb:
             x0, y0 = cx - im.width * escala / 2, cy - im.height * escala / 2
@@ -689,6 +689,73 @@ def colar(dst, im, cx, cy, escala=1.0, alfa=1.0):
 
 def texto_contorno(d, xy, txt, f, cor=(255, 255, 255), contorno=(30, 22, 16), larg=6, anchor='mm'):
     d.text(xy, txt, font=f, fill=cor, stroke_width=int(S(larg)), stroke_fill=contorno, anchor=anchor)
+
+def no_atlas(mapa):
+    """Tarefa 60: o visual Atlas usa o texto moderno do GeoGlobeTales (Montserrat branca, sombra suave)."""
+    return getattr(mapa, 'tema', 'pergaminho') == 'atlas'
+
+def texto_moderno(txt, f, cor=(255, 255, 255), contorno=2):
+    """Tarefa 60: o texto do GeoGlobeTales: branco, contorno fino e sombra suave embaixo (sem o contorno grosso do
+    pergaminho). Aceita mais de uma linha."""
+    k = ('moderno', txt, id(f), tuple(cor), contorno)
+    if k not in _cache:
+        c = max(1, round(S(contorno)))
+        x0, y0, x1, y1 = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), txt, font=f, stroke_width=c, align='center')
+        m = int(S(16))
+        im = Image.new('RGBA', (int(x1 - x0 + 2 * m), int(y1 - y0 + 2 * m)), (0, 0, 0, 0))
+        sombra = Image.new('L', im.size, 0)
+        ImageDraw.Draw(sombra).text((m - x0 + S(2), m - y0 + S(4)), txt, font=f, fill=170, stroke_width=c, align='center')
+        im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(5))))
+        ImageDraw.Draw(im).text((m - x0, m - y0), txt, font=f, fill=tuple(cor[:3]) + (255,), stroke_width=c,
+                                stroke_fill=(20, 20, 20, 200), align='center')
+        _cache[k] = im
+    return _cache[k]
+
+def bandeira_de(nome):
+    """Tarefa 60: a imagem da bandeira do país ("Reino Unido", "United Kingdom" ou "GBR"), de assets/bandeiras (domínio
+    público, do flagcdn.com; ver scripts/baixar_bandeiras.py). None se não houver."""
+    codigo = fronteiras()['nomes'].get(chave_de_nome(nome)) if nome else None
+    arquivo = os.path.join(ASSETS, 'bandeiras', f'{codigo}.png') if codigo else None
+    if not arquivo or not os.path.exists(arquivo):
+        return None
+    k = ('bandeira', codigo)
+    if k not in _cache:
+        _cache[k] = Image.open(arquivo).convert('RGBA')
+    return _cache[k]
+
+def ponto_no_caminho(pts, dist):
+    """O ponto e o ângulo (radianos) a "dist" px do começo da linha."""
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        seg = math.hypot(xb - xa, yb - ya)
+        if dist <= seg or (xb, yb) == pts[-1]:
+            k = clamp(dist / seg) if seg > 0 else 0
+            return xa + (xb - xa) * k, ya + (yb - ya) * k, math.atan2(yb - ya, xb - xa)
+        dist -= seg
+    (xa, ya), (xb, yb) = pts[-2], pts[-1]
+    return xb, yb, math.atan2(yb - ya, xb - xa)
+
+def texto_no_caminho(q, pts, texto, f, prog, alfa=1.0, desloc=0.0, espalhar=False, cor=(255, 255, 255)):
+    """Tarefa 60: o texto que segue a linha ("Rodovia Pan-Americana" ao longo da estrada, "LOOOOONGO" ao longo do Chile),
+    cada letra virada com o caminho e aparecendo quando a linha passa por ela. "espalhar" distribui as letras pela
+    linha inteira."""
+    if len(pts) < 2 or alfa <= 0.01:
+        return
+    total = sum(math.hypot(xb - xa, yb - ya) for (xa, ya), (xb, yb) in zip(pts, pts[1:]))
+    medir = ImageDraw.Draw(Image.new('L', (1, 1)))
+    larg = [medir.textlength(c, font=f) + f.size * 0.08 for c in texto]  # um respiro entre as letras viradas
+    soma = sum(larg)
+    passo = max(0.0, (total - soma) / (len(texto) - 1)) if espalhar and len(texto) > 1 else 0.0
+    s = 0.0 if espalhar else max(0.0, (total - soma) / 2)
+    for c, lw in zip(texto, larg):
+        meio = s + lw / 2
+        s += lw + passo
+        if c == ' ':
+            continue
+        if total <= 0 or meio / total > prog + 1e-6:
+            break
+        x, y, ang = ponto_no_caminho(pts, meio)
+        letra = texto_moderno(c, f, cor, 2).rotate(-math.degrees(ang), resample=Image.BICUBIC, expand=True)
+        colar(q, letra, x - math.sin(ang) * desloc, y + math.cos(ang) * desloc, 1.0, alfa)
 
 def caixa_com_sombra(w, h, raio, cor_fundo, borda=None, larg_borda=3):
     """Caixa arredondada com sombra embaixo, para rótulos e botões. Devolve a imagem e o desenho dela."""
@@ -716,17 +783,17 @@ def caixa_texto(txt, f, pad_x, pad_y, cor_fundo, cor_texto, raio=12, borda=None)
 
 LARGURA_UTIL = 960  # px numa tela de 1080: o texto mais largo que isso encolhe, para não encostar nas bordas
 
-def faixa_img(txt, tam=46, cor='#a8261f'):
-    k = ('fx', txt, tam, cor)
+def faixa_img(txt, tam=46, cor='#a8261f', letra='faixa'):
+    k = ('fx', txt, tam, cor, letra)
     if k in _cache:
         return _cache[k]
-    f = fonte('faixa', tam)
+    f = fonte(letra, tam)
     tmp = ImageDraw.Draw(Image.new('L', (1, 1)))
     l, t, r, b = tmp.textbbox((0, 0), txt, font=f, anchor='lt')
     tw, th = r - l, b - t
     cabe = S(LARGURA_UTIL) - 2 * S(34) - 2 * S(34)  # o texto, sem as margens e as pontas dobradas da faixa
     if tw > cabe and tam > 18:  # faixa comprida encolhe para caber
-        return faixa_img(txt, max(18, tam * cabe / tw), cor)
+        return faixa_img(txt, max(18, tam * cabe / tw), cor, letra)
     px, py = S(34), S(16)
     w, h = tw + 2 * px, th + 2 * py
     ponta = S(34)
@@ -845,13 +912,18 @@ class Titulo(Elemento):
         k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0: return
         tam = self.s.get('tam', 120)
-        f = fonte('titulo', tam)
+        atlas = no_atlas(self.mapa)  # tarefa 60: no Atlas, o título do GeoGlobeTales (o "1998"), em Montserrat
+        nome_da_fonte = 'legenda' if atlas else 'titulo'
+        f = fonte(nome_da_fonte, tam)
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 300)))
         linhas = self.s['texto'].split('\n')
         larga = max(ImageDraw.Draw(Image.new('L', (1, 1))).textlength(ln, font=f) for ln in linhas)
         if larga > S(LARGURA_UTIL):  # texto comprido encolhe para caber (Short 07: o título encostava nas bordas)
             tam = tam * S(LARGURA_UTIL) / larga
-            f = fonte('titulo', tam)
+            f = fonte(nome_da_fonte, tam)
+        if atlas:
+            colar(q, texto_moderno(self.s['texto'], f, hexcor(self.s.get('cor', '#ffffff'))[:3], 3), x, y, 0.55 + 0.45 * k, a)
+            return
         tmp = Image.new('RGBA', (int(S(1080)), int(S(tam * 1.35 * len(linhas) + 60))), (0, 0, 0, 0))
         dt = ImageDraw.Draw(tmp)
         for i, ln in enumerate(linhas):
@@ -866,7 +938,8 @@ class Faixa(Elemento):
     def desenhar(self, t, q, d, cx, cam):
         k = ease_out(self.k_in(t)); a = self.k_out(t)
         if a <= 0: return
-        im = faixa_img(self.s['texto'], self.s.get('tam', 44), self.s.get('cor', '#a8261f'))
+        im = faixa_img(self.s['texto'], self.s.get('tam', 44), self.s.get('cor', '#a8261f'),
+                       'legenda' if no_atlas(self.mapa) else 'faixa')  # tarefa 60: no Atlas, a letra moderna
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 500)))
         if k < 1:
             w = max(1, int(im.width * (0.15 + 0.85 * k)))
@@ -877,6 +950,8 @@ class Rotulo(Elemento):
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t)); a = self.k_out(t)
         if a <= 0: return
+        if self.s.get('bandeira') or self.s.get('alfinete'):  # tarefa 60, Atlas: o alfinete do GeoGlobeTales
+            return self.desenhar_alfinete(q, cx, k, a)
         f = fonte('texto', self.s.get('tam', 30))
         estilo = self.s.get('estilo', 'escuro')
         if estilo == 'claro':
@@ -886,6 +961,69 @@ class Rotulo(Elemento):
         x, y = self.pos(cx)
         dx, dy = self.s.get('desloc', [0, 0])
         colar(q, im, x + S(dx), y + S(dy), 0.6 + 0.4 * k, a)
+
+    def desenhar_alfinete(self, q, cx, k, a):
+        """Tarefa 60: o ponto branco no lugar e, em cima dele, a bandeira e o nome em branco, ligados por uma haste."""
+        x, y = self.pos(cx)
+        dx, dy = self.s.get('desloc', [0, -46])
+        r = S(9)
+        ponto = Image.new('RGBA', (int(r * 2 + 4), int(r * 2 + 4)), (0, 0, 0, 0))
+        ImageDraw.Draw(ponto).ellipse((2, 2, 2 + r * 2, 2 + r * 2), fill=(255, 255, 255, 255), outline=(25, 25, 25, 220),
+                                      width=max(1, round(S(3))))
+        haste = Image.new('RGBA', (max(2, round(S(3))), max(1, int(abs(S(dy)) - S(24)))), (255, 255, 255, 235))
+        colar(q, haste, x + S(dx) / 2, y + S(dy) / 2, 1.0, a * clamp(k), registrar=False)
+        colar(q, ponto, x, y, 0.5 + 0.5 * k, a, registrar=False)
+        colar(q, self.etiqueta_da_bandeira(), x + S(dx), y + S(dy) - S(10), 0.6 + 0.4 * k, a)
+
+    def etiqueta_da_bandeira(self):
+        chave = ('alfinete', self.s['texto'], self.s.get('bandeira'), self.s.get('tam', 34))
+        if chave not in _cache:
+            nome = texto_moderno(self.s['texto'], fonte('legenda', self.s.get('tam', 34)), (255, 255, 255), 2)
+            bandeira = bandeira_de(self.s.get('bandeira'))
+            if bandeira is None:
+                _cache[chave] = nome
+            else:
+                h = int(nome.height - S(30))
+                b = bandeira.resize((max(1, round(bandeira.width * h / bandeira.height)), h), Image.LANCZOS)
+                moldura = Image.new('RGBA', (b.width + 2, b.height + 2), (25, 25, 25, 200))
+                moldura.alpha_composite(b, (1, 1))
+                im = Image.new('RGBA', (int(moldura.width + S(8) + nome.width - S(16)), nome.height), (0, 0, 0, 0))
+                im.alpha_composite(moldura, (0, (nome.height - moldura.height) // 2))
+                im.alpha_composite(nome, (int(moldura.width + S(8) - S(16)), 0))
+                _cache[chave] = im
+        return _cache[chave]
+
+class Etiqueta(Elemento):
+    """Tarefa 60, só no Atlas: a etiqueta de duas cores do GeoGlobeTales ("27 anos" na caixa vermelha e "andando" em
+    branco embaixo, um pouco para a direita), meio inclinada, que entra pulando."""
+    Z = 7
+    def preparar(self):
+        if self.s.get('som', 'pop'):
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def imagem(self):
+        chave = ('etiqueta', self.s['texto'], self.s.get('complemento'), self.s.get('cor', '#d7263d'), self.s.get('tam', 48),
+                 self.s.get('inclinar', -4))
+        if chave not in _cache:
+            f = fonte('legenda', self.s.get('tam', 48))
+            caixa = caixa_texto(self.s['texto'], f, S(14), S(6), self.s.get('cor', '#d7263d'), '#ffffff', raio=int(S(4)))
+            resto = texto_moderno(self.s['complemento'], f, (255, 255, 255), 2) if self.s.get('complemento') else None
+            w = max(caixa.width, int(resto.width + S(70)) if resto else 0)
+            h = caixa.height + (int(resto.height - S(26)) if resto else 0)
+            im = Image.new('RGBA', (int(w), int(h)), (0, 0, 0, 0))
+            im.alpha_composite(caixa, (0, 0))
+            if resto:
+                im.alpha_composite(resto, (int(w - resto.width), int(caixa.height - S(26))))
+            ang = float(self.s.get('inclinar', -4))
+            _cache[chave] = im.rotate(ang, resample=Image.BICUBIC, expand=True) if ang else im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
+        if a <= 0:
+            return
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 640)))
+        colar(q, self.imagem(), x, y, 0.5 + 0.5 * k, a)
 
 class Icone(Elemento):
     # tarefa 44 (pedido do Wedson, 09/11: "tá muito paradinho"): depois de entrar, o bonequinho sobe e desce uns pixels e
@@ -1641,20 +1779,34 @@ class Traco(Elemento):
     def desenhar(self, t, q, d, cx, cam):
         prog = ease_in_out(clamp((t - self.t0) / self.dur)); a = self.k_out(t)
         if prog <= 0 or a <= 0.01: return
-        pts = recortar(self.tela(cx), prog)
+        if self.s.get('texto'):  # tarefa 60, Atlas: o texto que segue a linha
+            caminho = self.tela(cx)
+            so_texto = self.s.get('so_texto', False)
+            desloc = 0.0 if so_texto else -(S(self.s.get('larg', 10)) / 2 + S(self.s.get('tam_texto', 40)) * 0.75)
+            if not so_texto:
+                self.desenhar_linha(q, recortar(caminho, prog), a)
+            texto_no_caminho(q, caminho, self.s['texto'], fonte('legenda', self.s.get('tam_texto', 40)), prog, a, desloc,
+                             self.s.get('espalhar', so_texto))
+            return
+        self.desenhar_linha(q, recortar(self.tela(cx), prog), a, t, prog)
+
+    def desenhar_linha(self, q, pts, a, t=None, prog=1.0):
         if len(pts) < 2: return
         larg = S(self.s.get('larg', 10)); cor = hexcor(self.s.get('cor', '#2e2219'))
         camada = Image.new('RGBA', q.size, (0, 0, 0, 0)); dd = ImageDraw.Draw(camada)
+        casco = not no_atlas(self.mapa)  # tarefa 60: no Atlas, a linha limpa do GeoGlobeTales, sem a borda de papel
         if self.s.get('tracejada'):
-            for sg in tracos(pts, S(26), S(16)):
-                dd.line(sg, fill=(255, 250, 238, 255), width=int(larg + S(5)), joint='curve')
+            if casco:
+                for sg in tracos(pts, S(26), S(16)):
+                    dd.line(sg, fill=(255, 250, 238, 255), width=int(larg + S(5)), joint='curve')
             for sg in tracos(pts, S(26), S(16)):
                 dd.line(sg, fill=cor, width=int(larg), joint='curve')
         else:
             dd.line([(x + S(3), y + S(4)) for x, y in pts], fill=(20, 14, 10, 90), width=int(larg), joint='curve')
-            dd.line(pts, fill=(255, 250, 238, 255), width=int(larg + S(6)), joint='curve')
+            if casco:
+                dd.line(pts, fill=(255, 250, 238, 255), width=int(larg + S(6)), joint='curve')
             dd.line(pts, fill=cor, width=int(larg), joint='curve')
-        if self.t_fluxo is not None and t >= self.t_fluxo and prog >= 1:
+        if self.t_fluxo is not None and t is not None and t >= self.t_fluxo and prog >= 1:
             fl = self.s['fluxo']; kf = clamp((t - self.t_fluxo) / 0.4)
             cf = hexcor(fl.get('cor', AGUA)); cf = cf[:3] + (int(255 * kf),)
             for sg in tracos(pts, S(22), S(18), desloc=(t - self.t_fluxo) * S(fl.get('velocidade', 220))):
@@ -2493,7 +2645,8 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'area': Area, 'linha': Traco, 'lupa': Lupa, 'corte': Corte, 'foto': Foto, 'impacto': Impacto,  # tarefa 48
          'destaque': Destaque,  # tarefa 53
          'esquema': Esquema,  # tarefa 56
-         'pintar': Pintar}  # tarefa 59
+         'pintar': Pintar,  # tarefa 59
+         'etiqueta': Etiqueta}  # tarefa 60
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
@@ -2577,6 +2730,7 @@ class Video:
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
         self.mapa = MapaSatelite(proj) if self.tema in SATELITES else Mapa()
+        self.mapa.tema = self.tema  # tarefa 60: o elemento no Atlas usa o texto do GeoGlobeTales
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
         self._marca = None
         self.elems = []
@@ -2919,6 +3073,8 @@ class Video:
         return self._blocos[cid]
 
     def desenhar_bloco(self, q, bloco, t):
+        if self.tema == 'atlas':  # tarefa 60
+            return self.desenhar_bloco_atlas(q, bloco, t)
         tam = self.proj.get('tam_legenda', 66)
         f = fonte('legenda', tam)
         y = S(self.proj.get('y_legenda', 1440))
@@ -2942,6 +3098,21 @@ class Video:
             dy = -S(6) if atual else 0
             d.text((x, y + dy + (1 - k) * S(20)), p, font=f, fill=cor, anchor='lm', stroke_width=int(S(9)), stroke_fill=(20, 14, 10))
             x += lw + esp
+
+    def desenhar_bloco_atlas(self, q, bloco, t):
+        """Tarefa 60: a legenda do GeoGlobeTales: pequena, branca, como se fala (sem caixa alta), com sombra suave, a 71%
+        da altura, entrando e saindo num fade curto, sem a palavra em amarelo."""
+        a = min(clamp((t - bloco[0][1] + 0.05) / 0.15), clamp((bloco[-1][2] + 0.3 - t) / 0.15))
+        if a <= 0.01:
+            return
+        f = fonte('leve', self.proj.get('tam_legenda_atlas', 46))
+        texto = ' '.join(w.rstrip('.,;:') for w, _s, _e in bloco)  # a legenda deles não tem pontuação (só ? e !)
+        im = texto_moderno(texto, f, (246, 246, 246), 1)
+        x, y = S(540), S(self.proj.get('y_legenda_atlas', 1365))
+        if _REG is not None:
+            _REG.append(('legenda', (x - im.width / 2 + S(14), y - im.height / 2 + S(14), x + im.width / 2 - S(14),
+                                     y + im.height / 2 - S(14))))
+        colar(q, im, x, y, 1.0, a, registrar=False)
 
     def sfx(self):
         ev = []
@@ -3110,7 +3281,7 @@ def desenhar_capa(proj, pasta, ref):
 # ----------------------------------------------------------------- revisão (tarefa 33)
 PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto',
            'esquema')
-NO_MAPA = ('icone', 'rotulo')
+NO_MAPA = ('icone', 'rotulo', 'etiqueta')
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
 COBRE_NO_MAPA = 0.35   # ícone ou rótulo embaixo (ou em cima) de outro elemento
@@ -3139,7 +3310,7 @@ def nome_do_elemento(e):
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
-             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado'}
+             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta'}
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):

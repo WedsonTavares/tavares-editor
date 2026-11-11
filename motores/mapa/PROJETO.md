@@ -82,6 +82,20 @@ Pedido do Wedson em 10/11, com uma imagem do Brasil em satélite: "quero o globo
 
 `"tema": "atlas"` (o visual `atlas`, que o painel põe pelo canal) é o satélite com os países pintados, o visual dos Shorts de geografia do GeoGlobeTales. Vale tudo o que o satélite tem (o mundo inteiro, o globo no espaço, as fotos em cor), e mais o `pintar`: o país ou o estado de que a fala trata entra pintado de cor sólida, com o nome por cima, na palavra que o nomeia. Cada lado da história tem a sua cor viva (o Brasil verde, a Espanha laranja). Quando a história muda de dono, a cor muda num evento; quando ela se espalha de um lugar para outro, a tinta sai de um ponto. O `pintar` só existe neste visual: no pergaminho e no satélite, mostre o país com o `destaque`.
 
+O texto também é o do GeoGlobeTales (tarefa 60), e o painel cuida sozinho de parte dele:
+
+- A legenda sai pequena, branca, como se fala (sem caixa alta e sem pontuação) e sem a palavra em amarelo.
+- O `titulo` vira o ano grande deles ("1998"): letra moderna, branca, com sombra suave.
+- A `faixa` usa a mesma letra moderna.
+
+Três coisas só existem no Atlas:
+
+- a `etiqueta` de duas cores ("27 anos" na caixa vermelha, "andando" embaixo);
+- o `rotulo` com `bandeira`, que é o alfinete da cidade com a bandeira do país;
+- o `texto` na `linha`, que é o nome que segue a estrada, ou só as letras ao longo do país.
+
+A linha do Atlas sai limpa, sem a borda de papel.
+
 ## O globo (na cena)
 
 A Terra redonda, no mesmo estilo do mapa, para dar imersão. Ela gira e aproxima até a `camera` da cena e mergulha no mapa sem corte. Fica no campo `globo` da cena, não em `elementos`:
@@ -145,6 +159,14 @@ Só no visual Atlas. O país pintado de cor sólida sobre o satélite, com o nom
 {"tipo": "pintar", "pais": "Espanha", "cor": "#e07b1a", "de": [-3.7, 40.4], "entrada": 2.0, "em": ":espanha"}
 ```
 
+### etiqueta
+
+Só no visual Atlas. A etiqueta de duas cores do GeoGlobeTales: `texto` numa caixa colorida (`cor`, padrão vermelho `#d7263d`) e, se houver, o `complemento` em branco logo embaixo, um pouco para a direita. Ela vem meio inclinada (`inclinar` em graus, padrão -4; 0 deixa reta) e entra pulando. Vai perto do lugar (`pos` [longitude, latitude]) ou na tela (`pos` {"x", "y"}, ou `y`); `tam` (padrão 48). Serve para o número que surpreende ("27 anos", "106 km") e para o nome curto de um fato.
+
+```json
+{"tipo": "etiqueta", "texto": "27 anos", "complemento": "andando", "pos": [25.0, 50.0], "em": ":anos"}
+```
+
 ### impacto
 
 O mapa treme e a tela pisca na palavra (`em`). `forca` (padrão 1), `dur` (segundos do tremor, padrão 0,6), `cor` do clarão (padrão creme), `"flash": false` só treme, `som` (padrão `impacto`; `false` tira).
@@ -201,6 +223,12 @@ Texto preso a um ponto do mapa (`pos` [longitude, latitude]; `desloc` em pixels)
 
 ```json
 {"tipo": "rotulo", "texto": "ROMA", "pos": [12.48, 41.89], "desloc": [0, 92], "em": ":roma+0.15"}
+```
+
+Só no visual Atlas, o alfinete do GeoGlobeTales: com `bandeira` (o país, pelo mesmo nome do `pintar`: "Reino Unido", "Peru") ou `alfinete: true` (sem bandeira), o rótulo vira um ponto branco no lugar e, em cima dele, a bandeira e o nome em branco, ligados por uma haste. `desloc` (padrão [0, -46]) leva o nome para longe do ponto; `tam` (padrão 34).
+
+```json
+{"tipo": "rotulo", "texto": "Londres", "bandeira": "Reino Unido", "pos": [-0.13, 51.5], "em": ":londres"}
 ```
 
 ### icone
@@ -299,6 +327,13 @@ Túnel, canal, aqueduto, estrada ou rota, desenhada aos poucos (`dur`) pelos `po
 ```json
 {"tipo": "linha", "pontos": [[13.44, 41.98], [13.40, 41.985], [13.36, 41.99]], "em": ":tunel", "dur": 1.6, "tracejada": true,
  "fica": true, "fluxo": {"em": "S13:explode"}}
+```
+
+Só no visual Atlas: `texto` escreve o nome ao longo da linha, cada letra virada com o caminho e aparecendo quando a linha passa por ela (`tam_texto`, padrão 40). Os `pontos` vão no sentido da leitura. Com `so_texto`, a linha não aparece, e as letras se espalham pelo caminho inteiro: é o "LOOOOONGO" ao longo do Chile.
+
+```json
+{"tipo": "linha", "pontos": [[-72.5, -42.0], [-70.5, -22.0], [-79.5, -4.0]], "texto": "Rodovia Pan-Americana", "cor": "#ffd84d", "em": ":estrada"}
+{"tipo": "linha", "pontos": [[-73.5, -50.0], [-71.0, -30.0], [-70.3, -18.0]], "texto": "LOOOOONGO", "so_texto": true, "dur": 1.2, "em": ":comprido"}
 ```
 
 ### lupa

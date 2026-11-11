@@ -1402,9 +1402,12 @@ class Etapas:
                     "nome por cima), na palavra que o nomeia. Quando a história muda de dono, a cor muda num evento \"cor\"; quando "
                     "ela se espalha de um lugar para outro, a tinta sai do ponto \"de\". Cada lado da história tem a sua cor viva "
                     "(verde e laranja, como a referência mostra). O \"destaque\" (o contorno branco com brilho) chama a atenção para "
-                    "um país sem pintar. São as fronteiras de hoje: o território de outra época vai com área ou linha. O visual é "
-                    "moderno do começo ao fim: fotos em cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe "
-                    "\"tema\": \"atlas\" no projeto.")
+                    "um país sem pintar. São as fronteiras de hoje: o território de outra época vai com área ou linha. O texto "
+                    "também é o deles: a legenda sai pequena e branca, e o título vira o ano grande em letra moderna; para o número "
+                    "que surpreende, use a \"etiqueta\" (\"27 anos\" na caixa vermelha e \"andando\" embaixo); para a cidade, o "
+                    "\"rotulo\" com \"bandeira\" (o alfinete com a bandeira do país); para o nome da estrada ou do rio, o \"texto\" "
+                    "na \"linha\" (com \"so_texto\", só as letras ao longo do país). O visual é moderno do começo ao fim: fotos em "
+                    "cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe \"tema\": \"atlas\" no projeto.")
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
