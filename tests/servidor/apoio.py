@@ -330,6 +330,15 @@ class ClaudeFalso:
 
     def _cenario(self, pedido, ao_evento, cenario):
         from servidor.claude import ResultadoClaude
+        if cenario in ("roteiro_embalagem_certa", "roteiro_embalagem_errada", "abre_certo"):  # tarefa 51: a embalagem
+            abertura = ("Há quase dois mil anos, em Roma, um imperador mandou erguer o Panteão."
+                        if cenario == "roteiro_embalagem_errada" else "O Panteão tem 1.900 anos e nenhuma barra de aço.")
+            (pedido.pasta / "roteiro.md").write_text(
+                "# Roteiro\n\n## Embalagem\n\nTítulo: O segredo do Panteão\nPalavra-chave: Panteão\n\n"
+                f"| Cena | Narração |\n|---|---|\n| S01 | {abertura} |\n| S02 | E está de pé até hoje. |\n", encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Roteiro com a embalagem.\n")
+            return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-1")
         if cenario in ("humaniza", "nao_humaniza"):  # tarefa 49: o pedido de passar pelo humanizer, atendido ou não
             return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-1",
                                    skills=["humanizer"] if cenario == "humaniza" else [])
@@ -647,11 +656,14 @@ class SugestoesFalsas:
     """Faz o papel do autocompletar do YouTube (tarefa 47): o que as pessoas digitam começando com o termo."""
     falha: bool = False  # sem internet
     chamadas: list = field(default_factory=list)
+    respostas: dict | None = None  # tarefa 51: o que cada termo devolve (sem, o padrão abaixo)
 
     def sugerir(self, termo: str) -> list[str]:
         self.chamadas.append(termo)
         if self.falha:
             raise OSError("sem internet")
+        if self.respostas is not None:
+            return list(self.respostas.get(termo, []))
         return [f"{termo} curiosidades", f"{termo} explicado", f"{termo} história", "roma antiga"]
 
 

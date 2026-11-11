@@ -1223,21 +1223,24 @@ class Etapas:
             extra_do_gancho = ""
         capitulos = ("os tempos [m:ss] da fala de cada trecho, agrupando os trechos do mesmo assunto" if do_material
                      else "as seções do roteiro")  # "a partir d" + "os tempos..." ou "as seções..."
-        extra = ("\n- Formato Vertical: termine a descrição com #shorts e duas hashtags do tema." if video["formato"] == "vertical"
-                 else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos}.") + extra_do_gancho
+        hashtags = "três hashtags do assunto, a primeira com a palavra-chave (junta e sem acento, como #panteao)"  # tarefa 51
+        extra = (f"\n- Formato Vertical: termine a descrição com #shorts e {hashtags}." if video["formato"] == "vertical"
+                 else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos} e termine a descrição com "
+                      f"{hashtags}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
         if (creditos := self._creditos_das_fotos(pasta)):  # tarefa 48: a licença CC BY pede o crédito do autor
             extra += f"\n- Termine a descrição com os créditos das fotos do Wikimedia Commons, como estão:\n{creditos}"
-        # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil)
-        registrar("Pesquisando as palavras-chave no YouTube...")
-        pesquisa = seo.pesquisar(pasta, video["titulo"], self.ctx.sugestoes, self._conta_do_youtube(video),
-                                 curto=video["formato"] == "vertical")
-        for aviso in pesquisa["avisos"]:
-            registrar(f"Aviso: {aviso}")
+        # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil);
+        # tarefa 51: a pesquisa feita antes do roteiro é reaproveitada (a mesma palavra-chave do título e da abertura)
+        if (pesquisa := seo.ler(pasta)):
+            registrar("Usando a pesquisa de palavras-chave feita antes do roteiro.")
+        else:
+            pesquisa = self._pesquisar_seo(video, registrar)
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], canal_modelo=video["canal_modelo"], titulo=video["titulo"],
             contexto_canal=self._contexto_do_canal(video), extra_formato=extra, seo=seo.para_o_pedido(pesquisa),
+            embalagem=self._embalagem_para_o_pacote(roteiro), recentes=self._titulos_recentes(video),
             capa=self._pedido_da_capa(video, do_material),
             roteiro=texto_do_roteiro,
             comentario=(f"\nO pacote anterior foi refeito a pedido de {video['perfil_nome']}. O que mudar: {etapa['comentario']}\n"
@@ -1274,6 +1277,80 @@ class Etapas:
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return sessao_do_pacote
+
+    # -------------------------------------------------------------- tarefa 51: a embalagem (título e palavra-chave)
+    def _pesquisar_seo(self, video: dict, registrar) -> dict:
+        """A pesquisa de palavras-chave, a partir dos nomes da pauta e do roteiro (o assunto), e não só do título de
+        trabalho: no vídeo 15, "Panteão" estava na pauta e fora do título, e a pesquisa nunca buscou o nome."""
+        pasta = Path(video["pasta"])
+        assunto = "\n".join(arq.read_text(encoding="utf-8", errors="replace")
+                            for arq in (pasta / pautas.PAUTA_DO_VIDEO, pasta / "roteiro.md") if arq.is_file())
+        registrar("Pesquisando as palavras-chave no YouTube...")
+        pesquisa = seo.pesquisar(pasta, video["titulo"], self.ctx.sugestoes, self._conta_do_youtube(video),
+                                 curto=video["formato"] == "vertical", assunto=assunto)
+        for aviso in pesquisa["avisos"]:
+            registrar(f"Aviso: {aviso}")
+        return pesquisa
+
+    @staticmethod
+    def _pesquisa_feita(video: dict) -> str:
+        """A pesquisa que está na pasta, para o pedido (sem buscar de novo: o Copiar pedido também passa por aqui)."""
+        try:
+            dados = json.loads((Path(video["pasta"]) / seo.ARQUIVO).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            dados = {"sugestoes": {}, "avisos": ["a pesquisa roda quando a etapa começa"]}
+        return seo.para_o_pedido(dados)
+
+    def _titulos_recentes(self, video: dict) -> str:
+        """Os títulos dos últimos vídeos do canal (o do pacote, quando já tem), para a embalagem não repetir o molde."""
+        with self.ctx.banco.conexao() as con:
+            outros = con.execute("SELECT numero, titulo, pasta FROM video WHERE canal_id = ? AND id != ? ORDER BY numero DESC "
+                                 "LIMIT 8", (video["canal_id"], video["id"])).fetchall()
+        linhas = []
+        for o in outros:
+            titulo = o["titulo"]
+            try:
+                titulo = pacote.ler(Path(o["pasta"])).titulo
+            except (pacote.PacoteInvalido, OSError):
+                pass
+            linhas.append(f"- {o['numero']:02d}. {titulo}")
+        return ("Títulos recentes do canal (não repita a mesma abertura nem o mesmo molde):\n" + "\n".join(linhas)) if linhas else ""
+
+    def _conferir_embalagem(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
+        """A primeira fala diz a palavra-chave do título nos três primeiros segundos (as primeiras oito palavras)? Se não,
+        o painel pede o ajuste uma vez, na mesma sessão; se continuar sem, fica o aviso (a etapa não para por isso)."""
+        texto = roteiro.read_text(encoding="utf-8")
+        emb = seo.embalagem(texto)
+        if not emb.get("palavra_chave"):
+            registrar('Aviso: o roteiro não trouxe a embalagem ("Título:" e "Palavra-chave:"); o pacote escolhe o título sem ela.')
+            return sessao
+        falas = repeticao.falas_do_roteiro(texto)
+        if falas and not seo.abre_com(falas[0][1], emb["palavra_chave"]):
+            registrar(f'A primeira fala não diz "{emb["palavra_chave"]}" nos três primeiros segundos: pedindo o ajuste ao Claude...')
+            pedido = (PEDIDOS / "abertura-com-palavra-chave.md").read_text(encoding="utf-8").format(
+                palavra=emb["palavra_chave"], titulo=emb.get("titulo", ""))
+            resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=pedido,
+                                                           ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao),
+                                              video["perfil_id"], registrar)
+            sessao = resultado.sessao or sessao
+            texto = roteiro.read_text(encoding="utf-8")
+            emb = seo.embalagem(texto) or emb
+            falas = repeticao.falas_do_roteiro(texto)
+            if falas and not seo.abre_com(falas[0][1], emb.get("palavra_chave", "")):
+                registrar(f'Aviso: a primeira fala continua sem "{emb.get("palavra_chave")}"; confira na aba Roteiro.')
+                return sessao
+        registrar(f'Embalagem: "{emb.get("titulo", "")}" (palavra-chave: {emb["palavra_chave"]}), dita na primeira fala.')
+        return sessao
+
+    @staticmethod
+    def _embalagem_para_o_pacote(roteiro: Path) -> str:
+        emb = seo.embalagem(roteiro.read_text(encoding="utf-8")) if roteiro.is_file() else {}
+        if not emb.get("palavra_chave"):
+            return ""
+        return (f'Embalagem decidida antes do roteiro (a narração abre com ela): Título: "{emb.get("titulo", "")}"; '
+                f'Palavra-chave: "{emb["palavra_chave"]}". Use esse título como o principal: pode lapidar a forma, sem tirar a '
+                "palavra-chave nem mudar o gancho que a narração fala nos três primeiros segundos. A palavra-chave abre a "
+                "descrição e a lista de palavras-chave, e entra nas tags e na primeira hashtag.")
 
     def _garantir_humanizer(self, video: dict, resultado, o_que: str, registrar) -> str | None:
         """Tarefa 49: o pedido manda passar pelo humanizer todo texto publicado, mas em 10/11 o painel achou rodadas que
@@ -1890,6 +1967,7 @@ class Etapas:
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
+            seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
             exemplo=self._roteiro_de_exemplo(video), original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
             if (Path(video["pasta"]) / original.ARQUIVO).exists() else "")
 
@@ -1930,6 +2008,7 @@ class Etapas:
         pasta = Path(video["pasta"])
         original.buscar_para_o_video(self.ctx.ytdlp, pasta, Path(video["canal_pasta"]), video["canal_modelo"],
                                      registrar)  # tarefa 28: antes do pedido, para o pedido já contar com ele
+        self._pesquisar_seo(video, registrar)  # tarefa 51: a embalagem nasce antes do roteiro, com a pesquisa
         texto = self._pedido_do_roteiro(etapa, video)
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
@@ -1939,6 +2018,7 @@ class Etapas:
         if contexto.marca(pasta) == antes:
             raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
         sessao = self._garantir_humanizer(video, resultado, "o texto do roteiro.md (as falas que a voz vai ler)", registrar)
+        sessao = self._conferir_embalagem(video, roteiro, sessao, registrar)  # tarefa 51
         if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto
             sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30

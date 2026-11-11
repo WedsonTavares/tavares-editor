@@ -21,7 +21,7 @@ MINIMO_NO_ROTEIRO = 8
 # "4.000 km" e "a. C." são um pedaço só: separados, viram outras palavras na normalização
 _PEDACO = re.compile(r"\d[\d.,]*\s*km\b|\b[ad]\.\s?c\.?|\S+", re.IGNORECASE)
 _COLUNAS_DA_FALA = ("narra", "fala", "locu", "texto")  # nessa ordem: "Narração" ganha de "Texto"
-_NAO_E_FALA = re.compile(r"fonte|refer|bibliograf|ajuste|nota|observa|link", re.IGNORECASE)
+_NAO_E_FALA = re.compile(r"fonte|refer|bibliograf|ajuste|nota|observa|link|embalagem", re.IGNORECASE)  # 51: título e palavra-chave
 
 
 def _sons(texto: str) -> tuple[list[str], list[tuple[int, int]]]:

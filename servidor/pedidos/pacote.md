@@ -13,11 +13,15 @@ O roteiro aprovado (cópia):
 
 {seo}
 
+{embalagem}
+
+{recentes}
+
 Tarefa: escreva o pacote de publicação no arquivo pacote.json desta pasta. O título e a capa são a embalagem do vídeo: é o que faz a pessoa parar de rolar e tocar nele. Pense como um produtor de conteúdo sênior que também é publicitário. Formato:
 {{"titulo": "...", "titulos_alternativos": ["...", "..."], "descricao": "...", "tags": ["...", "..."],
   "palavras_chave": ["...", "..."], "comentario_fixado": "...",
   "capas": [{{"texto": "...", "destaque": "...", "cena": "S03"}}, {{"texto": "...", "destaque": "...", "cena": "S07"}}, {{"texto": "...", "destaque": "...", "cena": "S11"}}]}}
-- Título: abre uma curiosidade que só o vídeo fecha. Use o gancho que servir melhor à história: uma pergunta direta, um número que surpreende ou um contraste que parece impossível. A palavra-chave principal (a busca da pesquisa que este vídeo responde) vai nas primeiras palavras. Até 100 caracteres, mas o ideal é até 60, porque o celular corta depois disso. Prometa só o que o vídeo entrega, sem o título todo em caixa alta e sem emoji. Siga o estilo dos títulos que mais deram certo no canal modelo.
+- Título: extremamente impactante e verdadeiro, abre uma curiosidade que só o vídeo fecha. Use o gancho que servir melhor à história: o segredo, uma pergunta que incomoda, um número que surpreende ou um contraste que parece impossível. A palavra-chave principal (o nome exato que as pessoas buscam, como "Panteão", e não o genérico "Roma") vai nas primeiras palavras. Não repita a abertura nem o molde dos títulos recentes do canal. Até 100 caracteres, mas o ideal é até 60, porque o celular corta depois disso. Prometa só o que o vídeo entrega, sem o título todo em caixa alta e sem emoji. Siga o estilo dos títulos que mais deram certo no canal modelo.
 - Títulos alternativos: mais 2 títulos com outro gancho (por exemplo, um com o número e outro com o contraste), para trocar se o primeiro não pegar nas primeiras horas.
 - Descrição: a primeira frase leva a palavra-chave principal e a promessa do vídeo, sem entregar o final (é ela que aparece na busca). Depois, de 1 a 3 frases de contexto, uma frase natural com o nome do canal ("No {canal}, ...") e as fontes históricas citadas no roteiro.{extra_formato}
 - Tags: de 8 a 15, do mais específico ao mais amplo, em português. Use as buscas reais da pesquisa que combinam com o vídeo e inclua o nome do canal ("{canal}").

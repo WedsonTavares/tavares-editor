@@ -7,12 +7,15 @@ vídeo, e vai no pedido do pacote. Sem internet, o pacote sai assim mesmo, com o
 """
 import json
 import re
+import unicodedata
 import urllib.parse
+from collections import Counter
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ARQUIVO = "seo.json"
+VERSAO = 2  # tarefa 51: a pesquisa feita antes do roteiro, com os nomes da pauta (o pacote reaproveita)
 AUTOCOMPLETAR = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=pt-BR&gl=BR&q={}"
 SUGESTOES_POR_TERMO = 10
 DIAS_DOS_MAIS_VISTOS = 180
@@ -36,7 +39,56 @@ class SugestoesDoYouTube:
         return [str(s) for s in (dados[1] if isinstance(dados, list) and len(dados) > 1 else [])][:SUGESTOES_POR_TERMO]
 
 
-def sementes(titulo: str) -> list[str]:
+# tarefa 51: os nomes do assunto (Panteão, Via Ápia, Cloaca Máxima), com "de", "do", "da" no meio
+MAIUSCULA = "A-ZÁÀÂÃÉÊÍÓÔÕÚÇ"
+NOME = re.compile(rf"[{MAIUSCULA}][\wÀ-ÿ'\-]+(?:\s+(?:(?:de|do|da|dos|das)\s+)?[{MAIUSCULA}][\wÀ-ÿ'\-]+)*")
+NAO_SAO_NOMES = {"tema", "fatos", "pauta", "fontes", "fonte", "roteiro", "notas", "cena", "narração", "título", "conferir",
+                 "segundo", "depois", "antes", "hoje", "também", "mas", "então", "aqui", "ali", "assim", "embalagem",
+                 # o que o roteiro manda desenhar (a coluna "O que aparece"), que não é assunto
+                 "faixa", "corte", "lupa", "cartão", "cartao", "medalhão", "medalhao", "mapa", "seta", "rótulo", "rotulo",
+                 "ícone", "icone", "área", "area", "linha", "régua", "regua", "barras", "gráfico", "grafico", "pergaminho",
+                 "curtir", "globo", "câmera", "camera", "legenda", "foto", "impacto", "luz", "ambiente", "inscreva-se"}
+# o que se busca sobre qualquer assunto: a sugestão com uma destas fica, mesmo sem outra palavra do assunto
+COMPLEMENTOS = {"curiosidade", "curiosidades", "explicado", "explicada", "explicacao", "historia", "resumo", "documentario",
+                "segredo", "segredos", "misterio", "verdade", "origem", "construcao", "como", "porque", "fatos", "antiga",
+                "antigo", "completo", "completa"}
+
+
+def _sem_acento(texto: str) -> str:
+    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+
+
+def _palavras(texto: str) -> list[str]:
+    """As palavras que dizem o assunto: sem acento, sem as que não dizem nada e sem número solto ("4", "2")."""
+    paradas = {_sem_acento(x) for x in PARADAS}
+    return [p for p in re.findall(r"[\w\-]+", _sem_acento(texto)) if p not in paradas and len(p) >= 3 and not p.isdigit()]
+
+
+def nomes_proprios(texto: str) -> list[str]:
+    """Os nomes do assunto, do mais citado ao menos (no empate, o que aparece primeiro). A palavra que só começa a frase
+    ("Tema", "Segundo") não conta; "O Panteão" vira "Panteão"."""
+    contagem: Counter = Counter()
+    for linha in texto.splitlines():
+        for m in NOME.finditer(linha):
+            partes = m.group(0).split()
+            while partes and partes[0].lower() in PARADAS:
+                partes.pop(0)
+            if not partes:
+                continue
+            nome = " ".join(partes)
+            antes = linha[:m.start()].rstrip()
+            comeca_frase = (not antes or antes.endswith((".", ":", "!", "?", "-", "#", "*", "|"))) and len(partes) == 1 \
+                and len(m.group(0).split()) == 1
+            if nome.lower() in NAO_SAO_NOMES or re.fullmatch(r"S\d+[a-z]?", nome) or (comeca_frase and nome.lower() in PARADAS):
+                continue
+            if comeca_frase and nome.lower() not in _sem_acento(texto.replace(m.group(0), "", 1)):
+                continue  # só aparece no começo de uma frase: é palavra comum com maiúscula
+            contagem[nome] += 1
+    ordem = {nome: i for i, nome in enumerate(reversed(list(contagem)))}
+    return sorted(contagem, key=lambda n: (-contagem[n], -ordem[n]))
+
+
+def sementes(titulo: str, assunto: str = "") -> list[str]:
     """Os termos que vão para o autocompletar: o começo do assunto do título (as 2 primeiras palavras que importam) e os
     nomes próprios dele. "Por que Roma destruiu a própria obra-prima?" dá "roma destruiu" e "roma". Conferido no
     YouTube em 10/11: com 3 palavras ou mais o autocompletar quase nunca responde; com 2, traz "como roma destruiu cartago"."""
@@ -46,19 +98,41 @@ def sementes(titulo: str) -> list[str]:
     for i, p in enumerate(palavras):
         if i > 0 and p[:1].isupper() and p.lower() not in PARADAS and p.lower() not in lista:
             lista.append(p.lower())
-    return lista[:4]
+    if not assunto:
+        return lista[:4]
+    # tarefa 51: os nomes da pauta vêm primeiro, sozinhos e junto do assunto do canal (o nome próprio do título): "panteão"
+    # sozinho puxa Hollow Knight; "panteão roma" puxa "panteão de roma" (conferido no YouTube em 10/11)
+    ancora = next((p.lower() for i, p in enumerate(palavras) if i > 0 and p[:1].isupper() and p.lower() not in PARADAS), None)
+    extras: list[str] = []
+    for nome in nomes_proprios(assunto):
+        n = nome.lower()
+        if n == ancora or n in lista or n in extras:
+            continue
+        extras.append(n)
+        if ancora and ancora not in n.split():
+            extras.append(f"{n} {ancora}")
+        if len(extras) >= 6:
+            break
+    return (extras + [x for x in lista if x not in extras])[:8]
 
 
-def pesquisar(pasta: Path, titulo: str, sugestoes, conta=None, curto: bool = False) -> dict:
-    """A pesquisa, gravada em seo.json. Nada aqui derruba o pacote: o que falhar vira aviso. Curto: os mais vistos são
-    Shorts (até 4 minutos)."""
-    dados = {"sementes": sementes(titulo), "sugestoes": {}, "mais_vistos": [], "avisos": []}
+def pesquisar(pasta: Path, titulo: str, sugestoes, conta=None, curto: bool = False, assunto: str = "",
+              vocabulario: str = "") -> dict:
+    """A pesquisa, gravada em seo.json. Nada aqui derruba a etapa: o que falhar vira aviso. Curto: os mais vistos são
+    Shorts (até 4 minutos). Assunto: a pauta e o roteiro (os nomes viram sementes); vocabulário: o contexto do canal.
+    Da semente de uma palavra só fica o que tem outra palavra do assunto ("panteão de roma", e não "panteão hollow
+    knight")."""
+    dados = {"versao": VERSAO, "sementes": sementes(titulo, assunto), "sugestoes": {}, "mais_vistos": [], "avisos": []}
+    do_assunto = set(_palavras(f"{titulo}\n{assunto}\n{vocabulario}"))
     for termo in dados["sementes"]:
         try:
             lista = sugestoes.sugerir(termo)
-        except Exception as e:  # noqa: BLE001 (sem internet, ou o Google mudou: o pacote sai sem a pesquisa)
-            dados["avisos"].append(f"O autocompletar do YouTube não respondeu ({e}); o pacote saiu sem essa pesquisa.")
+        except Exception as e:  # noqa: BLE001 (sem internet, ou o Google mudou: a etapa segue sem a pesquisa)
+            dados["avisos"].append(f"O autocompletar do YouTube não respondeu ({e}); a etapa seguiu sem essa pesquisa.")
             break
+        if len(termo.split()) == 1:
+            proprias = set(_palavras(termo))
+            lista = [s for s in lista if (set(_palavras(s)) - proprias) & (do_assunto | COMPLEMENTOS)]
         if lista:
             dados["sugestoes"][termo] = lista
     if conta is not None and dados["sementes"]:
@@ -82,6 +156,34 @@ def _mais_vistos(conta, termo: str, avisos: list[str], curto: bool) -> list[dict
     except Exception as e:  # noqa: BLE001
         avisos.append(f"A busca dos títulos mais vistos não deu certo ({e}).")
         return []
+
+
+def ler(pasta: Path) -> dict | None:
+    """A pesquisa feita antes do roteiro (tarefa 51), para o pacote reaproveitar. None: não há, é antiga ou veio vazia."""
+    try:
+        dados = json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return dados if isinstance(dados, dict) and dados.get("versao") == VERSAO and dados.get("sugestoes") else None
+
+
+ROTULO = r"^[\s>*_\-]*{}[\s*_]*:[\s*_]*(.+?)[\s*_]*$"
+
+
+def embalagem(roteiro: str) -> dict:
+    """O título e a palavra-chave que o roteiro decidiu ("Título: ..." e "Palavra-chave: ..."), ou {} sem eles."""
+    achado = {}
+    for chave, rotulo in (("titulo", r"t[ií]tulo"), ("palavra_chave", r"palavra[\s-]*chave")):
+        if (m := re.search(ROTULO.format(rotulo), roteiro, re.IGNORECASE | re.MULTILINE)):
+            achado[chave] = m.group(1).strip().strip('"“”')
+    return achado
+
+
+def abre_com(fala: str, palavra_chave: str, palavras: int = 8) -> bool:
+    """A palavra-chave está nas primeiras palavras da fala (o que soa nos três primeiros segundos)?"""
+    comeco = " ".join(re.findall(r"[\w\-]+", _sem_acento(fala))[:palavras])
+    alvo = " ".join(re.findall(r"[\w\-]+", _sem_acento(palavra_chave)))
+    return bool(alvo) and re.search(rf"\b{re.escape(alvo)}\b", comeco) is not None
 
 
 def para_o_pedido(dados: dict) -> str:

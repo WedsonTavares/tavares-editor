@@ -16,6 +16,7 @@ Tarefa: grave o arquivo pautas-novas.json nesta pasta com 15 pautas novas, neste
               "notas": "- os fatos que o roteiro vai contar, um por linha\n- A conferir antes de gravar: o que você não confirmou em fonte"}}]}}
 - Priorize o que mais cresceu nos últimos 7 dias e o que mais deu views no modelo, sem copiar o mesmo vídeo duas vezes.
 - Confira os fatos principais em fonte; o que não confirmar vai numa linha "A conferir antes de gravar: ...".
+- Título (a embalagem): extremamente impactante e verdadeiro, com o nome exato que as pessoas buscam (o lugar, a obra, a pessoa: "Panteão", "Via Ápia") e um gancho forte: o segredo, a pergunta que incomoda, o número que surpreende ou o contraste. Varie a abertura entre as pautas: nada de todas começando igual (como "Como Roma...").
 - Passe os títulos pela skill humanizer.
 
 Ao terminar, acrescente ao CONTEXTO.md desta pasta, no formato do handoff, o critério do lote e o próximo passo (a sua aprovação das pautas).
