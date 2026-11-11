@@ -1,0 +1,116 @@
+"""Tarefa 67 (11/11, pedido do Wedson: "a gente não tá cuidando muito bem do áudio: música de fundo, efeito de transição...
+estão bem repetitivos"). No vídeo 01 do Lupa no Mapa: 118 efeitos em 81 s, 61 whoosh e 39 pop sempre iguais, 33 vezes dois
+efeitos colados (aos 16,2 s, cinco whooshes juntos, que somam e estouram) e nenhuma música. Os Shorts do GeoGlobeTales têm
+trilha do começo ao fim, uns 25 dB abaixo da voz, sem silêncio nas pausas.
+
+- A música abaixa quando a voz fala e volta nas pausas (em todo canal com música; o Roma em Mapas não tem).
+- No Atlas, os efeitos colados viram um só, o mesmo som não repete em menos de 0,3 s e cada repetição sai num tom um
+  pouco diferente. O satélite e o pergaminho (o Roma em Mapas) não mudam."""
+import importlib.util
+import json
+import math
+import struct
+import wave
+
+import numpy as np
+import pytest
+
+from tests.motores.conftest import MOTOR_MAPA, VOZ
+
+pytestmark = pytest.mark.lento
+
+
+@pytest.fixture(scope="module")
+def m():
+    spec = importlib.util.spec_from_file_location("motor_som_do_atlas", MOTOR_MAPA)
+    motor = importlib.util.module_from_spec(spec); spec.loader.exec_module(motor)
+    motor.recorte_do_mundo = lambda lon0, lon1, lat0, lat1: motor.Image.new("RGB", (8, 8))  # a base não importa aqui
+    return motor
+
+
+def gravar(caminho, segundos, partes, taxa=24000):
+    """Um WAV mono com tons: partes = [(início, fim, frequência, amplitude)]."""
+    amostras = []
+    for i in range(int(taxa * segundos)):
+        t = i / taxa
+        v = sum(a * math.sin(2 * math.pi * f * t) for ini, fim, f, a in partes if ini <= t < fim)
+        amostras.append(int(32000 * max(-1.0, min(1.0, v))))
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(caminho), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa)
+        w.writeframes(struct.pack(f"<{len(amostras)}h", *amostras))
+
+
+def projeto(tema, elementos, texto="Ele saiu do Chile e foi andando até a casa dele, passo a passo, sem parar nunca."):
+    return {"titulo": "Som", "arquivo_saida": "s.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165, "legendas": False,
+            "tema": tema, "cenas": [{"id": "S01", "texto": texto, "camera": [-60.0, -20.0, 1.5], "elementos": elementos}]}
+
+
+def video(m, pasta, proj, teste=True):
+    pasta.mkdir(parents=True, exist_ok=True)
+    return m.Video(proj, m.Linha(proj, str(pasta), teste=teste))
+
+
+LINHA = {"tipo": "linha", "pontos": [[-70.0, -50.0], [-60.0, -20.0]], "cor": "#ffd84d", "dur": 1.0}
+
+
+def test_no_atlas_os_efeitos_colados_viram_um_so_e_o_mesmo_som_nao_repete_logo(m, tmp_path):
+    juntos = [dict(LINHA, em="S01+0.5") for _ in range(5)]  # cinco whooshes no mesmo instante, como aos 16,2 s do Karl
+    seguidos = [{"tipo": "icone", "icone": "skull-crossed-bones", "pos": [-60.0, -20.0], "em": f"S01+{t}"}
+                for t in ("2.0", "2.1", "2.25", "2.5")]  # colado (sai), a 0,25 s do primeiro (sai) e a 0,5 s (fica)
+    elementos = juntos + seguidos
+
+    atlas = video(m, tmp_path / "atlas", projeto("atlas", elementos)).sfx()
+    satelite = video(m, tmp_path / "satelite", projeto("satelite", elementos)).sfx()
+
+    assert all(b[0] - a[0] >= 0.12 for a, b in zip(atlas, atlas[1:]))  # nada colado
+    assert all(not (a[1] == b[1] and b[0] - a[0] < 0.3) for a, b in zip(atlas, atlas[1:]))
+    assert sum(1 for e in atlas if e[1] == "whoosh") == 1 and sum(1 for e in atlas if e[1] == "pop") == 2
+    assert len(satelite) == 9  # o Roma em Mapas continua igual
+
+
+def efeitos_do_filtro(m, pasta, tema):
+    elementos = [{"tipo": "icone", "icone": "skull-crossed-bones", "pos": [-60.0, -20.0], "em": f"S01+{0.5 + 0.6 * i:.1f}"}
+                 for i in range(4)]
+    v = video(m, pasta, projeto(tema, elementos))
+    saida = pasta / "_render" / "audio_final.wav"
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    m.montar_audio(m.ffmpeg_bin(), v.proj, str(pasta), v.L, v, str(saida), True)
+    return (saida.parent / "audio_filtro.txt").read_text(encoding="utf-8")
+
+
+def test_no_atlas_cada_repeticao_do_efeito_sai_num_tom_um_pouco_diferente(m, tmp_path):
+    import re
+    atlas = efeitos_do_filtro(m, tmp_path / "atlas", "atlas")
+    satelite = efeitos_do_filtro(m, tmp_path / "satelite", "satelite")
+
+    tons = set(re.findall(r"asetrate=(\d+)", atlas))
+    assert len(tons) >= 3  # quatro pops, pelo menos três tons
+    assert "asetrate" not in satelite
+
+
+def banda(x, taxa, ini, fim, freq):
+    pedaco = x[int(ini * taxa):int(fim * taxa)]
+    espectro = np.abs(np.fft.rfft(pedaco * np.hanning(len(pedaco))))
+    f = np.fft.rfftfreq(len(pedaco), 1 / taxa)
+    return 20 * np.log10(espectro[(f > freq - 150) & (f < freq + 150)].sum() + 1e-9)
+
+
+def test_a_musica_abaixa_quando_a_voz_fala_e_volta_nas_pausas(m, tmp_path):
+    pasta = tmp_path / "trilha"
+    gravar(pasta / "audio" / "S01.wav", 4.0, [(0.0, 1.3, 300, 0.5)])  # a voz fala 1,3 s e para
+    gravar(pasta / "musica" / "trilha.wav", 8.0, [(0.0, 8.0, 5000, 0.5)])  # a trilha num tom que a voz não tem
+    v = video(m, pasta, projeto("atlas", []), teste=False)
+    saida = pasta / "_render" / "audio_final.wav"
+    saida.parent.mkdir(parents=True, exist_ok=True)
+
+    m.montar_audio(m.ffmpeg_bin(), v.proj, str(pasta), v.L, v, str(saida), False)
+
+    with wave.open(str(saida)) as w:
+        taxa, canais = w.getframerate(), w.getnchannels()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, canais)[:, 0].astype(float)
+    t0 = v.L.inicio["S01"]
+    falando = banda(x, taxa, t0 + 0.4, t0 + 1.2, 5000)
+    pausa = banda(x, taxa, t0 + 2.3, t0 + 3.3, 5000)
+    assert pausa - falando >= 4.0, (falando, pausa)  # a música desce sob a voz e sobe na pausa
+    assert pausa > falando - 40  # e não some

@@ -120,7 +120,8 @@ def criar_pasta_de_musica(canal: Path) -> None:
     (canal / "musica").mkdir(exist_ok=True)
     (canal / "musica" / "LEIA.txt").write_text(
         "Ponha aqui a música de fundo do canal (MP3, WAV, M4A ou OGG), por exemplo da Biblioteca de Áudio do YouTube,\n"
-        "que não gera reclamação de direitos. A montagem usa a primeira em ordem alfabética.\n", encoding="utf-8")
+        "que não gera reclamação de direitos. Ponha várias (6 a 10): cada vídeo leva a seguinte, pela ordem, e a música\n"
+        "abaixa sozinha quando a voz fala.\n", encoding="utf-8")
 
 
 def novo_nicho(con, perfil_id: int, base: Path, nome: str, descricao: str = "") -> tuple[int, Path]:

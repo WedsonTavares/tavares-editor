@@ -1104,7 +1104,8 @@ class Etapas:
 
     @staticmethod
     def _trazer_musica_do_canal(pasta: Path, video: dict, registrar) -> None:
-        """O motor usa a música da pasta do vídeo; sem música lá, vem a primeira da pasta de música do canal."""
+        """O motor usa a música da pasta do vídeo; sem música lá, vem uma da pasta de música do canal. Tarefa 67: a faixa
+        muda de vídeo para vídeo, pela ordem (antes, todo vídeo levava a primeira)."""
         audio = (".mp3", ".wav", ".m4a", ".ogg")
         destino = pasta / "musica"
         if destino.is_dir() and any(p.suffix.lower() in audio for p in destino.iterdir()):
@@ -1112,9 +1113,10 @@ class Etapas:
         do_canal = sorted(p for p in (Path(video["canal_pasta"]) / "musica").glob("*") if p.suffix.lower() in audio) \
             if (Path(video["canal_pasta"]) / "musica").is_dir() else []
         if do_canal:
+            faixa = do_canal[(int(video.get("numero") or 1) - 1) % len(do_canal)]
             destino.mkdir(exist_ok=True)
-            shutil.copy2(do_canal[0], destino / do_canal[0].name)
-            registrar(f"Música do canal: {do_canal[0].name}")
+            shutil.copy2(faixa, destino / faixa.name)
+            registrar(f"Música do canal: {faixa.name}")
         else:
             registrar("Sem música: a pasta musica do canal está vazia (o vídeo sai só com voz e efeitos).")
 

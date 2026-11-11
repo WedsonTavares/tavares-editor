@@ -3793,7 +3793,26 @@ class Video:
         for g in self.globos.values():
             ev.append((g['t0'], 'whoosh', 0.35))
             ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', 0.45))
-        return sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
+        ev = sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
+        return sem_efeitos_colados(ev) if self.tema == 'atlas' else ev
+
+# Tarefa 67 (o vídeo 01 do Lupa no Mapa: 33 vezes dois efeitos colados; aos 16,2 s, cinco whooshes juntos, que somam e
+# estouram): no Atlas, os efeitos colados viram um só (fica o mais forte) e o mesmo som não repete em menos de 0,3 s.
+COLADO_S, MESMO_SOM_S = 0.12, 0.3
+# e cada repetição do mesmo efeito sai num tom um pouco diferente (o ouvido percebe a cópia idêntica)
+TONS_DO_EFEITO = (1.0, 0.94, 1.06, 0.97, 1.03, 0.91)
+
+def sem_efeitos_colados(ev):
+    saida = []
+    for t, nome, ganho in ev:
+        if saida and t - saida[-1][0] < COLADO_S:
+            if ganho > saida[-1][2]:
+                saida[-1] = (saida[-1][0], nome, ganho)
+            continue
+        if any(n == nome and t - tt < MESMO_SOM_S for tt, n, _g in saida[-4:]):
+            continue
+        saida.append((t, nome, ganho))
+    return saida
 
 # ----------------------------------------------------------------- render paralelo
 _V = None
@@ -3842,13 +3861,20 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         filtros.append(f'anullsrc=r=48000:cl=stereo,atrim=0:{linha.total:.3f}[narr]')
     rot2 = ['[narr]']
     vol_sfx = float(proj.get('volume_efeitos', 0.55))
+    atlas, vezes = proj.get('tema') == 'atlas', {}
     for (tt, nome, g) in video.sfx():
         arq = os.path.join(ASSETS, 'sfx', nome + '.wav')
         if not os.path.exists(arq):
             continue
         entradas += ['-i', arq]
         ms = int(tt * 1000)
-        filtros.append(f'[{n}:a]volume={g * vol_sfx:.3f},adelay={ms}|{ms}[s{n}]'); rot2.append(f'[s{n}]'); n += 1
+        tom = ''
+        if atlas:  # tarefa 67: a repetição do mesmo efeito num tom um pouco diferente
+            f = TONS_DO_EFEITO[vezes.get(nome, 0) % len(TONS_DO_EFEITO)]
+            vezes[nome] = vezes.get(nome, 0) + 1
+            if f != 1.0:
+                tom = f'aresample=48000,asetrate={round(48000 * f)},aresample=48000,'
+        filtros.append(f'[{n}:a]{tom}volume={g * vol_sfx:.3f},adelay={ms}|{ms}[s{n}]'); rot2.append(f'[s{n}]'); n += 1
     musica = None
     md = os.path.join(pasta, 'musica')
     if os.path.isdir(md):
@@ -3858,7 +3884,12 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
     if musica:
         entradas += ['-stream_loop', '-1', '-i', musica]
         vm = float(proj.get('volume_musica', 0.09))
-        filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m]'); rot2.append('[m]'); n += 1
+        filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=in:d=1.0,afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m0]'); n += 1
+        # tarefa 67: a música abaixa quando a voz fala e volta nas pausas (como nos Shorts do GeoGlobeTales, que nunca ficam
+        # em silêncio entre as frases); a voz comanda pelo mesmo nível do loudnorm
+        filtros.append('[narr]aresample=48000,asplit=2[narr_mix][narr_sc]')
+        filtros.append('[m0][narr_sc]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=600[m]')
+        rot2[0] = '[narr_mix]'; rot2.append('[m]')
     # o teto do limitador fica em −1,9 dB, com folga para o AAC: o pico real tem de ficar abaixo de −1 dBTP (com 0,95, o
     # Short 07 saiu em −0,4); o nível automático, ligado por padrão no FFmpeg, fica desligado para não subir o som de volta
     filtros.append(f'{"".join(rot2)}amix=inputs={len(rot2)}:normalize=0:dropout_transition=0,atrim=0:{linha.total:.3f},'
