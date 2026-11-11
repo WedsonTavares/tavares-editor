@@ -102,6 +102,10 @@ A câmera do Atlas também anda como a do GeoGlobeTales (tarefa 62):
 - A viagem entre cenas demora conforme a distância e se afasta no meio.
 - Para um lugar muito longe (mais de uns 45 graus), a viagem vai sozinha pelo globo: afasta, gira e aproxima, como na abertura. Não precisa pôr `globo` para isso.
 
+Os painéis do Atlas (cartão, gráfico, barras, esquema, lupa, corte e a moldura da foto) saem como cartão branco, com texto escuro e letra moderna. O `pergaminho` e o `medalhao` são do visual antigo e não existem aqui: use o `cartao` e o `retrato`.
+
+O ritmo é o do GeoGlobeTales: algo muda a cada 1 ou 2 segundos, na palavra que a fala diz. Pode ser o país pintado, a linha andando, um ícone, um rótulo, uma etiqueta, a figurinha ou a câmera indo ao ponto. A conferência do desenho acusa o trecho de mais de 2,5 s sem nada novo.
+
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
 - a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;

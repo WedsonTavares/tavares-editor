@@ -462,6 +462,9 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                              "(use o nome do país em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
         if no.get("tipo") == "pintar":  # tarefa 59
             problemas.extend(_pintar(no, onde, projeto.get("tema")))
+        if projeto.get("tema") == "atlas" and no.get("tipo") in ("pergaminho", "medalhao"):  # tarefa 62: o papel antigo
+            troca = "o \"cartao\" (o cartão branco)" if no.get("tipo") == "pergaminho" else "o \"retrato\" (a foto no hexágono)"
+            problemas.append(f"{onde}: o {no.get('tipo').replace('medalhao', 'medalhão')} é do visual antigo; no Atlas, use {troca}")
         if no.get("tipo") in ("figurinha", "retrato"):  # tarefa 61
             problemas.extend(_figurinha(no, onde, projeto.get("tema")))
         if (nome := _do_atlas(no)) is not None:  # tarefa 60

@@ -89,12 +89,14 @@ def S(v):
     return v * ESCALA
 
 _fontes = {}
+ARQUIVOS_DAS_FONTES = {'titulo': 'Cinzel-Black.ttf', 'faixa': 'Cinzel-Bold.ttf', 'legenda': 'Montserrat-Black.ttf',
+                       'texto': 'Montserrat-ExtraBold.ttf', 'leve': 'Montserrat-SemiBold.ttf'}
+
 def fonte(nome, tam):
     tam = max(6, int(round(S(tam))))
     k = (nome, tam)
     if k not in _fontes:
-        arq = {'titulo': 'Cinzel-Black.ttf', 'faixa': 'Cinzel-Bold.ttf', 'legenda': 'Montserrat-Black.ttf',
-               'texto': 'Montserrat-ExtraBold.ttf', 'leve': 'Montserrat-SemiBold.ttf'}[nome]
+        arq = ARQUIVOS_DAS_FONTES[nome]
         _fontes[k] = ImageFont.truetype(os.path.join(FONTES, arq), tam)
     return _fontes[k]
 
@@ -1324,10 +1326,10 @@ class Cartao(Elemento):
         dd.rounded_rectangle((S(10), S(16), w + S(10), h + S(16)), S(26), fill=(20, 14, 10, 110))
         im = im.filter(ImageFilter.GaussianBlur(S(8)))
         dd = ImageDraw.Draw(im)
-        dd.rounded_rectangle((0, 0, w, h), S(26), fill=(243, 233, 207, 255), outline=(46, 34, 25, 255), width=int(S(5)))
+        dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
         y = S(40)
         if self.s.get('titulo'):
-            dd.text((w / 2, y + S(18)), self.s['titulo'], font=fonte('faixa', 44), fill=(120, 30, 24), anchor='mm')
+            dd.text((w / 2, y + S(18)), self.s['titulo'], font=fonte('faixa', 44), fill=DESTAQUE, anchor='mm')
             y += S(70)
         for ln in self.s['linhas']:
             kl = clamp((t - ln['_t']) / 0.9)
@@ -1340,9 +1342,9 @@ class Cartao(Elemento):
                     txt = f'{v:,}'.replace(',', '.')
                 else:
                     txt = str(alvo)
-                dd.text((S(170), y + S(66)), txt, font=fonte('titulo', 76), fill=(46, 34, 25), anchor='lm')
+                dd.text((S(170), y + S(66)), txt, font=fonte('titulo', 76), fill=TINTA, anchor='lm')
                 tw = dd.textlength(txt, font=fonte('titulo', 76))
-                dd.text((S(190) + tw, y + S(72)), ln.get('rotulo', ''), font=fonte('texto', 34), fill=(120, 30, 24), anchor='lm')
+                dd.text((S(190) + tw, y + S(72)), ln.get('rotulo', ''), font=fonte('texto', 34), fill=DESTAQUE, anchor='lm')
             y += S(132)
         x, yy = (S(540), S(self.s.get('y', 960))) if 'pos' not in self.s else self.pos(cx)
         colar(q, im, x, yy, 0.7 + 0.3 * k, a)
@@ -1361,14 +1363,14 @@ class Grafico(Elemento):
         dd = ImageDraw.Draw(im)
         dd.rounded_rectangle((S(10), S(16), w + S(10), h + S(16)), S(26), fill=(20, 14, 10, 110))
         im = im.filter(ImageFilter.GaussianBlur(S(8))); dd = ImageDraw.Draw(im)
-        dd.rounded_rectangle((0, 0, w, h), S(26), fill=(243, 233, 207, 255), outline=(46, 34, 25, 255), width=int(S(5)))
-        dd.text((w / 2, S(62)), self.s.get('titulo', 'PREÇO DA COMIDA'), font=fonte('faixa', 46), fill=(120, 30, 24), anchor='mm')
+        dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
+        dd.text((w / 2, S(62)), self.s.get('titulo', 'PREÇO DA COMIDA'), font=fonte('faixa', 46), fill=DESTAQUE, anchor='mm')
         ic = adesivo(self.s.get('icone', 'grain-bundle'), S(150), '#c8962e')
         im.alpha_composite(ic, (int(S(40)), int(S(200))))
         # eixo
         gx0, gy0, gx1, gy1 = S(250), S(130), S(720), S(470)
-        dd.line((gx0, gy1, gx1, gy1), fill=(46, 34, 25), width=int(S(4)))
-        dd.line((gx0, gy0, gx0, gy1), fill=(46, 34, 25), width=int(S(4)))
+        dd.line((gx0, gy1, gx1, gy1), fill=TINTA, width=int(S(4)))
+        dd.line((gx0, gy0, gx0, gy1), fill=TINTA, width=int(S(4)))
         pts = [(0, .55), (.12, .62), (.25, .7), (.38, .8), (.5, .9), (.56, .92), (.64, .55), (.74, .38), (.86, .3), (1, .26)]
         kk = clamp((t - self.t0 - 0.2) / 0.8) * 0.56 + clamp((t - self.tq) / 1.0) * 0.44
         vis = [p for p in pts if p[0] <= kk]
@@ -1382,7 +1384,7 @@ class Grafico(Elemento):
             if len(xy) >= 2:
                 cor = (176, 52, 43) if kk < 0.57 else (60, 120, 70)
                 dd.line(xy, fill=cor, width=int(S(10)), joint='curve')
-            dd.ellipse((xy[-1][0] - S(12), xy[-1][1] - S(12), xy[-1][0] + S(12), xy[-1][1] + S(12)), fill=(46, 34, 25))
+            dd.ellipse((xy[-1][0] - S(12), xy[-1][1] - S(12), xy[-1][0] + S(12), xy[-1][1] + S(12)), fill=TINTA)
         if t > self.tq + 0.6:
             seta = adesivo('arrow-down' if os.path.exists(os.path.join(ASSETS, 'icones', 'arrow-down.png')) else 'chart', S(110), '#3c7846')
             im.alpha_composite(seta, (int(w - S(170)), int(S(110))))
@@ -1472,11 +1474,11 @@ class Barras(Elemento):
         dd = ImageDraw.Draw(im)
         dd.rounded_rectangle((S(10), S(16), w + S(10), h + S(16)), S(26), fill=(20, 14, 10, 110))
         im = im.filter(ImageFilter.GaussianBlur(S(8))); dd = ImageDraw.Draw(im)
-        dd.rounded_rectangle((0, 0, w, h), S(26), fill=(243, 233, 207, 255), outline=(46, 34, 25, 255), width=int(S(5)))
+        dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
         y = S(50)
         for b in self.s['barras']:
             kb = self.enchida(b, t)
-            dd.text((S(40), y + S(18)), b['rotulo'], font=fonte('texto', 36), fill=(46, 34, 25), anchor='lm')
+            dd.text((S(40), y + S(18)), b['rotulo'], font=fonte('texto', 36), fill=TINTA, anchor='lm')
             bw = (w - S(80)) * b['frac'] * kb
             dd.rounded_rectangle((S(40), y + S(50), S(40) + max(S(16), bw), y + S(100)), S(12), fill=hexcor(b.get('cor', '#a8261f')))
             if kb > 0.6:
@@ -1485,7 +1487,7 @@ class Barras(Elemento):
                 if bw > tv + S(50):
                     dd.text((S(40) + bw - S(20), y + S(77)), b['valor'], font=fv, fill=(255, 246, 228), anchor='rm')
                 else:
-                    dd.text((S(40) + max(S(16), bw) + S(16), y + S(77)), b['valor'], font=fv, fill=(46, 34, 25), anchor='lm')
+                    dd.text((S(40) + max(S(16), bw) + S(16), y + S(77)), b['valor'], font=fv, fill=TINTA, anchor='lm')
             y += S(150)
         x, yy = S(540), S(self.s.get('y', 960))
         colar(q, im, x, yy, 0.7 + 0.3 * k, a)
@@ -1673,6 +1675,25 @@ class Territorio(Elemento):
 # ----------------------------------------------------------------- desenhos da tarefa 34: área, linha, lupa e corte
 TINTA = (46, 34, 25)            # o marrom do contorno da costa
 PAPEL = (243, 233, 207)         # o creme dos painéis
+DESTAQUE = (120, 30, 24)        # o vermelho-escuro dos títulos e rótulos dos painéis
+PAPEL_JANELA = (238, 229, 203)  # o papel de desenho do esquema
+PAPEL_GRADE = (225, 213, 184)   # a quadrícula dele
+# tarefa 62 (11/11, o painel "A REGRA" do vídeo 01 do Lupa no Mapa saiu em papel e letra antiga): no Atlas, os painéis saem
+# como no GeoGlobeTales, cartão branco, texto escuro e letra Montserrat. O pergaminho e o satélite ficam com o papel.
+ESTILO_CLASSICO = {'PAPEL': PAPEL, 'TINTA': TINTA, 'DESTAQUE': DESTAQUE, 'PAPEL_JANELA': PAPEL_JANELA, 'PAPEL_GRADE': PAPEL_GRADE}
+ESTILO_MODERNO = {'PAPEL': (250, 251, 253), 'TINTA': (29, 36, 51), 'DESTAQUE': (215, 38, 61), 'PAPEL_JANELA': (241, 244, 248),
+                  'PAPEL_GRADE': (222, 228, 236)}
+FONTES_CLASSICAS = dict(ARQUIVOS_DAS_FONTES)
+FONTES_MODERNAS = {**FONTES_CLASSICAS, 'titulo': 'Montserrat-Black.ttf', 'faixa': 'Montserrat-ExtraBold.ttf'}
+
+def usar_estilo(moderno):
+    """As cores e as letras dos painéis do vídeo (o motor desenha um vídeo por processo): as modernas no Atlas."""
+    cores, fontes = (ESTILO_MODERNO, FONTES_MODERNAS) if moderno else (ESTILO_CLASSICO, FONTES_CLASSICAS)
+    if ARQUIVOS_DAS_FONTES == fontes and PAPEL == cores['PAPEL']:
+        return
+    globals().update(cores)
+    ARQUIVOS_DAS_FONTES.clear(); ARQUIVOS_DAS_FONTES.update(fontes)
+    _fontes.clear(); _cache.clear()
 AGUA = '#3f6f8f'
 ESTILOS_DE_AREA = {             # preenchimento, contorno, padrão por dentro
     'agua': (AGUA, TINTA, 'ondas'), 'lama': ('#7a6a45', TINTA, 'pontos'), 'campo': ('#8fa052', TINTA, 'listras'),
@@ -2303,12 +2324,12 @@ class Esquema(Elemento):
         im = im.filter(ImageFilter.GaussianBlur(S(8))); dd = ImageDraw.Draw(im)
         dd.rounded_rectangle((0, 0, w, h), S(26), fill=PAPEL + (255,), outline=TINTA + (255,), width=int(S(5)))
         if self.s.get('titulo'):
-            dd.text((w / 2, S(40)), self.s['titulo'], font=fonte('faixa', 40), fill=(120, 30, 24), anchor='mm')
-        janela = Image.new('RGBA', (int(ww), int(wh)), (238, 229, 203, 255))
+            dd.text((w / 2, S(40)), self.s['titulo'], font=fonte('faixa', 40), fill=DESTAQUE, anchor='mm')
+        janela = Image.new('RGBA', (int(ww), int(wh)), PAPEL_JANELA + (255,))
         dj = ImageDraw.Draw(janela)
         for i in range(0, int(max(ww, wh)), max(4, int(S(40)))):  # a quadrícula fraca do papel de desenho técnico
-            dj.line((i, 0, i, wh), fill=(225, 213, 184, 255), width=1)
-            dj.line((0, i, ww, i), fill=(225, 213, 184, 255), width=1)
+            dj.line((i, 0, i, wh), fill=PAPEL_GRADE + (255,), width=1)
+            dj.line((0, i, ww, i), fill=PAPEL_GRADE + (255,), width=1)
         P = lambda x, y: (x * ww, (1 - y) * wh)
         for p, tp, dur, tf, tpul in self.partes:
             self._parte(janela, p, P, t, tp, dur, tf, tpul)
@@ -3076,6 +3097,7 @@ class Video:
     def __init__(self, proj, linha):
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
+        usar_estilo(self.tema == 'atlas')  # tarefa 62: os painéis modernos do Atlas
         self.mapa = MapaSatelite(proj) if self.tema in SATELITES else Mapa()
         self.mapa.tema = self.tema  # tarefa 60: o elemento no Atlas usa o texto do GeoGlobeTales
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
@@ -3724,6 +3746,7 @@ EXPLICACAO_DESDE_S = 5.0
 CENA_CURTA_S = 2.0     # a batida curta ("A solução? Números.") pode ser só o título
 COLADOS = 60           # px: dois painéis mais perto que isso, um sobre o outro ou lado a lado, parecem um painel só
 CAMERA_PARADA_S = 15.0 # o mesmo enquadramento por mais que isso deixa o vídeo parado (Short 07: 23 s)
+PARADO_S = 2.5         # tarefa 62: no Atlas, mais que isso sem nada entrar, sair, mudar ou se mexer deixa o vídeo parado
 LUPA_VAZIA_S = 1.2     # a lupa na tela há tanto tempo sem nada dentro
 FOLHA_COLUNAS, FOLHA_LINHAS, MINIATURA = 3, 2, (360, 640)
 
@@ -3848,6 +3871,47 @@ def checar_instante(video, t):
                                 f"medida num cartão, numa lupa ou num corte.", [], None))
     return achados
 
+def trechos_parados(video, linha):
+    """Tarefa 62: os trechos de mais de PARADO_S em que nada entra, sai, muda ou se mexe na tela. Conta a entrada e a
+    saída de cada elemento, os eventos (a cor que troca, o lago que encolhe), as partes do esquema, a linha se desenhando,
+    o retrato andando e a câmera viajando ou seguindo a linha. A legenda e o avanço lento da câmera não contam."""
+    faixas = []
+    for e in video.elems:
+        faixas.append((e.t0, e.t0 + 0.3))
+        if e.t1 < linha.total - 0.5:
+            faixas.append((e.t1, e.t1 + 0.3))
+        for ev in getattr(e, 'eventos', None) or []:
+            te = ev.get('_t') if isinstance(ev, dict) else ev[1]
+            if te is not None:
+                faixas.append((te, te + 0.3))
+        for _parte, tp, *_ in getattr(e, 'partes', None) or []:
+            faixas.append((tp, tp + 0.3))
+        for _fluxo, te, _ in getattr(e, 'fluxos', None) or []:
+            faixas.append((te, te + 0.6))
+        if isinstance(e, Traco):
+            faixas.append((e.t0, e.t0 + e.dur))
+        if isinstance(e, Retrato) and e.t_anda is not None:
+            faixas.append((e.t_anda, e.t_anda + e.dur_anda))
+        if isinstance(e, Pintar) and len(e.lugares) > 1:
+            faixas.append((e.t0, e.t0 + e.passo * (len(e.lugares) - 1) + e.entra))
+    for i, cid in enumerate(linha.ordem):
+        if i in video.viagens:
+            faixas.append((linha.inicio[cid], linha.inicio[cid] + video.viagens[i]['dur']))
+        if cid in video.globos:
+            g = video.globos[cid]
+            faixas.append((g['t0'], g['t0'] + g['dur']))
+    for s in video.seguidas:
+        faixas.append((s['t0'], s['t0'] + s['dur']))
+    fim = linha.total - 0.3
+    parados, ate = [], 0.0
+    for a, b in sorted(faixas):
+        if a - ate > PARADO_S and ate < fim:
+            parados.append((ate, min(a, fim)))
+        ate = max(ate, b)
+    if fim - ate > PARADO_S:
+        parados.append((ate, fim))
+    return [(a, b) for a, b in parados if b - a > PARADO_S]
+
 def revisar(proj, pasta):
     """Folhas de contato de todas as cenas e o relatório do que estraga o vídeo, em quadro-chave/revisao/."""
     global ESCALA, W, H
@@ -3922,6 +3986,16 @@ def revisar(proj, pasta):
             camera_parada(grupo)
             grupo = [cid]
     camera_parada(grupo)
+    # tarefa 62 (pedido do Wedson em 11/11: "muitas animações, várias variações, sincronia, fluidez"): no GeoGlobeTales algo
+    # entra ou se mexe a cada 1 ou 2 segundos. No Atlas, o trecho maior que PARADO_S sem nada novo volta para a IA.
+    if video.tema == 'atlas':
+        for a, b in trechos_parados(video, linha):
+            cid = linha.ordem[video.cena_de(a + 0.05)]
+            anotar(('parado', round(a, 1)), 'parado', cid, a,
+                   f'De {a:.1f} s a {b:.1f} s ({b - a:.1f} s) nada novo entra nem se mexe na tela, e o vídeo parece parado. '
+                   'No Atlas, algo muda a cada 1 ou 2 segundos, na palavra que a fala diz: o país pintado, a linha andando, '
+                   'um ícone, um rótulo, uma etiqueta, a figurinha, ou a câmera indo ao ponto de que a fala trata.')
+            problemas[('parado', round(a, 1))]['ate'] = round(b, 1)
     # tarefa 56, Short 17: dos 5 s em diante, a porta, o ingresso e o fluxo do Coliseu ficaram em título, cartão e texto.
     # A cena do meio (nem o gancho, nem o fecho) que só mostra texto sobre o mapa volta para a IA desenhar o que a fala conta.
     for cid in linha.ordem[1:-1]:

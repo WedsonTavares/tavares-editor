@@ -1414,7 +1414,9 @@ class Etapas:
                     "e anda pelo \"caminho\"); a foto vem do Commons pelo nome do arquivo em \"imagem\". O objeto ou o desenho "
                     "para a piada (a pimenta deitada sobre o Chile, o país com olhos) vira \"figurinha\" com \"gerar\", o pedido "
                     "em inglês, que o painel desenha e recorta. O visual é moderno do começo ao fim: fotos em "
-                    "cor, nada de gravura. As \"zonas\" são só do pergaminho. O painel põe \"tema\": \"atlas\" no projeto.")
+                    "cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem como cartão branco com letra "
+                    "moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato). As \"zonas\" são só do "
+                    "pergaminho. O painel põe \"tema\": \"atlas\" no projeto.")
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "

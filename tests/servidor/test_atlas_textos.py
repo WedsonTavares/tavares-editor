@@ -94,3 +94,15 @@ def test_a_camera_que_segue_errada_diz_o_que_falta(tmp_path, elemento, tema, tre
 def test_o_pedido_do_atlas_ensina_a_camera_que_segue_e_o_satelite_nao():
     assert "\"seguir\"" in Etapas._visual_do_mapa({"tema_mapa": "atlas"})
     assert "seguir" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})
+
+
+@pytest.mark.parametrize("elemento, trecho", [
+    ({"tipo": "pergaminho", "texto": "A REGRA"}, "use o \"cartao\""),
+    ({"tipo": "medalhao", "texto": "KARL", "icone": "person"}, "use o \"retrato\""),
+])
+def test_no_atlas_o_papel_antigo_vira_cartao_e_retrato(tmp_path, elemento, trecho):
+    """Tarefa 62: o pergaminho e o medalhão são do visual antigo; no Atlas, a IA troca pelo cartão e pelo retrato."""
+    with pytest.raises(ProjetoInvalido) as erro:
+        validar(tmp_path, elemento)
+
+    assert trecho in str(erro.value)
