@@ -885,6 +885,42 @@ def texto_moderno(txt, f, cor=(255, 255, 255), contorno=2):
         _cache[k] = im
     return _cache[k]
 
+AMARELO_DA_LEGENDA = (255, 214, 77)  # a palavra da vez, a mesma da legenda do pergaminho e do satélite
+
+def legenda_do_atlas(palavras, atual, tam):
+    """12/11: a legenda do Atlas, palavra por palavra: Montserrat ExtraBold, branca, com contorno escuro e a sombra suave do
+    texto moderno; a palavra de índice "atual" (-1: nenhuma) sai em amarelo, um pouco acima. Larga demais, a letra encolhe
+    para caber na tela."""
+    d = ImageDraw.Draw(Image.new('L', (1, 1)))
+    c = max(1, round(S(5)))
+    f = fonte('texto', tam)
+    larg = [d.textlength(p, font=f) for p in palavras]; esp = d.textlength(' ', font=f)
+    total = sum(larg) + esp * (len(palavras) - 1)
+    lim = S(960)
+    if total > lim:  # palavra muito longa: reduz a fonte, como na legenda do Roma
+        f = fonte('texto', int(tam * lim / total))
+        larg = [d.textlength(p, font=f) for p in palavras]; esp = d.textlength(' ', font=f)
+        total = sum(larg) + esp * (len(palavras) - 1)
+    _l, topo, _r, base = d.textbbox((0, 0), 'ÁÉgjpq', font=f, stroke_width=c)
+    sobe, m = int(S(5)), int(S(16))
+    im = Image.new('RGBA', (int(total + 2 * (c + m)), int(base - topo + sobe + 2 * m)), (0, 0, 0, 0))
+    y0 = m + sobe - topo
+    sombra = Image.new('L', im.size, 0)
+    ds = ImageDraw.Draw(sombra)
+    x = m + c
+    for p, lw in zip(palavras, larg):
+        ds.text((x + S(2), y0 + S(4)), p, font=f, fill=170, stroke_width=c)
+        x += lw + esp
+    im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(5))))
+    dt = ImageDraw.Draw(im)
+    x = m + c
+    for i, (p, lw) in enumerate(zip(palavras, larg)):
+        cor = AMARELO_DA_LEGENDA if i == atual else (255, 255, 255)
+        dt.text((x, y0 - (sobe if i == atual else 0)), p, font=f, fill=cor + (255,), stroke_width=c,
+                stroke_fill=(20, 20, 20, 230))
+        x += lw + esp
+    return im
+
 def bandeira_de(nome):
     """Tarefa 60: a imagem da bandeira do país ("Reino Unido", "United Kingdom" ou "GBR"), de assets/bandeiras (domínio
     público, do flagcdn.com; ver scripts/baixar_bandeiras.py). None se não houver."""
@@ -3832,14 +3868,19 @@ class Video:
             x += lw + esp
 
     def desenhar_bloco_atlas(self, q, bloco, t):
-        """Tarefa 60: a legenda do GeoGlobeTales: pequena, branca, como se fala (sem caixa alta), com sombra suave, a 71%
-        da altura, entrando e saindo num fade curto, sem a palavra em amarelo."""
+        """Tarefa 60: a legenda do GeoGlobeTales: como se fala (sem caixa alta), com sombra suave, a 71% da altura, entrando
+        e saindo num fade curto. 12/11 (pedido do Wedson: "a legenda do modo atlas está bem magrinha, dá para melhorar,
+        inclusive adicionar o efeito amarelo nas palavras enquanto passam, igual na versão do mapa em Roma"): a letra
+        grossa, com contorno escuro, e a palavra da vez em amarelo, um pouco acima, como no Roma em Mapas."""
         a = min(clamp((t - bloco[0][1] + 0.05) / 0.15), clamp((bloco[-1][2] + 0.3 - t) / 0.15))
         if a <= 0.01:
             return
-        f = fonte('leve', self.proj.get('tam_legenda_atlas', 46))
-        texto = ' '.join(w.rstrip('.,;:') for w, _s, _e in bloco)  # a legenda deles não tem pontuação (só ? e !)
-        im = texto_moderno(texto, f, (246, 246, 246), 1)
+        palavras = tuple(w.rstrip('.,;:') for w, _s, _e in bloco)  # a legenda deles não tem pontuação (só ? e !)
+        atual = next((i for i, (_w, s_, e) in enumerate(bloco) if s_ - 0.03 <= t < e + 0.02), -1)
+        chave = (palavras, atual)
+        if getattr(self, '_legenda_atlas', (None, None))[0] != chave:  # só a última: a memória do render não cresce
+            self._legenda_atlas = (chave, legenda_do_atlas(palavras, atual, self.proj.get('tam_legenda_atlas', 58)))
+        im = self._legenda_atlas[1]
         x, y = S(540), S(self.proj.get('y_legenda_atlas', 1365))
         if _REG is not None:
             _REG.append(('legenda', (x - im.width / 2 + S(14), y - im.height / 2 + S(14), x + im.width / 2 - S(14),

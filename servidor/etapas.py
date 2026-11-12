@@ -1466,7 +1466,7 @@ class Etapas:
                     "e vai até outro lugar num evento \"mover\", no tamanho real. Cada lado da história tem a sua cor viva "
                     "(verde e laranja, como a referência mostra). O \"destaque\" (o contorno branco com brilho) chama a atenção para "
                     "um país sem pintar. São as fronteiras de hoje: o território de outra época vai com área ou linha. O texto "
-                    "também é o deles: a legenda sai pequena e branca, e o título vira o ano grande em letra moderna; para o número "
+                    "também é o deles: a legenda sai na letra moderna, grossa, com a palavra da vez em amarelo, e o título vira o ano grande em letra moderna; para o número "
                     "que surpreende, use a \"etiqueta\" (\"27 anos\" na caixa vermelha e \"andando\" embaixo); para a cidade, o "
                     "\"rotulo\" com \"bandeira\" (o alfinete com a bandeira do país); para o nome da estrada ou do rio, o \"texto\" "
                     "na \"linha\" (com \"so_texto\", só as letras ao longo do país). A rota que atravessa o mapa (a caminhada, a "

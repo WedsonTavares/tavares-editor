@@ -207,6 +207,11 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - Ao criar, o bloco "Próximo vídeo" na lista do canal.
        - Ao refazer, a janelinha do Refazer no Roteiro e no Quadro-chave.
        - O canal e os vídeos prontos não mudam.
+     - 12/11, **tarefa 73, a legenda do Atlas** ("está bem magrinha... o efeito amarelo nas palavras, igual no Roma"):
+       - letra grossa (Montserrat ExtraBold 58), com contorno escuro;
+       - a palavra da vez em amarelo;
+       - continua sem caixa alta e no mesmo lugar;
+       - o pergaminho e o satélite não mudam.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

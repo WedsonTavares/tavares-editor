@@ -25,14 +25,19 @@ def projeto(pasta, tema, elementos):
     return pasta, tempos(lista)
 
 
-def test_a_legenda_do_atlas_e_branca_e_a_do_satelite_tem_a_palavra_amarela(tmp_path, ambiente):
+def test_a_legenda_do_atlas_e_grossa_e_tem_a_palavra_da_vez_em_amarelo(tmp_path, ambiente):
+    """12/11, pedido do Wedson: "a legenda do modo atlas está bem magrinha, dá para melhorar, inclusive adicionar o efeito
+    amarelo nas palavras enquanto passam, igual na versão do mapa em Roma". A legenda do Atlas continua como se fala (sem
+    caixa alta), com a sombra suave e no mesmo lugar; ganha a letra grossa com contorno escuro e a palavra da vez em
+    amarelo. A do satélite (o Roma em Mapas) não muda."""
     (atlas, t), (satelite, _) = projeto(tmp_path / "atlas", "atlas", []), projeto(tmp_path / "satelite", "satelite", [])
     instante = t["S01"][0] + 2 * 60 / 165 + 0.1  # na terceira palavra
 
     no_atlas, = quadros(atlas, ambiente, instante)
     no_satelite, = quadros(satelite, ambiente, instante)
 
-    assert contar(no_atlas, AMARELO, LEGENDA, 30) < 50 and contar(no_atlas, BRANCO, LEGENDA, 20) > 1500
+    assert contar(no_atlas, AMARELO, LEGENDA, 30) > 1500  # a palavra da vez (antes, nenhum ponto amarelo)
+    assert contar(no_atlas, BRANCO, LEGENDA, 20) > 3500  # as outras duas, mais grossas que as três finas de antes (2.874)
     assert contar(no_satelite, AMARELO, LEGENDA, 30) > 1500
 
 
