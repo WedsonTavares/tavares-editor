@@ -298,6 +298,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/escolha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Escolher
+         * @description 12/11: o visual e a duração só deste vídeo, que valem do próximo roteiro ou quadro-chave em diante (o Refazer);
+         *     o canal e os outros vídeos não mudam.
+         */
+        put: operations["escolher_api_videos__video_id__escolha_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/pautas/{numero}": {
         parameters: {
             query?: never;
@@ -2092,6 +2113,16 @@ export interface components {
             /** Nicho Id */
             nicho_id?: number | null;
         };
+        /**
+         * EscolhaDoVideo
+         * @description 12/11, pedido do Wedson: antes de refazer, o visual e a duração só deste vídeo. None volta ao padrão do canal.
+         */
+        EscolhaDoVideo: {
+            /** Visual */
+            visual?: ("pergaminho" | "satelite" | "atlas") | null;
+            /** Duracao */
+            duracao?: (60 | 90) | null;
+        };
         /** Escolhido */
         Escolhido: {
             nicho: components["schemas"]["Nicho"];
@@ -3209,6 +3240,10 @@ export interface components {
              * @default false
              */
             publicado?: boolean;
+            /** Tema Proprio */
+            tema_proprio?: string | null;
+            /** Duracao Propria */
+            duracao_propria?: number | null;
         };
         /** VideoDeSucesso */
         VideoDeSucesso: {
@@ -3240,6 +3275,10 @@ export interface components {
              * @default
              */
             titulo?: string;
+            /** Visual */
+            visual?: ("pergaminho" | "satelite" | "atlas") | null;
+            /** Duracao */
+            duracao?: (60 | 90) | null;
             /** Pauta */
             pauta?: number | null;
             /**
@@ -3875,6 +3914,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Video"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_api_videos__video_id__escolha_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscolhaDoVideo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

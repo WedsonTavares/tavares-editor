@@ -203,6 +203,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o roteiro se relê antes de ser entregue;
        - o CTA é o botão de curtir com som (pop, clique e ding), sem fala;
        - skills dos canais: Roma v4, Lupa v3.
+     - 12/11, **tarefa 72, o visual e a duração de um vídeo só** ("escolher na hora de criar ou refazer, em vez de tudo pelo canal"). O vídeo pode ter visual (pergaminho, satélite ou Atlas) e duração (1 min ou 1 min e meio) próprios. Vazio é o padrão do canal.
+       - Ao criar, o bloco "Próximo vídeo" na lista do canal.
+       - Ao refazer, a janelinha do Refazer no Roteiro e no Quadro-chave.
+       - O canal e os vídeos prontos não mudam.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

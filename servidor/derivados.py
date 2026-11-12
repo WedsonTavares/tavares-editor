@@ -151,8 +151,10 @@ def criar_versoes_de_gancho(etapas, video: dict) -> list[int]:
         with etapas.ctx.banco.conexao() as con:
             irma_id, numero, pasta_irma = novo_video(con, video["canal_id"], Path(video["canal_pasta"]), video["titulo"],
                                                      video["jeito"])
-            con.execute("UPDATE video SET formato_proprio = ?, pai_id = ?, relacao = 'gancho', variante = ? WHERE id = ?",
-                        (video.get("formato_proprio"), video["id"], letra, irma_id))
+            con.execute("UPDATE video SET formato_proprio = ?, pai_id = ?, relacao = 'gancho', variante = ?, tema_proprio = ?,"
+                        " duracao_propria = ? WHERE id = ?",  # 12/11: a irmã fica com o visual e a duração do original
+                        (video.get("formato_proprio"), video["id"], letra, video.get("tema_proprio"),
+                         video.get("duracao_propria"), irma_id))
             etapas.criar_do_video(con, irma_id, video["jeito"])
             etapas.dar_por_feitas(con, irma_id, 9)  # tudo pronto do original; a 10 refaz só o começo
             ajuste = etapas._etapa_do_video(con, irma_id, "ajustes")

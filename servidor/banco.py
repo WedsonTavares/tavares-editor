@@ -135,7 +135,9 @@ class Banco:
                  "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
                  "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")],
                  # tarefa 24: o corte vertical filho e a versão de gancho. O filho vertical de um Longo tem formato próprio.
-                 "video": [("formato_proprio", "TEXT"), ("pai_id", "INTEGER"), ("relacao", "TEXT"), ("variante", "TEXT")]}
+                 "video": [("formato_proprio", "TEXT"), ("pai_id", "INTEGER"), ("relacao", "TEXT"), ("variante", "TEXT"),
+                           # 12/11, pedido do Wedson: o visual e a duração escolhidos só para este vídeo (vazio: os do canal)
+                           ("tema_proprio", "TEXT"), ("duracao_propria", "INTEGER")]}
         for tabela, colunas in novas.items():
             existentes = {linha["name"] for linha in con.execute(f"PRAGMA table_info({tabela})")}
             for nome, tipo in colunas:

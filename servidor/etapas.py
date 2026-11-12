@@ -324,7 +324,9 @@ class Etapas:
         return dict(con.execute(
             f"SELECT v.*, c.nome AS canal_nome, c.pasta AS canal_pasta, {FORMATO_DO_VIDEO} AS formato,"
             " c.estilo, c.canal_modelo, c.youtube_link AS canal_youtube, n.perfil_id,"
-            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, c.tema_mapa, c.duracao_short, n.nome AS nicho_nome,"
+            " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, n.nome AS nicho_nome,"
+            # 12/11: o visual e a duração do vídeo, se ele tiver os dele; senão, os do canal (como sempre foi)
+            " COALESCE(v.tema_proprio, c.tema_mapa) AS tema_mapa, COALESCE(v.duracao_propria, c.duracao_short) AS duracao_short,"
             " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())

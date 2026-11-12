@@ -148,6 +148,8 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState<number | string | null>(null);
   const [jeito, setJeito] = useState<"pauta" | "material">("pauta");  // decisão Q37: o vídeo novo pergunta o jeito
+  const [escolha, setEscolha] = useState<Escolha>(ESCOLHA_DO_CANAL);  // 12/11: o visual e a duração só do próximo vídeo
+  useEffect(() => { setEscolha(ESCOLHA_DO_CANAL); }, [canal.id]);
   const [apagando, setApagando] = useState<Video | null>(null);
   const [aviso, setAviso] = useState("");
 
@@ -171,9 +173,11 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         || (e.dados.alvo_tipo === "canal" && e.dados.alvo_id === canal.id)) carregar();
   });
 
-  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material"; ficha?: string },
+  const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material"; ficha?: string;
+                               visual?: Visual | null; duracao?: 60 | 90 | null },
                        qual: number | string) => {
     setEnviando(qual); setErro("");
+    if (!body.ficha && body.jeito !== "material") body = { ...body, ...corpoDaEscolha(escolha) };
     const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body });
     setEnviando(null);
     if (error || !data) { setErro(mensagemDeErro(error)); carregar(); return; }
@@ -232,6 +236,14 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
           ))}
         </div>
       </section>
+
+      {temEscolha(canal) && (
+        <section className="secao-canal">
+          <h4>Próximo vídeo</h4>
+          <SeletoresDoVideo canal={canal} escolha={escolha} aoMudar={setEscolha} />
+          <span className="dica">Vale para o próximo vídeo criado aqui (pela pauta ou pelo título). O padrão do canal fica como está.</span>
+        </section>
+      )}
 
       {paraAprovar.length > 0 && (
         <section className="secao-canal">
@@ -808,9 +820,10 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
   const [erro, setErro] = useState("");
   const [reprovando, setReprovando] = useState<Etapa | null>(null);
   const [narrando, setNarrando] = useState<Etapa | null>(null);
+  const [refazendo, setRefazendo] = useState<Etapa | null>(null);  // 12/11: o Refazer com o visual e a duração do vídeo
   const fila = useFila();
   const rodandoAqui = fila?.itens.find((i) => i.estado === "rodando" && etapas.some((e) => e.id === i.etapa_id));
-  emAcao.current = !!(reprovando || narrando);
+  emAcao.current = !!(reprovando || narrando || refazendo);
   useEffect(() => () => { emAcao.current = false; }, [emAcao]);
 
   const carregar = useCallback(async () => {
@@ -902,7 +915,8 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
                   }}><ClipboardCopy size={14} /> Copiar pedido</button>
                 )}
                 {!e.pela_aba && ["concluida", "esperando_aprovacao"].includes(e.estado) && (
-                  <button className="botao" onClick={() => acao(e, "refazer")} title="Guarda a versão atual em versoes/ e roda de novo">
+                  <button className="botao" title="Guarda a versão atual em versoes/ e roda de novo"
+                          onClick={() => (alvo.tipo === "video" && canal && refazComEscolha(e, canal) ? setRefazendo(e) : acao(e, "refazer"))}>
                     <RotateCcw size={14} /> Refazer
                   </button>
                 )}
@@ -913,7 +927,89 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
       </ol>
       {reprovando && <Reprovar etapa={reprovando} aoFechar={() => { setReprovando(null); carregar(); }} />}
       {narrando && <ConfirmarVoz etapa={narrando} canal={canal} aoFechar={() => { setNarrando(null); carregar(); }} />}
+      {refazendo && canal && <RefazerComEscolha etapa={refazendo} canal={canal} videoId={alvo.id}
+                                                aoFechar={() => { setRefazendo(null); carregar(); }} />}
     </div>
+  );
+}
+
+/* 12/11, pedido do Wedson: o visual e a duração escolhidos só para um vídeo, na hora de criar ou de refazer. Vazio ("")
+   é o padrão do canal, como sempre foi; o canal e os outros vídeos não mudam. */
+type Visual = "pergaminho" | "satelite" | "atlas";
+type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90" };
+const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "" };
+const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)" };
+const temEscolha = (canal: Canal) => canal.estilo === "mapa" || canal.formato === "vertical";
+const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90) : null });
+/** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */
+const refazComEscolha = (e: Etapa, canal: Canal) =>
+  (e.chave === "roteiro" && temEscolha(canal)) || (e.chave === "quadro-chave" && canal.estilo === "mapa");
+
+function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false }: {
+  canal: Canal; escolha: Escolha; aoMudar: (e: Escolha) => void; soVisual?: boolean;
+}) {
+  const doCanal = NOME_DO_VISUAL[(canal.tema_mapa ?? "pergaminho") as Visual] ?? "Pergaminho (ilustrado)";
+  return (
+    <div className="linha escolha-do-video">
+      {canal.estilo === "mapa" && (
+        <label>Visual{" "}
+          <select className="entrada" value={escolha.visual} aria-label="Visual do mapa deste vídeo"
+                  onChange={(e) => aoMudar({ ...escolha, visual: e.target.value as Escolha["visual"] })}>
+            <option value="">Padrão do canal ({doCanal})</option>
+            {(Object.keys(NOME_DO_VISUAL) as Visual[]).map((v) => <option key={v} value={v}>{NOME_DO_VISUAL[v]}</option>)}
+          </select>
+        </label>
+      )}
+      {!soVisual && canal.formato === "vertical" && (
+        <label>Duração{" "}
+          <select className="entrada" value={escolha.duracao} aria-label="Duração deste vídeo"
+                  onChange={(e) => aoMudar({ ...escolha, duracao: e.target.value as Escolha["duracao"] })}>
+            <option value="">Padrão do canal ({canal.duracao_short === 90 ? "1 minuto e meio" : "1 minuto"})</option>
+            <option value="60">1 minuto (até 150 palavras de fala)</option>
+            <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
+function RefazerComEscolha({ etapa, canal, videoId, aoFechar }: { etapa: Etapa; canal: Canal; videoId: number; aoFechar: () => void }) {
+  const [escolha, setEscolha] = useState<Escolha | null>(null);
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {  // começa na escolha atual do vídeo
+    api.GET("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } } }).then(({ data }) => {
+      const v = data?.find((x) => x.id === videoId);
+      setEscolha({ visual: (v?.tema_proprio ?? "") as Escolha["visual"],
+                   duracao: (v?.duracao_propria ? String(v.duracao_propria) : "") as Escolha["duracao"] });
+    });
+  }, [canal.id, videoId]);
+  const soVisual = etapa.chave === "quadro-chave";  // a duração muda o texto: só o Refazer do roteiro a usa
+  const refazer = async () => {
+    if (!escolha) return;
+    setEnviando(true); setErro("");
+    const { error } = await api.PUT("/api/videos/{video_id}/escolha", { params: { path: { video_id: videoId } }, body: corpoDaEscolha(escolha) });
+    const feito = error ? { error } : await api.POST("/api/etapas/{etapa_id}/refazer", { params: { path: { etapa_id: etapa.id } } });
+    setEnviando(false);
+    if (feito.error) setErro(mensagemDeErro(feito.error)); else aoFechar();
+  };
+  return (
+    <Janela titulo={`Refazer: ${etapa.nome}`} aoFechar={aoFechar}>
+      <div className="formulario-janela">
+        {escolha ? <SeletoresDoVideo canal={canal} escolha={escolha} aoMudar={setEscolha} soVisual={soVisual} />
+          : <p className="dica">Carregando…</p>}
+        <p className="dica">Vale só para este vídeo; o canal e os outros vídeos não mudam. A versão atual fica guardada em versoes/.
+          {soVisual ? " Para mudar também a duração, refaça a partir do Roteiro." : ""}</p>
+        {erro && <p className="erro-texto">{erro}</p>}
+        <div className="acoes">
+          <button type="button" className="botao" onClick={aoFechar}>Cancelar</button>
+          <button type="button" className="botao principal" disabled={!escolha || enviando} onClick={refazer}>
+            <RotateCcw size={14} /> Refazer
+          </button>
+        </div>
+      </div>
+    </Janela>
   );
 }
 

@@ -602,3 +602,7 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .nicho-achado .dica { margin: 0; }
 .temas-do-nicho { display: flex; flex-wrap: wrap; gap: 4px; }
 .selo-sucessos.quente { color: #2b1d02; background: var(--aviso); }  /* o quente em amarelo, o aquecido no azul de sempre */
+
+/* 12/11: o visual e a duração só de um vídeo (o bloco "Próximo vídeo" e o Refazer com escolha): nunca passa da largura */
+.escolha-do-video label { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.escolha-do-video select { max-width: 100%; min-width: 0; }

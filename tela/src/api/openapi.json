@@ -834,6 +834,59 @@
         }
       }
     },
+    "/api/videos/{video_id}/escolha": {
+      "put": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Escolher",
+        "description": "12/11: o visual e a duração só deste vídeo, que valem do próximo roteiro ou quadro-chave em diante (o Refazer);\no canal e os outros vídeos não mudam.",
+        "operationId": "escolher_api_videos__video_id__escolha_put",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscolhaDoVideo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/pautas/{numero}": {
       "put": {
         "tags": [
@@ -5951,6 +6004,44 @@
         ],
         "title": "Escolha"
       },
+      "EscolhaDoVideo": {
+        "properties": {
+          "visual": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pergaminho",
+                  "satelite",
+                  "atlas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual"
+          },
+          "duracao": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  60,
+                  90
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao"
+          }
+        },
+        "type": "object",
+        "title": "EscolhaDoVideo",
+        "description": "12/11, pedido do Wedson: antes de refazer, o visual e a duração só deste vídeo. None volta ao padrão do canal."
+      },
       "Escolhido": {
         "properties": {
           "nicho": {
@@ -9300,6 +9391,28 @@
             "type": "boolean",
             "title": "Publicado",
             "default": false
+          },
+          "tema_proprio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tema Proprio"
+          },
+          "duracao_propria": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao Propria"
           }
         },
         "type": "object",
@@ -9376,6 +9489,37 @@
             "type": "string",
             "title": "Titulo",
             "default": ""
+          },
+          "visual": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pergaminho",
+                  "satelite",
+                  "atlas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visual"
+          },
+          "duracao": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  60,
+                  90
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracao"
           },
           "pauta": {
             "anyOf": [
