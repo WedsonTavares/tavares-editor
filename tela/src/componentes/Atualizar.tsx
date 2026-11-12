@@ -26,7 +26,7 @@ export function Atualizar({ novidades, aoProcurar, aoFecharPainel, aoFechar }: {
     return (
       <Janela titulo="Painel atualizado" aoFechar={aoFechar}>
         <p>{aplicada.commits === 1 ? "1 novidade aplicada." : `${aplicada.commits} novidades aplicadas.`} Feche e abra o painel para usar a versão nova. Até lá, a fila fica pausada.</p>
-        {prepara && <p className="dica">Na próxima abertura, a janela do ABRIR_PAINEL prepara {prepara}. Leva um ou dois minutos, só desta vez.</p>}
+        {prepara && <p className="dica">Na próxima abertura, uma janelinha com a barra de progresso prepara {prepara}. Leva um ou dois minutos, só desta vez.</p>}
         {aplicada.guardadas && <p className="dica">Havia arquivo do painel mudado neste PC. A mudança ficou guardada em {aplicada.guardadas}, e o painel seguiu com a versão do GitHub.</p>}
         <div className="acoes">
           <button className="botao principal" onClick={aoFecharPainel}><Power size={14} /> Fechar o painel agora</button>

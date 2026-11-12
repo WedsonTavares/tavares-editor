@@ -194,6 +194,7 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a aba Métricas guarda o visto x deslizado e as views engajadas;
        - o Placar mostra como cada vídeo abre e termina;
        - skills dos canais: Lupa v2, Roma v3.
+     - 12/11, **tarefa 70, a janela da atualização** ("pede duas vezes para fechar"; "uma barrinha verde de carregamento, só para não ficar o prompt aparecendo"). Depois de aplicar, "Fechar o painel agora" fecha direto. Na abertura seguinte, o preparo aparece numa janela do Windows com a barra verde e o passo de agora. A saída do pip e do pnpm vai para `.venv/ultima-preparacao.log`, e o console é minimizado.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

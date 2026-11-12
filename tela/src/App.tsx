@@ -129,7 +129,8 @@ export default function App() {
       gridTemplateRows: `44px minmax(0, 1fr) 5px ${m.fila}px`,
     }}>
       <BarraSuperior perfil={perfil} fila={fila} escala={escala} aoMudarEscala={setEscala}
-                     aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} aoAbrirVideo={abrirVideo} />
+                     aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} aoAbrirVideo={abrirVideo}
+                     aoFecharDeVez={fechar} />
       <Estudio perfil={perfil} estilos={estilos} selecionado={canal} video={video} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
       <Divisoria area="div-estudio" orientacao="vertical" rotulo="Largura do Estúdio"
                  aoArrastar={(e) => layout.arrastar("estudio", e)} aoTeclar={(e) => layout.teclado("estudio", e)}

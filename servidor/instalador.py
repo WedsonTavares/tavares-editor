@@ -348,8 +348,10 @@ def main() -> int:
     ap.add_argument("--preparar", action="store_true", help="só refaz o ambiente e a tela que mudaram, sem perguntar")
     args = ap.parse_args()
     try:
-        instalador = Instalador()
-        return instalador.preparar() if args.preparar else instalador.rodar()
+        if args.preparar:  # 12/11: na abertura, a janela com a barra verde em vez da saída do pip e do pnpm no console
+            from servidor.janela_de_preparo import preparar_com_janela
+            return preparar_com_janela()
+        return Instalador().rodar()
     except KeyboardInterrupt:
         print("\nInstalador interrompido. Rode de novo: ele continua de onde parou.")
         return 1
