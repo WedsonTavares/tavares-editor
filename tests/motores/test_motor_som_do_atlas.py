@@ -187,3 +187,28 @@ def test_o_botao_de_curtir_tem_o_som_dele_no_clique(m, tmp_path):
     assert [tipo(s[1]) for s in sons] == ["clique", "curtir", "clique", "curtir"]  # entra, clica; entra, clica
     assert [s[1] for s in sons if tipo(s[1]) == "curtir"] == ["atlas/curtir/01", "atlas/curtir/02"]
     assert mudo == []
+
+
+def test_a_musica_fica_no_mesmo_nivel_bem_abaixo_da_voz_seja_a_faixa_alta_ou_baixa(m, tmp_path):
+    """12/11, pedido do Wedson: "tem que tomar muito cuidado para essa música não roubar a narração e os efeitos". O volume
+    da música era fixo (9% da faixa), e uma faixa gravada alta ficava alta no vídeo. Agora o motor mede a faixa e a põe em
+    -30 LUFS antes de ela abaixar sob a voz: com a voz do El Niño (-15 LUFS), a música fica uns 26 dB abaixo dela, um pouco
+    abaixo dos ~25 dB dos Shorts do GeoGlobeTales."""
+    niveis = {}
+    for nome, amplitude in (("alta", 0.9), ("baixa", 0.03)):
+        pasta = tmp_path / nome
+        gravar(pasta / "audio" / "S01.wav", 4.0, [(0.0, 1.3, 300, 0.5)])  # a voz fala 1,3 s e para
+        gravar(pasta / "musica" / "trilha.wav", 8.0, [(0.0, 8.0, 5000, amplitude)])
+        v = video(m, pasta, projeto("atlas", []), teste=False)
+        saida = pasta / "_render" / "audio_final.wav"
+        saida.parent.mkdir(parents=True, exist_ok=True)
+        m.montar_audio(m.ffmpeg_bin(), v.proj, str(pasta), v.L, v, str(saida), False)
+        with wave.open(str(saida)) as w:
+            taxa, canais = w.getframerate(), w.getnchannels()
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, canais)[:, 0].astype(float)
+        t0 = v.L.inicio["S01"]
+        niveis[nome] = (banda(x, taxa, t0 + 0.4, t0 + 1.2, 300), banda(x, taxa, t0 + 2.3, t0 + 3.3, 5000))
+
+    (voz, alta), (_voz, baixa) = niveis["alta"], niveis["baixa"]
+    assert abs(alta - baixa) < 2.0, niveis  # a faixa alta e a baixa terminam no mesmo nível (antes: 29,5 dB de diferença)
+    assert voz - alta >= 12.0, niveis  # e, mesmo na pausa, quando ela sobe, fica bem abaixo da voz

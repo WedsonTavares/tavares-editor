@@ -4068,6 +4068,26 @@ def tem_nvenc(ff):
     except Exception:
         return False
 
+# 12/11, pedido do Wedson: "tem que tomar muito cuidado para essa música não roubar a narração e os efeitos". O volume da
+# música era fixo (9% da faixa): uma faixa gravada alta ficava alta no vídeo, e uma baixa quase sumia. Agora o motor mede a
+# parte da faixa que entra no vídeo e a põe em -30 LUFS antes de ela abaixar sob a voz. Medido com a voz do El Niño
+# (-15 LUFS): a voz tira uns 11 dB da música quando fala, e ela fica uns 26 dB abaixo da voz, um pouco abaixo dos ~25 dB
+# dos Shorts do GeoGlobeTales. Nunca sobe acima do volume original da faixa. "volume_musica" no projeto ainda manda.
+ALVO_DA_MUSICA = -30.0  # LUFS, antes de abaixar sob a voz
+VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar
+
+def volume_da_musica(ff, musica, segundos):
+    """O ganho que põe a faixa (o pedaço que entra no vídeo) em ALVO_DA_MUSICA."""
+    try:
+        r = subprocess.run([ff, '-hide_banner', '-nostats', '-t', f'{segundos + 2:.1f}', '-i', musica, '-af', 'ebur128',
+                            '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        medido = float(re.findall(r'I:\s*(-?[\d.]+) LUFS', r.stderr)[-1])
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        return VOLUME_DA_MUSICA_SEM_MEDIDA
+    if medido <= -70:  # faixa muda: o ganho não importa
+        return VOLUME_DA_MUSICA_SEM_MEDIDA
+    return min(1.0, 10 ** ((ALVO_DA_MUSICA - medido) / 20))
+
 def montar_audio(ff, proj, pasta, linha, video, saida, teste):
     """Narração + efeitos + música (opcional), normalizado para Shorts."""
     entradas = []; filtros = []; rot = []
@@ -4111,7 +4131,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
                 musica = os.path.join(md, f); break
     if musica:
         entradas += ['-stream_loop', '-1', '-i', musica]
-        vm = float(proj.get('volume_musica', 0.09))
+        vm = float(proj['volume_musica']) if 'volume_musica' in proj else volume_da_musica(ff, musica, linha.total)
         filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=in:d=1.0,afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m0]'); n += 1
         # tarefa 67: a música abaixa quando a voz fala e volta nas pausas (como nos Shorts do GeoGlobeTales, que nunca ficam
         # em silêncio entre as frases); a voz comanda pelo mesmo nível do loudnorm

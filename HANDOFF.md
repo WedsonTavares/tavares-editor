@@ -212,6 +212,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a palavra da vez em amarelo;
        - continua sem caixa alta e no mesmo lugar;
        - o pergaminho e o satélite não mudam.
+     - 12/11, **tarefa 74, o volume da música** ("não roubar a narração e os efeitos"; "as plataformas às vezes deixam o som mais alto ou mais baixo"):
+       - o motor do mapa mede a faixa e a põe em −30 LUFS antes de ela abaixar sob a voz, ficando uns 26 dB abaixo da voz, qualquer que seja a faixa;
+       - o vídeo continua em −15 LUFS, com pico abaixo de −1 dBTP;
+       - a faixa que o Wedson pôs no Lupa veio de áudio convertido de vídeo ("dash"): confirmar a origem antes de publicar.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
