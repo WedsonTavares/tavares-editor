@@ -20,7 +20,7 @@ from typing import Callable
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
-                      sobras, troca_de_fala)
+                      sobras, troca_de_fala, uso_da_ia)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -148,6 +148,7 @@ POR_CHAVE = {d.chave: d for d in ETAPAS_DO_VIDEO + ETAPAS_DO_CANAL + ETAPAS_DO_M
 ESFORCO_ALTO = "xhigh"
 ETAPAS_DE_QUALIDADE = frozenset({"micropublico", "formato", "pautas", "roteiro", "quadro-chave", "decupagem", "ajustes", "metricas"})
 ESFORCO_DA_ETAPA = contextvars.ContextVar("esforco_da_etapa", default=ESFORCO_PADRAO)  # o da etapa que está rodando
+ETAPA_DO_USO = contextvars.ContextVar("etapa_do_uso", default=None)  # 12/11: a etapa a que o uso do Claude é anotado
 
 
 def esforco_da_etapa(chave: str) -> str:
@@ -850,11 +851,13 @@ class Etapas:
             registrar = self._registrador(arq, item)
             registrar(f"Começando: {etapa['nome']} de {video['titulo']}")
             esforco = ESFORCO_DA_ETAPA.set(esforco_da_etapa(etapa["chave"]))  # tarefa 66: vale para todo Claude da etapa
+            qual = ETAPA_DO_USO.set(etapa["chave"])  # 12/11: o uso de todo Claude da etapa é anotado nela
             try:
                 try:
                     sessao = self.executores[etapa["chave"]](etapa, video, registrar)
                 finally:
                     ESFORCO_DA_ETAPA.reset(esforco)
+                    ETAPA_DO_USO.reset(qual)
                 if cancelado():
                     registrar("Interrompido: o painel foi fechado. A etapa volta para a fila na próxima abertura.")
                     return False
@@ -937,6 +940,10 @@ class Etapas:
             tentativa = replace(pedido, config_dir=conta.pasta if conta else None)  # um pedido por conta, sem mexer no anterior
             registrar(f"Usando a conta {conta.nome} do Claude ({modelo})." if conta else f"Usando o Claude deste PC ({modelo}).")
             resultado = claude.rodar(tentativa, registrar)
+            if resultado.uso:  # 12/11: quanto de IA o vídeo gastou, para comparar com o retorno
+                uso_da_ia.anotar(pedido.pasta, ETAPA_DO_USO.get() or ("conversa" if pedido.so_leitura else "outra"),
+                                 resultado.modelo or pedido.modelo, pedido.esforco, resultado.uso)
+                registrar(uso_da_ia.frase(resultado.uso))
             if resultado.modelo and not resultado.modelo.startswith(pedido.modelo):  # o registro para não perder qualidade
                 registrar(f"Atenção: quem respondeu foi o {resultado.modelo}, não o {NOME_DO_MODELO} pedido.")
             if resultado.limite and not conta:  # o login padrão (sem conta cadastrada) bateu no limite: espera, não falha

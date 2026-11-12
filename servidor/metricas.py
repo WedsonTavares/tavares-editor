@@ -181,7 +181,15 @@ def linha_do_placar(video: dict) -> dict:
             "visualizacoes": ultima.get("visualizacoes"), "curtidas": ultima.get("curtidas"),
             "comentarios": ultima.get("comentarios"), "lido_em": ultima.get("data"),
             **{c: publicacao.get(c) for c in DO_STUDIO}, "abertura": abertura, "fim": fim,
-            "decisao": publicacao.get("decisao")}
+            "custo_ia": custo_da_ia(pasta), "decisao": publicacao.get("decisao")}
+
+
+def custo_da_ia(pasta: Path) -> float | None:
+    """12/11: o custo equivalente (US$) de todo o Claude que o vídeo usou, para comparar com o retorno. None sem registro
+    (os vídeos feitos antes do registro)."""
+    from servidor import uso_da_ia
+    r = uso_da_ia.resumo(pasta)
+    return round(r["custo_usd"], 4) if r else None
 
 
 def os_que_pegaram(videos: list[dict], quantos: int = 3) -> str:

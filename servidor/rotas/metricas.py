@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
-from servidor import metricas, skill_do_canal
+from servidor import metricas, skill_do_canal, uso_da_ia
 from servidor.etapas import EtapaRecusada
 from servidor.youtube import FORMATO_DA_CHAVE, ContaDoYouTube, ErroDoYouTube, NaoAchado, id_do_video
 
@@ -56,6 +56,24 @@ class Leitura(BaseModel):
     fonte: str | None = None
 
 
+class UsoDaEtapa(BaseModel):  # 12/11: o que o Claude gastou numa etapa do vídeo
+    etapa: str
+    chamadas: int
+    tokens: int
+    saida: int
+    custo_usd: float  # equivalente pela tabela da API (na assinatura não se paga por token)
+    duracao_s: float
+
+
+class UsoDaIA(BaseModel):  # 12/11: pedido do Wedson, "precificar cada vídeo x retorno"
+    chamadas: int
+    tokens: int
+    saida: int
+    custo_usd: float
+    duracao_s: float
+    por_etapa: list[UsoDaEtapa]
+
+
 class DoStudio(BaseModel):
     data: str
     visto: float | None = None
@@ -79,6 +97,7 @@ class MetricasDoVideo(BaseModel):
     porque: str | None
     pode_decidir: bool
     proposta: str | None  # a proposta da skill do canal, esperando a sua aprovação
+    uso_da_ia: UsoDaIA | None = None  # 12/11: o que o Claude gastou no vídeo (None: feito antes do registro)
 
 
 class Decisao(BaseModel):
@@ -110,6 +129,7 @@ class LinhaDoPlacar(BaseModel):
     ctr: float | None
     abertura: Literal["pergunta", "afirmação"] | None  # da primeira fala do roteiro
     fim: Literal["pede like", "pergunta", "fecho"] | None  # da última fala do roteiro
+    custo_ia: float | None = None  # 12/11: o custo equivalente (US$) do Claude no vídeo
     decisao: Decidido | None
 
 
@@ -212,7 +232,8 @@ def rotas(ctx) -> APIRouter:
                                visto=p.get("visto"), engajadas=p.get("engajadas"),
                                retencao=p.get("retencao"), ctr=p.get("ctr"), do_studio=p.get("do_studio", []),
                                decisao=p.get("decisao"), porque=p.get("porque"), pode_decidir=ctx.etapas.pode_decidir(video_id),
-                               proposta=proposta.read_text(encoding="utf-8") if proposta.is_file() else None)
+                               proposta=proposta.read_text(encoding="utf-8") if proposta.is_file() else None,
+                               uso_da_ia=uso_da_ia.resumo(pasta))
 
     @r.put("/videos/{video_id}/publicacao", response_model=Ok)
     def guardar_publicacao(video_id: int, publicacao: Publicacao):

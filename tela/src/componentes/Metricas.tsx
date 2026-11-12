@@ -5,6 +5,13 @@ import { useAoVivo } from "../aoVivo";
 import { ChaveDoYouTube } from "./ChaveDoYouTube";
 import { VersoesDeGancho } from "./Ganchos";
 
+// 12/11: o custo da IA do vídeo (pedido do Wedson: "precificar cada vídeo x retorno")
+const dolar = (n: number) => `US$ ${n.toFixed(2).replace(".", ",")}`;
+const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(".", ",")} mi` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n));
+const minutos = (s: number) => `${(s / 60).toFixed(1).replace(".", ",")} min`;
+const NOME_DA_ETAPA: Record<string, string> = { roteiro: "Roteiro", "quadro-chave": "Quadro-chave", decupagem: "Decupagem",
+  ajustes: "Ajustes", pacote: "Pacote", metricas: "Métricas", conversa: "Conversa", outra: "Outra" };
+
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Etapa 12: os números do vídeo publicado, os dois do Studio, a sua decisão e a proposta para a skill do canal. */
@@ -115,6 +122,28 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
         {m.do_studio.length > 1 && (
           <p className="dica">Antes: {m.do_studio.slice(0, -1).reverse().map((s) => `${quando(s.data)}: visto ${s.visto ?? "–"}%, engajadas ${numero(s.engajadas)}, retenção ${s.retencao ?? "–"}%, cliques ${s.ctr ?? "–"}%`).join(" · ")}</p>
         )}
+      </section>
+
+      <section>
+        <h4>Custo da IA neste vídeo</h4>
+        {m.uso_da_ia ? (
+          <>
+            <p>{dolar(m.uso_da_ia.custo_usd)} equivalente · {tokens(m.uso_da_ia.tokens)} de tokens · {minutos(m.uso_da_ia.duracao_s)} de Claude</p>
+            <table className="tabela">
+              <thead><tr><th>Etapa</th><th>Chamadas</th><th>Tokens</th><th>Custo</th><th>Tempo</th></tr></thead>
+              <tbody>
+                {m.uso_da_ia.por_etapa.map((e) => (
+                  <tr key={e.etapa}>
+                    <td>{NOME_DA_ETAPA[e.etapa] ?? e.etapa}</td><td className="numeros">{e.chamadas}</td>
+                    <td className="numeros">{tokens(e.tokens)}</td><td className="numeros">{dolar(e.custo_usd)}</td>
+                    <td className="numeros">{minutos(e.duracao_s)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="dica">Na assinatura não se paga por token: o valor é o que custaria pela tabela da API, e serve para comparar os vídeos com o retorno.</p>
+          </>
+        ) : <p className="dica">Sem registro. O painel anota o uso do Claude desde 12/11; os vídeos feitos antes não têm.</p>}
       </section>
 
       <section>

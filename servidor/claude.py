@@ -56,6 +56,7 @@ class ResultadoClaude:
     texto: str = ""                     # a resposta final do Claude (a Conversa mostra)
     skills: list[str] | None = None     # tarefa 49: as skills que o Claude carregou (None: o executor não sabe dizer)
     modelo: str | None = None           # tarefa 66: o modelo que respondeu de fato (None: o executor não sabe dizer)
+    uso: dict | None = None             # 12/11: tokens, custo equivalente, duração e voltas (None: o Claude não informou)
 
 
 # "You've hit your weekly limit", "hit your session limit", "5-hour limit reached", "usage limit", "rate_limit"
@@ -166,6 +167,25 @@ def comando(exe: str, pedido: PedidoClaude) -> list[str]:
     return cmd
 
 
+def uso_do_resultado(resultado: dict | None) -> dict | None:
+    """12/11 (pedido do Wedson: "precificar cada vídeo x retorno"): o que o Claude Code informa no evento final
+    ("result"): os tokens de entrada, os do cache (criados e lidos) e os de saída, o custo equivalente em dólar pela tabela
+    da API (na assinatura não se paga por token, mas é a medida que dá para comparar), a duração e as voltas. None se a
+    versão do Claude Code não informar."""
+    if not resultado:
+        return None
+    try:
+        u = resultado.get("usage") or {}
+        uso = {"entrada": int(u.get("input_tokens") or 0), "cache_criado": int(u.get("cache_creation_input_tokens") or 0),
+               "cache_lido": int(u.get("cache_read_input_tokens") or 0), "saida": int(u.get("output_tokens") or 0),
+               "custo_usd": float(resultado.get("total_cost_usd") or 0.0),
+               "duracao_s": round(float(resultado.get("duration_ms") or 0) / 1000, 1),
+               "voltas": int(resultado.get("num_turns") or 0)}
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return uso if any(uso.values()) else None
+
+
 def _texto_do_evento(evento: dict) -> str:
     return " ".join(b.get("text", "") for b in evento.get("message", {}).get("content", []) if b.get("type") == "text")
 
@@ -225,6 +245,7 @@ class ExecutorClaude:
             elif (texto := _resumo(evento)):
                 ao_evento(texto)
         proc.wait()
+        uso = uso_do_resultado(resultado)
         texto_final = str((resultado or {}).get("result") or "")
         deu_erro = resultado is None or bool(resultado.get("is_error"))
         # um resumo que só cita "rate limit" numa execução que deu certo não bloqueia a conta
@@ -234,11 +255,11 @@ class ExecutorClaude:
             limite, renova = ler_limite(texto_final) if deu_erro else (False, None)
         if limite:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=(aviso_de_limite or texto_final)[:300],
-                                   limite=True, renova_em=renova, skills=skills, modelo=modelo)
+                                   limite=True, renova_em=renova, skills=skills, modelo=modelo, uso=uso)
         if resultado is None:
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=f"O Claude saiu sem terminar (código {proc.returncode}).",
                                    skills=skills, modelo=modelo)
         if resultado.get("is_error"):
             return ResultadoClaude(ok=False, sessao=sessao, mensagem=str(resultado.get("result") or "O Claude terminou com erro.")[:500],
-                                   skills=skills, modelo=modelo)
-        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip(), skills=skills, modelo=modelo)
+                                   skills=skills, modelo=modelo, uso=uso)
+        return ResultadoClaude(ok=True, sessao=sessao, texto=texto_final.strip(), skills=skills, modelo=modelo, uso=uso)

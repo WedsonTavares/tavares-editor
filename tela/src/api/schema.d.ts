@@ -2430,6 +2430,8 @@ export interface components {
             abertura: ("pergunta" | "afirmação") | null;
             /** Fim */
             fim: ("pede like" | "pergunta" | "fecho") | null;
+            /** Custo Ia */
+            custo_ia?: number | null;
             /** Decisao */
             decisao: ("validou" | "nao_validou") | null;
         };
@@ -2535,6 +2537,7 @@ export interface components {
             pode_decidir: boolean;
             /** Proposta */
             proposta: string | null;
+            uso_da_ia?: components["schemas"]["UsoDaIA"] | null;
         };
         /** MudancaDasOpcoes */
         MudancaDasOpcoes: {
@@ -3154,6 +3157,36 @@ export interface components {
             apoios: string[];
             /** Zooms */
             zooms: number;
+        };
+        /** UsoDaEtapa */
+        UsoDaEtapa: {
+            /** Etapa */
+            etapa: string;
+            /** Chamadas */
+            chamadas: number;
+            /** Tokens */
+            tokens: number;
+            /** Saida */
+            saida: number;
+            /** Custo Usd */
+            custo_usd: number;
+            /** Duracao S */
+            duracao_s: number;
+        };
+        /** UsoDaIA */
+        UsoDaIA: {
+            /** Chamadas */
+            chamadas: number;
+            /** Tokens */
+            tokens: number;
+            /** Saida */
+            saida: number;
+            /** Custo Usd */
+            custo_usd: number;
+            /** Duracao S */
+            duracao_s: number;
+            /** Por Etapa */
+            por_etapa: components["schemas"]["UsoDaEtapa"][];
         };
         /** ValidationError */
         ValidationError: {

@@ -337,6 +337,7 @@ class ClaudeFalso:
     revisoes: list = field(default_factory=lambda: ["nada"])
     revisoes_feitas: list = field(default_factory=list)
     modelo: str | None = None  # tarefa 66: quem respondeu, como o executor diz (None: não disse)
+    uso: dict | None = None  # 12/11: o uso que o evento final informa (None: não informou)
     chamadas: list = field(default_factory=list)
     liberar: threading.Event = field(default_factory=threading.Event)
     parado: threading.Event = field(default_factory=threading.Event)
@@ -372,6 +373,8 @@ class ClaudeFalso:
             resultado.skills = [] if skills == "sem_humanizer" else ["humanizer"]
         if self.modelo:
             resultado.modelo = self.modelo
+        if self.uso:
+            resultado.uso = dict(self.uso)
         return resultado
 
     def _cenario(self, pedido, ao_evento, cenario):

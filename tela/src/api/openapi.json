@@ -7041,6 +7041,17 @@
             ],
             "title": "Fim"
           },
+          "custo_ia": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custo Ia"
+          },
           "decisao": {
             "anyOf": [
               {
@@ -7419,6 +7430,16 @@
               }
             ],
             "title": "Proposta"
+          },
+          "uso_da_ia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsoDaIA"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9094,6 +9115,85 @@
           "zooms"
         ],
         "title": "TrechoDaDecupagem"
+      },
+      "UsoDaEtapa": {
+        "properties": {
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "chamadas": {
+            "type": "integer",
+            "title": "Chamadas"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "saida": {
+            "type": "integer",
+            "title": "Saida"
+          },
+          "custo_usd": {
+            "type": "number",
+            "title": "Custo Usd"
+          },
+          "duracao_s": {
+            "type": "number",
+            "title": "Duracao S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etapa",
+          "chamadas",
+          "tokens",
+          "saida",
+          "custo_usd",
+          "duracao_s"
+        ],
+        "title": "UsoDaEtapa"
+      },
+      "UsoDaIA": {
+        "properties": {
+          "chamadas": {
+            "type": "integer",
+            "title": "Chamadas"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "saida": {
+            "type": "integer",
+            "title": "Saida"
+          },
+          "custo_usd": {
+            "type": "number",
+            "title": "Custo Usd"
+          },
+          "duracao_s": {
+            "type": "number",
+            "title": "Duracao S"
+          },
+          "por_etapa": {
+            "items": {
+              "$ref": "#/components/schemas/UsoDaEtapa"
+            },
+            "type": "array",
+            "title": "Por Etapa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chamadas",
+          "tokens",
+          "saida",
+          "custo_usd",
+          "duracao_s",
+          "por_etapa"
+        ],
+        "title": "UsoDaIA"
       },
       "ValidationError": {
         "properties": {
