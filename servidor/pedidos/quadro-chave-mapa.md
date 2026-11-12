@@ -25,7 +25,7 @@ Tarefa: escreva o arquivo projeto.json nesta pasta, com as cenas do vídeo para 
 - Câmera: mude o enquadramento a cada 8 a 12 segundos, seguindo a história (aproxime o lugar de que a cena fala, ou afaste para mostrar o caminho). Nunca mais de 15 segundos no mesmo enquadramento.
 - Território: a camada mostra o mapa político de uma época (roma_67ac é Roma em 67 a.C.). Pinte só quando a cena fala dessa época e de quem é aquele território; noutra época, mostre o lugar com rótulo, área ou linha. Depois de pronto, você vai conferir o desenho cena por cena.{original_visual}{tema}
 - O botão de like (ele já traz o INSCREVA-SE ao lado):
-  - No meio, em silêncio: um "curtir" com "som": false na cena logo depois do primeiro momento de valor (a virada ou o número que surpreende), com "em" numa palavra dessa cena. A fala não pede nada ali.
+  - No meio, sem fala: um "curtir" (sem "som": false: o pop da entrada e o clique com o ding pedem o like sem palavras, 12/11) na cena logo depois do primeiro momento de valor (a virada ou o número que surpreende), com "em" numa palavra dessa cena. A fala não pede nada ali.
   - No fim, nada: o Short termina no fecho da história, sem botão (12/11). Só se o roteiro tiver a frase falada do like (o vídeo longo), um segundo "curtir" com "em" na palavra do like como está no "texto" dessa cena (por exemplo ":like").
 - Use só os elementos, ícones, luzes, ambientes e a camada de território da referência abaixo. Não escreva "voz" nem "arquivo_saida": o painel preenche.
 

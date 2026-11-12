@@ -32,6 +32,10 @@ NA_SKILL = [
     ("a pergunta aparece escrita numa faixa curta na última cena", "no Short, a pergunta vai no comentário fixado (12/11)"),
     ("todo vídeo termina com uma pergunta para quem assiste responder", "só o vídeo longo pergunta no fim; o Short, no "
      "comentário fixado (12/11)"),
+    ("sem fala e sem som", "o botão do meio não fala, mas tem o som dele (12/11)"),
+    ("sem repetir o molde dos títulos recentes", "o título é pergunta; para variar, muda o começo da pergunta (12/11)"),
+    ("O pacote lapida o título", "o pacote usa o título como está, porque ele é a primeira fala (12/11)"),
+    ("O comentário fixado repete a pergunta do fim", "o comentário fixado vem da Embalagem do roteiro (12/11)"),
 ]
 NOS_PEDIDOS = [
     ("molde do canal modelo", "o título segue a embalagem, sem repetir o molde (tarefa 51)"),
@@ -43,6 +47,9 @@ NOS_PEDIDOS = [
     ("na cena da frase final do like", "o Short termina no fecho, sem botão no fim (12/11)"),
     ("e no fim, na cena da frase falada do like", "o Short termina no fecho, sem botão no fim (12/11)"),
     ("pode lapidar a forma, sem tirar a palavra-chave", "o título é a primeira fala, como está (12/11)"),
+    ("Não repita a abertura nem o molde dos títulos recentes", "o título é pergunta; para variar, muda o começo dela (12/11)"),
+    ("No meio, em silêncio: um \"curtir\" com \"som\": false", "no Short, o botão do meio tem o som dele (12/11)"),
+    ("em silêncio (`\"som\": false`), na cena logo depois", "no Short, o botão do meio tem o som dele (12/11)"),
 ]
 
 
@@ -59,7 +66,7 @@ def test_os_pedidos_nao_trazem_regra_antiga(frase, vale):
 
 def test_o_like_falado_so_no_fim():
     """O pedido falado de like no meio fazia as pessoas saírem (tarefa 46): onde se fala do like no meio do vídeo, é o botão
-    em silêncio."""
+    sem fala (no Short, desde 12/11, com o som do botão; no documentário, ainda mudo)."""
     for arquivo in [SKILL, PROJETO, *PEDIDOS.glob("*.md")]:
         for linha in arquivo.read_text(encoding="utf-8").splitlines():
             if re.search(r"primeiro momento de valor", linha):

@@ -3860,8 +3860,8 @@ class Video:
 # várias versões de cada que se revezam. Os efeitos colados (menos de 0,12 s) viram um só, o mais importante, e o mesmo
 # tipo não repete em menos de 0,3 s (o vídeo do Karl tinha cinco whooshes juntos aos 16,2 s, que somavam e estouravam).
 SONS_DO_ATLAS = os.path.join(ASSETS, 'sfx', 'atlas')
-GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8}
-PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'ding': 2, 'clique': 1, 'velho': 0}
+GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8, 'curtir': 0.55}
+PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'curtir': 2, 'ding': 2, 'clique': 1, 'velho': 0}
 COLADO_S, MESMO_SOM_S = 0.12, 0.3
 BOOM_A_CADA_S, DING_NO_MAXIMO, DING_A_CADA_S = 6.0, 2, 8.0
 MERGULHO_ZOOM = 2.2       # a viagem que aproxima isso ou mais é um mergulho: riser em vez de whoosh
@@ -3894,9 +3894,11 @@ def perigo(s):
     return r >= 0xc0 and g <= 0x70 and b <= 0x80
 
 def tipo_do_som(e, t, nome):
-    """O som do Atlas para um efeito que o elemento pediu: 'clique', 'ding', 'whoosh', 'boom', 'velho' (o tique do botão
-    de curtir e o mar ficam como eram) ou None (sem som)."""
+    """O som do Atlas para um efeito que o elemento pediu: 'clique', 'ding', 'whoosh', 'boom', 'curtir' (o clique do botão
+    de curtir, 12/11), 'velho' (o mar fica como era) ou None (sem som)."""
     tipo = e.s['tipo']
+    if tipo == 'curtir' and nome == 'tique':  # 12/11, pedido do Wedson: o pedido de like é o botão, e o clique dele soa
+        return 'curtir'
     if nome in ('tique', 'mar'):
         return 'velho'
     if tipo == 'linha':

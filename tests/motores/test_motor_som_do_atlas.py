@@ -174,3 +174,16 @@ def test_a_musica_abaixa_quando_a_voz_fala_e_volta_nas_pausas(m, tmp_path):
     pausa = banda(x, taxa, t0 + 2.3, t0 + 3.3, 5000)
     assert pausa - falando >= 4.0, (falando, pausa)  # a música desce sob a voz e sobe na pausa
     assert pausa > falando - 40  # e não some
+
+
+def test_o_botao_de_curtir_tem_o_som_dele_no_clique(m, tmp_path):
+    """12/11, pedido do Wedson ("evoluir os sons ali, pedindo like"): o pedido de like é o botão na tela, sem fala (a fala
+    no meio fazia gente sair, tarefa 46). O clique do CURTIR e o do INSCREVA-SE deixam o tique antigo e ganham o som de
+    confirmação, o clique com o ding, cada botão o seu. Com "som": false, o botão continua mudo."""
+    texto = " ".join(["palavra"] * 20)
+    sons = video(m, tmp_path / "curtir", projeto("satelite", [{"tipo": "curtir", "em": "S01+1.0"}], texto)).sfx()
+    mudo = video(m, tmp_path / "mudo", projeto("satelite", [{"tipo": "curtir", "em": "S01+1.0", "som": False}], texto)).sfx()
+
+    assert [tipo(s[1]) for s in sons] == ["clique", "curtir", "clique", "curtir"]  # entra, clica; entra, clica
+    assert [s[1] for s in sons if tipo(s[1]) == "curtir"] == ["atlas/curtir/01", "atlas/curtir/02"]
+    assert mudo == []

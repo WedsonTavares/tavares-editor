@@ -60,10 +60,14 @@ def limite_do_short(video: dict) -> tuple[int, str]:
 # das pessoas terminavam no fecho da história, sem pergunta nem pedido falado; o do Lupa no Mapa que pedia o like no fim
 # segurou 52,5% e teve a menor taxa de curtidas. O Short termina seco; a pergunta vai no comentário fixado. O vídeo longo
 # (o documentário) continua com a pergunta e o pedido falado no fim.
-FIM_DO_SHORT = ("- Termine no fecho da história: o número ou a imagem final, seco. Sem pergunta, sem pedido de like, inscrição ou "
-                "comentário na fala: nos nossos canais, o Short que termina na história segura mais gente e emenda de novo no "
-                "começo. A pergunta para quem assiste responder vai só na linha \"Comentário fixado\" da Embalagem, fora da "
-                "fala. No meio do vídeo, o botão de curtir entra na tela, em silêncio: não há pedido falado em lugar nenhum.")
+FIM_DO_SHORT = ("- Termine no fecho da história, e o vídeo acaba nele. O fecho amarra o vídeo: a última fala responde à "
+                "pergunta da primeira, com o número ou a imagem que fecha a história (\"Como Roma secou um lago para plantar?\" "
+                "fecha em \"Hoje, cenouras e batatas crescem onde aqueles navios de guerra lutaram.\"). Um fato solto no fim, "
+                "que não responde à pergunta, não é fecho. Sem pergunta, sem pedido de like, inscrição ou comentário na fala, "
+                "nem no meio nem no fim: o pedido falado no meio fazia gente sair (10/11), e o Short que pedia no fim segurou "
+                "menos (o do Karl, 52,5%, contra 64 a 70% dos Roma que terminavam na história). O pedido de like é o botão na "
+                "tela, com o som do clique, que o quadro-chave põe no meio. A pergunta para quem assiste responder vai só na "
+                "linha \"Comentário fixado\" da Embalagem, fora da fala.")
 FIM_DO_LONGO = ("- Termine o vídeo com uma pergunta para quem assiste responder nos comentários, ligada à história e fácil de "
                 "responder, e, junto dela, o pedido falado de like e inscrição numa frase curta (a skill fabrica-videos-dark, "
                 "seção \"Pedido de like, inscrição e comentário\", explica). No meio do vídeo não há pedido falado: lá entra só o "
