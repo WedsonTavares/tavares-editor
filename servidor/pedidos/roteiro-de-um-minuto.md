@@ -1,8 +1,8 @@
-O roteiro.md desta pasta ficou com {palavras} palavras de fala, perto de {segundos} segundos de narração. Regra do canal (pedidos do Wedson em 10/11 e 11/11): o Short tem no máximo {duracao}, ou seja, até {limite} palavras de fala, contando o pedido de like e inscrição e a pergunta do fim.
+O roteiro.md desta pasta ficou com {palavras} palavras de fala, perto de {segundos} segundos de narração. Regra do canal (pedidos do Wedson em 10/11 e 11/11): o Short tem no máximo {duracao}, ou seja, até {limite} palavras de fala.
 
 Corte o roteiro.md para caber nesse limite:
 - Tire o que repete, o que só enfeita e o detalhe que não muda a história. Junte frases curtas quando der.
-- Mantenha a seção "Embalagem" e a primeira fala com a palavra-chave nas primeiras palavras, o gancho nos primeiros segundos, a virada, o número que surpreende, o fecho, a pergunta do fim e o pedido de like e inscrição (no fim, como a skill fabrica-videos-dark manda).
+- Mantenha a seção "Embalagem" (com o comentário fixado) e a primeira fala igual ao título, com a palavra-chave nas primeiras palavras, o gancho nos primeiros segundos, a virada, o número que surpreende e o fecho. O Short termina no fecho, seco: se o roteiro ainda tiver pergunta ou pedido falado de like no fim, tire (a pergunta fica só no comentário fixado da Embalagem).
 - Não invente fato novo, não mude o que já foi conferido em fonte e mantenha o formato do arquivo (a tabela, as colunas, as fontes).
 - Passe o texto que mudou pela skill humanizer.
 

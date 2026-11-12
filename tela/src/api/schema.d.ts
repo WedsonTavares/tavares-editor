@@ -2066,10 +2066,14 @@ export interface components {
         DoStudio: {
             /** Data */
             data: string;
+            /** Visto */
+            visto?: number | null;
+            /** Engajadas */
+            engajadas?: number | null;
             /** Retencao */
-            retencao: number | null;
+            retencao?: number | null;
             /** Ctr */
-            ctr: number | null;
+            ctr?: number | null;
         };
         /** DuracaoDoShort */
         DuracaoDoShort: {
@@ -2383,10 +2387,18 @@ export interface components {
             comentarios: number | null;
             /** Lido Em */
             lido_em: string | null;
+            /** Visto */
+            visto: number | null;
+            /** Engajadas */
+            engajadas: number | null;
             /** Retencao */
             retencao: number | null;
             /** Ctr */
             ctr: number | null;
+            /** Abertura */
+            abertura: ("pergunta" | "afirmação") | null;
+            /** Fim */
+            fim: ("pede like" | "pergunta" | "fecho") | null;
             /** Decisao */
             decisao: ("validou" | "nao_validou") | null;
         };
@@ -2474,6 +2486,10 @@ export interface components {
             youtube_id: string | null;
             /** Leituras */
             leituras: components["schemas"]["Leitura"][];
+            /** Visto */
+            visto: number | null;
+            /** Engajadas */
+            engajadas: number | null;
             /** Retencao */
             retencao: number | null;
             /** Ctr */
@@ -2896,6 +2912,10 @@ export interface components {
         Publicacao: {
             /** Link */
             link?: string | null;
+            /** Visto */
+            visto?: number | null;
+            /** Engajadas */
+            engajadas?: number | null;
             /** Retencao */
             retencao?: number | null;
             /** Ctr */

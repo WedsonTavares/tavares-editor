@@ -5848,6 +5848,28 @@
             "type": "string",
             "title": "Data"
           },
+          "visto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visto"
+          },
+          "engajadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engajadas"
+          },
           "retencao": {
             "anyOf": [
               {
@@ -5873,9 +5895,7 @@
         },
         "type": "object",
         "required": [
-          "data",
-          "retencao",
-          "ctr"
+          "data"
         ],
         "title": "DoStudio"
       },
@@ -6855,6 +6875,28 @@
             ],
             "title": "Lido Em"
           },
+          "visto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visto"
+          },
+          "engajadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engajadas"
+          },
           "retencao": {
             "anyOf": [
               {
@@ -6876,6 +6918,37 @@
               }
             ],
             "title": "Ctr"
+          },
+          "abertura": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pergunta",
+                  "afirmação"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abertura"
+          },
+          "fim": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pede like",
+                  "pergunta",
+                  "fecho"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fim"
           },
           "decisao": {
             "anyOf": [
@@ -6903,8 +6976,12 @@
           "curtidas",
           "comentarios",
           "lido_em",
+          "visto",
+          "engajadas",
           "retencao",
           "ctr",
+          "abertura",
+          "fim",
           "decisao"
         ],
         "title": "LinhaDoPlacar"
@@ -7160,6 +7237,28 @@
             "type": "array",
             "title": "Leituras"
           },
+          "visto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visto"
+          },
+          "engajadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engajadas"
+          },
           "retencao": {
             "anyOf": [
               {
@@ -7238,6 +7337,8 @@
           "link",
           "youtube_id",
           "leituras",
+          "visto",
+          "engajadas",
           "retencao",
           "ctr",
           "do_studio",
@@ -8313,6 +8414,31 @@
               }
             ],
             "title": "Link"
+          },
+          "visto": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visto"
+          },
+          "engajadas": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engajadas"
           },
           "retencao": {
             "anyOf": [

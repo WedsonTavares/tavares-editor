@@ -12,6 +12,8 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
   const [m, setM] = useState<MetricasDoVideo | null>(null);
   const [etapa12, setEtapa12] = useState<Etapa | null>(null);
   const [link, setLink] = useState("");
+  const [visto, setVisto] = useState("");
+  const [engajadas, setEngajadas] = useState("");
   const [retencao, setRetencao] = useState("");
   const [ctr, setCtr] = useState("");
   const [porque, setPorque] = useState("");
@@ -28,6 +30,8 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
     if (data) {
       setM(data);
       setLink((l) => l || data.link || "");
+      setVisto((v) => v || (data.visto?.toString() ?? ""));
+      setEngajadas((v) => v || (data.engajadas?.toString() ?? ""));
       setRetencao((r) => r || (data.retencao?.toString() ?? ""));
       setCtr((c) => c || (data.ctr?.toString() ?? ""));
     }
@@ -47,7 +51,9 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
   };
   const guardarStudio = async () => {
     const num = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
-    resultado((await api.PUT("/api/videos/{video_id}/publicacao", { ...caminho, body: { retencao: num(retencao), ctr: num(ctr) } })).error);
+    const inteiro = (v: string) => (v.trim() ? Number(v.replace(/\D/g, "")) : null);
+    const body = { visto: num(visto), engajadas: inteiro(engajadas), retencao: num(retencao), ctr: num(ctr) };
+    resultado((await api.PUT("/api/videos/{video_id}/publicacao", { ...caminho, body })).error);
   };
   const decidir = async (validou: boolean) =>
     resultado((await api.POST("/api/videos/{video_id}/decisao", { ...caminho, body: { validou, porque } })).error);
@@ -96,14 +102,18 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
 
       <section>
         <h4>Do YouTube Studio</h4>
-        <p className="dica">Retenção e taxa de cliques só aparecem para o dono do canal, no Studio: copie de lá.</p>
+        <p className="dica">Esses números só aparecem para o dono do canal, no Studio: copie de lá. Num Short, o que decide é o visto x deslizado
+          (de quem viu o vídeo no feed, a parte que ficou em vez de passar; em inglês, viewed vs. swiped away) e as views engajadas,
+          que são as que valem para comparar e para monetizar.</p>
         <div className="linha">
+          <label>Visto x deslizado (%) <input className="entrada curta" inputMode="decimal" value={visto} onChange={(e) => setVisto(e.target.value)} /></label>
+          <label>Views engajadas <input className="entrada curta" inputMode="numeric" value={engajadas} onChange={(e) => setEngajadas(e.target.value)} /></label>
           <label>Retenção média (%) <input className="entrada curta" inputMode="decimal" value={retencao} onChange={(e) => setRetencao(e.target.value)} /></label>
           <label>Taxa de cliques (%) <input className="entrada curta" inputMode="decimal" value={ctr} onChange={(e) => setCtr(e.target.value)} /></label>
           <button className="botao" onClick={guardarStudio}>Guardar</button>
         </div>
         {m.do_studio.length > 1 && (
-          <p className="dica">Antes: {m.do_studio.slice(0, -1).reverse().map((s) => `${quando(s.data)}: retenção ${s.retencao ?? "–"}%, cliques ${s.ctr ?? "–"}%`).join(" · ")}</p>
+          <p className="dica">Antes: {m.do_studio.slice(0, -1).reverse().map((s) => `${quando(s.data)}: visto ${s.visto ?? "–"}%, engajadas ${numero(s.engajadas)}, retenção ${s.retencao ?? "–"}%, cliques ${s.ctr ?? "–"}%`).join(" · ")}</p>
         )}
       </section>
 

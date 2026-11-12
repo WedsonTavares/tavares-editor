@@ -56,6 +56,25 @@ def limite_do_short(video: dict) -> tuple[int, str]:
     return round(PALAVRAS_DO_SHORT * segundos / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
 
 
+# 12/11 (pedido do Wedson, depois da análise dos canais pela IA do YouTube): os Shorts do Roma em Mapas que seguraram 64 a 70%
+# das pessoas terminavam no fecho da história, sem pergunta nem pedido falado; o do Lupa no Mapa que pedia o like no fim
+# segurou 52,5% e teve a menor taxa de curtidas. O Short termina seco; a pergunta vai no comentário fixado. O vídeo longo
+# (o documentário) continua com a pergunta e o pedido falado no fim.
+FIM_DO_SHORT = ("- Termine no fecho da história: o número ou a imagem final, seco. Sem pergunta, sem pedido de like, inscrição ou "
+                "comentário na fala: nos nossos canais, o Short que termina na história segura mais gente e emenda de novo no "
+                "começo. A pergunta para quem assiste responder vai só na linha \"Comentário fixado\" da Embalagem, fora da "
+                "fala. No meio do vídeo, o botão de curtir entra na tela, em silêncio: não há pedido falado em lugar nenhum.")
+FIM_DO_LONGO = ("- Termine o vídeo com uma pergunta para quem assiste responder nos comentários, ligada à história e fácil de "
+                "responder, e, junto dela, o pedido falado de like e inscrição numa frase curta (a skill fabrica-videos-dark, "
+                "seção \"Pedido de like, inscrição e comentário\", explica). No meio do vídeo não há pedido falado: lá entra só o "
+                "botão na tela, em silêncio.")
+
+
+def fim_do_video(formato: str) -> str:
+    """Como o roteiro termina: o Short (vertical) no fecho, seco; o longo com a pergunta e o pedido falado."""
+    return FIM_DO_SHORT if formato == "vertical" else FIM_DO_LONGO
+
+
 def nome_do_mp4(video: dict) -> str:
     """O nome do vídeo final, igual nos três jeitos: "01_Titulo.mp4"."""
     return f"{video['numero']:02d}_{nome_de_arquivo(video['titulo'])}.mp4"
@@ -1186,14 +1205,17 @@ class Etapas:
                                                    pasta / original.PASTA_DO_MODELO, registrar, nicho=canal["nicho_nome"])
             (pasta / pautas.NOVAS).unlink(missing_ok=True)
         with self.ctx.banco.conexao() as con:
-            videos = [dict(v) for v in con.execute("SELECT numero, titulo FROM video WHERE canal_id = ?", (canal["id"],))]
+            videos = [dict(v) for v in con.execute("SELECT id, numero, titulo, pasta FROM video WHERE canal_id = ?",
+                                                   (canal["id"],))]
         ja_tem = ([f"- {p['numero']:02d}. {p['titulo']}" for p in pautas.ler(pasta)]
                   + [f"- {p['titulo']} (descartada)" for p in pautas.descartadas(pasta)]
                   + [f"- vídeo {v['numero']:02d}. {v['titulo']}" for v in videos])
         marca = contexto.marca(pasta)
+        nossos = metricas.os_que_pegaram(videos) or ("- ainda sem views lidas (cole o link de cada vídeo publicado na aba "
+                                                     "Métricas, e atualize)")
         resultado = self._rodar_claude(etapa, canal, self._pedido_do_canal(
             "pautas.md", etapa, canal, recentes=recentes or "(não consegui ler os vídeos recentes do canal modelo desta vez)",
-            ja_tem="\n".join(ja_tem) or "- nenhuma ainda"), registrar)
+            ja_tem="\n".join(ja_tem) or "- nenhuma ainda", nossos=nossos), registrar)
         self._exigir_contexto(pasta, marca, "a etapa")
         try:
             quantas = pautas.receber_novas(pasta, max((v["numero"] for v in videos), default=0))
@@ -1397,10 +1419,14 @@ class Etapas:
         emb = seo.embalagem(roteiro.read_text(encoding="utf-8")) if roteiro.is_file() else {}
         if not emb.get("palavra_chave"):
             return ""
+        # 12/11: o título é a primeira fala do vídeo (o que o feed mostra por cima do vídeo é o que se ouve): vai como está
+        comentario = (f' Comentário fixado decidido no roteiro: "{emb["comentario_fixado"]}". Use essa pergunta no comentário '
+                      "fixado: no Short, a narração não pergunta nada." if emb.get("comentario_fixado") else "")
         return (f'Embalagem decidida antes do roteiro (a narração abre com ela): Título: "{emb.get("titulo", "")}"; '
-                f'Palavra-chave: "{emb["palavra_chave"]}". Use esse título como o principal: pode lapidar a forma, sem tirar a '
-                "palavra-chave nem mudar o gancho que a narração fala nos três primeiros segundos. A palavra-chave abre a "
-                "descrição e a lista de palavras-chave, e entra nas tags e na primeira hashtag.")
+                f'Palavra-chave: "{emb["palavra_chave"]}". Use esse título como está: ele é a primeira fala do vídeo, e o que '
+                "o feed mostra por cima do vídeo tem de ser o que se ouve. Mude só a grafia (números por extenso viram "
+                "algarismos, como \"50 mil km\"). A palavra-chave abre a descrição e a lista de palavras-chave, e entra nas "
+                "tags e na primeira hashtag." + comentario)
 
     def _garantir_humanizer(self, video: dict, resultado, o_que: str, registrar) -> str | None:
         """Tarefa 49: o pedido manda passar pelo humanizer todo texto publicado, mas em 10/11 o painel achou rodadas que
@@ -2111,7 +2137,7 @@ class Etapas:
         palavras_do_short, duracao_do_short = limite_do_short(video)  # tarefa 58
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
-            palavras_do_short=palavras_do_short, duracao_do_short=duracao_do_short,
+            palavras_do_short=palavras_do_short, duracao_do_short=duracao_do_short, fim_do_video=fim_do_video(video["formato"]),
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
             original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")

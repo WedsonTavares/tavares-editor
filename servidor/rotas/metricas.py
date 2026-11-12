@@ -39,6 +39,8 @@ class SituacaoDoYouTube(BaseModel):
 
 class Publicacao(BaseModel):
     link: str | None = None
+    visto: float | None = Field(None, ge=0, le=100)     # Short: "visto x deslizado", a parte que ficou em vez de passar
+    engajadas: int | None = Field(None, ge=0)          # views engajadas, as que valem para comparar e monetizar
     retencao: float | None = Field(None, ge=0, le=100)  # porcentagem média assistida, do Studio
     ctr: float | None = Field(None, ge=0, le=100)       # taxa de cliques das impressões, do Studio
 
@@ -56,8 +58,10 @@ class Leitura(BaseModel):
 
 class DoStudio(BaseModel):
     data: str
-    retencao: float | None
-    ctr: float | None
+    visto: float | None = None
+    engajadas: int | None = None
+    retencao: float | None = None
+    ctr: float | None = None
 
 
 class MetricasDoVideo(BaseModel):
@@ -66,9 +70,11 @@ class MetricasDoVideo(BaseModel):
     link: str | None
     youtube_id: str | None
     leituras: list[Leitura]
+    visto: float | None
+    engajadas: int | None
     retencao: float | None
     ctr: float | None
-    do_studio: list[DoStudio]  # cada vez que você digitou retenção e cliques, com a data
+    do_studio: list[DoStudio]  # cada vez que você digitou os números do Studio, com a data
     decisao: Decidido | None
     porque: str | None
     pode_decidir: bool
@@ -98,8 +104,12 @@ class LinhaDoPlacar(BaseModel):
     curtidas: int | None
     comentarios: int | None
     lido_em: str | None
+    visto: float | None
+    engajadas: int | None
     retencao: float | None
     ctr: float | None
+    abertura: Literal["pergunta", "afirmação"] | None  # da primeira fala do roteiro
+    fim: Literal["pede like", "pergunta", "fecho"] | None  # da última fala do roteiro
     decisao: Decidido | None
 
 
@@ -199,6 +209,7 @@ def rotas(ctx) -> APIRouter:
         proposta = pasta / skill_do_canal.PROPOSTA
         return MetricasDoVideo(perfil_id=video["perfil_id"], tem_chave=conta(video["perfil_id"]).chave() is not None,
                                link=p.get("link"), youtube_id=p.get("youtube_id"), leituras=metricas.leituras(pasta),
+                               visto=p.get("visto"), engajadas=p.get("engajadas"),
                                retencao=p.get("retencao"), ctr=p.get("ctr"), do_studio=p.get("do_studio", []),
                                decisao=p.get("decisao"), porque=p.get("porque"), pode_decidir=ctx.etapas.pode_decidir(video_id),
                                proposta=proposta.read_text(encoding="utf-8") if proposta.is_file() else None)
@@ -212,8 +223,8 @@ def rotas(ctx) -> APIRouter:
             if not youtube_id:
                 raise HTTPException(400, "Não reconheci esse link do YouTube. Cole o endereço do vídeo, como youtube.com/shorts/...")
             metricas.gravar_publicacao(pasta, link=campos["link"].strip(), youtube_id=youtube_id)
-        if "retencao" in campos or "ctr" in campos:
-            metricas.gravar_do_studio(pasta, campos.get("retencao"), campos.get("ctr"))
+        if set(campos) & set(metricas.DO_STUDIO):
+            metricas.gravar_do_studio(pasta, **{c: campos.get(c) for c in metricas.DO_STUDIO})
         return Ok()
 
     @r.post("/videos/{video_id}/metricas/ler", response_model=Leitura)

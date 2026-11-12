@@ -69,15 +69,19 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
       </p>
       {placar.videos.length > 0 && (
         <div className="tabela-rolagem"><table className="tabela">
-          <thead><tr><th>Vídeo</th><th>Views</th><th>Curtidas</th><th>Comentários</th><th>Retenção</th><th>Cliques</th><th>Decisão</th></tr></thead>
+          <thead><tr><th>Vídeo</th><th title="Da primeira fala do roteiro">Abre com</th><th title="Da última fala do roteiro">Termina com</th>
+            <th>Views</th><th title="Do Studio">Engajadas</th><th title="Do Studio: de quem viu no feed, a parte que ficou em vez de passar">Visto x desl.</th>
+            <th>Retenção</th><th>Curtidas</th><th>Comentários</th><th>Cliques</th><th>Decisão</th></tr></thead>
           <tbody>
             {placar.videos.map((v) => (
               <tr key={v.id}>
                 <td className="texto-cortado titulo-tabela" title={v.lido_em ? `Lido em ${new Date(v.lido_em).toLocaleString("pt-BR")}` : "Ainda sem números"}>
                   <span className="numeros">{doisDigitos(v.numero)}</span> {v.titulo}
                 </td>
-                <td className="numeros">{numero(v.visualizacoes)}</td><td className="numeros">{numero(v.curtidas)}</td>
-                <td className="numeros">{numero(v.comentarios)}</td><td className="numeros">{porcento(v.retencao)}</td>
+                <td>{v.abertura ?? "–"}</td><td>{v.fim ?? "–"}</td>
+                <td className="numeros">{numero(v.visualizacoes)}</td><td className="numeros">{numero(v.engajadas)}</td>
+                <td className="numeros">{porcento(v.visto)}</td><td className="numeros">{porcento(v.retencao)}</td>
+                <td className="numeros">{numero(v.curtidas)}</td><td className="numeros">{numero(v.comentarios)}</td>
                 <td className="numeros">{porcento(v.ctr)}</td><td>{v.decisao ? DECISAO[v.decisao] : "–"}</td>
               </tr>
             ))}

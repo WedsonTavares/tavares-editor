@@ -219,9 +219,11 @@ ROTULO = r"^[\s>*_\-]*{}[\s*_]*:[\s*_]*(.+?)[\s*_]*$"
 
 
 def embalagem(roteiro: str) -> dict:
-    """O título e a palavra-chave que o roteiro decidiu ("Título: ..." e "Palavra-chave: ..."), ou {} sem eles."""
+    """O título e a palavra-chave que o roteiro decidiu ("Título: ..." e "Palavra-chave: ..."), ou {} sem eles. Desde 12/11,
+    também a pergunta do comentário fixado ("Comentário fixado: ..."), que no Short não é falada."""
     achado = {}
-    for chave, rotulo in (("titulo", r"t[ií]tulo"), ("palavra_chave", r"palavra[\s-]*chave")):
+    for chave, rotulo in (("titulo", r"t[ií]tulo"), ("palavra_chave", r"palavra[\s-]*chave"),
+                          ("comentario_fixado", r"coment[aá]rio\s+fixado")):
         if (m := re.search(ROTULO.format(rotulo), roteiro, re.IGNORECASE | re.MULTILINE)):
             achado[chave] = m.group(1).strip().strip('"“”')
     return achado

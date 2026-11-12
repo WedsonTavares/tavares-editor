@@ -182,6 +182,18 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - 12/11, **os sons em todos** ("esses efeitos de som estão em todos os nichos? Se não tiver nos outros, adicione, com cuidado"): os sons do Atlas passam a valer no satélite e no pergaminho (o Roma em Mapas), e o ajuste sutil de câmera fica em silêncio; no documentário, a música abaixa sob a voz e o curtir entra com o clique novo. O meu material já abaixava a música.
      - 11/11, **a aba Pacote do Monitor quebrava** ("a responsividade bugou de novo... é só o pacote"): a descrição leva links de 84 a 175 caracteres sem espaço (os créditos das fotos e as fontes) e o campo esticava além do Monitor. Agora o texto quebra em qualquer ponto e os campos encolhem.
      - 11/11, **tarefa 68, os navios do Atlas** (no vídeo do El Niño, "uns navios branquinhos de recorte"; "poderia colocar uns naviozinhos legais, inclusive as animações dos navios se movimentando"): no Atlas, o ícone de barco vira um navio desenhado no estilo das figurinhas (caravela, cargueiro, pesqueiro ou veleiro, gerados no ComfyUI), que anda virado para o lado em que vai, com uma esteira em V. O Roma em Mapas não muda.
+     - 12/11, **tarefa 69, o fim e a abertura do Short, e as métricas** (depois da análise dos dois canais pela IA do YouTube; "otimizar com base em evidências"). Os nossos números mostram a diferença:
+       - os Roma 01 a 09, que terminam no fecho, seguraram de 64 a 70%;
+       - o Karl, que pede o like no fim, segurou 52,5%.
+
+       O que mudou:
+       - o Short termina seco no fecho, e a pergunta vai para o comentário fixado (linha nova na Embalagem). O vídeo longo não muda;
+       - a primeira fala é o título, palavra por palavra;
+       - o Pacote lembra de publicar o título sem hashtag;
+       - as pautas pedem variações dos vídeos que mais pegaram no nosso canal;
+       - a aba Métricas guarda o visto x deslizado e as views engajadas;
+       - o Placar mostra como cada vídeo abre e termina;
+       - skills dos canais: Lupa v2, Roma v3.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

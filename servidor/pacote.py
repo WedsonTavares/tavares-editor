@@ -13,6 +13,9 @@ ARQUIVO = "pacote.json"
 LEMBRETES = [
     'Marque "conteúdo alterado ou sintético" no envio: a narração usa voz clonada.',
     "Confira a miniatura e o título no celular antes de publicar.",
+    # 12/11: os títulos saíam publicados com hashtags grudadas ("... #pompeu #roma #historia"), algumas de outro vídeo
+    "Publique o título como está: ele é a primeira fala do vídeo. Hashtag não vai no título: as da descrição já estão "
+    "certas, e só as do assunto deste vídeo.",
 ]
 
 

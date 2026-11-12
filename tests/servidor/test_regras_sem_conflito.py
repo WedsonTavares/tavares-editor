@@ -28,11 +28,21 @@ NA_SKILL = [
     ("Antes do pacote, o painel pesquisa", "a pesquisa de palavras-chave vem antes do roteiro (tarefa 51)"),
     ("há até 3 semanas", "a pesquisa de nichos olha os últimos 12 a 15 dias (tarefa 42)"),
     ("3 ou mais vídeos com 100 mil", "o canal é quente ou aquecido pelas views por dia (tarefa 42)"),
+    ("contando a pergunta e o pedido de like do fim", "o Short termina no fecho, sem pergunta nem pedido falado (12/11)"),
+    ("a pergunta aparece escrita numa faixa curta na última cena", "no Short, a pergunta vai no comentário fixado (12/11)"),
+    ("todo vídeo termina com uma pergunta para quem assiste responder", "só o vídeo longo pergunta no fim; o Short, no "
+     "comentário fixado (12/11)"),
 ]
 NOS_PEDIDOS = [
     ("molde do canal modelo", "o título segue a embalagem, sem repetir o molde (tarefa 51)"),
     ("duas hashtags", "a descrição termina com três hashtags do assunto (tarefa 51)"),
     ("tratamento\": \"antigo\" (o padrão", "a foto sai em cor por padrão (tarefa 52)"),
+    ("contando a pergunta e o pedido de like do fim", "o Short termina no fecho, sem pergunta nem pedido falado (12/11)"),
+    ("contando o pedido de like e inscrição e a pergunta do fim", "o Short termina no fecho (12/11)"),
+    ("a mesma que a narração faz", "no Short a pergunta não é falada: vem da Embalagem do roteiro (12/11)"),
+    ("na cena da frase final do like", "o Short termina no fecho, sem botão no fim (12/11)"),
+    ("e no fim, na cena da frase falada do like", "o Short termina no fecho, sem botão no fim (12/11)"),
+    ("pode lapidar a forma, sem tirar a palavra-chave", "o título é a primeira fala, como está (12/11)"),
 ]
 
 

@@ -1,8 +1,8 @@
 """Métricas de cada vídeo (etapa 12) e o placar do canal (decisão Q26).
 
 Cada vídeo guarda na própria pasta:
-- publicacao.json: o link e o código do vídeo no YouTube, a retenção e a taxa de cliques (digitadas, vêm do Studio)
-  e a sua decisão (validou ou não, e por quê);
+- publicacao.json: o link e o código do vídeo no YouTube, o que você digita do Studio (visto x deslizado, views
+  engajadas, retenção e taxa de cliques) e a sua decisão (validou ou não, e por quê);
 - metricas.json: as leituras, cada uma com a data, da mais antiga para a mais nova. O Short 01 já chega com a do
   primeiro dia (tarefa 15).
 O vídeo do painel é ligado ao do YouTube pelo código de 11 letras, que nunca muda. Sem link colado, a primeira ligação é
@@ -73,14 +73,17 @@ def anotar(pasta: Path, youtube_id: str, numeros: dict) -> dict:
     return leitura
 
 
-def gravar_do_studio(pasta: Path, retencao: float | None, ctr: float | None) -> None:
-    """Retenção e taxa de cliques mudam com o tempo: cada vez que você digita, fica no histórico com a data."""
+DO_STUDIO = ("visto", "engajadas", "retencao", "ctr")
+
+
+def gravar_do_studio(pasta: Path, **digitados) -> None:
+    """O que vem do Studio muda com o tempo: cada vez que você digita, fica no histórico com a data. Num Short, o que decide
+    é o "visto x deslizado" (a parte que ficou em vez de passar) e as views engajadas (12/11): desde 31/03/2025 a view do
+    Short conta no primeiro quadro, e a engajada é a que vale para comparar e para monetizar."""
     publicacao = ler_publicacao(pasta)
-    retencao = retencao if retencao is not None else publicacao.get("retencao")
-    ctr = ctr if ctr is not None else publicacao.get("ctr")
-    historico = publicacao.get("do_studio", []) + [{"data": datetime.now().isoformat(timespec="minutes"),
-                                                    "retencao": retencao, "ctr": ctr}]
-    gravar_publicacao(pasta, retencao=retencao, ctr=ctr, do_studio=historico)
+    campos = {c: digitados[c] if digitados.get(c) is not None else publicacao.get(c) for c in DO_STUDIO}
+    historico = publicacao.get("do_studio", []) + [{"data": datetime.now().isoformat(timespec="minutes"), **campos}]
+    gravar_publicacao(pasta, **campos, do_studio=historico)
 
 
 def titulo_publicado(pasta: Path) -> str | None:
@@ -149,14 +152,48 @@ def atualizar_canal(conta, canal: dict, videos: list[dict]) -> dict:
             "ligados_agora": [rotulo(por_id[i]) for i in agora], "sem_ligacao": [rotulo(por_id[i]) for i in sem_ligacao]}
 
 
+_PEDE_LIKE = re.compile(r"\blike\b|\binscrev|\binscri[cç]", re.IGNORECASE)  # "curta" ficou de fora: é também "uma história curta"
+
+
+def abertura_e_fim(pasta: Path) -> tuple[str | None, str | None]:
+    """Como o vídeo abre (com "pergunta" ou "afirmação") e termina ("pede like", "pergunta" ou "fecho"), lido da fala do
+    roteiro aprovado, para o placar comparar com número (12/11). Sem roteiro.md (o vídeo do meu material), nada."""
+    from servidor.repeticao import falas_do_roteiro
+    try:
+        falas = [f for _lugar, f in falas_do_roteiro((pasta / "roteiro.md").read_text(encoding="utf-8")) if f.strip()]
+    except OSError:
+        return None, None
+    if not falas:
+        return None, None
+    primeira = re.split(r"(?<=[.!?…])\s", falas[0].strip(), maxsplit=1)[0]
+    ultima = falas[-1]
+    abertura = "pergunta" if primeira.rstrip().endswith("?") else "afirmação"
+    fim = "pede like" if _PEDE_LIKE.search(ultima) else "pergunta" if "?" in ultima else "fecho"
+    return abertura, fim
+
+
 def linha_do_placar(video: dict) -> dict:
     pasta = Path(video["pasta"])
     publicacao, todas = ler_publicacao(pasta), leituras(pasta)
     ultima = todas[-1] if todas else {}
+    abertura, fim = abertura_e_fim(pasta)
     return {"id": video["id"], "numero": video["numero"], "titulo": video["titulo"], "youtube_id": publicacao.get("youtube_id"),
             "visualizacoes": ultima.get("visualizacoes"), "curtidas": ultima.get("curtidas"),
             "comentarios": ultima.get("comentarios"), "lido_em": ultima.get("data"),
-            "retencao": publicacao.get("retencao"), "ctr": publicacao.get("ctr"), "decisao": publicacao.get("decisao")}
+            **{c: publicacao.get(c) for c in DO_STUDIO}, "abertura": abertura, "fim": fim,
+            "decisao": publicacao.get("decisao")}
+
+
+def os_que_pegaram(videos: list[dict], quantos: int = 3) -> str:
+    """12/11 (pedido do Wedson: otimizar com base em evidências): os vídeos do nosso canal com mais views na leitura mais
+    nova, com a parte do canal que cada um fez, para as pautas novas fazerem variações deles. Vazio sem leitura."""
+    linhas = [(linha_do_placar(v), v) for v in videos]
+    com_views = [(l, v) for l, v in linhas if l["visualizacoes"]]
+    total = sum(l["visualizacoes"] for l, _v in com_views)
+    melhores = sorted(com_views, key=lambda lv: -lv[0]["visualizacoes"])[:quantos]
+    return "\n".join(f'- {l["numero"]:02d}. "{titulo_publicado(Path(v["pasta"])) or v["titulo"]}": '
+                     f'{format(l["visualizacoes"], ",").replace(",", ".")} views, {l["visualizacoes"] / total:.0%} do canal'
+                     for l, v in melhores)
 
 
 def placar(canal: dict, videos: list[dict]) -> dict:

@@ -16,13 +16,15 @@ Antes de escrever, leia tudo e veja se ficou alguma escolha que é do Wedson (o 
 Antes de escrever, decida a embalagem do vídeo, pensando como um produtor de conteúdo sênior que também é publicitário. O título e a capa fazem a pessoa parar de rolar e tocar no vídeo; a abertura falada segura quem chegou e é o que o YouTube transcreve para entender o assunto.
 - Palavra-chave: o nome exato que as pessoas digitam para achar este assunto, de preferência um que a pesquisa acima mostra: o lugar, a obra, a pessoa ("Panteão", "Via Ápia", "Cloaca Máxima"), e não o genérico ("Roma").
 - Título: extremamente impactante e verdadeiro, com a palavra-chave nas primeiras palavras e um gancho que só o vídeo fecha: o segredo ("O segredo do Panteão"), a pergunta que incomoda ("Por que o Panteão não cai?"), o número que surpreende ("1.900 anos sem uma barra de aço") ou o contraste que parece impossível. Até 60 caracteres. Não repita a abertura nem o molde dos títulos recentes acima. O título de trabalho ("{titulo}") é só o ponto de partida.
-- Escreva as duas no começo do roteiro.md, antes do roteiro, numa seção "## Embalagem", uma por linha: "Título: ..." e "Palavra-chave: ...".
-- A primeira fala do roteiro diz o título, ou a pergunta dele, com a palavra-chave dentro das primeiras oito palavras: é o que soa nos três primeiros segundos.
+- O título abre a curiosidade sem entregar a resposta: a pergunta, ou o fato que parece impossível sem o desfecho ("Como um homem andou cinquenta mil quilômetros sem carona?", e não "Ele levou 28 anos para voltar para casa").
+- Comentário fixado: a pergunta para quem assiste responder nos comentários, ligada à história e fácil de responder numa palavra ou numa escolha ("Você plantaria no fundo de um lago?"). A pergunta nasce do assunto; nada de "o que você achou?".
+- Escreva as três no começo do roteiro.md, antes do roteiro, numa seção "## Embalagem", uma por linha: "Título: ...", "Palavra-chave: ..." e "Comentário fixado: ...".
+- A primeira fala do roteiro é o título, palavra por palavra (com os números por extenso), com a palavra-chave dentro das primeiras oito palavras: o que o feed mostra por cima do vídeo é o que se ouve nos três primeiros segundos.
 
 Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Siga a skill fabrica-videos-dark: as regras do canal, do formato e do estilo.
-- Termine o vídeo com uma pergunta para quem assiste responder nos comentários, ligada à história e fácil de responder, e, junto dela, o pedido falado de like e inscrição numa frase curta (a skill fabrica-videos-dark, seção "Pedido de like, inscrição e comentário", explica). No meio do vídeo não há pedido falado: lá entra só o botão na tela, em silêncio.
-- Vídeo vertical (Short): no máximo {duracao_do_short}, ou seja, até {palavras_do_short} palavras de fala, contando a pergunta e o pedido de like do fim (o limite é do canal). Corte o que só enfeita; o gancho, a virada e o fecho ficam.
+{fim_do_video}
+- Vídeo vertical (Short): no máximo {duracao_do_short}, ou seja, até {palavras_do_short} palavras de fala (o limite é do canal). Corte o que só enfeita; o gancho, a virada e o fecho ficam.
 - Confira em fonte os fatos históricos antes de escrever.
 - Números e datas da fala vão por extenso.
 - Nomes próprios com a grafia certa, mesmo os que a voz IA lê errado. A grafia de pronúncia ("Árlis" para Arles) nunca vai no roteiro: ela entra depois, no campo "pronuncia" do projeto, e só a voz usa.
