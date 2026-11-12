@@ -363,8 +363,11 @@ select.entrada { appearance: auto; }
 
 /* ------------------------------------------------------------ tarefa 10: pacote de publicação */
 .pacote { display: grid; gap: 12px; align-content: start; max-width: 760px; }
+/* 11/11: a descrição leva links compridos sem espaço (os créditos das fotos do Commons, as fontes): sem isto, o campo
+   esticava além do Monitor e a aba Pacote quebrava */
+.pacote > *, .campo-pacote > * { min-width: 0; }
 .campo-pacote { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
-.campo-pacote p, .campo-pacote pre { margin: 0; white-space: pre-wrap; font: inherit; }
+.campo-pacote p, .campo-pacote pre { margin: 0; white-space: pre-wrap; font: inherit; overflow-wrap: anywhere; }
 .campo-topo { display: flex; align-items: center; gap: 10px; }
 .campo-topo .rotulo { flex: 1; }
 .lembretes { margin: 0; padding-left: 18px; color: var(--aviso); display: grid; gap: 4px; }
