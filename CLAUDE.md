@@ -5,6 +5,7 @@ Painel local que produz os vídeos da Fábrica de Vídeos Dark de ponta a ponta.
 - Responda sempre em português do Brasil.
 - Comece por `HANDOFF.md` (histórico) e `docs/decisoes.md` (decisões confirmadas). No Windows (pcprincipal), leia também `docs/continuar-no-windows.md`: ambiente, comandos, diferenças entre Linux e Windows e as pendências. A especificação está em `.scratch/tavares-editor/spec.md` e as tarefas em `.scratch/tavares-editor/issues/`.
 - Regras do Wedson: perguntar antes de publicar, gastar dinheiro, apagar arquivos ou fazer algo sem volta. Nada roda sozinho nem liga com o Windows. O vídeo sai em 1080p, com NVENC em qualidade alta. Todo texto publicado passa pelo `humanizer`.
+- Nunca derrubar nada enquanto alguma coisa está sendo feita (12/11): antes de fechar, matar ou reiniciar um processo (painel, servidor, navegador, ComfyUI, VoiceStudio, FFmpeg, Claude) ou instalar driver e programa, confira se há etapa rodando e o que vai junto. Liste os filhos do processo e nunca feche a árvore (`taskkill /T`): a janela do painel pode ser filha de um servidor velho. Havendo trabalho ou dependência, não feche: espere ou pergunte.
 - Fluxo de desenvolvimento (mattpocock/skills): `to-tickets` → `implement` com `tdd` → `code-review`.
 
 ## Git
