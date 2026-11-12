@@ -36,6 +36,8 @@ NA_SKILL = [
     ("sem repetir o molde dos títulos recentes", "o título é pergunta; para variar, muda o começo da pergunta (12/11)"),
     ("O pacote lapida o título", "o pacote usa o título como está, porque ele é a primeira fala (12/11)"),
     ("O comentário fixado repete a pergunta do fim", "o comentário fixado vem da Embalagem do roteiro (12/11)"),
+    ("No Short, é ali que o vídeo acaba", "o Short termina em laço: depois do fecho, a ponte que a primeira fala completa (12/11)"),
+    ("O vídeo termina no fecho da história, seco", "o Short termina no fecho e na ponte do laço (12/11)"),
 ]
 NOS_PEDIDOS = [
     ("molde do canal modelo", "o título segue a embalagem, sem repetir o molde (tarefa 51)"),
@@ -50,6 +52,8 @@ NOS_PEDIDOS = [
     ("Não repita a abertura nem o molde dos títulos recentes", "o título é pergunta; para variar, muda o começo dela (12/11)"),
     ("No meio, em silêncio: um \"curtir\" com \"som\": false", "no Short, o botão do meio tem o som dele (12/11)"),
     ("em silêncio (`\"som\": false`), na cena logo depois", "no Short, o botão do meio tem o som dele (12/11)"),
+    ("O Short termina no fecho, seco", "o Short termina no fecho e na ponte do laço (12/11)"),
+    ("Fechamento: a última cena termina limpa", "no Short, a última cena volta à câmera e ao título da S01 (o laço, 12/11)"),
 ]
 
 

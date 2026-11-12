@@ -554,10 +554,12 @@ def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
     return arquivo_saida, arquivo_saida.replace(".mp4", "_previa.mp4")
 
 
-def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None) -> dict:
+def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None,
+                        laco: bool | None = None) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
     do canal (tarefa 53). Tarefa 61b: "figurinhas" (pasta, projeto) -> problemas prepara as figurinhas e os retratos do
-    Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa."""
+    Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa. 12/11: "laco"
+    (o Short que recomeça sem a pessoa perceber) é do painel: True no Short, e o ajuste mantém o que o vídeo já tinha."""
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
         if tema and isinstance(bruto, dict):
@@ -584,5 +586,9 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}
+    if laco is not None:
+        projeto["laco"] = laco
+    elif "laco" in projeto and not isinstance(projeto["laco"], bool):
+        projeto.pop("laco")
     arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return projeto

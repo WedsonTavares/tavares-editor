@@ -60,12 +60,16 @@ def limite_do_short(video: dict) -> tuple[int, str]:
 # das pessoas terminavam no fecho da história, sem pergunta nem pedido falado; o do Lupa no Mapa que pedia o like no fim
 # segurou 52,5% e teve a menor taxa de curtidas. O Short termina seco; a pergunta vai no comentário fixado. O vídeo longo
 # (o documentário) continua com a pergunta e o pedido falado no fim.
-FIM_DO_SHORT = ("- Termine no fecho da história, e o vídeo acaba nele. O fecho amarra o vídeo: a última fala responde à "
-                "pergunta da primeira, com o número ou a imagem que fecha a história (\"Como Roma secou um lago para plantar?\" "
-                "fecha em \"Hoje, cenouras e batatas crescem onde aqueles navios de guerra lutaram.\"). Um fato solto no fim, "
-                "que não responde à pergunta, não é fecho. Sem pergunta, sem pedido de like, inscrição ou comentário na fala, "
-                "nem no meio nem no fim: o pedido falado no meio fazia gente sair (10/11), e o Short que pedia no fim segurou "
-                "menos (o do Karl, 52,5%, contra 64 a 70% dos Roma que terminavam na história). O pedido de like é o botão na "
+FIM_DO_SHORT = ("- Termine no fecho e no laço (pedido do Wedson em 12/11): o Short recomeça sem a pessoa perceber. A "
+                "penúltima fala é o fecho, que responde à pergunta da primeira, com o número ou a imagem que fecha a história "
+                "(\"Dois mil e vinte e sete pode ser o ano mais quente já registrado.\"). Um fato solto no fim, que não "
+                "responde à pergunta, não é fecho. A última fala é a ponte: uma frase curta, de até oito palavras, que nasce "
+                "da resposta e devolve a pergunta sem fechá-la, terminando em dois-pontos, porque quem a completa é a "
+                "primeira fala do vídeo, o título (\"E tudo volta à mesma pergunta:\" e, de novo do começo, \"El Niño 2026: o "
+                "que acontece se o vento do Pacífico parar?\"). Leia a ponte e a primeira fala em sequência: têm de soar como "
+                "uma frase só. Sem pergunta para quem assiste, sem pedido de like, inscrição ou comentário na fala, nem no "
+                "meio nem no fim: o pedido falado no meio fazia gente sair (10/11), e o Short que pedia no fim segurou menos "
+                "(o do Karl, 52,5%, contra 64 a 70% dos Roma que terminavam na história). O pedido de like é o botão na "
                 "tela, com o som do clique, que o quadro-chave põe no meio. A pergunta para quem assiste responder vai só na "
                 "linha \"Comentário fixado\" da Embalagem, fora da fala.")
 FIM_DO_LONGO = ("- Termine o vídeo com uma pergunta para quem assiste responder nos comentários, ligada à história e fácil de "
@@ -1819,7 +1823,7 @@ class Etapas:
         try:
             self._exigir_contexto(pasta, marca, "o ajuste")
             validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"),
-                                self._figurinhas(registrar))
+                                self._figurinhas(registrar), laco=bool(antes.get("laco")))
         except (FalhaDaEtapa, ProjetoInvalido) as e:
             shutil.copy2(guardar / "projeto.json", arquivo)
             registrar("O projeto anterior foi restaurado; o ajuste não foi aplicado.")
@@ -1957,7 +1961,7 @@ class Etapas:
         for tentativa in range(CORRECOES_DO_PROJETO + 1):
             try:
                 validar_e_completar(pasta / "projeto.json", self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                                    self._figurinhas(registrar))
+                                    self._figurinhas(registrar), laco=video["formato"] == "vertical")  # 12/11: o Short em laço
                 return sessao
             except ProjetoInvalido as e:
                 if tentativa == CORRECOES_DO_PROJETO:
@@ -2015,7 +2019,7 @@ class Etapas:
                 break
             try:
                 validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                                    self._figurinhas(registrar))
+                                    self._figurinhas(registrar), laco=video["formato"] == "vertical")
             except ProjetoInvalido as e:
                 raise FalhaDaEtapa(f"A revisão do desenho estragou o projeto: {e}") from e
             registrar("A IA corrigiu o projeto de cenas; conferindo de novo.")

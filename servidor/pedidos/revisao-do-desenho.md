@@ -16,7 +16,7 @@ Corrija o projeto.json. Olhe também o que a medida não pega:
 - Fala e tela batem: o número que a fala diz aparece, e todo número na tela é um que a fala diz. O território pintado é da época e de quem a cena fala.
 - Dentro da lupa: o que está dentro fica perto do centro, um longe do outro, e longe da barra de escala (embaixo).
 - Transições: a câmera viaja quando o lugar muda e fica parada quando não muda; não pula de um lado a outro sem motivo.
-- Fechamento: a última cena termina limpa (sem painel velho de cenas anteriores), com o número ou a imagem final da história e a câmera abrindo um pouco. O vídeo não acaba no meio de uma animação.
+- Fechamento no Short, o laço (12/11): a cena do fecho mostra a resposta, e a última cena (a ponte que devolve a pergunta) volta à câmera e ao título da S01, sem painel velho de cenas anteriores, sem botão e sem faixa nova, para o último quadro ficar quase igual ao primeiro: quem assiste não pode perceber que o vídeo recomeçou. No vídeo longo, a última cena termina limpa, com o número ou a imagem final da história e a câmera abrindo um pouco. O vídeo não acaba no meio de uma animação.
 
 Não mude "texto" nem "fala" das cenas: o roteiro já foi aprovado. Nome que a voz lê errado vai no "pronuncia" do projeto (a legenda continua certa). Use só o que a referência do motor tem (o PROJETO.md que veio no pedido anterior).
 Se estiver tudo bom, não mude nada. Ao terminar, acrescente ao CONTEXTO.md deste vídeo o que mudou na revisão, ou que não precisou mudar.

@@ -400,6 +400,9 @@ class Linha:
             self.palavras[cid] = [(w, t + s, t + e) for (w, s, e) in alinhar(c['texto'], d, trans)]
             t += d + gap + float(c.get('pausa_depois', 0))
         self.total = t + float(proj.get('respiro_final', 0.9))
+        ultima = self.palavras[self.cenas[-1]['id']] if self.cenas else []
+        if proj.get('laco') and ultima:  # 12/11: no laço, o vídeo acaba logo depois da última palavra falada
+            self.total = min(self.total, ultima[-1][2] + RESPIRO_DO_LACO)
         self.ordem = [c['id'] for c in self.cenas]
 
     def fim_cena(self, cid):
@@ -3414,7 +3417,29 @@ class Video:
             self.preparar_seguir()
             self.preparar_viagens()
             if not self.seguir_depois_do_globo():
-                return
+                break
+        self.preparar_volta_do_laco()
+
+    def preparar_volta_do_laco(self):
+        """12/11 (pedido do Wedson: "a transição do final para o começo não deve ser brusca, deve fazer sentido, uma
+        conexão com a outra"): no laço, com a abertura no globo, enquanto a voz diz a ponte a câmera se afasta do mapa até
+        o planeta inteiro e gira até o ponto de onde a abertura parte. O último quadro é o primeiro, e o vídeo recomeça
+        girando de volta para o assunto: a emenda vira uma viagem, como as outras."""
+        abertura = self.globos.get(self.L.ordem[0]) if self.L.ordem else None
+        if not self.proj.get('laco') or not abertura or abertura['plano'] or len(self.L.ordem) < 2:
+            return
+        ultima = len(self.L.ordem) - 1
+        fim = self.L.total
+        comeco = max(fim - VOLTA_DO_LACO, self.L.inicio[self.L.ordem[ultima]])
+        for g in self.globos.values():  # depois de qualquer outra viagem pelo globo
+            comeco = max(comeco, g['t0'] + g['dur'])
+        if fim - comeco < 0.8:
+            return
+        origem = self.fim_da_cena(ultima)
+        destino = abertura['origem']
+        self.globos['_volta'] = {'t0': comeco, 'dur': fim - comeco + 1e-3, 'origem': origem,
+                                 'alvo': (destino[0], destino[1], None), 'plano': True, 'volta': True,
+                                 'distancia': distancia_graus(origem, destino)}
 
     def seguir_depois_do_globo(self):
         """Tarefa 65 (o vídeo 01 do Lupa no Mapa: a rota da Sibéria ao Irã se desenhava por baixo do globo, que pousava na
@@ -3537,12 +3562,25 @@ class Video:
     def globo_em(self, t):
         """(lon, lat, raio, quanto do globo aparece, câmera do mapa plano que aparece por baixo) ou None.
         Nas dissoluções a Terra fica parada no ponto e na escala do mapa plano: nada de costa dupla."""
+        abertura = self.globos.get(self.L.ordem[0]) if self.L.ordem else None
+        if abertura and not abertura['plano'] and 0 <= t < abertura['t0']:
+            # 12/11: antes de o globo da abertura começar a girar (o respiro do começo), ele já está na tela, parado no
+            # ponto de partida; antes aparecia o mapa plano do destino por 0,3 s e o vídeo pulava para o planeta
+            A = abertura['origem']
+            return A[0], A[1], GLOBO_RAIO * ESCALA * 0.94, 1.0, None
         for g in self.globos.values():
             s = (t - g['t0']) / g['dur']
             if not 0 <= s < 1:
                 continue
             A, B = g['origem'], g['alvo']
             longe = GLOBO_RAIO * ESCALA
+            if g.get('volta'):  # 12/11, o laço: do mapa ao planeta inteiro, até o ponto de partida da abertura
+                R_A = self.raio_do_plano(A[1], A[2])
+                if s < self.ENTRA:  # saindo do mapa plano: parada no ponto e na escala dele
+                    return A[0], A[1], R_A, s / self.ENTRA, A
+                lon, lat = entre_lugares(A, B, ease_in_out((s - self.ENTRA) / (0.92 - self.ENTRA)))
+                R = log_lerp(R_A, longe * 0.94, ease_in_out((s - self.ENTRA) / (0.85 - self.ENTRA)))
+                return lon, lat, R, 1.0, None
             R_B = self.raio_do_plano(B[1], B[2])
             if s >= self.SAI:  # chegou: a escala acompanha a câmera da cena (com o empurrão dela), e o mapa aparece
                 R = self.raio_do_plano(B[1], self.camera(t)[2])
@@ -3667,6 +3705,22 @@ class Video:
         return fixas, fades
 
     def quadro(self, t):
+        """O quadro do instante t. No laço (12/11), os últimos FUSAO_DO_LACO segundos se fundem no primeiro quadro do
+        vídeo: o último quadro é o primeiro, e quem assiste não percebe que o vídeo recomeçou."""
+        im = self._quadro(t)
+        inicio = self.L.total - FUSAO_DO_LACO
+        if not self.proj.get('laco') or t <= inicio:
+            return im
+        if getattr(self, '_primeiro_quadro', None) is None:
+            self._primeiro_quadro = self._quadro(0.0)
+        ultimo = self.L.total - 1.0 / float(self.proj.get('fps', 30))
+        k = ease_in_out(clamp((t - inicio) / max(1e-3, ultimo - inicio)))
+        primeiro = self._primeiro_quadro
+        if primeiro.mode != im.mode:
+            primeiro = primeiro.convert(im.mode)
+        return Image.blend(im, primeiro, k)
+
+    def _quadro(self, t):
         globo = self.globo_em(t) if self.globos else None
         if globo is None:
             return self.quadro_plano(t)
@@ -3991,7 +4045,8 @@ def sons_do_mapa(v):
             ev.append((t0, 'whoosh', {'dur': viagem['dur'], 'espelhar': alvo[0] < ini[0]}))
     for g in v.globos.values():
         ev.append((g['t0'], 'whoosh', {'dur': 1.2}))
-        ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', {'dur': 0.9, 'espelhar': True}))
+        if not g.get('volta'):  # 12/11: na volta do laço, um whoosh só; o da abertura vem logo depois, no recomeço
+            ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', {'dur': 0.9, 'espelhar': True}))
     for c in v.proj['cenas']:
         if c.get('cartao_3d'):
             cfg = c['cartao_3d'] if isinstance(c['cartao_3d'], dict) else {}
@@ -4074,6 +4129,11 @@ def tem_nvenc(ff):
 # (-15 LUFS): a voz tira uns 11 dB da música quando fala, e ela fica uns 26 dB abaixo da voz, um pouco abaixo dos ~25 dB
 # dos Shorts do GeoGlobeTales. Nunca sobe acima do volume original da faixa. "volume_musica" no projeto ainda manda.
 ALVO_DA_MUSICA = -30.0  # LUFS, antes de abaixar sob a voz
+# 12/11, o laço (pedido do Wedson: "o frame deve ficar tão bem sincronizado que a pessoa nem perceba que o vídeo reiniciou"):
+# a folga depois da última palavra e o tempo em que o fim se funde no primeiro quadro (e a música no começo da faixa)
+RESPIRO_DO_LACO = 0.35
+FUSAO_DO_LACO = 0.4
+VOLTA_DO_LACO = 2.2  # s: a volta ao planeta, durante a ponte, quando a abertura é no globo
 VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar
 
 def volume_da_musica(ff, musica, segundos):
@@ -4132,7 +4192,16 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
     if musica:
         entradas += ['-stream_loop', '-1', '-i', musica]
         vm = float(proj['volume_musica']) if 'volume_musica' in proj else volume_da_musica(ff, musica, linha.total)
-        filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=in:d=1.0,afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m0]'); n += 1
+        if proj.get('laco') and linha.total > 2 * FUSAO_DO_LACO:
+            # 12/11, o laço: a música começa um pouco depois do início da faixa e, no fim, se funde no começo dela; quando
+            # o vídeo recomeça, ela continua do ponto em que parou, sem sumir nem entrar devagar
+            T, F = linha.total, FUSAO_DO_LACO
+            filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},asplit=2[ma][mb]')
+            filtros.append(f'[ma]atrim=start={F:.3f}:end={F + T:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={T - F:.3f}:d={F:.3f}[ma2]')
+            filtros.append(f'[mb]atrim=0:{F:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={F:.3f},adelay={int((T - F) * 1000)}|{int((T - F) * 1000)}[mb2]')
+            filtros.append('[ma2][mb2]amix=inputs=2:normalize=0:duration=first:dropout_transition=0[m0]'); n += 1
+        else:
+            filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=in:d=1.0,afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m0]'); n += 1
         # tarefa 67: a música abaixa quando a voz fala e volta nas pausas (como nos Shorts do GeoGlobeTales, que nunca ficam
         # em silêncio entre as frases); a voz comanda pelo mesmo nível do loudnorm
         filtros.append('[narr]aresample=48000,asplit=2[narr_mix][narr_sc]')
@@ -4238,6 +4307,7 @@ REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
 CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
 PASSO_DA_MEDIDA = 0.5  # s
+SINCRONIA_DO_TEXTO_S = 0.35  # 12/11: o rótulo que entra mais longe que isso da palavra que nomeia volta para a IA
 ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
 ABERTURA_LIMPA_S = 5.0 # na primeira cena (de 3 a 5 s), só o movimento e o gancho: os quadrinhos entram depois
 QUADRINHOS = ('cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa', 'foto', 'esquema')
@@ -4487,6 +4557,27 @@ def revisar(proj, pasta):
             camera_parada(grupo)
             grupo = [cid]
     camera_parada(grupo)
+    # 12/11 (pedido do Wedson no El Niño refeito: "um bugzinho de tempo quando fala 'e a costa seca'"; o rótulo "mar frio"
+    # entrou em "costa"): o rótulo e a etiqueta entram na palavra que nomeiam. Texto com número fica de fora ("27 anos" é
+    # falado "vinte e sete anos"), e o que não aparece na fala da cena também.
+    def nome_da_palavra(p):
+        return re.sub(r'[^a-z0-9]', '', chave_de_nome(p))
+    for e in video.elems:
+        if e.s['tipo'] not in ('rotulo', 'etiqueta') or e.t0 is None:
+            continue
+        texto = ' '.join(str(e.s.get(k) or '') for k in ('texto', 'complemento')).strip()
+        if not texto or re.search(r'\d', texto):
+            continue
+        nomes = {nome_da_palavra(p) for p in texto.split() if len(nome_da_palavra(p)) >= 4}
+        ditas = [(w, s) for w, s, _f in linha.palavras.get(e.cena, []) if nome_da_palavra(w) in nomes]
+        if not ditas:
+            continue
+        dita, quando = min(ditas, key=lambda ws: abs(ws[1] - e.t0))
+        if abs(e.t0 - quando) > SINCRONIA_DO_TEXTO_S:
+            anotar(('sincronia', id(e)), 'fora_de_tempo', e.cena, e.t0,
+                   f'{nome_do_elemento(e)} "{texto}" entra {abs(e.t0 - quando):.1f} s {"depois" if e.t0 > quando else "antes"} '
+                   f'de a voz dizer "{dita.strip(".,;:!?")}", a palavra de que ele fala. Ponha o "em" nessa palavra '
+                   f'(":{nome_da_palavra(dita)}"), para ele entrar junto com a fala.')
     # tarefa 62 (pedido do Wedson em 11/11: "muitas animações, várias variações, sincronia, fluidez"): no GeoGlobeTales algo
     # entra ou se mexe a cada 1 ou 2 segundos. No Atlas, o trecho maior que PARADO_S sem nada novo volta para a IA.
     if video.tema == 'atlas':

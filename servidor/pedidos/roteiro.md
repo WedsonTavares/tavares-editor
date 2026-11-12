@@ -34,7 +34,7 @@ Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Números e datas da fala vão por extenso.
 - Nomes próprios com a grafia certa, mesmo os que a voz IA lê errado. A grafia de pronúncia ("Árlis" para Arles) nunca vai no roteiro: ela entra depois, no campo "pronuncia" do projeto, e só a voz usa.
 - Passe o texto final pela skill humanizer.
-- Antes de entregar, releia o roteiro como quem assiste pela primeira vez e confira: (1) a primeira fala é a pergunta do título e a segunda dá a tensão; (2) cada número e cada nome têm o porquê antes, as datas andam em ordem e as contas fecham (os dias somados, os anos, as distâncias); (3) cada problema aberto tem a sua resposta, e nada contradiz a pauta nem o que ela mandou conferir; (4) o fecho da história responde à pergunta do começo; (5) cada linha tem o que mostrar na tela, na ordem em que a história precisa. Conserte o que falhar antes de terminar.
+- Antes de entregar, releia o roteiro como quem assiste pela primeira vez e confira: (1) a primeira fala é a pergunta do título e a segunda dá a tensão; (2) cada número e cada nome têm o porquê antes, as datas andam em ordem e as contas fecham (os dias somados, os anos, as distâncias); (3) cada problema aberto tem a sua resposta, e nada contradiz a pauta nem o que ela mandou conferir; (4) o fecho da história responde à pergunta do começo e, no Short, a última fala é a ponte que a primeira completa (leia as duas em sequência); (5) cada linha tem o que mostrar na tela, na ordem em que a história precisa. Conserte o que falhar antes de terminar.
 
 Ao terminar, acrescente ao CONTEXTO.md deste vídeo, no formato do handoff, o que você decidiu e o próximo passo.
 Não mexa em arquivos fora desta pasta.

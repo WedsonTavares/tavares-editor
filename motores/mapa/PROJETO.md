@@ -9,6 +9,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 - `voz`: a voz do canal (o painel preenche; não precisa escrever).
 - `tema`: o visual do mapa, `pergaminho` (o ilustrado, o padrão) ou `satelite` (o realista). O painel preenche pelo canal; veja "O visual satélite".
 - `fps` 30, `respiro_inicial` 0.3, `pausa_entre_cenas` 0.12, `respiro_final` 1.2, `palavras_por_minuto` 165, `legendas` true: use estes valores.
+- `laco` (o painel põe `true` em todo Short; não escreva): o Short que recomeça sem a pessoa perceber (12/11). O vídeo acaba 0,35 s depois da última palavra, os últimos 0,4 s se fundem no primeiro quadro, e a música emenda no começo da faixa, sem sumir nem entrar devagar. Com a abertura no globo, o motor faz sozinho a volta: nos últimos 2,2 s (enquanto a voz diz a ponte), a câmera sai do mapa até o planeta inteiro e gira até o ponto de onde o globo da S01 parte, e o vídeo recomeça girando de volta para o assunto. Para a emenda ficar invisível, a última cena repõe o título da S01.
 - `cenas`: a lista de cenas, na ordem da fala.
 - `pronuncia` (opcional): os nomes que a voz IA lê errado, com a grafia de pronúncia: `{"Arles": "Árlis"}`. Só a voz usa (palavra inteira, sem diferença de maiúscula); o `texto`, a `fala` e a legenda ficam com a grafia certa.
 
@@ -51,7 +52,7 @@ Referência para escrever o `projeto.json` de um vídeo no estilo mapa ilustrado
 
 - Abertura: o gancho aparece na primeira palavra (o título com a pergunta, ou o número que surpreende), junto do lugar no mapa. Nada de começo parado.
 - A abertura é limpa: na primeira cena, só o movimento (o mapa ou o globo indo até o lugar) e o gancho em `titulo` ou `faixa`. Cartão, barras, lupa, corte, medalhão, pergaminho e gráfico entram depois da frase do gancho.
-- Fechamento: a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco. Se a fala termina com a pergunta para os comentários, ela aparece numa `faixa` curta nessa cena, com `em` na palavra em que é dita.
+- Fechamento no Short, o laço (12/11): a cena do fecho mostra a resposta; a última cena (a ponte que devolve a pergunta) volta à `camera` da S01 (se a S01 começa no globo, ao ponto de onde o globo dela parte) e repõe o `titulo` da S01, com o mesmo texto e no mesmo lugar, sem painel de cenas anteriores, sem `curtir` e sem `faixa` nova. O motor funde os últimos instantes no primeiro quadro (ver `laco`). No vídeo longo, a última cena termina limpa, sem painel de cenas anteriores, com o número ou a imagem final da história e a câmera abrindo um pouco; se a fala termina com a pergunta para os comentários, ela aparece numa `faixa` curta nessa cena, com `em` na palavra em que é dita.
 
 ## Variedade do cenário (tarefa 48)
 

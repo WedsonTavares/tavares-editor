@@ -220,6 +220,12 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - cada chamada do Claude anota tokens, custo equivalente (US$), tempo e voltas em `uso-da-ia.json`, na pasta do vídeo, por etapa;
        - a aba Métricas mostra o total por etapa, e o Placar ganha a coluna "Custo IA";
        - o Fable custaria o dobro e não seria mais rápido.
+     - 12/11, **tarefa 76, o laço no fim do Short** ("que o final encaixe com o começo e a pessoa nem perceba que reiniciou"):
+       - o roteiro termina no fecho e numa ponte curta, em dois-pontos, que a primeira fala (o título) completa;
+       - a última cena volta à câmera e ao título da S01;
+       - o painel marca `laco` no projeto do Short, e o motor acaba 0,35 s depois da última palavra, funde os últimos 0,4 s no primeiro quadro e emenda a música;
+       - a revisão do desenho passa a conferir o rótulo na palavra que nomeia (o "mar frio" do El Niño);
+       - skills dos canais: Roma v5, Lupa v4.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

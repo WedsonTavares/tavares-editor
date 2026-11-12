@@ -31,7 +31,8 @@ def test_o_pedido_do_roteiro_pede_pergunta_tensao_ordem_sincronia_e_amarracao(tm
     assert "a segunda, numa linha só, dá a tensão" in pedido
     assert "Todo número da solução foi preparado antes" in pedido
     assert "pensado na ordem e na sincronia" in pedido and "deixa a tela parada" in pedido
-    assert "a última fala responde à pergunta da primeira" in pedido  # o fecho do Short amarra o vídeo
+    assert "o fecho, que responde à pergunta da primeira" in pedido  # o fecho do Short amarra o vídeo
+    assert "A última fala é a ponte" in pedido and "terminando em dois-pontos" in pedido  # e o laço volta ao começo
     assert "releia o roteiro como quem assiste pela primeira vez" in pedido
 
 
