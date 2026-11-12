@@ -89,3 +89,17 @@ def test_o_pais_que_muda_de_lugar_passa_e_o_errado_volta(tmp_path):
     with pytest.raises(ProjetoInvalido) as erro:
         validar(tmp_path, {**BOM, "eventos": [{"tipo": "mover", "em": ":laranja"}]})
     assert "\"para\" [longitude, latitude]" in str(erro.value)
+
+
+def test_no_atlas_os_navios_passam_mesmo_sem_o_icone_na_lista(tmp_path):
+    """Tarefa 68: no Atlas, o ícone de barco vira um navio desenhado (caravela, cargueiro, pesqueiro ou veleiro); o
+    cargueiro e o veleiro não existem como ícone, mas existem como navio. No satélite (o Roma em Mapas), continuam
+    recusados."""
+    navios = [{"tipo": "icone", "icone": nome, "pos": [-40.0, -20.0], "em": "S01"}
+              for nome in ("caravel", "cargo-ship", "fishing-boat", "sailboat")]
+    navios[1]["mover"] = {"em": "S01+0.5", "para": [-20.0, -20.0], "dur": 2.0}
+
+    assert len(validar(tmp_path, *navios)["cenas"][0]["elementos"]) == 4
+    with pytest.raises(ProjetoInvalido) as erro:
+        validar(tmp_path, navios[1], tema="satelite")
+    assert "cargo-ship" in str(erro.value)

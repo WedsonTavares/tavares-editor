@@ -1,0 +1,8 @@
+Os navios do visual Atlas (tarefa 68, 11/11/2026): gerados pelo painel no ComfyUI com o FLUX.1 schnell
+(licença Apache-2.0; a imagem gerada é nossa) e recortados pelo BiRefNet (MIT). De lado, virados para a direita;
+o motor espelha quando o navio anda para a esquerda.
+
+caravela.png  semente 33
+cargueiro.png  semente 11
+pesqueiro.png  semente 11
+veleiro.png  semente 33

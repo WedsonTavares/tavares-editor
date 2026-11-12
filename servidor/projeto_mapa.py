@@ -436,6 +436,11 @@ def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[st
     return problemas
 
 
+# Tarefa 68: no Atlas, o ícone de barco vira um navio desenhado pelo motor (assets/navios_atlas); o cargueiro e o veleiro
+# não existem como ícone, mas existem como navio
+NAVIOS_DO_ATLAS = ("caravel", "galleon", "cargo-ship", "fishing-boat", "sailboat")
+
+
 def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     """O que passaria pelo esquema e quebraria o motor: ícone, camada ou navio que não existem, cor ou posição
     inválidas e referência de tempo para uma cena que não existe. O ícone "autor/nome" vem da internet para a pasta do
@@ -453,7 +458,9 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
         if not isinstance(no, dict):
             return
         problemas.extend(_desenho(no, onde))
-        if (icone := no.get("icone")) is not None and icone not in ICONES and icone not in baixados:
+        # tarefa 68: só o elemento ícone vira navio (o ícone de dentro de um esquema continua ícone)
+        navio_do_atlas = projeto.get("tema") == "atlas" and no.get("tipo") == "icone" and no.get("icone") in NAVIOS_DO_ATLAS
+        if (icone := no.get("icone")) is not None and icone not in ICONES and icone not in baixados and not navio_do_atlas:
             problemas.append(f"{onde}: o ícone '{icone}' não existe no game-icons.net" if icones_da_internet.da_internet(icone)
                              else f"{onde}: o ícone '{icone}' não existe (use um da lista ou \"autor/nome\" do game-icons.net)")
         if no.get("tipo") == "territorio" and no.get("camada") not in CAMADAS:

@@ -1199,6 +1199,55 @@ class Etiqueta(Elemento):
         x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 640)))
         colar(q, self.imagem(), x, y, 0.5 + 0.5 * k, a)
 
+# Tarefa 68 (pedido do Wedson no vídeo 02 do Lupa no Mapa, o El Niño: "ele criou uns navios branquinhos de recorte, mas
+# poderia colocar uns naviozinhos legais, bem feitinhos, alinhados com o design do vídeo, inclusive as animações dos navios
+# se movimentando quando for o caso"): no Atlas, o ícone de barco vira um navio desenhado no estilo das figurinhas
+# (assets/navios_atlas, gerados no ComfyUI), que vira para o lado em que anda (`mover`) e deixa espuma atrás. Nos outros
+# visuais, o ícone continua o mesmo.
+NAVIOS_DO_ATLAS = os.path.join(ASSETS, 'navios_atlas')
+NAVIO_POR_PALAVRA = (('caravel', 'caravela'), ('galleon', 'caravela'), ('sailing-ship', 'caravela'), ('drakkar', 'caravela'),
+                     ('cargo', 'cargueiro'), ('container', 'cargueiro'), ('tanker', 'cargueiro'), ('freighter', 'cargueiro'),
+                     ('steamship', 'cargueiro'), ('cruise', 'cargueiro'), ('fishing', 'pesqueiro'), ('trawler', 'pesqueiro'),
+                     ('rowboat', 'pesqueiro'), ('sailboat', 'veleiro'), ('yacht', 'veleiro'))
+NAO_E_NAVIO = ('sinking', 'wreck', 'wheel', 'anchor')
+
+def navio_do_icone(nome):
+    """'caravel' -> 'caravela', 'delapouite/cargo-ship' -> 'cargueiro'; o que não é barco (ou é o naufrágio, a âncora, o
+    timão) -> None."""
+    n = str(nome).split('/')[-1].lower()
+    if any(p in n for p in NAO_E_NAVIO):
+        return None
+    return next((tipo for palavra, tipo in NAVIO_POR_PALAVRA if palavra in n), None)
+
+def imagem_do_navio(tipo, altura, esquerda):
+    """O navio de lado, com o contorno branco das figurinhas; o desenho olha para a direita e é espelhado para a esquerda."""
+    k = ('navio', tipo, int(altura), esquerda)
+    if k not in _cache:
+        im = Image.open(os.path.join(NAVIOS_DO_ATLAS, tipo + '.png')).convert('RGBA')
+        im = im.resize((max(1, round(im.width * altura / im.height)), max(1, int(altura))), Image.LANCZOS)
+        _cache[k] = recorte_com_contorno(ImageOps.mirror(im) if esquerda else im, S(5))
+    return _cache[k]
+
+def desenhar_espuma(q, cauda, popa, larg, alfa):
+    """A esteira do navio, em V: a faixa de espuma no meio, que afina e some para trás, e as duas ondas que abrem para
+    os lados, mais fracas, da popa até a cauda."""
+    (xa, ya), (xb, yb) = cauda, popa
+    comp = math.hypot(xb - xa, yb - ya)
+    if alfa <= 0.02 or comp < 2:
+        return
+    camada = Image.new('RGBA', q.size, (0, 0, 0, 0)); d = ImageDraw.Draw(camada)
+    px, py = -(yb - ya) / comp, (xb - xa) / comp  # a perpendicular da rota
+    n = 16
+    for i in range(n):
+        k0, k1 = i / n, (i + 1) / n
+        p0, p1 = (lerp(xa, xb, k0), lerp(ya, yb, k0)), (lerp(xa, xb, k1), lerp(ya, yb, k1))
+        d.line([p0, p1], fill=(255, 255, 255, int(210 * alfa * k1 ** 1.4)), width=max(1, int(larg * (0.2 + 0.8 * k1))))
+        for lado in (-1, 1):  # as ondas do V abrem conforme se afastam da popa
+            a0, a1 = (1 - k0) * comp * 0.22 * lado, (1 - k1) * comp * 0.22 * lado
+            d.line([(p0[0] + px * a0, p0[1] + py * a0), (p1[0] + px * a1, p1[1] + py * a1)],
+                   fill=(255, 255, 255, int(120 * alfa * k1 ** 1.6)), width=max(1, int(larg * 0.22)))
+    q.alpha_composite(camada.filter(ImageFilter.GaussianBlur(S(2))))
+
 class Icone(Elemento):
     # tarefa 44 (pedido do Wedson, 09/11: "tá muito paradinho"): depois de entrar, o bonequinho sobe e desce uns pixels e
     # inclina um pouco, cada um no seu ritmo; "movimento" aumenta (2), diminui (0,5) ou tira (0) o balanço
@@ -1233,17 +1282,32 @@ class Icone(Elemento):
         tam = self.s.get('tam', 90)
         if self.s.get('escala_zoom'):
             tam = tam * (cam[2] / self.s['escala_zoom']) ** 0.5
-        im = adesivo(self.s['icone'], S(tam), self.s.get('cor', '#2e2219'))
+        navio = navio_do_icone(self.s['icone']) if no_atlas(self.mapa) else None  # tarefa 68
         x, y = self.pos(cx)
         dx, dy = self.s.get('desloc', [0, 0])
         x += S(dx); y += S(dy)
+        esquerda, esteira = bool(self.s.get('virar')), None
         if 'mover' in self.s:
             mv = self.s['mover']
             ta = self.L.tempo(mv['em'], self.cena); tb = ta + mv.get('dur', 1.5)
             kk = ease_in_out((t - ta) / (tb - ta)) if tb > ta else 1
             p2 = mv['para']
             x2, y2 = (S(p2['x']), S(p2['y'])) if isinstance(p2, dict) else self.mapa.para_tela(cx, p2[0], p2[1])
+            if navio and abs(x2 - x) > 1:
+                esquerda = x2 < x  # o navio olha para onde vai
+            if navio and t > ta:
+                esteira = (x, y, tb)
             x, y = lerp(x, x2, kk), lerp(y, y2, kk)
+        im = imagem_do_navio(navio, S(tam * 0.9), esquerda) if navio else adesivo(self.s['icone'], S(tam), self.s.get('cor', '#2e2219'))
+        if esteira:  # a espuma atrás da popa, na linha da água, e que some depois da chegada
+            xa, ya, tb = esteira
+            comp = math.hypot(x - xa, y - ya)
+            if comp > 1:
+                ux, uy = (x - xa) / comp, (y - ya) / comp
+                popa = (x - ux * im.width * 0.36, y + im.height * 0.26)
+                cauda = min(comp, S(280))
+                desenhar_espuma(q, (popa[0] - ux * cauda, popa[1] - uy * cauda), popa, S(16),
+                                a * (1 - clamp((t - tb) / 0.8)))
         if self.s.get('pulsar'):
             k = k * (1 + 0.06 * math.sin(t * 6))
         desce, inclina = self.balanco(t)
