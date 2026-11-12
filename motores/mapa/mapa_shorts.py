@@ -3847,22 +3847,12 @@ class Video:
         colar(q, im, x, y, 1.0, a, registrar=False)
 
     def sfx(self):
-        if self.tema == 'atlas':
-            return sons_do_atlas(self)  # tarefa 67: os sons do GeoGlobeTales, cada um na sua hora
-        ev = []
-        for e in self.elems:
-            ev.extend(e.sfx)
-        # whoosh nas viagens de câmera (no globo: ao sair e ao mergulhar)
-        for i, cid in enumerate(self.L.ordem[1:], 1):
-            if self.cams[i] != self.cams[i - 1] and cid not in self.globos:
-                ev.append((self.L.inicio[cid], 'whoosh', 0.4))
-        for g in self.globos.values():
-            ev.append((g['t0'], 'whoosh', 0.35))
-            ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', 0.45))
-        return sorted([x for x in ev if x[0] is not None and 0 <= x[0] < self.L.total])
+        # tarefa 67: os sons do GeoGlobeTales, cada um na sua hora; nasceram no Atlas e, desde 12/11 (pedido do Wedson:
+        # "esses efeitos de som... coloque em todos"), valem nos três visuais
+        return sons_do_mapa(self)
 
 # Tarefa 67 (pedido do Wedson em 11/11: "a gente não tá cuidando muito bem do áudio"; e, ao aprovar os sons: "usado com
-# cuidado, na hora certa, no local certo e no jeito certo"). Os sons do Atlas seguem os do Short do Karl do GeoGlobeTales,
+# cuidado, na hora certa, no local certo e no jeito certo"; em 12/11, nos três visuais). Os sons seguem os do Short do Karl do GeoGlobeTales,
 # medidos efeito por efeito: o clique curto em tudo o que aparece (69% dos efeitos deles); o whoosh só quando a câmera
 # viaja, o globo gira, o cartão 3D se endireita, um painel entra ou o país muda de lugar (nunca na linha que se desenha);
 # o riser no mergulho da câmera, acabando na chegada; o boom só no perigo que acende em vermelho e no tremor; o ding em
@@ -3875,8 +3865,9 @@ PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'ding': 2, 'clique': 1,
 COLADO_S, MESMO_SOM_S = 0.12, 0.3
 BOOM_A_CADA_S, DING_NO_MAXIMO, DING_A_CADA_S = 6.0, 2, 8.0
 MERGULHO_ZOOM = 2.2       # a viagem que aproxima isso ou mais é um mergulho: riser em vez de whoosh
+SUTIL_PX, SUTIL_ZOOM = 60, 1.25  # a câmera que anda menos que isso na tela e muda o zoom menos que isso: sem som
 CAUDA_DO_WHOOSH = 0.4     # s: o fim de cada whoosh é a reverberação
-PAINEIS_QUE_ENTRAM = ('cartao', 'grafico', 'barras', 'lupa', 'corte', 'esquema')
+PAINEIS_QUE_ENTRAM = ('cartao', 'grafico', 'barras', 'lupa', 'corte', 'esquema', 'pergaminho')
 # e cada repetição do clique e do ding sai num tom um pouco diferente (o ouvido percebe a cópia idêntica)
 TONS_DO_EFEITO = (1.0, 0.94, 1.06, 0.97, 1.03, 0.91)
 _DURACOES = {}
@@ -3920,11 +3911,11 @@ def tipo_do_som(e, t, nome):
         return 'whoosh' if evento.get('tipo') == 'mover' else 'clique'
     if tipo in PAINEIS_QUE_ENTRAM:
         return 'whoosh' if no_comeco else ('clique' if nome in ('pop', 'impacto') else None)
-    if tipo == 'frota':
-        return 'clique' if nome == 'pop' else None
+    if tipo == 'frota':  # os navios que aparecem dão o clique; a frota que se move, o whoosh
+        return 'clique' if nome == 'pop' else 'whoosh'
     return 'boom' if perigo(e.s) else 'clique'
 
-def sons_do_atlas(v):
+def sons_do_mapa(v):
     ev = []  # (instante, tipo, detalhes)
     for e in v.elems:
         for t, nome, ganho in e.sfx:
@@ -3934,7 +3925,7 @@ def sons_do_atlas(v):
             if tipo:
                 det = {'nome': nome, 'ganho': ganho}
                 if tipo == 'whoosh':  # o painel que entra é rápido; o país que muda de lugar dura o que o movimento dura
-                    movimento = next((ev for ev, te in getattr(e, 'eventos', []) if abs(te - t) < 1e-6), None)
+                    movimento = next((ev for ev, te in e.eventos if abs(te - t) < 1e-6), None) if e.s['tipo'] == 'pintar' else None
                     det['dur'] = float(movimento.get('dur', 1.6)) if movimento else 0.6
                 ev.append((t, tipo, det))
         if e.s['tipo'] == 'rotulo':  # o rótulo (o nome do lugar) entrava mudo; no GeoGlobeTales, ele entra com o clique
@@ -3944,7 +3935,11 @@ def sons_do_atlas(v):
         t0 = v.partida.get(i, v.L.inicio[cid])
         ini, alvo = v.ini_forcado.get(i) or v.fim_da_cena(i - 1), v.cams[i]
         chegada = t0 + viagem['dur']
-        if alvo[2] / max(ini[2], 0.1) >= MERGULHO_ZOOM and sons_de('riser'):
+        zoom = alvo[2] / max(ini[2], 0.1)
+        anda_px = math.hypot((alvo[0] - ini[0]) * math.cos(math.radians(alvo[1])), alvo[1] - ini[1]) * K_DO_ZOOM * alvo[2] / 3
+        if anda_px < SUTIL_PX and 1 / SUTIL_ZOOM < zoom < SUTIL_ZOOM:
+            continue  # o ajuste sutil de enquadramento fica em silêncio (12/11: no Roma, quase toda cena muda um pouco o zoom)
+        if zoom >= MERGULHO_ZOOM and sons_de('riser'):
             risers = sons_de('riser')
             cabem = [r for r in risers if r[1] <= viagem['dur'] + 0.8]
             nome, dur = max(cabem, key=lambda r: r[1]) if cabem else min(risers, key=lambda r: r[1])
@@ -4048,7 +4043,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         filtros.append(f'anullsrc=r=48000:cl=stereo,atrim=0:{linha.total:.3f}[narr]')
     rot2 = ['[narr]']
     vol_sfx = float(proj.get('volume_efeitos', 0.55))
-    atlas, vezes = proj.get('tema') == 'atlas', {}
+    vezes = {}
     for efeito in video.sfx():
         tt, nome, g = efeito[:3]
         espelhar = len(efeito) > 3 and efeito[3]  # tarefa 67: o whoosh passa para o lado em que a câmera vai
@@ -4059,7 +4054,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         ms = int(tt * 1000)
         tom = 'aformat=channel_layouts=stereo,pan=stereo|c0=c1|c1=c0,' if espelhar else ''
         tipo = nome.split('/')[1] if nome.startswith('atlas/') else nome
-        if atlas and tipo in ('clique', 'ding', 'pop'):  # tarefa 67: a repetição num tom um pouco diferente
+        if tipo in ('clique', 'ding', 'pop'):  # tarefa 67: a repetição num tom um pouco diferente
             f = TONS_DO_EFEITO[vezes.get(tipo, 0) % len(TONS_DO_EFEITO)]
             vezes[tipo] = vezes.get(tipo, 0) + 1
             if f != 1.0:

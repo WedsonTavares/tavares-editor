@@ -869,9 +869,11 @@ def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     fc, falas, entrada = [f"[1:a]{voz}[voz]"], "[voz]", 2
     # tarefa 46: o botão do meio do vídeo pode entrar em silêncio ("som": false no curtir)
     com_som = curtir is not None and (cfg.get("curtir") or {}).get("som", True) is not False
-    sons = [(SONS / "pop.wav", curtir, 0.45), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if com_som else []
+    # tarefa 67 (12/11, os sons novos "em todos"): o botão entra com um dos cliques aprovados pelo Wedson, como no mapa
+    pop, pop_inscricao = SONS / "atlas" / "clique" / "02.wav", SONS / "atlas" / "clique" / "04.wav"
+    sons = [(pop, curtir, 0.5), (SONS / "tique.wav", curtir + CURTIR_CLIQUE, 0.54)] if com_som else []
     if com_som and com_inscricao(cfg):  # tarefa 43: o pop e o tique do INSCREVA-SE
-        sons += [(SONS / "pop.wav", curtir + INSCRICAO_ENTRA, 0.45), (SONS / "tique.wav", curtir + INSCRICAO_CLIQUE, 0.54)]
+        sons += [(pop_inscricao, curtir + INSCRICAO_ENTRA, 0.5), (SONS / "tique.wav", curtir + INSCRICAO_CLIQUE, 0.54)]
     sons = [s for s in sons if s[0].is_file()]
     if sons:  # o pop da entrada do botão de like e o tique do clique, por cima da voz, sem mudar o volume dela
         rotulos = []
@@ -886,8 +888,12 @@ def mixar(cfg, args, sem_audio, narracao, total, curtir=None):
     if musicas:
         vol = float(cfg.get("volume_musica", 0.12))
         cmd += ["-stream_loop", "-1", "-i", musicas[0]]
-        fc.append(f"[{entrada}:a]volume={vol},afade=t=in:st=0:d=3,afade=t=out:st={max(total - 5, 0):.2f}:d=5[m]")
-        fc.append(f"{falas}[m]amix=inputs=2:duration=first:dropout_transition=0,volume=2,{TETO}[a]")
+        fc.append(f"[{entrada}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vol},afade=t=in:st=0:d=3,"
+                  f"afade=t=out:st={max(total - 5, 0):.2f}:d=5[m0]")
+        # tarefa 67 (12/11): a música abaixa quando a voz fala e volta nas pausas, como no mapa e no meu material
+        fc.append(f"{falas}aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[falas_mix][falas_sc]")
+        fc.append("[m0][falas_sc]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=600[m]")
+        fc.append(f"[falas_mix][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2,{TETO}[a]")
         log(f"Música de fundo: {musicas[0].name}")
     else:
         fc.append(f"{falas}{TETO}[a]")

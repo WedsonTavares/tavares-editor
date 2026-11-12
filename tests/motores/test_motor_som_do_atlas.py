@@ -4,8 +4,9 @@ efeitos colados (aos 16,2 s, cinco whooshes juntos, que somam e estouram) e nenh
 trilha do começo ao fim, uns 25 dB abaixo da voz, sem silêncio nas pausas.
 
 - A música abaixa quando a voz fala e volta nas pausas (em todo canal com música; o Roma em Mapas não tem).
-- No Atlas, os efeitos colados viram um só, o mesmo som não repete em menos de 0,3 s e cada repetição sai num tom um
-  pouco diferente. O satélite e o pergaminho (o Roma em Mapas) não mudam."""
+- Os efeitos colados viram um só, o mesmo som não repete em menos de 0,3 s e cada repetição sai num tom um pouco
+  diferente. Nasceu no Atlas; em 12/11, a pedido do Wedson ("coloque em todos"), vale também no satélite e no
+  pergaminho (o Roma em Mapas)."""
 import importlib.util
 import json
 import math
@@ -73,7 +74,7 @@ def test_no_atlas_os_efeitos_colados_viram_um_so_e_o_mesmo_som_nao_repete_logo(m
     assert all(b[0] - a[0] >= 0.12 for a, b in zip(atlas, atlas[1:]))  # nada colado
     assert all(not (tipo(a[1]) == tipo(b[1]) and b[0] - a[0] < 0.3) for a, b in zip(atlas, atlas[1:]))
     assert [round(e[0] - 0.25, 1) for e in atlas] == [0.5, 2.0, 2.5]
-    assert len(satelite) == 9  # o Roma em Mapas continua igual
+    assert satelite == atlas  # 12/11, pedido do Wedson ("em todos"): o Roma em Mapas também
 
 
 def test_no_atlas_cada_coisa_tem_o_seu_som_na_hora_certa(m, tmp_path):
@@ -104,7 +105,9 @@ def test_no_atlas_o_whoosh_vai_na_viagem_o_riser_no_mergulho_e_o_som_segue_o_lad
              {"id": "S02", "texto": "Depois ele seguiu para o leste, perto do mar.", "camera": [-40.0, -15.0, 1.5], "elementos": []},
              {"id": "S03", "texto": "E então chegou bem perto deste ponto aqui.", "camera": [-41.0, -15.5, 4.0], "elementos": []},
              {"id": "S04", "texto": "Por fim voltou para o oeste, para a cordilheira.", "camera": [-70.0, -25.0, 1.5],
-              "elementos": []}]
+              "elementos": []},
+             {"id": "S05", "texto": "E ficou ali olhando as montanhas por muito tempo.", "camera": [-70.0, -25.0, 1.65],
+              "elementos": []}]  # um ajuste sutil de enquadramento: sem som
     v = video(m, tmp_path, {**projeto("atlas", []), "cenas": cenas})
     ev = v.sfx()
     ini = v.L.inicio
@@ -117,6 +120,7 @@ def test_no_atlas_o_whoosh_vai_na_viagem_o_riser_no_mergulho_e_o_som_segue_o_lad
     riser = [e for e in ev if tipo(e[1]) == "riser"]
     assert len(riser) == 1 and not any(tipo(e[1]) == "whoosh" and abs(e[0] - ini["S03"]) < 0.05 for e in ev)
     assert abs(riser[0][0] + m.duracao_do_som(riser[0][1]) - (ini["S03"] + viagem["dur"])) < 0.05  # acaba na chegada
+    assert not any(abs(e[0] - ini["S05"]) < 0.3 for e in ev)  # o reenquadramento sutil (10% de zoom) fica em silêncio
 
 
 def test_no_atlas_as_versoes_de_cada_som_se_revezam(m, tmp_path):
@@ -141,9 +145,8 @@ def test_no_atlas_cada_repeticao_do_efeito_sai_num_tom_um_pouco_diferente(m, tmp
     atlas = efeitos_do_filtro(m, tmp_path / "atlas", "atlas")
     satelite = efeitos_do_filtro(m, tmp_path / "satelite", "satelite")
 
-    tons = set(re.findall(r"asetrate=(\d+)", atlas))
-    assert len(tons) >= 3  # quatro pops, pelo menos três tons
-    assert "asetrate" not in satelite
+    for filtro in (atlas, satelite):  # 12/11: nos três visuais
+        assert len(set(re.findall(r"asetrate=(\d+)", filtro))) >= 3  # quatro cliques, pelo menos três tons
 
 
 def banda(x, taxa, ini, fim, freq):

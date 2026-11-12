@@ -185,4 +185,4 @@ def test_o_impacto_treme_o_mapa_e_pisca_na_palavra(motor, tmp_path):
     assert diferente(sem.quadro(imp.t0 + 0.05), com.quadro(imp.t0 + 0.05))  # o clarão
     assert diferente(sem.quadro(imp.t0 + 0.3), com.quadro(imp.t0 + 0.3))  # o tremor
     assert not diferente(sem.quadro(imp.t0 + 1.5), com.quadro(imp.t0 + 1.5), limiar=1)  # e passa
-    assert any(nome == "impacto" for _t, nome, _v in com.sfx())
+    assert any("/boom/" in e[1] for e in com.sfx())  # tarefa 67: o tremor leva o boom (em todos os visuais, desde 12/11)

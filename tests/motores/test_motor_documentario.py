@@ -164,3 +164,22 @@ def test_o_botao_do_meio_do_video_pode_entrar_em_silencio(documentario_minimo, a
                            "-vn", "-af", "volumedetect", "-f", "null", "-"], env=ambiente, capture_output=True, text=True)
     pico = float(re.search(r"max_volume: (-?[\d.]+|-inf) dB", mudo.stderr).group(1).replace("-inf", "-200"))
     assert pico < -40  # nem o pop nem o clique (a narração de teste é muda)
+
+
+def test_a_musica_abaixa_quando_a_voz_fala(documentario_minimo, ambiente):
+    """Tarefa 67 (pedido do Wedson em 12/11: os sons novos "em todos"): como no mapa, a música do documentário abaixa
+    quando a voz fala e volta nas pausas. A voz de teste fala de 4 a 5,5 s (longe da entrada e da saída da música)."""
+    import subprocess
+    import numpy as np
+    from tests.motores.test_motor_som_do_atlas import banda, gravar
+    gravar(documentario_minimo / "_teste" / "_montagem" / "audio_teste" / "01.wav", 12.0, [(4.0, 5.5, 300, 0.5)])
+    gravar(documentario_minimo / "musica" / "trilha.wav", 20.0, [(0.0, 20.0, 5000, 0.5)])
+
+    r = rodar(MOTOR_DOC, [documentario_minimo, "--teste", "--rapido"], ambiente)
+
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    bruto = subprocess.run(["ffmpeg", "-v", "error", "-i", str(documentario_minimo / "_teste" / "teste_longo_rapido.mp4"),
+                            "-vn", "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], env=ambiente, capture_output=True).stdout
+    x = np.frombuffer(bruto, dtype=np.int16).astype(float)
+    falando, pausa = banda(x, 48000, 4.2, 5.3, 5000), banda(x, 48000, 6.6, 8.0, 5000)
+    assert pausa - falando >= 4.0, (falando, pausa)
