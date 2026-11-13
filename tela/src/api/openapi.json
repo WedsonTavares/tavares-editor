@@ -4578,6 +4578,89 @@
         }
       }
     },
+    "/api/canais/{canal_id}/busca-do-dia": {
+      "get": {
+        "tags": [
+          "busca do dia"
+        ],
+        "summary": "Ver Busca",
+        "operationId": "ver_busca_api_canais__canal_id__busca_do_dia_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoDaBusca"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "busca do dia"
+        ],
+        "summary": "Buscar",
+        "description": "Começa a busca do dia do canal: só no clique, uma por vez, ao lado da fila.",
+        "operationId": "buscar_api_canais__canal_id__busca_do_dia_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoDaBusca"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/conversa": {
       "get": {
         "tags": [
@@ -6079,6 +6162,40 @@
           "canal"
         ],
         "title": "Escolhido"
+      },
+      "EstadoDaBusca": {
+        "properties": {
+          "rodando": {
+            "type": "boolean",
+            "title": "Rodando"
+          },
+          "andamento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Andamento"
+          },
+          "ultima": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UltimaBusca"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "rodando"
+        ],
+        "title": "EstadoDaBusca"
       },
       "Estilo": {
         "properties": {
@@ -8079,6 +8196,39 @@
               }
             ],
             "title": "Numero Ocupado Por"
+          },
+          "do_dia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Dia"
+          },
+          "vale_ate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vale Ate"
+          },
+          "por_que_agora": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Por Que Agora"
           }
         },
         "type": "object",
@@ -9194,6 +9344,78 @@
           "zooms"
         ],
         "title": "TrechoDaDecupagem"
+      },
+      "UltimaBusca": {
+        "properties": {
+          "quando": {
+            "type": "string",
+            "title": "Quando"
+          },
+          "entraram": {
+            "type": "integer",
+            "title": "Entraram",
+            "default": 0
+          },
+          "titulos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Titulos",
+            "default": []
+          },
+          "repetidas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repetidas",
+            "default": []
+          },
+          "sem_fonte": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sem Fonte",
+            "default": []
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos",
+            "default": []
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quando"
+        ],
+        "title": "UltimaBusca"
       },
       "UsoDaEtapa": {
         "properties": {

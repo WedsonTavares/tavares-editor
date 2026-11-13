@@ -22,6 +22,7 @@ FORMATO_DA_CHAVE = re.compile(r"^AIza[0-9A-Za-z_-]{35}$")
 ID_DE_VIDEO = re.compile(r"^[A-Za-z0-9_-]{11}$")
 ID_DE_CANAL = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 PAGINAS_DE_ENVIOS = 4  # até 200 vídeos por canal numa atualização
+HASHTAG = re.compile(r"#\w+")  # tarefa 84: as hashtags do título e da descrição (com acento)
 _TRAVA_DA_COTA = threading.Lock()  # dois cliques ao mesmo tempo não perdem unidade no contador
 
 
@@ -275,6 +276,25 @@ class ContaDoYouTube:
                     "duracao_s": segundos(item.get("contentDetails", {}).get("duration")),
                     "visualizacoes": _numero(est, "viewCount"), "curtidas": _numero(est, "likeCount"),
                     "comentarios": _numero(est, "commentCount")}
+        return resultado
+
+    def detalhes(self, ids: list[str]) -> dict[str, dict]:
+        """Tarefa 84 (a busca do dia): o mesmo que `numeros`, mais as tags do vídeo e as hashtags do título e da
+        descrição. Também 1 unidade a cada 50 vídeos."""
+        resultado = {}
+        for i in range(0, len(ids), 50):
+            dados = self._chamar("videos", {"part": "statistics,snippet,contentDetails", "id": ",".join(ids[i:i + 50]),
+                                            "maxResults": 50})
+            for item in dados.get("items", []):
+                est, snippet = item.get("statistics", {}), item.get("snippet", {})
+                texto = f"{snippet.get('title', '')}\n{snippet.get('description', '')}"
+                resultado[item["id"]] = {
+                    "titulo": snippet.get("title", ""), "publicado_em": snippet.get("publishedAt"),
+                    "canal_id": snippet.get("channelId"), "canal": snippet.get("channelTitle"),
+                    "duracao_s": segundos(item.get("contentDetails", {}).get("duration")),
+                    "visualizacoes": _numero(est, "viewCount"), "curtidas": _numero(est, "likeCount"),
+                    "comentarios": _numero(est, "commentCount"), "tags": [str(t) for t in snippet.get("tags") or []],
+                    "hashtags": sorted({h.lower() for h in HASHTAG.findall(texto)})}
         return resultado
 
     def buscar(self, termo: str, desde: datetime, duracao: str | None = None, idioma: str | None = None,

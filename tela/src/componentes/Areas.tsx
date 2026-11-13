@@ -12,6 +12,7 @@ import { MetricasDoVideoPublicado } from "./Metricas";
 import { PacoteDePublicacao } from "./Pacote";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
+import { BuscaDoDia, SeloDoDia } from "./BuscaDoDia";
 import { ConversaDoItem } from "./Conversa";
 import { DecupagemDoVideo } from "./Decupagem";
 import { VersoesDeGancho } from "./Ganchos";
@@ -207,7 +208,10 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   };
   return (
     <div className="area-corpo videos">
-      <h3>{doisDigitos(canal.numero)} · {canal.nome}</h3>
+      <div className="titulo-do-canal">  {/* tarefa 84: a busca do dia, ao lado do nome do canal */}
+        <h3>{doisDigitos(canal.numero)} · {canal.nome}</h3>
+        <BuscaDoDia canal={canal} aoTerminar={carregar} />
+      </div>
       <AvisoDeFilaPausada />
       {erro && <p className="erro-texto">{erro}</p>}
 
@@ -256,6 +260,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
                   <span className="numero numeros">{doisDigitos(p.numero)}</span>
                   <strong>{p.titulo}</strong>
                 </div>
+                <SeloDoDia p={p} />
                 {p.tema && <span className="dica">{p.tema}</span>}
                 {p.original && <span className="dica">Modela: {p.original}{p.views_do_original ? ` · ${p.views_do_original} views` : ""}</span>}
                 {p.a_conferir.map((c) => <span key={c} className="dica aviso-texto">A conferir: {c}</span>)}
@@ -280,6 +285,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
                   <span className="numero numeros">{doisDigitos(p.numero)}</span>
                   <strong>{p.titulo}</strong>
                 </div>
+                <SeloDoDia p={p} />
                 {p.original && <span className="dica">Original: {p.original}{p.views_do_original ? ` · ${p.views_do_original} views` : ""}</span>}
                 {p.a_conferir.map((c) => <span key={c} className="dica aviso-texto">A conferir: {c}</span>)}
                 {p.numero_ocupado_por && (

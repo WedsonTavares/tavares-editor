@@ -91,6 +91,7 @@ class Contexto:
     mineradora: "object" = None  # servidor.mineracao.Mineradora (a pesquisa de nichos, ao lado da fila)
     conversas: "object" = None   # servidor.conversa.Conversas (a Conversa do Inspetor, ao lado da fila)
     comfyui: "object" = None     # servidor.comfyui.ComfyUILocal (tarefa 61b: as figurinhas do Atlas)
+    busca_do_dia: "object" = None  # servidor.busca_do_dia.BuscaDoDia (tarefa 84: o que está quente agora, ao lado da fila)
 
 
 class CicloDeVida:
@@ -157,6 +158,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.rotas import metricas as rotas_metricas
     from servidor.rotas import migracao as rotas_migracao
     from servidor.rotas import apagar as rotas_apagar
+    from servidor.rotas import busca_do_dia as rotas_busca_do_dia
     from servidor.rotas import conversa as rotas_conversa
     from servidor.rotas import pesquisas as rotas_pesquisas
     from servidor.rotas import programas as rotas_programas
@@ -219,6 +221,8 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     ctx.mineradora = Mineradora(ctx, executor_proprio())
     ctx.mineradora.ao_abrir()
     ctx.conversas = Conversas(ctx, executor_proprio())
+    from servidor.busca_do_dia import BuscaDoDia
+    ctx.busca_do_dia = BuscaDoDia(ctx, executor_proprio())
     ctx.fila = Fila(ctx.banco, ctx.eventos, ctx.etapas.executar_item, ao_fechar=claude.parar,
                     ao_ocioso=ctx.etapas.retomar_esperando_conta, manter_acordado=sistema.manter_acordado)
 
@@ -228,6 +232,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
         ctx.programas.parar()
         ctx.mineradora.parar()
         ctx.conversas.parar()
+        ctx.busca_do_dia.parar()
         ctx.eventos.encerrar()
 
     ciclo = CicloDeVida(cfg, ao_desligar, antes_de_desligar=parar_tudo)
@@ -275,6 +280,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_metricas.rotas(ctx))
     app.include_router(rotas_pesquisas.rotas(ctx))
     app.include_router(rotas_apagar.rotas(ctx))
+    app.include_router(rotas_busca_do_dia.rotas(ctx))
     app.include_router(rotas_conversa.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
 

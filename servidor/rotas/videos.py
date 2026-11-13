@@ -89,6 +89,9 @@ class Pauta(BaseModel):
     aprovada: bool | None = True      # None: esperando a aprovação 2 (as do lote da etapa 5)
     video_id: int | None = None       # o vídeo que já saiu desta pauta
     numero_ocupado_por: str | None = None  # outro vídeo do canal já usa o número desta pauta (o novo sai com o próximo)
+    do_dia: str | None = None         # tarefa 84: a data da busca do dia de onde a pauta veio
+    vale_ate: str | None = None       # até quando o assunto continua quente
+    por_que_agora: str | None = None  # por que ele está quente hoje, com os números da coleta
 
 
 class Ficha(BaseModel):
@@ -432,7 +435,8 @@ def rotas(ctx) -> APIRouter:
         lista = []
         for p in pautas.ler(Path(canal["pasta"])):
             feito = pautas.video_da_pauta(p, pastas)
-            lista.append(Pauta(**{k: p.get(k) for k in ("numero", "titulo", "original", "views_do_original", "tema", "notas", "aprovada")},
+            lista.append(Pauta(**{k: p.get(k) for k in ("numero", "titulo", "original", "views_do_original", "tema", "notas", "aprovada",
+                                                        "do_dia", "vale_ate", "por_que_agora")},
                                a_conferir=pautas.a_conferir(p), video_id=feito,
                                numero_ocupado_por=None if feito else por_numero.get(p["numero"])))
         return lista

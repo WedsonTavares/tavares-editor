@@ -72,6 +72,8 @@ def rotas(ctx, ciclo) -> APIRouter:
         abre de novo pelo ABRIR_PAINEL.bat. Nunca com etapa rodando (regra de 12/11: não derrubar nada no meio)."""
         if (rodando := ctx.fila.etapa_rodando()):
             raise HTTPException(409, f"Espere a etapa {rodando} terminar antes de reabrir o painel.")
+        if ctx.busca_do_dia is not None and ctx.busca_do_dia.rodando() is not None:  # tarefa 84: ela roda ao lado da fila
+            raise HTTPException(409, "Espere a busca do dia terminar antes de reabrir o painel.")
         ctx.fila.pausar()
         from servidor.atualizacao import RAIZ
         ctx.sistema.reabrir_o_painel(getattr(ctx.atualizador, "raiz", None) or RAIZ, os.getpid(), ctx.cfg.porta)

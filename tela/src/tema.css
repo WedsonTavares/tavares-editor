@@ -498,6 +498,13 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .pautas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pauta { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--painel); }
 .pauta-topo { display: flex; align-items: baseline; gap: 10px; }
+/* tarefa 84: a busca do dia, ao lado do nome do canal, e o selo das pautas que vieram dela */
+.titulo-do-canal { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.titulo-do-canal h3 { margin: 0; }
+.busca-do-dia-estado { flex-basis: 100%; min-width: 0; }
+.busca-do-dia-estado p { margin: 0; overflow-wrap: anywhere; }
+.selo-do-dia { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 1px 8px; border-radius: 999px;
+               font-size: 12px; color: var(--aviso); border: 1px solid var(--aviso); }
 .aviso-texto { color: var(--aviso); }
 .aviso-caixa { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--raio);
   border: 1px solid var(--aviso); background: var(--painel); }

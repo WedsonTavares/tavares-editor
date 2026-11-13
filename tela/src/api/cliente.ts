@@ -34,6 +34,7 @@ export type ListaDeProgramas = Esquemas["ListaDeProgramas"];
 export type AndamentoDaInstalacao = Esquemas["AndamentoDaInstalacao"];
 export type Conversa = Esquemas["Conversa"];
 export type Pauta = Esquemas["Pauta"];
+export type EstadoDaBusca = Esquemas["EstadoDaBusca"];  // tarefa 84: a busca do dia do canal
 export type MaterialDoVideo = Esquemas["MaterialDoVideo"];
 export type Decupagem = Esquemas["Decupagem"];
 export type Ficha = Esquemas["Ficha"];

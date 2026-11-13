@@ -453,6 +453,16 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito, com SEO e capa.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario == "busca_do_dia":  # tarefa 84: as pautas do dia (a terceira repete uma pauta que o canal já tem)
+            def pauta(titulo):
+                return {"titulo": titulo, "tema": "o assunto quente", "original": "The lake that vanished in a week",
+                        "views_do_original": "100 mil em 2 h", "por_que_agora": "100 mil views em 2 horas",
+                        "vale_ate": "2099-01-01", "notas": "- o fato principal",
+                        "fontes": ["https://exemplo.org/a", "https://exemplo.org/b"]}
+            (pedido.pasta / "pautas-do-dia.json").write_text(json.dumps({"pautas": [
+                pauta("O lago que sumiu em uma semana"), pauta("A cidade que afundou 1 metro"),
+                pauta("Darién: o buraco que corta a estrada mais longa do mundo")]}, ensure_ascii=False), encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao="sessao-busca")
         if cenario == "corrige_post":  # 13/11: o post das 18h corrigido, na mesma conversa
             arquivo = pedido.pasta / "pacote.json"
             arquivo.write_text(json.dumps({**json.loads(arquivo.read_text(encoding="utf-8")), "post": POST_DAS_18H},

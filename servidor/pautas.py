@@ -176,6 +176,38 @@ def receber_novas(pasta_canal: Path, ultimo_video: int) -> int:
     return len(validas)
 
 
+def acrescentar_do_dia(pasta_canal: Path, novas: list[dict], ultimo_video: int, hoje: str) -> list[int]:
+    """Tarefa 84: junta as pautas da busca do dia ao pautas.json, esperando a aprovação 2, numeradas depois da última
+    pauta e do último vídeo. Ao contrário do lote da etapa 5, não tira as pendentes: só acrescenta. O por que agora e as
+    fontes entram também nas notas, para irem ao pauta.md do vídeo. Devolve os números."""
+    with uma_de_cada_vez():
+        arq = pasta_canal / ARQUIVO
+        try:
+            dados = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
+        except ValueError:
+            dados = None
+        if not isinstance(dados, list):  # quebrado: regravar apagaria as pautas aprovadas e as já feitas
+            raise PautasInvalidas("O pautas.json do canal não dá para ler, e as pautas do dia não foram juntadas a ele "
+                                  "para não apagar nada. Confira o arquivo na pasta do canal.")
+        numeros = [p["numero"] for p in dados if isinstance(p, dict) and isinstance(p.get("numero"), int)]
+        proximo = max(numeros + [ultimo_video], default=0) + 1
+        quando = datetime.now().isoformat(timespec="minutes")
+        entraram = []
+        for n, p in enumerate(novas):
+            por_que = " ".join((_texto(p.get("por_que_agora")) or "").split())
+            fontes = [f.strip() for f in p.get("fontes") or [] if isinstance(f, str) and f.strip()]
+            notas = "\n".join(x for x in [(_texto(p.get("notas")) or "").rstrip(),
+                                          f"- Por que agora: {por_que}" if por_que else "",
+                                          *[f"- Fonte: {f}" for f in fontes]] if x)
+            dados.append({"numero": proximo + n, **{k: _texto(p.get(k)) for k in _TEXTOS},
+                          "titulo": " ".join(p["titulo"].split())[:TAMANHO_DO_TITULO], "notas": notas, "aprovada": None,
+                          "lote": quando, "do_dia": hoje, "vale_ate": p.get("vale_ate"), "por_que_agora": por_que or None,
+                          "fontes": fontes})
+            entraram.append(proximo + n)
+        _gravar(arq, dados)
+    return entraram
+
+
 def do_video(pasta_canal: Path, pasta_video: Path) -> dict | None:
     """A pauta de onde o vídeo saiu (pela pasta marcada no pautas.json), ou None."""
     return next((p for p in ler(pasta_canal) if p.get("video_pasta") == str(pasta_video)), None)

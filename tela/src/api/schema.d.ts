@@ -1649,6 +1649,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/busca-do-dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Busca */
+        get: operations["ver_busca_api_canais__canal_id__busca_do_dia_get"];
+        put?: never;
+        /**
+         * Buscar
+         * @description Começa a busca do dia do canal: só no clique, uma por vez, ao lado da fila.
+         */
+        post: operations["buscar_api_canais__canal_id__busca_do_dia_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/conversa": {
         parameters: {
             query?: never;
@@ -2148,6 +2169,14 @@ export interface components {
         Escolhido: {
             nicho: components["schemas"]["Nicho"];
             canal: components["schemas"]["SugestaoDeCanal"];
+        };
+        /** EstadoDaBusca */
+        EstadoDaBusca: {
+            /** Rodando */
+            rodando: boolean;
+            /** Andamento */
+            andamento?: string | null;
+            ultima?: components["schemas"]["UltimaBusca"] | null;
         };
         /** Estilo */
         Estilo: {
@@ -2780,6 +2809,12 @@ export interface components {
             video_id?: number | null;
             /** Numero Ocupado Por */
             numero_ocupado_por?: string | null;
+            /** Do Dia */
+            do_dia?: string | null;
+            /** Vale Ate */
+            vale_ate?: string | null;
+            /** Por Que Agora */
+            por_que_agora?: string | null;
         };
         /** PedidoDeMigracao */
         PedidoDeMigracao: {
@@ -3203,6 +3238,40 @@ export interface components {
             apoios: string[];
             /** Zooms */
             zooms: number;
+        };
+        /** UltimaBusca */
+        UltimaBusca: {
+            /** Quando */
+            quando: string;
+            /**
+             * Entraram
+             * @default 0
+             */
+            entraram?: number;
+            /**
+             * Titulos
+             * @default []
+             */
+            titulos?: string[];
+            /**
+             * Repetidas
+             * @default []
+             */
+            repetidas?: string[];
+            /**
+             * Sem Fonte
+             * @default []
+             */
+            sem_fonte?: string[];
+            /**
+             * Avisos
+             * @default []
+             */
+            avisos?: string[];
+            /** Motivo */
+            motivo?: string | null;
+            /** Erro */
+            erro?: string | null;
         };
         /** UsoDaEtapa */
         UsoDaEtapa: {
@@ -6607,6 +6676,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Apagado"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_busca_api_canais__canal_id__busca_do_dia_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoDaBusca"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_api_canais__canal_id__busca_do_dia_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoDaBusca"];
                 };
             };
             /** @description Validation Error */
