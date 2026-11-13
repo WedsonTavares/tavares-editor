@@ -219,6 +219,15 @@ Só no visual Atlas. A figurinha do GeoGlobeTales: a pessoa ou o objeto recortad
   - `gerar`: o pedido do desenho em inglês, para o objeto que a fala cita (o ouro, a coroa, o sol, as espadas), o objeto da piada ou o desenho com cara. O painel desenha no ComfyUI (FLUX) e recorta. Exemplos: "a pile of gold coins", "a golden royal crown", "a cartoon red chili pepper". Descreva só a coisa: o painel acrescenta a todo pedido o mesmo acabamento (3D, cores vivas, luz suave, fundo branco), para as figurinhas do vídeo combinarem entre si (13/11). O mesmo `gerar` repetido é desenhado uma vez só; no máximo 12 desenhos diferentes por vídeo.
 - `riscar`: a palavra em que o X vermelho entra por cima da figurinha, para dizer que falta algo ("sem ouro à vista": `"riscar": ":ouro"`), como no `icone`.
 - O objeto que a fala cita é figurinha, e não `icone`: a silhueta chapada do ícone fica fora do estilo dos bonequinhos (13/11). O ícone só marca o mapa: o X do obstáculo, o alfinete, a seta.
+- `emocao` e `emocao_em`: o bonequinho mostra o que sente, na palavra de `emocao_em` (13/11). A cara vem do próprio desenho: o `gerar` repete o pedido do bonequinho mudando só a expressão ("angry", "crying", "happy", "giving a thumbs up", "surprised", "confused"). O motor mexe a figura de leve e põe um efeito pequeno em volta, que dura 1,8 s e some sozinho, sem tirá-la do lugar:
+  - `raiva`: treme rápido, fica um pouco vermelho e solta duas fumacinhas;
+  - `choro`: abaixa a cabeça e solta lágrimas;
+  - `alegria`: dá dois pulinhos com brilhos em volta;
+  - `joinha`: dá um pulinho e a mãozinha de joinha entra ao lado, com um clique;
+  - `susto`: dá um salto curto, com o "!" em cima;
+  - `duvida`: inclina a cabeça, com o "?" em cima.
+
+  No máximo uma emoção por cena, e só onde a fala pede (o povo que reclama, quem perde tudo, quem comemora). Sem `emocao_em`, a emoção vem logo depois da entrada.
 - `pos` ([longitude, latitude] ou {"x", "y"}; padrão no meio, embaixo) e `tam` (a altura em px, padrão 520). Presa na tela ({"x", "y"}, sem `pos` ou em `tela_cheia`), ela aparece também por cima do globo, na palavra; presa no mapa, espera o globo pousar.
 - A entrada (`entrada_tipo`): `pulo` (o padrão), `desliza` (de fora da tela; `de_lado`: "esquerda" ou "direita") ou `surge`. `virar` espelha; `movimento` (padrão 1; 0 tira o balanço); `contorno` (padrão 8).
 - `nome`: o nome em branco com a seta desenhada à mão apontando para a figura (`nome_lado`: "esquerda", o padrão, ou "direita").
@@ -230,6 +239,8 @@ Só no visual Atlas. A figurinha do GeoGlobeTales: a pessoa ou o objeto recortad
 {"tipo": "figurinha", "gerar": "a cartoon red chili pepper, 3D render, plain white background", "pos": [-71.0, -33.0],
  "tam": 700, "nome": "Pimenta", "em": ":chile"}
 {"tipo": "figurinha", "imagem": "Karl Bushby 2014.jpg", "pos": {"x": 540, "y": 1150}, "fala": "Só volto para casa a pé", "em": ":promessa"}
+{"tipo": "figurinha", "gerar": "a cartoon French flag character with eyes, angry", "pos": {"x": 540, "y": 1000},
+ "em": ":frança", "emocao": "raiva", "emocao_em": ":reclamam"}
 ```
 
 ### retrato

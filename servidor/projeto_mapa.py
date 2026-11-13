@@ -196,7 +196,7 @@ NAVIOS = {p.stem for p in (ASSETS / "navios").glob("*.png")}
 CAMADAS = set(json.loads((ASSETS / "mapa_meta.json").read_text(encoding="utf-8")).get("camadas", {}))
 COR = re.compile(r"^#[0-9a-fA-F]{6}$")
 REFERENCIA_DE_CENA = re.compile(r"^(S\d+[a-z]?)(?=$|[:+\-])")
-CAMPOS_DE_TEMPO = ("em", "ate", "queda", "pulsar")
+CAMPOS_DE_TEMPO = ("em", "ate", "queda", "pulsar", "emocao_em")
 
 
 def _numeros(valor, quantos: int) -> bool:
@@ -415,6 +415,9 @@ def _figurinha(no: dict, onde: str, tema: str | None) -> list[str]:
     return problemas
 
 
+EMOCOES = ("raiva", "choro", "alegria", "joinha", "susto", "duvida")  # as mesmas do motor (mapa_shorts.EMOCOES)
+
+
 def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[str]:
     """Tarefa 60: a etiqueta, o alfinete com bandeira e o texto na linha são do visual Atlas (o Roma em Mapas não muda)."""
     if tema != "atlas":
@@ -480,6 +483,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
             problemas.append(f"{onde}: o {no.get('tipo').replace('medalhao', 'medalhão')} é do visual antigo; no Atlas, use {troca}")
         if no.get("tipo") in ("figurinha", "retrato"):  # tarefa 61
             problemas.extend(_figurinha(no, onde, projeto.get("tema")))
+        if "emocao" in no and (no.get("tipo") != "figurinha" or no["emocao"] not in EMOCOES):  # 13/11: o bonequinho
+            problemas.append(f"{onde}: \"emocao\" é só da figurinha e vale {', '.join(EMOCOES)}")
         if (nome := _do_atlas(no)) is not None:  # tarefa 60
             problemas.extend(_texto_do_atlas(no, onde, projeto.get("tema"), nome))
         if satelite and no.get("tipo") == "zonas":

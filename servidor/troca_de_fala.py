@@ -9,7 +9,7 @@ import difflib
 import re
 import unicodedata
 
-CAMPOS_DE_TEMPO = ("em", "ate", "queda", "riscar")
+CAMPOS_DE_TEMPO = ("em", "ate", "queda", "riscar", "emocao_em")
 REFERENCIA = re.compile(r"^(S\d+[a-z]?)?:([^+\-]+)")
 CONTEXTO_MAXIMO = 4  # palavras de cada lado para achar o trecho no roteiro uma vez só
 

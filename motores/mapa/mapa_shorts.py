@@ -3084,6 +3084,112 @@ class ComFala:
         x, y = ancora
         colar(q, im, x - bx + im.width / 2 + S(8), y - by + im.height / 2 - S(8), 0.6 + 0.4 * ease_back(k), a * k)
 
+# 13/11, as emoções dos bonequinhos (pedido do Wedson: "raiva, choro, joinha, alegria [...] sim, mas sem exagero, o
+# suficiente para dar emoção"). A cara vem do próprio desenho (o "gerar"); aqui, na palavra de "emocao_em", o bonequinho
+# mexe de leve e ganha um efeito pequeno em volta, que dura EMOCAO_DUR e some sozinho. Nada o tira do lugar.
+EMOCOES = ('raiva', 'choro', 'alegria', 'joinha', 'susto', 'duvida')
+EMOCAO_DUR = 1.8  # s
+
+def movimento_da_emocao(nome, idade, k, im):
+    """(dx, dy, inclinação a mais, imagem) da figurinha durante a emoção, com intensidade k de 0 a 1."""
+    dx = dy = dang = 0.0
+    if nome == 'raiva':  # treme rápido e fica um pouco vermelho
+        dx = S(4) * k * math.sin(idade * 2 * math.pi * 12)
+        im = tingir(im, (220, 40, 30), 0.08 * k)
+    elif nome == 'choro':  # cabisbaixo
+        dy, dang = S(6) * k, -3.0 * k
+    elif nome == 'alegria':  # dois pulinhos
+        dy = -S(16) * k * abs(math.sin(idade * math.pi * 1.6))
+    elif nome == 'joinha':  # um pulinho
+        dy = -S(10) * k * abs(math.sin(idade * math.pi * 2.2)) * (idade < 0.46)
+    elif nome == 'susto':  # um salto para trás, que volta logo
+        dy = -S(12) * k * math.exp(-idade * 5)
+    elif nome == 'duvida':  # inclina a cabeça
+        dang = 6.0 * k
+    return dx, dy, dang, im
+
+def tingir(im, cor, forca):
+    """A figurinha com um véu de cor por cima, só onde ela existe (o recorte)."""
+    if forca <= 0.01:
+        return im
+    veu = Image.new('RGBA', im.size, tuple(cor) + (int(255 * forca),))
+    veu.putalpha(ImageChops.multiply(im.getchannel('A'), veu.getchannel('A')))
+    saida = im.copy()
+    saida.alpha_composite(veu)
+    return saida
+
+def sinal_de_bravo(tam):
+    """O sinal de bravo dos desenhos (as quatro curvas vermelhas), com contorno branco, como os adesivos."""
+    tam = int(round(tam))
+    k = ('bravo', tam)
+    if k in _cache:
+        return _cache[k]
+    g = 4  # desenha grande e reduz, para a curva sair lisa
+    lado = tam * g
+    im = Image.new('RGBA', (lado, lado), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c, r = lado / 2, lado * 0.32
+    for cor, largura in (((255, 255, 255, 255), lado * 0.12), ((214, 40, 30, 255), lado * 0.065)):
+        for sx in (-1, 1):
+            for sy in (-1, 1):  # cada curva em volta do seu canto, com a barriga para o centro e a cruz vazada no meio
+                cx, cy = c + sx * r, c + sy * r
+                R = r * 0.62 + largura / 2  # o PIL engrossa o arco para dentro: assim a linha fica no meio do contorno
+                ang = math.degrees(math.atan2(-sy, -sx))
+                d.arc((cx - R, cy - R, cx + R, cy + R), ang - 38, ang + 38, fill=cor, width=int(largura))
+    im = im.resize((tam, tam), Image.LANCZOS)
+    _cache[k] = im
+    return im
+
+def _estrela(d, cx, cy, r, cor):
+    pts = []
+    for i in range(8):
+        raio = r if i % 2 == 0 else r * 0.38
+        ang = math.pi / 4 * i - math.pi / 2
+        pts.append((cx + raio * math.cos(ang), cy + raio * math.sin(ang)))
+    d.polygon(pts, fill=cor)
+
+def efeito_da_emocao(q, nome, idade, k, caixa, alfa):
+    """O efeito pequeno em volta da figurinha: o sinal de bravo, lágrimas, brilhos, a mãozinha, o "!" ou o "?"."""
+    x, y, w, h = caixa
+    topo = y - h / 2
+    a = alfa * k
+    if a <= 0.01:
+        return
+    camada = Image.new('RGBA', q.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(camada)
+    if nome == 'raiva':  # o sinal de bravo ao lado da cabeça, que pulsa de leve
+        pulso = 1 + 0.08 * math.sin(idade * 2 * math.pi * 3)
+        colar(camada, sinal_de_bravo(max(S(70), h * 0.3)), x + w * 0.42, topo + h * 0.08,
+              (0.5 + 0.5 * ease_back(clamp(idade / 0.25), 2.0)) * pulso, 1.0, registrar=False)
+    elif nome == 'choro':  # duas lágrimas por vez, caindo dos olhos
+        r = max(S(6), h * 0.032)
+        for lado, atraso in ((-1, 0.0), (1, 0.35)):
+            s = ((idade - atraso) % 0.9) / 0.9 if idade >= atraso else -1
+            if 0 <= s < 1:
+                cx, cy = x + lado * w * 0.16, y - h * 0.06 + h * 0.3 * s
+                transp = int(255 * (1 - s * 0.6) * a)
+                for cor, rr in (((30, 105, 200, transp), r + max(1.5, r * 0.18)), ((70, 160, 245, transp), r)):
+                    d.polygon([(cx, cy - rr * 2.2), (cx - rr, cy), (cx + rr, cy)], fill=cor)
+                    d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=cor)
+    elif nome == 'alegria':  # cinco brilhinhos em volta, um depois do outro
+        for i in range(5):
+            s = clamp((idade - 0.1 * i) / 0.7)
+            if 0 < s < 1:
+                ang = -math.pi / 2 + (i - 2) * 0.55
+                cx, cy = x + math.cos(ang) * w * 0.62, y - h * 0.15 + math.sin(ang) * h * 0.5
+                _estrela(d, cx, cy, max(S(12), h * 0.07) * math.sin(math.pi * s), (255, 214, 77, int(255 * a)))
+    elif nome == 'joinha':  # a mãozinha de joinha ao lado, com o contorno branco das figurinhas
+        mao = adesivo('thumb-up', S(max(60, h * 0.32)), '#f2c230', contorno=(255, 255, 255), borda=int(S(4)))
+        colar(camada, mao, x + w * 0.5, y - h * 0.22, 0.5 + 0.5 * ease_back(clamp(idade / 0.3), 2.0), 1.0, registrar=False)
+    elif nome in ('susto', 'duvida'):  # o "!" ou o "?" em cima
+        sinal = texto_moderno('!' if nome == 'susto' else '?', fonte('legenda', 96), (255, 255, 255), 3)
+        boia = S(4) * math.sin(idade * math.pi * 2) if nome == 'duvida' else 0
+        colar(camada, sinal, x + w * 0.32, topo - S(20) + boia, 0.6 + 0.4 * ease_back(clamp(idade / 0.25), 2.0), 1.0,
+              registrar=False)
+    if a < 0.999:
+        camada.putalpha(camada.getchannel('A').point(lambda v: int(v * a)))
+    q.alpha_composite(camada)
+
 class Figurinha(Elemento, ComFala):
     """Tarefa 61, só no Atlas: a figurinha do GeoGlobeTales. O recorte (foto do Commons ou desenho do ComfyUI, recortado pelo
     BiRefNet) com o contorno branco, no mapa ou na tela, entrando pulando ou deslizando e balançando de leve. Com
@@ -3099,6 +3205,23 @@ class Figurinha(Elemento, ComFala):
         self.fase = (semente % 6283) / 1000.0
         if self.s.get('som', 'pop'):
             self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+        # 13/11 (pedido do Wedson: "raiva, choro, joinha, alegria [...] sem exagero, o suficiente para dar emoção")
+        self.emocao = self.s.get('emocao') if self.s.get('emocao') in EMOCOES else None
+        self.t_emocao = None
+        if self.emocao:
+            quando = self.s.get('emocao_em')
+            self.t_emocao = max(self.t0 + self.entra, self.L.tempo(quando, self.cena)) if quando else self.t0 + self.entra + 0.2
+            if self.emocao == 'joinha' and self.s.get('som', 'pop'):  # a mãozinha entra com o clique
+                self.sfx.append((self.t_emocao + 0.1, 'pop', self.s.get('volume', 0.45)))
+
+    def em_emocao(self, t):
+        """(idade, intensidade de 0 a 1) da emoção no instante t, ou None. Entra em 0,15 s e sai nos últimos 0,4 s."""
+        if not self.emocao or self.t_emocao is None:
+            return None
+        idade = t - self.t_emocao
+        if not 0 <= idade < EMOCAO_DUR:
+            return None
+        return idade, min(clamp(idade / 0.15), clamp((EMOCAO_DUR - idade) / 0.4))
 
     def imagem(self, altura):
         k = ('figurinha', self.recorte, int(altura), bool(self.s.get('virar')), self.s.get('contorno', 8))
@@ -3154,10 +3277,16 @@ class Figurinha(Elemento, ComFala):
             liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 1.0))
             y += S(6) * liga * math.sin(idade * 2 * math.pi * self.RITMO_SOBE + self.fase)
             inclina = 2.5 * liga * math.sin(idade * 2 * math.pi * self.RITMO_INCLINA + self.fase * 1.7)
+            emocao = self.em_emocao(t)
+            if emocao:
+                dx, dy, dang, im = movimento_da_emocao(self.emocao, *emocao, im)
+                x, y, inclina = x + dx, y + dy, inclina + dang
             if abs(inclina) > 0.05:
                 im = im.rotate(inclina, resample=Image.BICUBIC, expand=True)
             colar(q, im, x, y, escala, alfa)
             topo = (x, y - im.height * escala / 2 + S(10))
+            if emocao:
+                efeito_da_emocao(q, self.emocao, *emocao, (x, y, im.width * escala, im.height * escala), alfa)
             if self.s.get('riscar'):  # 13/11: o que falta ("sem ouro à vista") leva o X vermelho, como o ícone
                 tr = self.L.tempo(self.s['riscar'], self.cena)
                 kr = ease_back(clamp((t - tr) / 0.35))

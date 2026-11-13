@@ -237,6 +237,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o objeto citado na fala vira figurinha 3D (com `riscar` para o que falta), e o ícone fica para marcar o mapa;
        - o painel acrescenta o mesmo acabamento a todo desenho;
        - limite de 12 desenhos diferentes.
+     - 13/11, **tarefa 81, as emoções dos bonequinhos** ("raiva, choro, joinha, alegria"; "sem exagero, o suficiente para dar emoção"):
+       - a figurinha aceita `emocao` (raiva, choro, alegria, joinha, susto, duvida) na palavra de `emocao_em`;
+       - a cara vem do desenho (o `gerar` muda só a expressão); o motor mexe de leve e põe um efeito pequeno (💢, lágrima, brilhos, mãozinha, "!", "?") que some em 1,8 s;
+       - o pedido do Atlas pede no máximo uma por cena, só onde a fala pede.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
