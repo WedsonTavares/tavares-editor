@@ -3387,6 +3387,9 @@ class Video:
         self.globos = {}  # tarefa 38: a viagem pelo globo no começo da cena (abertura ou mudança grande de lugar)
         for i, c in enumerate(proj['cenas']):
             g = c.get('globo')
+            do_cartao = (g is None or g is False) and bool(c.get('cartao_3d')) and self.tema == 'atlas'
+            if do_cartao:  # 13/11: o cartão 3D saiu; a cena que o pedia abre o assunto novo pela volta no globo
+                g = {}
             if g is None or g is False:  # "globo": {} (sem opções) também vale
                 continue
             if np is None:
@@ -3405,6 +3408,8 @@ class Video:
             dur = max(1.0, min(float(g.get('dur', GLOBO_DUR)), linha.fim_cena(cid) - t0 - 0.2))
             self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
                                 'distancia': distancia_graus(origem, alvo)}
+            if do_cartao:  # a Terra inteira girando, mesmo entre lugares perto: é a abertura de um assunto novo
+                self.globos[cid]['distancia'] = max(self.globos[cid]['distancia'], GLOBO_LONGE)
         self.globos_das_cenas = {k: dict(g) for k, g in self.globos.items()}  # os pedidos ("globo" na cena)
         self.sair_antes_da_viagem()
         self.preparar_camera()
@@ -3795,7 +3800,10 @@ class Video:
 
     def inclinacao(self, t):
         """Tarefa 62: o cartão 3D da cena com "cartao_3d" (true ou {"dur", "segura"}): deitado no começo da cena, por
-        "segura" segundos, e se endireitando em "dur" segundos até a tela cheia."""
+        "segura" segundos, e se endireitando em "dur" segundos até a tela cheia. 13/11 (pedido do Wedson no vídeo 04 do
+        Lupa: "vira um retângulo, como se fosse uma capa [...] ao invés dele, o globo continua girando"): o cartão saiu, e a
+        cena que o pede entra pela volta no globo (ver os globos em __init__). O mapa nunca deita."""
+        return 0.0
         i = self.cena_de(t)
         cfg = self.proj['cenas'][i].get('cartao_3d')
         if not cfg:
@@ -4047,10 +4055,6 @@ def sons_do_mapa(v):
         ev.append((g['t0'], 'whoosh', {'dur': 1.2}))
         if not g.get('volta'):  # 12/11: na volta do laço, um whoosh só; o da abertura vem logo depois, no recomeço
             ev.append((g['t0'] + g['dur'] * 0.6, 'whoosh', {'dur': 0.9, 'espelhar': True}))
-    for c in v.proj['cenas']:
-        if c.get('cartao_3d'):
-            cfg = c['cartao_3d'] if isinstance(c['cartao_3d'], dict) else {}
-            ev.append((v.L.inicio[c['id']] + float(cfg.get('segura', 0.0)), 'whoosh', {'dur': float(cfg.get('dur', 1.2))}))
     ev = sorted((x for x in ev if 0 <= x[0] < v.L.total), key=lambda x: (x[0], -PRIORIDADE_DO_SOM[x[1]]))
     # com cuidado: o boom no máximo a cada 6 s, e o ding em dois alfinetes, longe um do outro; o resto vira clique
     contido, ultimo_boom, dings = [], -1e9, []

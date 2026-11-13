@@ -125,7 +125,7 @@ Sem exagero: um ou dois brilhos por cena.
 
 As transições do Atlas:
 
-- O cartão 3D: `"cartao_3d": true` na cena (ou `{"segura": 1.5, "dur": 1.2}`) faz a cena começar com o mapa deitado como um cartão sobre a planta azul quadriculada, parado por `segura` segundos, e se endireitar até a tela cheia em `dur` segundos. É o "vamos dar uma olhada" do GeoGlobeTales: use na abertura de um assunto novo ou numa lista, no máximo duas vezes por vídeo. A legenda continua reta por cima.
+- O cartão 3D saiu (13/11, pedido do Wedson: "ao invés dele, o globo continua girando"): não use `cartao_3d`. Para abrir um assunto novo, a cena começa com a volta pelo globo (`"globo": {}`), dentro do limite de globos do vídeo. O `cartao_3d` de um projeto antigo vira essa volta, com a Terra inteira girando.
 - O mergulho: quando a câmera aproxima rápido (a próxima cena com zoom bem maior, como da América do Sul até a selva do Darién), o quadro ganha sozinho o borrão do zoom.
 - A neblina da cena dramática ("mas qual é o motivo?"): já existe, com `"luz": "tempestade"` ou `"noite"`, `"ambiente": "fumaca"` e o `escurecer`, e o lugar do perigo em vermelho com `brilho` e `pulsar`.
 

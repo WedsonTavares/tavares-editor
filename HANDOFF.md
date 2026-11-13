@@ -232,6 +232,7 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - 13/11, **tarefa 78, reabrir depois do Atualizar** ("sempre que atualizar, abra de novo sozinho"):
        - depois de aplicar, o painel fecha e um ajudante solto (`servidor/reabrir.py`) espera o servidor antigo sair e abre o `ABRIR_PAINEL.bat`;
        - não reinicia com etapa rodando.
+     - 13/11, **tarefa 79, o cartão 3D vira o globo** ("vira um retângulo, como se fosse uma capa"; "ao invés dele, o globo continua girando"): no Atlas, a cena com `cartao_3d` entra pela volta no globo, com a Terra inteira. O pedido do Atlas não sugere mais o cartão.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

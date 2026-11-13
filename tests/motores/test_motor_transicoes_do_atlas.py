@@ -27,14 +27,30 @@ def projeto(pasta, tema, cartao):
     return pasta, tempos([cena])
 
 
-def test_o_cartao_3d_comeca_deitado_e_termina_na_tela_cheia(tmp_path, ambiente):
+def test_o_cartao_3d_virou_a_volta_pelo_globo(tmp_path, ambiente):
+    """13/11, pedido do Wedson no vídeo 04 do Lupa ("às vezes ele vai trocar de mapa ou girar e vira um retângulo, como se
+    fosse uma capa [...] ao invés dele, o globo continua girando como é na maioria dos takes"): a cena com "cartao_3d" não
+    deita mais o mapa sobre a planta azul; ela entra pela volta no globo, até a Terra inteira, como as outras viagens."""
     pasta, t = projeto(tmp_path / "cartao", "atlas", cartao=True)
 
-    deitado, cheio = quadros(pasta, ambiente, t["S01"][0] + 0.3, t["S01"][1] - 0.1)
+    comeco, = quadros(pasta, ambiente, t["S01"][0] + 0.3)
 
-    topo = (0, 0, 1080, 300)  # em cima do cartão deitado aparece a planta azul
-    assert contar(deitado, PLANTA, topo, 12) > 60000
-    assert contar(cheio, PLANTA, topo, 12) < 20000  # o mar escuro do satélite tem um pouco desse azul
+    assert contar(comeco, PLANTA, (0, 0, 1080, 300), 12) < 20000  # nada da planta azul do cartão
+
+
+def test_no_meio_do_video_o_cartao_vira_uma_viagem_pela_terra_inteira():
+    spec = importlib.util.spec_from_file_location("motor_cartao", MOTOR_MAPA)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    m.recorte_do_mundo = lambda lon0, lon1, lat0, lat1: m.Image.new("RGB", (8, 8))
+    cenas = [{"id": "S01", "texto": "No Amapá, a fronteira segue o rio por muitos quilômetros.", "camera": [-51.5, 3.0, 5.0]},
+             {"id": "S02", "texto": "A culpa, como sempre, é da colonização europeia do continente.",
+              "camera": [-50.0, 0.0, 3.0], "cartao_3d": True}]
+    proj = {"titulo": "Cartao", "arquivo_saida": "c.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+            "legendas": False, "tema": "atlas", "cenas": cenas}
+    v = m.Video(proj, m.Linha(proj, ".", teste=True))
+
+    assert "S02" in v.globos and v.globos["S02"]["distancia"] >= m.GLOBO_LONGE  # a Terra inteira, mesmo perto
+    assert all(v.inclinacao(v.L.inicio["S02"] + s) == 0.0 for s in (0.1, 0.8, 1.5))  # o mapa não deita
 
 
 def test_sem_cartao_3d_e_no_satelite_nada_muda(tmp_path, ambiente):

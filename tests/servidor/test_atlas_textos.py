@@ -141,8 +141,11 @@ def test_o_cartao_3d_so_no_atlas_e_com_tempo_certo(tmp_path, cartao, tema, trech
     assert trecho in str(erro.value)
 
 
-def test_o_pedido_do_atlas_ensina_o_cartao_3d_e_a_neblina():
+def test_o_pedido_do_atlas_abre_assunto_novo_pelo_globo_e_ensina_a_neblina():
+    """13/11: o cartão 3D saiu (pedido do Wedson: "ao invés dele, o globo continua girando"); o assunto novo abre pela volta
+    no globo."""
     atlas = Etapas._visual_do_mapa({"tema_mapa": "atlas"})
 
-    assert "\"cartao_3d\"" in atlas and "\"fumaca\"" in atlas
+    assert "cartao_3d" not in atlas and "\"fumaca\"" in atlas
+    assert "assunto novo, a cena pode começar com a volta pelo globo" in atlas
     assert "cartao_3d" not in Etapas._visual_do_mapa({"tema_mapa": "satelite"})
