@@ -2,6 +2,7 @@ import { KeyRound, RefreshCw, Trophy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, doisDigitos, formatarNumero as numero, mensagemDeErro, type Canal, type Placar } from "../api/cliente";
 import { ChaveDoYouTube } from "./ChaveDoYouTube";
+import { duracao } from "./Metricas";
 
 const porcento = (n: number | null | undefined) => (n == null ? "–" : `${n.toLocaleString("pt-BR")}%`);
 const DECISAO: Record<NonNullable<Placar["videos"][number]["decisao"]>, string> = { validou: "Validou", nao_validou: "Não validou" };
@@ -70,7 +71,7 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
       {placar.videos.length > 0 && (
         <div className="tabela-rolagem"><table className="tabela">
           <thead><tr><th>Vídeo</th><th title="Da primeira fala do roteiro">Abre com</th><th title="Da última fala do roteiro">Termina com</th>
-            <th>Views</th><th title="O que o Claude gastou no vídeo, pela tabela da API (desde 12/11)">Custo IA</th><th title="Do Studio">Engajadas</th><th title="Do Studio: de quem viu no feed, a parte que ficou em vez de passar">Visto x desl.</th>
+            <th>Views</th><th title="O que o Claude gastou no vídeo, pela tabela da API (desde 12/11)">Custo IA</th><th title="O tempo das etapas do vídeo, somado (dos logs)">Tempo</th><th title="Do Studio">Engajadas</th><th title="Do Studio: de quem viu no feed, a parte que ficou em vez de passar">Visto x desl.</th>
             <th>Retenção</th><th>Curtidas</th><th>Comentários</th><th>Cliques</th><th>Decisão</th></tr></thead>
           <tbody>
             {placar.videos.map((v) => (
@@ -81,6 +82,7 @@ export function PlacarDoCanal({ canal }: { canal: Canal }) {
                 <td>{v.abertura ?? "–"}</td><td>{v.fim ?? "–"}</td>
                 <td className="numeros">{numero(v.visualizacoes)}</td>
                 <td className="numeros">{v.custo_ia == null ? "–" : `US$ ${v.custo_ia.toFixed(2).replace(".", ",")}`}</td>
+                <td className="numeros">{v.tempo_s == null ? "–" : duracao(v.tempo_s)}</td>
                 <td className="numeros">{numero(v.engajadas)}</td>
                 <td className="numeros">{porcento(v.visto)}</td><td className="numeros">{porcento(v.retencao)}</td>
                 <td className="numeros">{numero(v.curtidas)}</td><td className="numeros">{numero(v.comentarios)}</td>

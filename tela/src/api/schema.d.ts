@@ -2482,6 +2482,8 @@ export interface components {
             fim: ("pede like" | "pergunta" | "fecho") | null;
             /** Custo Ia */
             custo_ia?: number | null;
+            /** Tempo S */
+            tempo_s?: number | null;
             /** Decisao */
             decisao: ("validou" | "nao_validou") | null;
         };
@@ -2588,6 +2590,7 @@ export interface components {
             /** Proposta */
             proposta: string | null;
             uso_da_ia?: components["schemas"]["UsoDaIA"] | null;
+            tempo_de_criacao?: components["schemas"]["TempoDeCriacao"] | null;
         };
         /** MudancaDasOpcoes */
         MudancaDasOpcoes: {
@@ -3217,6 +3220,24 @@ export interface components {
              * @enum {string}
              */
             tema: "pergaminho" | "satelite" | "atlas";
+        };
+        /** TempoDaEtapa */
+        TempoDaEtapa: {
+            /** Etapa */
+            etapa: string;
+            /** Duracao S */
+            duracao_s: number;
+            /** Rodadas */
+            rodadas: number;
+        };
+        /** TempoDeCriacao */
+        TempoDeCriacao: {
+            /** Trabalho S */
+            trabalho_s: number;
+            /** Do Comeco Ao Fim S */
+            do_comeco_ao_fim_s: number;
+            /** Por Etapa */
+            por_etapa: components["schemas"]["TempoDaEtapa"][];
         };
         /** TipoDoCanal */
         TipoDoCanal: {

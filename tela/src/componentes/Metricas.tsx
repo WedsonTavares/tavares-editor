@@ -9,8 +9,12 @@ import { VersoesDeGancho } from "./Ganchos";
 const dolar = (n: number) => `US$ ${n.toFixed(2).replace(".", ",")}`;
 const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(".", ",")} mi` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n));
 const minutos = (s: number) => `${(s / 60).toFixed(1).replace(".", ",")} min`;
+/** 13/11: o tempo de criação em palavras (45 s, 29 min, 1 h 05 min). */
+export const duracao = (s: number) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min`
+  : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min`);
 const NOME_DA_ETAPA: Record<string, string> = { roteiro: "Roteiro", "quadro-chave": "Quadro-chave", decupagem: "Decupagem",
-  ajustes: "Ajustes", pacote: "Pacote", metricas: "Métricas", conversa: "Conversa", outra: "Outra" };
+  ajustes: "Ajustes", pacote: "Pacote", metricas: "Métricas", conversa: "Conversa", outra: "Outra", narracao: "Narração",
+  montagem: "Montagem", "busca do dia": "Busca do dia" };
 
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -144,6 +148,26 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
             <p className="dica">Na assinatura não se paga por token: o valor é o que custaria pela tabela da API, e serve para comparar os vídeos com o retorno.</p>
           </>
         ) : <p className="dica">Sem registro. O painel anota o uso do Claude desde 12/11; os vídeos feitos antes não têm.</p>}
+      </section>
+
+      <section>
+        <h4>Tempo de criação</h4>
+        {m.tempo_de_criacao ? (
+          <>
+            <p>{duracao(m.tempo_de_criacao.trabalho_s)} de trabalho das etapas · {duracao(m.tempo_de_criacao.do_comeco_ao_fim_s)} do começo ao fim, contando as suas aprovações</p>
+            <table className="tabela">
+              <thead><tr><th>Etapa</th><th>Rodadas</th><th>Tempo</th></tr></thead>
+              <tbody>
+                {m.tempo_de_criacao.por_etapa.map((e) => (
+                  <tr key={e.etapa}>
+                    <td>{NOME_DA_ETAPA[e.etapa] ?? e.etapa}</td><td className="numeros">{e.rodadas}</td>
+                    <td className="numeros">{duracao(e.duracao_s)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : <p className="dica">Sem registro: o tempo sai dos logs das etapas, na pasta do vídeo.</p>}
       </section>
 
       <section>

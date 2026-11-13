@@ -7191,6 +7191,17 @@
             ],
             "title": "Custo Ia"
           },
+          "tempo_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo S"
+          },
           "decisao": {
             "anyOf": [
               {
@@ -7574,6 +7585,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/UsoDaIA"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tempo_de_criacao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TempoDeCriacao"
               },
               {
                 "type": "null"
@@ -9257,6 +9278,55 @@
           "tema"
         ],
         "title": "TemaDoMapa"
+      },
+      "TempoDaEtapa": {
+        "properties": {
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "duracao_s": {
+            "type": "integer",
+            "title": "Duracao S"
+          },
+          "rodadas": {
+            "type": "integer",
+            "title": "Rodadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etapa",
+          "duracao_s",
+          "rodadas"
+        ],
+        "title": "TempoDaEtapa"
+      },
+      "TempoDeCriacao": {
+        "properties": {
+          "trabalho_s": {
+            "type": "integer",
+            "title": "Trabalho S"
+          },
+          "do_comeco_ao_fim_s": {
+            "type": "integer",
+            "title": "Do Comeco Ao Fim S"
+          },
+          "por_etapa": {
+            "items": {
+              "$ref": "#/components/schemas/TempoDaEtapa"
+            },
+            "type": "array",
+            "title": "Por Etapa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trabalho_s",
+          "do_comeco_ao_fim_s",
+          "por_etapa"
+        ],
+        "title": "TempoDeCriacao"
       },
       "TipoDoCanal": {
         "properties": {

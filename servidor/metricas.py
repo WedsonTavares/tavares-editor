@@ -181,7 +181,14 @@ def linha_do_placar(video: dict) -> dict:
             "visualizacoes": ultima.get("visualizacoes"), "curtidas": ultima.get("curtidas"),
             "comentarios": ultima.get("comentarios"), "lido_em": ultima.get("data"),
             **{c: publicacao.get(c) for c in DO_STUDIO}, "abertura": abertura, "fim": fim,
-            "custo_ia": custo_da_ia(pasta), "decisao": publicacao.get("decisao")}
+            "custo_ia": custo_da_ia(pasta), "tempo_s": tempo_do_video(pasta), "decisao": publicacao.get("decisao")}
+
+
+def tempo_do_video(pasta: Path) -> int | None:
+    """13/11: o tempo de criação do vídeo (a soma das rodadas das etapas, dos logs), ou None sem logs."""
+    from servidor import tempo_de_criacao
+    r = tempo_de_criacao.resumo(pasta)
+    return r["trabalho_s"] if r else None
 
 
 def custo_da_ia(pasta: Path) -> float | None:

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
-from servidor import metricas, skill_do_canal, uso_da_ia
+from servidor import metricas, skill_do_canal, tempo_de_criacao, uso_da_ia
 from servidor.etapas import EtapaRecusada
 from servidor.youtube import FORMATO_DA_CHAVE, ContaDoYouTube, ErroDoYouTube, NaoAchado, id_do_video
 
@@ -65,6 +65,18 @@ class UsoDaEtapa(BaseModel):  # 12/11: o que o Claude gastou numa etapa do víde
     duracao_s: float
 
 
+class TempoDaEtapa(BaseModel):  # 13/11: o tempo de cada etapa do vídeo (dos logs)
+    etapa: str
+    duracao_s: int
+    rodadas: int
+
+
+class TempoDeCriacao(BaseModel):  # 13/11, pedido do Wedson: "além do custo e dos tokens, o tempo de criação"
+    trabalho_s: int          # a soma das rodadas das etapas (o tempo das máquinas)
+    do_comeco_ao_fim_s: int  # da primeira à última linha dos logs (conta as aprovações e as esperas)
+    por_etapa: list[TempoDaEtapa]
+
+
 class UsoDaIA(BaseModel):  # 12/11: pedido do Wedson, "precificar cada vídeo x retorno"
     chamadas: int
     tokens: int
@@ -98,6 +110,7 @@ class MetricasDoVideo(BaseModel):
     pode_decidir: bool
     proposta: str | None  # a proposta da skill do canal, esperando a sua aprovação
     uso_da_ia: UsoDaIA | None = None  # 12/11: o que o Claude gastou no vídeo (None: feito antes do registro)
+    tempo_de_criacao: TempoDeCriacao | None = None  # 13/11: quanto tempo o vídeo levou (None: sem logs)
 
 
 class Decisao(BaseModel):
@@ -130,6 +143,7 @@ class LinhaDoPlacar(BaseModel):
     abertura: Literal["pergunta", "afirmação"] | None  # da primeira fala do roteiro
     fim: Literal["pede like", "pergunta", "fecho"] | None  # da última fala do roteiro
     custo_ia: float | None = None  # 12/11: o custo equivalente (US$) do Claude no vídeo
+    tempo_s: int | None = None     # 13/11: o tempo de criação (a soma das etapas)
     decisao: Decidido | None
 
 
@@ -233,7 +247,7 @@ def rotas(ctx) -> APIRouter:
                                retencao=p.get("retencao"), ctr=p.get("ctr"), do_studio=p.get("do_studio", []),
                                decisao=p.get("decisao"), porque=p.get("porque"), pode_decidir=ctx.etapas.pode_decidir(video_id),
                                proposta=proposta.read_text(encoding="utf-8") if proposta.is_file() else None,
-                               uso_da_ia=uso_da_ia.resumo(pasta))
+                               uso_da_ia=uso_da_ia.resumo(pasta), tempo_de_criacao=tempo_de_criacao.resumo(pasta))
 
     @r.put("/videos/{video_id}/publicacao", response_model=Ok)
     def guardar_publicacao(video_id: int, publicacao: Publicacao):
