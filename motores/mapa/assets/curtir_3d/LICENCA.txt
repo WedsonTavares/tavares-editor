@@ -1,0 +1,6 @@
+Ícones 3D do pedido de like do Atlas 2.0 (tarefa 95, 13/11): polegar.png, sino.png e mao.png.
+
+Origem: Fluent Emoji, da Microsoft (https://github.com/microsoft/fluentui-emoji), pastas "Thumbs up/Default/3D",
+"Bell/3D" e "Backhand index pointing up/Default/3D", em 256 x 256 px.
+
+Licença: MIT (uso comercial liberado). Copyright (c) Microsoft Corporation.

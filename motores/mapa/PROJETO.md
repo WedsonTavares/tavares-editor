@@ -139,6 +139,7 @@ O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 9
 - O `titulo` que a fala diz entra palavra por palavra, junto com a voz, e o nome de um país vem com a bandeira dentro das letras (`"bandeira": false` tira; `"palavra_por_palavra": false` faz o título entrar inteiro). Escreva o título do gancho com as mesmas palavras que a fala diz.
 - A voz começa no primeiro quadro, a música fica mais baixa nas pausas e o clique toca no máximo a cada 1,2 s (o ding, o boom e o whoosh continuam).
 - O vídeo sai a 60 quadros por segundo (o painel põe no projeto).
+- O pedido de like (`curtir`) é o do aplicativo, na lateral direita, com o polegar e o sino 3D (a seção do `curtir`).
 - Seis animações só dele: o `contador`, o `selo`, o `contorno`, o `carimbo`, a `miniatura` e o `anel` (as seções estão em Elementos).
 - De perto (a câmera bem descida), o preenchimento do país pintado some e o satélite aparece por dentro do contorno, como no "olhe por dentro" da referência; o contorno e o nome ficam, e na subida a pintura volta. Pinte o país na cena de longe; o close mostra o lugar de verdade.
 - O `titulo` que a fala não diz (o ano, o nome de um fato) aceita o `complemento`: o texto menor embaixo, entre duas linhas finas ("1879" e "GUERRA DO PACÍFICO").
@@ -462,6 +463,8 @@ Escurece o mapa atrás dos elementos para dar destaque (`forca` de 0 a 1).
 ### curtir
 
 O botão de like (regra do pedido de like da skill): no meio do vídeo, sem fala, na cena logo depois do primeiro momento de valor, com `em` numa palavra dessa cena. Desde 12/11 ele leva o som dele (o pop na entrada e, no clique, o clique com o ding, um para o CURTIR e outro para o INSCREVA-SE): não use `"som": false` no Short. O Short termina no fecho da história, sem botão no fim (12/11); só o vídeo longo, que tem a frase falada do like, leva um segundo botão nela, com `em` na palavra do like como está no `texto` dessa cena (por exemplo `":like"`). Entra com um pop, leva um clique que muda a cor e, logo depois, entra ao lado o INSCREVA-SE vermelho, que leva o próprio clique e vira INSCRITO (como no YouTube); `"inscrever": false` deixa só o CURTIR. Dura `dur` segundos (padrão 2,4 com a inscrição e 1,6 sem), sem passar do fim da cena. Fica logo acima da legenda; aceita `y` (pixels da tela) ou `pos`, `texto` (padrão "CURTIR"), `tam`, `cor` (a cor depois do clique), `som` (`false` tira o pop e o clique) e `volume`. O Short 01 não tem botão: o exemplo abaixo é de referência.
+
+No Atlas 2.0 (tarefa 95), o botão é o do aplicativo, na lateral direita: os botões redondos de curtir e de se inscrever, um embaixo do outro, com o polegar e o sino 3D. Eles entram deslizando pela direita; a mãozinha 3D toca o de curtir (o círculo fica vermelho com uma onda, e o polegar pula com o "+1") e depois o de se inscrever (o sino toca), e eles saem deslizando. Os campos são os mesmos; `y` é a altura do botão de curtir (padrão 930), e `dur` tem padrão 2,55 com a inscrição e 1,7 sem.
 
 ```json
 {"tipo": "curtir", "em": ":like"}

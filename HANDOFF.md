@@ -281,7 +281,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o roteiro do 2.0 ganha a frase-guia, a pergunta que religa a cada 15 a 20 s e a régua brasileira nos números grandes, depois das regras de sempre e sem trocar nenhuma;
        - o quadro-chave liga isso ao desenho (o contorno, a tela limpa com a dúvida, o contador e a miniatura);
        - no 2.0, de perto, o satélite aparece por dentro do país pintado, e o título do ano aceita o complemento embaixo;
-       - o pedido de like novo (os ícones 3D do Fluent Emoji, MIT) espera o Wedson escolher um dos três modelos.
+       - o pedido de like novo (os ícones 3D do Fluent Emoji, MIT) esperava o Wedson escolher um dos três modelos.
+     - 13/11, **tarefa 95, o like do Atlas 2.0** ("o pedido de like via emoji ali tá feio"; dos três modelos, "eu gostei mais do estilo 3"):
+       - no 2.0, o `curtir` vira os botões redondos do aplicativo, na lateral direita, com o polegar, o sino e a mãozinha 3D (assets/curtir_3d, Fluent Emoji, MIT);
+       - a mãozinha toca um e depois o outro: o círculo fica vermelho com uma onda, o polegar pula com o "+1" e o sino toca; nos outros visuais, o botão é o de sempre.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

@@ -1710,6 +1710,16 @@ class Icone(Elemento):
                 xm = adesivo('cross-mark', S(tam * 0.9), '#c0281e')
                 colar(q, xm, x, y, kr, a)
 
+CURTIR_3D = os.path.join(ASSETS, 'curtir_3d')  # tarefa 95: o polegar, o sino e a mãozinha 3D (Fluent Emoji, MIT)
+
+def icone_3d(nome, tam):
+    """Um dos ícones 3D do like do Atlas 2.0, no tamanho pedido."""
+    k = ('icone_3d', nome, int(tam))
+    if k not in _cache:
+        im = Image.open(os.path.join(CURTIR_3D, f'{nome}.png')).convert('RGBA')
+        _cache[k] = im.resize((max(1, int(tam)), max(1, int(tam))), Image.LANCZOS)
+    return _cache[k]
+
 class Curtir(Elemento):
     """Botão de curtir (regra do pedido de like): entra com um pop, leva um clique (afunda, volta e muda de cor) e sai.
     Ao lado dele entra o INSCREVA-SE (tarefa 43, pedido do Wedson: "na hora que pedir o like, pedir para se inscrever
@@ -1726,6 +1736,9 @@ class Curtir(Elemento):
 
     def preparar(self):
         self.inscrever = self.s.get('inscrever', True) is not False
+        if getattr(self.mapa, 'tema', None) == 'atlas2':  # tarefa 95: o estilo do aplicativo, na lateral
+            self.preparar_lateral()
+            return
         self.t_clique = self.t0 + self.CLIQUE
         self.t_inscricao = self.t0 + self.INSCRICAO if self.inscrever else None
         self.t_clique_inscricao = self.t0 + self.CLIQUE_DA_INSCRICAO if self.inscrever else None
@@ -1782,7 +1795,133 @@ class Curtir(Elemento):
         _cache[k] = im
         return im
 
+    # ------------------------------------------------------------- tarefa 95: o like do Atlas 2.0, na lateral
+    # Pedido do Wedson em 13/11 ("o pedido de like via emoji ali tá feio [...] mais moderno, 3D, animado"; dos três
+    # modelos, "eu gostei mais do estilo 3"): os botões redondos de curtir e de se inscrever na lateral direita, como no
+    # aplicativo, com o polegar e o sino 3D. A mãozinha 3D toca um e depois o outro; o círculo pisca, fica vermelho e solta
+    # uma onda, o polegar pula com o "+1", e o sino toca. Entram e saem deslizando pela direita.
+    LATERAL_X, LATERAL_Y, LATERAL_PASSO, LATERAL_RAIO = 112, 930, 200, 70  # px numa tela de 1080
+    TOQUE, TOQUE_DA_INSCRICAO, SEGUNDO = 0.76, 1.62, 0.12  # s depois da entrada
+
+    def preparar_lateral(self):
+        self.entra, self.sai = 0.35, 0.3
+        self.t_clique = self.t0 + self.TOQUE
+        self.t_inscricao = self.t0 + self.SEGUNDO if self.inscrever else None
+        self.t_clique_inscricao = self.t0 + self.TOQUE_DA_INSCRICAO if self.inscrever else None
+        if self.s.get('ate') is None:
+            self.t1 = min(self.t0 + float(self.s.get('dur', 2.55 if self.inscrever else 1.7)), self.L.fim_cena(self.cena))
+        self.t1 = max(self.t1, (self.t_clique_inscricao or self.t_clique) + 0.5)
+        if self.s.get('som', 'pop'):
+            volume = self.s.get('volume', 0.45)
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), volume))
+            if self.inscrever:
+                self.sfx.append((self.t_inscricao, self.s.get('som', 'pop'), volume))
+            self.sfx.append((self.t_clique, 'tique', min(1.0, volume * 1.2)))
+            if self.inscrever:
+                self.sfx.append((self.t_clique_inscricao, 'tique', min(1.0, volume * 1.2)))
+                self.sfx.append((self.t_clique_inscricao + 0.14, 'sino', volume * 0.8))  # depois do clique (o colado some)
+
+    def centro_do_botao(self, i):
+        """O centro do botão i (0 o de curtir, 1 o de se inscrever) quando ele está no lugar."""
+        y = S(self.s.get('y', self.LATERAL_Y)) + i * S(self.LATERAL_PASSO)
+        return S(1080 - self.LATERAL_X), y
+
+    @staticmethod
+    def circulo_3d(ativo, raio):
+        """O botão redondo: escuro e translúcido, ou vermelho em degradê depois do toque, com a borda clara e sombra."""
+        k = ('circulo_3d', ativo, raio)
+        if k not in _cache:
+            lado = 2 * raio + int(S(40))
+            im = Image.new('RGBA', (lado, lado), (0, 0, 0, 0))
+            forma = Image.new('L', (2 * raio, 2 * raio), 0)
+            ImageDraw.Draw(forma).ellipse((0, 0, 2 * raio - 1, 2 * raio - 1), fill=255)
+            sombra = Image.new('L', (lado, lado), 0)
+            sombra.paste(forma.point(lambda v: v // 2), (int(S(20)), int(S(28))))
+            im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(10))))
+            topo, base = ((255, 70, 70), (200, 0, 0)) if ativo else ((40, 40, 48), (10, 10, 14))
+            corpo = Image.new('RGBA', (2 * raio, 2 * raio))
+            dc = ImageDraw.Draw(corpo)
+            for y in range(2 * raio):
+                dc.line([(0, y), (2 * raio, y)], fill=tuple(int(lerp(a, b, y / max(1, 2 * raio - 1))) for a, b in zip(topo, base)) + (255,))
+            if not ativo:
+                corpo.putalpha(150)
+            ImageDraw.Draw(corpo).ellipse((1, 1, 2 * raio - 2, 2 * raio - 2), outline=(255, 255, 255, 120), width=max(2, int(S(3))))
+            im.paste(corpo, (int(S(20)), int(S(20))), forma)
+            _cache[k] = im
+        return _cache[k]
+
+    def desenhar_lateral(self, t, q, cx):
+        r = int(S(self.LATERAL_RAIO))
+        saindo = ease_in_out(1 - self.k_out(t)) if t > self.t1 else 0.0
+        botoes = [(0, 'polegar', self.t0, self.t_clique, 'Curtir', 'Curtido')]
+        if self.inscrever:
+            botoes.append((1, 'sino', self.t_inscricao, self.t_clique_inscricao, 'Inscrever', 'Inscrito'))
+        for i, nome, t_in, t_toque, rotulo, feito in botoes:
+            k = ease_back(clamp((t - t_in) / self.entra), 1.6) if t > t_in else 0.0
+            if k <= 0:
+                continue
+            x0, y = self.centro_do_botao(i)
+            x = lerp(S(1080 + 120), x0, k) + S(240) * saindo
+            ativo = t >= t_toque
+            pulo = math.sin(math.pi * clamp((t - t_toque) / 0.3)) if ativo else 0.0
+            colar(q, self.circulo_3d(ativo, r), x, y, 1 + 0.12 * math.sin(math.pi * clamp((t - t_toque) / 0.25)) if ativo else 1.0, 1.0)
+            if ativo and t - t_toque < 0.12:  # o clarão do toque
+                colar(q, self.circulo_3d(False, r), x, y, 1.0, 0.0, registrar=False)
+                branco = Image.new('RGBA', (2 * r, 2 * r), (0, 0, 0, 0))
+                ImageDraw.Draw(branco).ellipse((0, 0, 2 * r - 1, 2 * r - 1), fill=(255, 255, 255, int(255 * (1 - (t - t_toque) / 0.12))))
+                q.alpha_composite(branco, (int(x - r), int(y - r)))
+            onda = (t - t_toque) / 0.5
+            if 0 < onda < 1:  # a onda que sai do botão
+                ro = r * (1 + 1.1 * ease_out(onda))
+                camada, (ox, oy) = _camada_local(q, [(x - ro, y - ro), (x + ro, y + ro)], S(8))
+                if camada is not None:
+                    ImageDraw.Draw(camada).ellipse((x - ox - ro, y - oy - ro, x - ox + ro, y - oy + ro),
+                                                   outline=(255, 255, 255, int(220 * (1 - onda))), width=max(2, int(S(5))))
+                    q.alpha_composite(camada, (ox, oy))
+            if nome == 'sino':
+                s = t - t_toque
+                gira = 22 * math.sin(2 * math.pi * 6 * s) * math.exp(-3.2 * s) if s > 0 else 0.0
+            else:
+                gira = -14 * pulo
+            ic = icone_3d(nome, int(S(96)))
+            colar(q, ic.rotate(gira, resample=Image.BICUBIC, expand=True) if gira else ic, x, y - S(2), 1 + 0.35 * pulo, 1.0)
+            colar(q, texto_moderno(feito if ativo else rotulo, fonte('texto', 30), (255, 255, 255), 2), x, y + r + S(24), 1.0, 1.0)
+            mais = (t - t_toque) / 0.7
+            if nome == 'polegar' and 0 < mais < 1:
+                colar(q, texto_moderno('+1', fonte('legenda', 54), (255, 255, 255), 3), x - S(70), y - S(30) - S(110) * ease_out(mais),
+                      0.8 + 0.3 * ease_back(min(1.0, mais * 3)), 1 - mais ** 3, registrar=False)
+        self.desenhar_mao(t, q)
+
+    def desenhar_mao(self, t, q):
+        """A mãozinha 3D: entra por baixo, toca o curtir, desce até o de se inscrever, toca e sai."""
+        (x0, y1), (_, y2) = self.centro_do_botao(0), self.centro_do_botao(1)
+        s = t - self.t0
+        fim = (self.TOQUE_DA_INSCRICAO if self.inscrever else self.TOQUE) + 0.28
+        if not 0.35 < s < fim + 0.3:
+            return
+        if s < 0.66:
+            k = ease_out((s - 0.35) / 0.31); x, y = lerp(x0 - S(320), x0, k), lerp(y1 + S(380), y1, k)
+        elif not self.inscrever or s < 1.3:
+            x, y = x0, y1
+            if s > fim:
+                k = ease_in_out((s - fim) / 0.3); x, y = lerp(x0, x0 - S(300), k), lerp(y1, y1 + S(420), k)
+        elif s < 1.52:
+            k = ease_in_out((s - 1.3) / 0.22); x, y = x0, lerp(y1, y2, k)
+        elif s < fim:
+            x, y = x0, y2
+        else:
+            k = ease_in_out((s - fim) / 0.3); x, y = lerp(x0, x0 - S(300), k), lerp(y2, y2 + S(420), k)
+        toque = self.t_clique if (not self.inscrever or s < 1.3) else self.t_clique_inscricao
+        k = clamp((t - toque + 0.06) / 0.12)
+        aperta = math.sin(math.pi * k) if 0 < k < 1 else 0.0
+        mao = icone_3d('mao', int(S(120))).rotate(12, resample=Image.BICUBIC, expand=True)
+        colar(q, mao, x - S(20) + S(26), y + S(58) + S(12) * aperta, 1 - 0.08 * aperta, 1.0, registrar=False)
+
     def desenhar(self, t, q, d, cx, cam):
+        if getattr(self.mapa, 'tema', None) == 'atlas2':  # tarefa 95
+            if self.k_out(t) > 0 and t >= self.t0:
+                self.desenhar_lateral(t, q, cx)
+            return
         k = ease_back(self.k_in(t), 2.2); a = self.k_out(t)
         if a <= 0 or k <= 0: return
         k = self._apertar(k, t, self.t_clique, self.APERTO)
@@ -4898,7 +5037,7 @@ def tipo_do_som(e, t, nome):
         return 'ding' if nome == 'fim' else 'clique'
     if tipo == 'curtir' and nome == 'tique':  # 12/11, pedido do Wedson: o pedido de like é o botão, e o clique dele soa
         return 'curtir'
-    if nome in ('tique', 'mar'):
+    if nome in ('tique', 'mar', 'sino'):  # tarefa 95: o sino do like do Atlas 2.0
         return 'velho'
     if tipo == 'linha':
         return None
