@@ -18,7 +18,20 @@ from pathlib import Path
 from servidor import fotos_da_internet
 
 PASTA, REGISTRO = "figurinhas", "registro.json"
-GERADAS_NO_MAXIMO = 6   # desenhos por vídeo: o mapa continua o centro, e cada um leva uns segundos na placa
+# desenhos diferentes por vídeo: o mapa continua o centro, e cada um leva uns segundos na placa. Era 6 elementos; em 13/11 o
+# objeto citado na fala também passou a ser figurinha (o vídeo 04 do Lupa já tinha 5 bonequinhos), e o mesmo desenho
+# repetido conta uma vez
+GERADAS_NO_MAXIMO = 12
+# 13/11 (pedido do Wedson: "ele usa vários bonequinhos e coisinhas legais, e não quero que mude; quero apenas que sempre que
+# for usar ache um legal pra não ficar fora de faixa como o restante"): todo desenho do vídeo sai com o mesmo acabamento,
+# não importa como a IA escreveu o pedido
+ESTILO_DAS_FIGURINHAS = "cute 3D cartoon render, vibrant colors, soft studio lighting, plain white background"
+
+
+def pedido_do_desenho(gerar: str) -> str:
+    """O pedido ao ComfyUI: o que a IA pediu, sem o fundo (que entra no estilo), mais o estilo de todas as figurinhas."""
+    base = re.sub(r",?\s*(?:on (?:a )?)?(?:plain |pure )?white background", "", gerar, flags=re.IGNORECASE).strip().rstrip(",")
+    return f"{base}, {ESTILO_DAS_FIGURINHAS}"
 LARGURA_DA_FOTO = 1920  # a figurinha em tela cheia ocupa a tela inteira
 TIPOS = ("figurinha", "retrato")
 
@@ -99,10 +112,10 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None) -> li
     faltam = [no for no in no_projeto(projeto) if not _pronta(pasta, registro.get(chave(no)), no)]
     if not faltam:
         return []
-    desenhos = [no for no in no_projeto(projeto) if no.get("gerar")]
+    desenhos = {chave(no) for no in no_projeto(projeto) if no.get("gerar")}
     if len(desenhos) > GERADAS_NO_MAXIMO:
-        return [f"{len(desenhos)} figurinhas desenhadas: no máximo {GERADAS_NO_MAXIMO} por vídeo (o mapa continua o centro; "
-                "use ícone para o resto)"]
+        return [f"{len(desenhos)} figurinhas desenhadas diferentes: no máximo {GERADAS_NO_MAXIMO} por vídeo (o mapa continua "
+                "o centro; repita um desenho que já existe, com o mesmo \"gerar\", ou tire o que só enfeita)"]
     precisa_do_comfy = any(no.get("gerar") or no.get("tipo") == "figurinha" for no in faltam)
     if precisa_do_comfy and not comfy.disponivel():
         raise SemComfyUI(f"As figurinhas do Atlas precisam do ComfyUI com o FLUX e o BiRefNet, e ele não está em "
@@ -126,7 +139,7 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None) -> li
                 k = chave(no)
                 if no.get("gerar"):
                     registrar(f"Desenhando a figurinha \"{no['gerar'][:60]}\" no ComfyUI...")
-                    pedido = no["gerar"] if "background" in no["gerar"].lower() else no["gerar"] + ", plain white background"
+                    pedido = pedido_do_desenho(no["gerar"])
                     arquivo = _nome_local(k, ".png")
                     comfy.gerar(pedido, semente=zlib.crc32(k.encode())).save(pasta / PASTA / arquivo)
                     registro[k] = {"arquivo": arquivo, "pedido": no["gerar"], "modelo": "FLUX.1 schnell (Apache 2.0), recortado "

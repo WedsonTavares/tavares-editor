@@ -3158,6 +3158,12 @@ class Figurinha(Elemento, ComFala):
                 im = im.rotate(inclina, resample=Image.BICUBIC, expand=True)
             colar(q, im, x, y, escala, alfa)
             topo = (x, y - im.height * escala / 2 + S(10))
+            if self.s.get('riscar'):  # 13/11: o que falta ("sem ouro à vista") leva o X vermelho, como o ícone
+                tr = self.L.tempo(self.s['riscar'], self.cena)
+                kr = ease_back(clamp((t - tr) / 0.35))
+                if kr > 0:
+                    xm = adesivo('cross-mark', S(self.s.get('tam', 520) * 0.7), '#c0281e')
+                    colar(q, xm, x, y, kr, alfa)
         if self.s.get('nome'):
             kn = clamp((t - self.t0 - self.entra) / 0.35)
             if kn > 0:

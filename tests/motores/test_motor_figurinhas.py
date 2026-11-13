@@ -84,3 +84,19 @@ def test_o_retrato_anda_pelo_caminho(tmp_path, ambiente):
 
     centro = (480, 900, 600, 1020)  # o fim do caminho é a câmera, no meio da tela
     assert contar(quadro, MARROM, centro, 30) + contar(quadro, AZUL, centro, 30) > 4000
+
+
+VERMELHO_DO_X = (192, 40, 30)  # o X de "riscado", o mesmo do ícone
+
+
+def test_a_figurinha_tambem_pode_ser_riscada(tmp_path, ambiente):
+    """13/11, pedido do Wedson no vídeo 04 do Lupa ("sem ouro à vista e sem impérios ricos"): para dizer que falta algo, a
+    figurinha 3D leva o X vermelho na palavra, como o ícone; antes, só o ícone chapado sabia ser riscado."""
+    figurinha = {"tipo": "figurinha", "imagem": "Andarilho.jpg", "pos": {"x": 540, "y": 1000}, "tam": 500,
+                 "movimento": 0, "riscar": ":parar"}
+    pasta, t = projeto(tmp_path / "riscada", [figurinha])
+    antes, depois = quadros(pasta, ambiente, t["S01"][0] + 0.8, t["S01"][1] - 0.1)
+
+    caixa = (290, 750, 790, 1250)
+    assert contar(antes, VERMELHO_DO_X, caixa, 40) < 500
+    assert contar(depois, VERMELHO_DO_X, caixa, 40) > 3000

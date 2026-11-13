@@ -216,7 +216,9 @@ Só no visual Atlas. A figurinha do GeoGlobeTales: a pessoa ou o objeto recortad
 
 - A imagem vem de um destes jeitos:
   - `imagem`: o nome do arquivo no Wikimedia Commons ("Karl Bushby 2014.jpg"), para a pessoa ou a coisa real. O painel confere a licença, como na `foto`, e recorta.
-  - `gerar`: o pedido do desenho em inglês, para o objeto da piada ou o desenho com cara. O painel desenha no ComfyUI (FLUX) e recorta. Exemplos: "a cartoon red chili pepper, 3D render, plain white background" e "a cartoon hand pointing with the index finger, 3D render, plain white background". Peça sempre "plain white background", que é o que deixa o recorte limpo.
+  - `gerar`: o pedido do desenho em inglês, para o objeto que a fala cita (o ouro, a coroa, o sol, as espadas), o objeto da piada ou o desenho com cara. O painel desenha no ComfyUI (FLUX) e recorta. Exemplos: "a pile of gold coins", "a golden royal crown", "a cartoon red chili pepper". Descreva só a coisa: o painel acrescenta a todo pedido o mesmo acabamento (3D, cores vivas, luz suave, fundo branco), para as figurinhas do vídeo combinarem entre si (13/11). O mesmo `gerar` repetido é desenhado uma vez só; no máximo 12 desenhos diferentes por vídeo.
+- `riscar`: a palavra em que o X vermelho entra por cima da figurinha, para dizer que falta algo ("sem ouro à vista": `"riscar": ":ouro"`), como no `icone`.
+- O objeto que a fala cita é figurinha, e não `icone`: a silhueta chapada do ícone fica fora do estilo dos bonequinhos (13/11). O ícone só marca o mapa: o X do obstáculo, o alfinete, a seta.
 - `pos` ([longitude, latitude] ou {"x", "y"}; padrão no meio, embaixo) e `tam` (a altura em px, padrão 520). Presa na tela ({"x", "y"}, sem `pos` ou em `tela_cheia`), ela aparece também por cima do globo, na palavra; presa no mapa, espera o globo pousar.
 - A entrada (`entrada_tipo`): `pulo` (o padrão), `desliza` (de fora da tela; `de_lado`: "esquerda" ou "direita") ou `surge`. `virar` espelha; `movimento` (padrão 1; 0 tira o balanço); `contorno` (padrão 8).
 - `nome`: o nome em branco com a seta desenhada à mão apontando para a figura (`nome_lado`: "esquerda", o padrão, ou "direita").
