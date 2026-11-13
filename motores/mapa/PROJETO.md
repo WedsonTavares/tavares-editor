@@ -133,6 +133,14 @@ O ritmo é o do GeoGlobeTales: algo muda a cada 1 ou 2 segundos, na palavra que 
 
 O Atlas 2.0 (tarefa 87): `"tema": "atlas2"` (o visual `atlas2`, que o painel põe pelo canal ou pelo vídeo) é o Atlas inteiro num globo só. Escreva o projeto como no Atlas: as câmeras, os elementos, as cores e os tempos são os mesmos, e tudo o que esta seção diz do Atlas vale nele. O que muda é só o desenho. O mapa da cena é o próprio globo, e o zoom da câmera vira o tamanho dele na tela. A câmera desce, sobe e gira sem trocar de imagem. O que é preso no mapa (o país pintado, os nomes, as linhas, os ícones) continua na tela durante a viagem, girando com a Terra, e some atrás do horizonte.
 
+O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 92):
+
+- A câmera chega e fica parada enquanto a informação entra; a viagem sai antes da cena, depois de a informação anterior ficar um pouco na tela, e chega antes da primeira entrada da cena nova. Não há o avanço lento da câmera durante a cena.
+- O `titulo` que a fala diz entra palavra por palavra, junto com a voz, e o nome de um país vem com a bandeira dentro das letras (`"bandeira": false` tira; `"palavra_por_palavra": false` faz o título entrar inteiro). Escreva o título do gancho com as mesmas palavras que a fala diz.
+- A voz começa no primeiro quadro, a música fica mais baixa nas pausas e o clique toca no máximo a cada 1,2 s (o ding, o boom e o whoosh continuam).
+- O vídeo sai a 60 quadros por segundo (o painel põe no projeto).
+- Seis animações só dele: o `contador`, o `selo`, o `contorno`, o `carimbo`, a `miniatura` e o `anel` (as seções estão em Elementos).
+
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
 - a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;
@@ -210,6 +218,54 @@ Só no visual Atlas. A etiqueta de duas cores do GeoGlobeTales: `texto` numa cai
 
 ```json
 {"tipo": "etiqueta", "texto": "27 anos", "complemento": "andando", "pos": [25.0, 50.0], "em": ":anos"}
+```
+
+### contador
+
+Só no visual Atlas 2.0 (tarefa 89). O número que sobe de `de` (padrão 0) até `valor` em `dur` segundos (padrão 1,2; de 0,3 a 4), em letra grande e branca, com o `prefixo` e o `sufixo` ("400 km") e, se houver, a `legenda` pequena embaixo ("de costa"). Quando chega, ele dá uma batidinha e toca o ding. O número sai em português ("3.800", "2,5"); `casas` (0, 1 ou 2) são as casas depois da vírgula. Vai na tela (`pos` {"x", "y"}, ou `y`, padrão 760) ou perto do lugar (`pos` [longitude, latitude]); `tam` (padrão 76), `cor`. Serve para o número que impressiona, na palavra que o diz.
+
+```json
+{"tipo": "contador", "valor": 400, "sufixo": " km", "legenda": "de costa", "pos": {"x": 260, "y": 900}, "em": ":400", "dur": 1.2}
+```
+
+### selo
+
+Só no visual Atlas 2.0 (tarefa 89). A bandeira redonda do país (`pais`, o mesmo nome do `pintar`), com aro branco e sombra, presa no meio do país (ou em `pos` [longitude, latitude]) e girando com o globo. Entra pulando, com um clique. `"nome": true` põe o nome do país embaixo (ou um texto: `"nome": "Chile"`); `tam` (padrão 104). Serve para o país que entra na história.
+
+```json
+{"tipo": "selo", "pais": "Bolívia", "nome": true, "em": ":Bolívia"}
+```
+
+### contorno
+
+Só no visual Atlas 2.0 (tarefa 89). O contorno que se desenha em volta do país ou do estado (`pais`, `paises`, `estado`, `estados`, como no `pintar`) em `dur` segundos (padrão 1; de 0,3 a 4), em dourado com brilho (`cor`, padrão `#ffc846`; `largura`, padrão 6), preso no mapa. Depois de desenhado, ele fica até sair. Serve para o "olhe este lugar" e para mostrar a forma de um país antes de pintá-lo. Não tem som.
+
+```json
+{"tipo": "contorno", "pais": "Bolívia", "em": ":mapa", "dur": 1.0}
+```
+
+### carimbo
+
+Só no visual Atlas 2.0 (tarefa 89). O texto que bate na tela como um carimbo: entra grande, cai no lugar em 0,18 s e treme, com o boom. `texto` em letra grande (`tam`, padrão 92) e, se houver, o `complemento` menor embaixo, dentro de uma moldura arredondada, na `cor` (padrão vermelho `#e6322d`), inclinado (`inclinar` em graus, padrão 8). Vai na tela (`y`, padrão 520, ou `pos`). Serve para o fato que fecha uma ideia ("DIA DO MAR", "PROIBIDO"); no máximo um a cada 6 segundos, porque o boom se repete pouco.
+
+```json
+{"tipo": "carimbo", "texto": "DIA DO MAR", "complemento": "23 DE MARÇO", "em": ":Dia", "y": 520}
+```
+
+### miniatura
+
+Só no visual Atlas 2.0 (tarefa 89). A régua brasileira do Short de referência: o estado ou o país em miniatura, pintado de amarelo com a borda branca (`cor`, padrão `#ffd64d`), com o `texto` embaixo ("≈ Pernambuco + Alagoas"). Os lugares vêm como no `pintar` (`pais`, `paises`, `estado`, `estados`; no máximo 4) e ficam juntos, na posição de verdade de um em relação ao outro, com `largura` px (padrão 220). Vai na tela (`pos` {"x", "y"}, ou `y`, padrão 1000), ao lado do número que ela compara. Serve para dar tamanho a uma área: "120 mil km², quase Pernambuco e Alagoas juntos".
+
+```json
+{"tipo": "miniatura", "pais": "Brasil", "estados": ["Pernambuco", "Alagoas"], "texto": "≈ Pernambuco + Alagoas", "pos": {"x": 820, "y": 1050}, "em": ":Pernambuco"}
+```
+
+### anel
+
+Só no visual Atlas 2.0 (tarefa 89). Ondas que crescem e somem em volta de um ponto do mapa (`pos` [longitude, latitude]), presas no globo, até o elemento sair: `ondas` (padrão 2), `periodo` (segundos de cada onda, padrão 1,1), `raio` (o começo, padrão 60 px), `cresce` (quanto a onda cresce, padrão 260 px), `cor` (padrão branca). Serve para apontar um lugar pequeno (um lago, uma cidade, uma ilha) sem cobrir o mapa. Não tem som.
+
+```json
+{"tipo": "anel", "pos": [-69.3, -15.9], "em": ":Titicaca"}
 ```
 
 ### figurinha

@@ -318,9 +318,9 @@ class ConferenteFalso:
     problemas: list = field(default_factory=list)  # nomes dos itens que não passam
     chamadas: list = field(default_factory=list)
 
-    def conferir(self, arquivo, formato, duracao_esperada, log_da_montagem):
+    def conferir(self, arquivo, formato, duracao_esperada, log_da_montagem, fps_esperado=30):
         from servidor.conferencia_video import Item, Relatorio
-        self.chamadas.append((arquivo, formato, duracao_esperada, log_da_montagem))
+        self.chamadas.append((arquivo, formato, duracao_esperada, log_da_montagem, fps_esperado))
         itens = [Item(n, n not in self.problemas, "ruim" if n in self.problemas else "ok")
                  for n in ("Resolução", "Volume", "Quadros pretos", "Sincronia")]
         return Relatorio(all(i.ok for i in itens), itens)

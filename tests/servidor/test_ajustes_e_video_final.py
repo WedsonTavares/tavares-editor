@@ -212,3 +212,13 @@ def test_ajuste_que_repete_a_fala_avisa_mesmo_depois_da_parada_para_ouvir(tmp_pa
 
         final = esperar(c, video, 10, "esperando_aprovacao", limite=15)
     assert "Vídeo final conferido" in final["mensagem"] and "S01" in final["mensagem"] and "duas vezes" in final["mensagem"]
+
+
+def test_a_conferencia_espera_os_quadros_por_segundo_do_projeto(tmp_path):
+    """Tarefa 92: o vídeo de sempre é conferido a 30 qps (o Atlas 2.0, a 60, vem do projeto)."""
+    app, _, conferente = painel(tmp_path)
+    with cliente(app) as c:
+        video = ate_o_video_final(c, tmp_path)
+
+        esperar(c, video, 10, "esperando_aprovacao")
+        assert conferente.chamadas[0][4] == 30

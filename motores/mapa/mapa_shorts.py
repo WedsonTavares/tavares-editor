@@ -379,7 +379,7 @@ class Linha:
         self.cenas = proj['cenas']
         self.ff = None  # só procura o FFmpeg se precisar medir uma narração
         self.inicio = {}; self.dur = {}; self.palavras = {}
-        t = float(proj.get('respiro_inicial', 0.25))
+        t = float(proj.get('respiro_inicial', 0.0 if proj.get('tema') == 'atlas2' else 0.25))  # tarefa 91
         gap = float(proj.get('pausa_entre_cenas', 0.12))
         for c in self.cenas:
             cid = c['id']
@@ -733,6 +733,7 @@ class MapaGlobo(MapaSatelite):
         self._base_np = None
         self._camadas_np = {}
         self._bordas = None
+        self._ultimo = None  # tarefa 92: o último globo desenhado (a câmera parada o reaproveita)
 
     def raio(self, zoom):
         return self.k_zoom * zoom * ESCALA / 3.0 * 180.0 / math.pi
@@ -811,7 +812,70 @@ class MapaGlobo(MapaSatelite):
                 + tex[v1, u1] * fu * fv)
 
     def render(self, cam, fixas, fades):
-        """O globo na câmera (no espaço, com a atmosfera, enquanto a Terra cabe na tela), as fronteiras e o território."""
+        """O globo na câmera (no espaço, com a atmosfera, enquanto a Terra cabe na tela), as fronteiras e o território.
+        Tarefa 92 (a 60 qps, o quadro do Atlas 2.0 levava 0,9 s): com a câmera parada (as pausas), o globo do quadro
+        anterior vale de novo; e, com o OpenCV, a amostragem do satélite é feita por ele, na grade inteira."""
+        chave = (tuple(round(float(c), 7) for c in cam[:3]), tuple(fixas), tuple((n, round(float(a), 4)) for n, a in fades))
+        if self._ultimo is not None and self._ultimo[0] == chave:
+            return self._ultimo[1].copy(), self._ultimo[2]
+        img, cx = self._render_opencv(cam, fixas, fades) if cv2 is not None else self._render_numpy(cam, fixas, fades)
+        self._ultimo = (chave, img, cx)
+        return img.copy(), cx
+
+    def _render_opencv(self, cam, fixas, fades):
+        """O mesmo desenho do _render_numpy, com as contas na grade inteira (sem escolher os pixels um a um) e a
+        amostragem bilinear do cv2.remap."""
+        cx = self.caixa(cam)
+        R, cys = cx.R, cx.cys
+        q = Image.new('RGBA', (W, H), FUNDO_DO_ESPACO + (255,))
+        if R < H * 1.2:
+            q.alpha_composite(estrelas(q.size))
+            halo = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(halo).ellipse((W / 2 - R * 1.05, cys - R * 1.05, W / 2 + R * 1.05, cys + R * 1.05), fill=150)
+            q.paste(ATMOSFERA + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
+        x0, x1 = max(0, int(W / 2 - R) - 1), min(W, int(W / 2 + R) + 2)
+        y0, y1 = max(0, int(cys - R) - 1), min(H, int(cys + R) + 2)
+        if x1 > x0 and y1 > y0:
+            x = ((np.arange(x0, x1, dtype=np.float32) + 0.5 - W / 2) / R)[None, :]
+            y = ((cys - np.arange(y0, y1, dtype=np.float32) - 0.5) / R)[:, None]
+            r2 = x * x + y * y
+            z = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
+            sf, cf = math.sin(math.radians(cx.lat0)), math.cos(math.radians(cx.lat0))
+            lat = np.degrees(np.arcsin(np.clip(z * sf + y * cf, -1.0, 1.0)))
+            lon = (cx.lon0 + np.degrees(np.arctan2(np.broadcast_to(x, z.shape), z * cf - y * sf)) + 180.0) % 360.0 - 180.0
+            if self._base_np is None:
+                self._base_np = np.asarray(self.niveis[1], dtype=np.uint8)
+            bx = ((lon - self.lon0) * self.cx * self.k).astype(np.float32)
+            by = ((self.lat1 - lat) * self.k).astype(np.float32)
+            reg = (bx >= 0) & (bx < self.BW - 1) & (by >= 0) & (by < self.BH - 1)
+            cor = cv2.remap(self._base_np, bx, by, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+            if not reg.all():
+                tex = textura_do_mundo('satelite'); Ht, Wt = tex.shape[:2]
+                gu = ((lon + 180.0) / 360.0 * Wt - 0.5).astype(np.float32)
+                gv = ((90.0 - lat) / 180.0 * Ht - 0.5).astype(np.float32)
+                fora = cv2.remap(tex, gu, gv, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                cor = np.where(reg[..., None], cor, fora)
+            for nome, a in [(n, 1.0) for n in fixas] + list(fades):  # o território do pergaminho, levado para o globo
+                im, off, _lv = self.camada(nome)
+                if nome not in self._camadas_np:
+                    self._camadas_np[nome] = np.asarray(im, dtype=np.uint8)
+                lay = self._camadas_np[nome]
+                lx, ly = bx - off[0], by - off[1]
+                sel = (lx >= 0) & (lx < lay.shape[1] - 1) & (ly >= 0) & (ly < lay.shape[0] - 1) & (r2 < 1.0)
+                if sel.any():
+                    rgba = self._amostrar(lay, lx[sel], ly[sel])
+                    k = (rgba[:, 3:4] / 255.0) * a
+                    cor[sel] = cor[sel] * (1 - k) + rgba[:, :3] * k
+            luz = 0.80 + 0.20 * z + 0.08 * np.clip(-0.45 * x + 0.55 * y, -1, 1)
+            rgb = np.clip(cor * luz[..., None], 0, 255)
+            alfa = np.clip((1.0 - np.sqrt(r2)) * R, 0.0, 1.0) * 255.0
+            rgba = np.dstack([rgb, alfa]).astype(np.uint8)
+            q.alpha_composite(Image.fromarray(rgba, 'RGBA'), (x0, y0))
+        self._desenhar_fronteiras(q, cx)
+        return q.convert('RGB'), cx
+
+    def _render_numpy(self, cam, fixas, fades):
+        """O desenho do globo só com o numpy (sem o OpenCV)."""
         cx = self.caixa(cam)
         R, cys = cx.R, cx.cys
         q = Image.new('RGBA', (W, H), FUNDO_DO_ESPACO + (255,))
@@ -1015,6 +1079,15 @@ def cartao_3d(q, inclinado):
     return saida
 
 MERGULHO_LIMIAR = 0.9  # ln(zoom) por segundo: aproximando mais rápido que isso (2,5 vezes em 1 s), entra o borrão
+
+def rapidez_da_viagem(z0, z1, afasta, dur, n=40):
+    """Tarefa 88: o quanto a viagem no mapa aproxima por segundo, no ponto mais rápido (em ln(zoom) por segundo), com a
+    mesma curva da câmera das cenas."""
+    def z(k):
+        k = ease_in_out(k)
+        return math.exp(lerp(math.log(z0), math.log(z1), k)) / (1 + afasta * math.sin(k * math.pi))
+    passo = 1.0 / n
+    return max((math.log(z((j + 1) * passo)) - math.log(z(j * passo))) / (passo * dur) for j in range(n))
 
 def desfoque_de_zoom(q, forca):
     """Tarefa 62: o borrão do mergulho, como o da selva do Darién no GeoGlobeTales: o quadro misturado com cópias um
@@ -1281,9 +1354,94 @@ class Elemento:
     def desenhar(self, t, quadro, d, cx, cam):
         pass
 
+def tempos_das_palavras(texto, falas, t0):
+    """Tarefa 90: quando cada palavra do título é dita na cena (o começo dela), na ordem. A palavra que a fala não diz
+    (o número escrito, o artigo que sobra) entra junto com a anterior. None se a fala não diz pelo menos metade delas: o
+    título não é a frase falada, e entra inteiro."""
+    palavras = [norm(w) for w in texto.split()]
+    ditas = [(norm(w), s) for w, s, _e in falas if s >= t0 - 0.6]
+    tempos, achadas, j = [], 0, 0
+    for alvo in palavras:
+        achou = None
+        for k in range(j, min(len(ditas), j + 5)):
+            w = ditas[k][0]
+            if alvo and (w == alvo or (len(alvo) >= 3 and w.startswith(alvo))):
+                achou = k
+                break
+        if achou is None:
+            tempos.append(None)
+            continue
+        tempos.append(ditas[achou][1]); achadas += 1; j = achou + 1
+    if not palavras or achadas * 2 < len(palavras):
+        return None
+    ultimo = t0
+    for i, tp in enumerate(tempos):
+        tempos[i] = ultimo = max(ultimo, tp) if tp is not None else ultimo
+    return tempos
+
+def palavra_moderna(txt, f, cor=(255, 255, 255), contorno=3, bandeira=None):
+    """Tarefa 90: uma palavra do título no estilo do texto_moderno, na altura da linha (todas na mesma base). Com a
+    bandeira, as letras vêm pintadas com ela, com o contorno escuro em volta (o "BOLÍVIA" do modelo)."""
+    k = ('palavra', txt, id(f), tuple(cor), contorno, id(bandeira))
+    if k not in _cache:
+        c = max(1, round(S(contorno)))
+        sobe, desce = f.getmetrics()
+        larg = f.getlength(txt)
+        m = int(S(16))
+        im = Image.new('RGBA', (int(larg + 2 * m + 2 * c), int(sobe + desce + 2 * m)), (0, 0, 0, 0))
+        sombra = Image.new('L', im.size, 0)
+        ImageDraw.Draw(sombra).text((m + c + S(2), m + S(4)), txt, font=f, fill=170, stroke_width=c)
+        im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(5))))
+        if bandeira is None:
+            ImageDraw.Draw(im).text((m + c, m), txt, font=f, fill=tuple(cor[:3]) + (255,), stroke_width=c,
+                                    stroke_fill=(20, 20, 20, 200))
+        else:
+            ImageDraw.Draw(im).text((m + c, m), txt, font=f, fill=(20, 20, 20, 255), stroke_width=c + max(1, round(S(2))),
+                                    stroke_fill=(20, 20, 20, 255))
+            letras = Image.new('L', im.size, 0)
+            ImageDraw.Draw(letras).text((m + c, m), txt, font=f, fill=255)
+            caixa = letras.getbbox()
+            if caixa:
+                pano = bandeira.convert('RGB').resize((caixa[2] - caixa[0], caixa[3] - caixa[1]), Image.LANCZOS)
+                im.paste(pano, (caixa[0], caixa[1]), letras.crop(caixa))
+        _cache[k] = im
+    return _cache[k]
+
 class Titulo(Elemento):
     def preparar(self):
         self.sfx.append((self.t0, self.s.get('som', 'impacto'), self.s.get('volume', 0.5)))
+        self.tempos = None  # tarefa 90: no Atlas 2.0, o título que a fala diz entra palavra por palavra, com a voz
+        if getattr(self.mapa, 'tema', None) == 'atlas2' and self.s.get('palavra_por_palavra', True):
+            self.tempos = tempos_das_palavras(self.s['texto'], self.L.palavras.get(self.cena) or [], self.t0)
+
+    PALAVRA_ENTRA = 0.22  # s
+
+    def desenhar_palavra_por_palavra(self, t, q, f, x, y, a):
+        """Tarefa 90: cada palavra no lugar dela no título inteiro (as linhas centradas), entrando pulando e subindo um
+        pouco quando a voz a diz. O nome de um país vem com a bandeira dentro das letras ("bandeira": false tira)."""
+        cor = hexcor(self.s.get('cor', '#ffffff'))[:3]
+        sobe, desce = f.getmetrics()
+        alto = sobe + desce + S(4)
+        linhas = [ln.split() for ln in self.s['texto'].split('\n')]
+        espaco = f.getlength(' ')
+        i = 0
+        for n, linha in enumerate(linhas):
+            larguras = [f.getlength(w) for w in linha]
+            xx = x - (sum(larguras) + espaco * (len(linha) - 1)) / 2
+            yy = y + (n - (len(linhas) - 1) / 2) * alto
+            for w, lw in zip(linha, larguras):
+                quando = self.tempos[i] if i < len(self.tempos) else self.tempos[-1]
+                if i == 0 and self.t0 < 0:  # no laço, a primeira palavra já está no primeiro quadro (tarefa 83)
+                    quando = self.t0
+                k = clamp((t - quando) / self.PALAVRA_ENTRA)
+                if k > 0:
+                    pais = bandeira_de(w.strip('.,?!:;')) if self.s.get('bandeira', True) and len(norm(w)) >= 4 else None
+                    im = palavra_moderna(w, f, cor, 3, pais)
+                    colar(q, im, xx + lw / 2, yy + S(18) * (1 - ease_out(k)), 0.85 + 0.15 * ease_back(k),
+                          a * clamp(k * 1.6))
+                xx += lw + espaco
+                i += 1
+
     def desenhar(self, t, q, d, cx, cam):
         k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0: return
@@ -1297,6 +1455,9 @@ class Titulo(Elemento):
         if larga > S(LARGURA_UTIL):  # texto comprido encolhe para caber (Short 07: o título encostava nas bordas)
             tam = tam * S(LARGURA_UTIL) / larga
             f = fonte(nome_da_fonte, tam)
+        if atlas and self.tempos:  # tarefa 90
+            self.desenhar_palavra_por_palavra(t, q, f, x, y, self.k_out(t))
+            return
         if atlas:
             colar(q, texto_moderno(self.s['texto'], f, hexcor(self.s.get('cor', '#ffffff'))[:3], 3), x, y, 0.55 + 0.45 * k, a)
             return
@@ -3556,6 +3717,288 @@ class Impacto(Elemento):
             cor = hexcor(self.s.get('cor', '#fff0d2'))[:3]
             q.alpha_composite(Image.new('RGBA', q.size, cor + (int(150 * min(1.0, self.forca) * (1 - p) ** 1.5),)))
 
+# ----------------------------------------------------------------- tarefa 89: as animações do Atlas 2.0
+# As do Short de referência ("Por que os Estados Unidos são tão poderosos?") que o modelo da Bolívia testou em 13/11. O
+# painel só as aceita no Atlas 2.0; no motor, elas usam a letra, o contorno e a sombra do Atlas.
+OURO = '#ffc846'
+AMARELO_DA_MINIATURA = '#ffd64d'
+
+def numero_em_portugues(valor, casas=0):
+    """3800 -> '3.800'; 2,5 com uma casa -> '2,5'."""
+    return f'{valor:,.{int(casas)}f}'.replace(',', '§').replace('.', ',').replace('§', '.')
+
+def _camada_local(q, pts, margem):
+    """Uma camada transparente só do tamanho do desenho (mais rápida que a tela inteira) e onde ela fica na tela."""
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    x0, y0 = max(0, int(min(xs) - margem)), max(0, int(min(ys) - margem))
+    x1, y1 = min(q.width, int(max(xs) + margem)), min(q.height, int(max(ys) + margem))
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return None, (0, 0)
+    return Image.new('RGBA', (x1 - x0, y1 - y0), (0, 0, 0, 0)), (x0, y0)
+
+class Contador(Elemento):
+    """O número que sobe ("0" a "400 km" enquanto a fala diz), com a legenda pequena embaixo ("de costa"), que dá uma
+    batidinha e o ding quando chega."""
+    Z = 8
+    def preparar(self):
+        self.dur = clamp(float(self.s.get('dur', 1.2)), 0.3, 4.0)
+        self.t1 = max(self.t1, self.t0 + self.dur + 0.6)
+        if self.s.get('som', True):
+            self.sfx.append((self.t0 + self.dur, 'fim', self.s.get('volume', 0.45)))
+
+    def valor_em(self, t):
+        de, ate = float(self.s.get('de', 0)), float(self.s['valor'])
+        v = lerp(de, ate, ease_out(clamp((t - self.t0) / self.dur)))
+        return round(v, int(self.s.get('casas', 0)))
+
+    def imagem(self, valor):
+        casas, tam = int(self.s.get('casas', 0)), self.s.get('tam', 76)
+        txt = f"{self.s.get('prefixo', '')}{numero_em_portugues(valor, casas)}{self.s.get('sufixo', '')}"
+        chave = ('contador', txt, self.s.get('legenda'), tam, self.s.get('cor', '#ffffff'))
+        if chave not in _cache:
+            numero = texto_moderno(txt, fonte('legenda', tam), hexcor(self.s.get('cor', '#ffffff'))[:3], 3)
+            if not self.s.get('legenda'):
+                _cache[chave] = numero
+            else:
+                leg = texto_moderno(self.s['legenda'], fonte('texto', tam * 0.42), (235, 235, 235), 2)
+                im = Image.new('RGBA', (max(numero.width, leg.width), int(numero.height + leg.height - S(30))), (0, 0, 0, 0))
+                im.alpha_composite(numero, ((im.width - numero.width) // 2, 0))
+                im.alpha_composite(leg, ((im.width - leg.width) // 2, int(numero.height - S(30))))
+                _cache[chave] = im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
+        if a <= 0:
+            return
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 760)))
+        batida = 0.08 * math.sin(math.pi * clamp((t - self.t0 - self.dur) / 0.25))
+        colar(q, self.imagem(self.valor_em(t)), x, y, (0.6 + 0.4 * k) * (1 + batida), a)
+
+class Selo(Elemento):
+    """A bandeira redonda com aro branco e sombra (o selo do Short de referência), presa no país (no meio dele, ou em
+    "pos"), que entra pulando; com "nome", o nome embaixo."""
+    Z = 7
+    def preparar(self):
+        self.centro = None
+        if 'pos' not in self.s:
+            aneis = aneis_de(self.s.get('pais'))
+            self.centro = centro_do_lugar(aneis) if aneis else None
+        if self.s.get('som', 'pop'):
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def imagem(self):
+        tam = int(S(self.s.get('tam', 104)))
+        nome = self.s.get('nome')
+        nome = self.s.get('pais') if nome is True else nome
+        chave = ('selo', self.s.get('pais'), tam, nome)
+        if chave not in _cache:
+            b = bandeira_de(self.s.get('pais'))
+            if b is None:
+                _cache[chave] = None
+                return None
+            lado = min(b.size)
+            b = b.crop(((b.width - lado) // 2, (b.height - lado) // 2, (b.width + lado) // 2, (b.height + lado) // 2))
+            b = b.resize((tam, tam), Image.LANCZOS)
+            redondo = Image.new('L', (tam * 4, tam * 4), 0)
+            ImageDraw.Draw(redondo).ellipse((0, 0, tam * 4 - 1, tam * 4 - 1), fill=255)
+            redondo = redondo.resize((tam, tam), Image.LANCZOS)
+            aro, m = max(3, tam // 15), int(S(10))
+            lado_total = tam + 2 * aro
+            im = Image.new('RGBA', (lado_total + 2 * m, lado_total + 2 * m), (0, 0, 0, 0))
+            sombra = Image.new('L', im.size, 0)
+            ImageDraw.Draw(sombra).ellipse((m, m + S(4), m + lado_total, m + lado_total + S(4)), fill=150)
+            im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(6))))
+            ImageDraw.Draw(im).ellipse((m, m, m + lado_total, m + lado_total), fill=(255, 255, 255, 255))
+            im.paste(b, (m + aro, m + aro), redondo)
+            if nome:
+                txt = texto_moderno(str(nome), fonte('legenda', self.s.get('tam', 104) * 0.38), (255, 255, 255), 2)
+                junto = Image.new('RGBA', (max(im.width, txt.width), int(im.height + txt.height - S(22))), (0, 0, 0, 0))
+                junto.alpha_composite(im, ((junto.width - im.width) // 2, 0))
+                junto.alpha_composite(txt, ((junto.width - txt.width) // 2, int(im.height - S(22))))
+                im = junto
+            _cache[chave] = im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
+        im = self.imagem()
+        if a <= 0 or im is None or (self.centro is None and 'pos' not in self.s):
+            return
+        x, y = self.pos(cx) if 'pos' in self.s else self.mapa.para_tela(cx, *self.centro)
+        if self.s.get('nome'):  # a bandeira (e não o meio da imagem com o nome) fica no ponto
+            y += (im.height - (int(S(self.s.get('tam', 104))) + 2 * max(3, int(S(self.s.get('tam', 104))) // 15) + 2 * int(S(10)))) / 2
+        colar(q, im, x, y, 0.4 + 0.6 * k, a)
+
+def _area_do_anel(anel):
+    return abs(sum(xa * yb - xb * ya for (xa, ya), (xb, yb) in zip(anel, anel[1:] + anel[:1]))) / 2
+
+def _maiores_aneis(aneis, quantos=4, fracao=0.05, pontos=700):
+    """Os anéis grandes de um lugar (as ilhas pequenas não), com no máximo "pontos" pontos cada (o desenho é por quadro)."""
+    if not aneis:
+        return []
+    grandes = sorted(aneis, key=_area_do_anel, reverse=True)
+    maior = _area_do_anel(grandes[0])
+    saida = []
+    for anel in grandes[:quantos]:
+        if _area_do_anel(anel) < maior * fracao:
+            break
+        passo = max(1, len(anel) // pontos)
+        saida.append(list(anel[::passo]) + [anel[0]])
+    return saida
+
+class Contorno(Elemento):
+    """O contorno que se desenha em volta do país ou do estado (o "comece pelo mapa"), em dourado e com brilho, preso no
+    mapa. "dur" é o tempo de desenhar; depois ele fica até sair."""
+    Z = 4
+    def preparar(self):
+        self.dur = clamp(float(self.s.get('dur', 1.0)), 0.3, 4.0)
+        self.aneis = [a for pais, estado in lugares_para_pintar(self.s) for a in _maiores_aneis(aneis_de(pais, estado))]
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        prog = ease_in_out(clamp((t - self.t0) / self.dur))
+        if a <= 0 or prog <= 0 or not self.aneis:
+            return
+        larg = max(2, int(S(self.s.get('largura', 6))))
+        cor = hexcor(self.s.get('cor', OURO), int(255 * a))
+        linhas = []
+        for anel in self.aneis:
+            pts = [self.mapa.para_tela(cx, lon, lat) for lon, lat in anel]
+            linhas.append(recortar(pts, prog) if prog < 1 else pts)
+        todos = [p for ln in linhas for p in ln]
+        if len(todos) < 2:
+            return
+        camada, (x0, y0) = _camada_local(q, todos, S(30))
+        if camada is None:
+            return
+        dl = ImageDraw.Draw(camada)
+        for ln in linhas:
+            if len(ln) > 1:
+                dl.line([(x - x0, y - y0) for x, y in ln], fill=cor, width=larg, joint='curve')
+        q.alpha_composite(camada.filter(ImageFilter.GaussianBlur(S(7))), (x0, y0))
+        q.alpha_composite(camada, (x0, y0))
+
+class Carimbo(Elemento):
+    """O carimbo que bate e treme ("DIA DO MAR" e "23 DE MARÇO"), com o boom: entra grande e cai no lugar em 0,18 s."""
+    Z = 9
+    BATE, TREME = 0.18, 0.3
+    def preparar(self):
+        self.entra = self.BATE
+        if self.s.get('som', 'impacto'):
+            self.sfx.append((self.t0, self.s.get('som', 'impacto'), self.s.get('volume', 0.6)))
+
+    def escala_em(self, t):
+        return 1.0 + 0.8 * (1 - ease_out(clamp((t - self.t0) / self.BATE)))
+
+    def tremor_em(self, t):
+        depois = t - self.t0 - self.BATE
+        if depois < 0 or depois >= self.TREME:
+            return 0.0
+        return S(6) * math.sin(depois * 90) * (1 - depois / self.TREME)
+
+    def imagem(self):
+        cor = self.s.get('cor', '#e6322d')
+        chave = ('carimbo', self.s['texto'], self.s.get('complemento'), cor, self.s.get('tam', 92), self.s.get('inclinar', 8))
+        if chave not in _cache:
+            rgb = hexcor(cor)[:3]
+            tam = self.s.get('tam', 92)
+            l1 = texto_moderno(self.s['texto'], fonte('legenda', tam), rgb, 0)
+            l2 = texto_moderno(self.s['complemento'], fonte('legenda', tam * 0.44), rgb, 0) if self.s.get('complemento') else None
+            alto = l1.height + (l2.height - S(12) if l2 else 0)
+            im = Image.new('RGBA', (int(max(l1.width, l2.width if l2 else 0) + S(50)), int(alto + S(24))), (0, 0, 0, 0))
+            ImageDraw.Draw(im).rounded_rectangle((S(8), S(8), im.width - S(8), im.height - S(8)), radius=int(S(14)),
+                                                 outline=rgb + (255,), width=max(3, int(S(9))))
+            im.alpha_composite(l1, ((im.width - l1.width) // 2, int(S(4))))
+            if l2:
+                im.alpha_composite(l2, ((im.width - l2.width) // 2, int(S(4) + l1.height - S(12))))
+            ang = float(self.s.get('inclinar', 8))
+            _cache[chave] = im.rotate(ang, resample=Image.BICUBIC, expand=True) if ang else im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t) * clamp((t - self.t0) / self.BATE * 1.5)
+        if a <= 0:
+            return
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 520)))
+        colar(q, self.imagem(), x + self.tremor_em(t), y, self.escala_em(t), a)
+
+class Miniatura(Elemento):
+    """O estado ou o país em miniatura para comparar o tamanho ("≈ Pernambuco + Alagoas"): a régua brasileira do Short
+    de referência, pintada de amarelo com a borda branca, e o texto embaixo."""
+    Z = 7
+    def preparar(self):
+        if self.s.get('som', 'pop'):
+            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def imagem(self):
+        chave = ('miniatura', repr(lugares_para_pintar(self.s)), self.s.get('texto'), self.s.get('cor', AMARELO_DA_MINIATURA),
+                 self.s.get('largura', 220))
+        if chave not in _cache:
+            aneis = [a for pais, estado in lugares_para_pintar(self.s) for a in _maiores_aneis(aneis_de(pais, estado), 6, 0.01)]
+            if not aneis:
+                _cache[chave] = None
+                return None
+            lat_meio = sum(lat for a in aneis for _lon, lat in a) / sum(len(a) for a in aneis)
+            k = math.cos(math.radians(lat_meio))
+            xs = [lon * k for a in aneis for lon, _ in a]; ys = [lat for a in aneis for _, lat in a]
+            larg = S(self.s.get('largura', 220))
+            esc = min(larg / max(1e-6, max(xs) - min(xs)), larg / max(1e-6, max(ys) - min(ys)))
+            m = int(S(14))
+            w, h = int((max(xs) - min(xs)) * esc) + 2 * m, int((max(ys) - min(ys)) * esc) + 2 * m
+            forma = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+            dm = ImageDraw.Draw(forma)
+            cor = hexcor(self.s.get('cor', AMARELO_DA_MINIATURA), 240)
+            for a in aneis:
+                dm.polygon([(m + (lon * k - min(xs)) * esc, m + (max(ys) - lat) * esc) for lon, lat in a], fill=cor,
+                           outline=(255, 255, 255, 255), width=max(2, int(S(3))))
+            sombra = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+            sombra.paste((0, 0, 0, 150), (0, int(S(4))), forma.getchannel('A'))
+            im = sombra.filter(ImageFilter.GaussianBlur(S(5)))
+            im.alpha_composite(forma)
+            if self.s.get('texto'):
+                txt = texto_moderno(self.s['texto'], fonte('texto', self.s.get('tam', 34)),
+                                    hexcor(self.s.get('cor', AMARELO_DA_MINIATURA))[:3], 2)
+                junto = Image.new('RGBA', (max(im.width, txt.width), int(im.height + txt.height - S(10))), (0, 0, 0, 0))
+                junto.alpha_composite(im, ((junto.width - im.width) // 2, 0))
+                junto.alpha_composite(txt, ((junto.width - txt.width) // 2, int(im.height - S(10))))
+                im = junto
+            _cache[chave] = im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
+        im = self.imagem()
+        if a <= 0 or im is None:
+            return
+        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 1000)))
+        colar(q, im, x, y, 0.5 + 0.5 * k, a)
+
+class Anel(Elemento):
+    """O anel que pulsa em volta de um ponto do mapa (o lago, a cidade): ondas que crescem e somem, sem som."""
+    Z = 3
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0 or t < self.t0:
+            return
+        periodo, ondas = float(self.s.get('periodo', 1.1)), int(self.s.get('ondas', 2))
+        r0, r1 = S(self.s.get('raio', 60)), S(self.s.get('raio', 60) + self.s.get('cresce', 260))
+        x, y = self.pos(cx)
+        camada, (x0, y0) = _camada_local(q, [(x - r1, y - r1), (x + r1, y + r1)], S(8))
+        if camada is None:
+            return
+        dl = ImageDraw.Draw(camada)
+        cor = hexcor(self.s.get('cor', '#ffffff'))[:3]
+        for j in range(ondas):
+            atraso = j * periodo / ondas
+            if t < self.t0 + atraso:
+                continue
+            s = ((t - self.t0 - atraso) % periodo) / periodo
+            r = r0 + (r1 - r0) * s
+            dl.ellipse((x - x0 - r, y - y0 - r, x - x0 + r, y - y0 + r), outline=cor + (int(210 * (1 - s) * a),),
+                       width=max(2, int(S(5))))
+        q.alpha_composite(camada, (x0, y0))
+
 TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'seta': Seta, 'regua': Regua,
          'cartao': Cartao, 'grafico': Grafico, 'medalhao': Medalhao, 'pergaminho': Pergaminho, 'barras': Barras,
          'escurecer': Escurecer, 'frota': Frota, 'zonas': Zonas, 'territorio': Territorio, 'curtir': Curtir,
@@ -3564,13 +4007,26 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'esquema': Esquema,  # tarefa 56
          'pintar': Pintar,  # tarefa 59
          'etiqueta': Etiqueta,  # tarefa 60
-         'figurinha': Figurinha, 'retrato': Retrato}  # tarefa 61
+         'figurinha': Figurinha, 'retrato': Retrato,  # tarefa 61
+         'contador': Contador, 'selo': Selo, 'contorno': Contorno, 'carimbo': Carimbo, 'miniatura': Miniatura,
+         'anel': Anel}  # tarefa 89, só no Atlas 2.0
 
 # ----------------------------------------------------------------- globo (tarefa 38)
+try:  # tarefa 92: o OpenCV do painel acelera o globo do Atlas 2.0 (sem ele, o numpy faz a mesma conta)
+    import cv2
+except ImportError:
+    cv2 = None
 try:  # o numpy vem com o OpenCV do painel; sem ele, a viagem acontece no mapa plano, como antes
     import numpy as np
 except ImportError:
     np = None
+
+# tarefa 88, as pausas do Atlas 2.0
+SEGURA_S = 0.6             # s: a informação que acabou de entrar fica na tela parada pelo menos isso antes de a câmera sair
+FOLGA_S = 0.12             # s: a câmera para um pouco antes de a informação seguinte entrar
+ADIANTA_S = 1.6            # s: a viagem sai no máximo isso antes da cena
+VIAGEM_MINIMA_S = 0.7      # s: a viagem no mapa encurtada para caber antes da informação
+GLOBO_MINIMO_S = 1.5       # s: a viagem pelo globo encurtada
 
 GLOBO_RAIO = 430           # px numa tela de 1080: a Terra inteira, com folga
 GLOBO_DUR = 3.2            # s: a duração padrão da viagem pelo globo
@@ -3675,7 +4131,8 @@ class Video:
             prev = self.cams[i]
         if self.cams[0] is None:
             die('A primeira cena precisa de "camera": [lon, lat, zoom].')
-        self.empurrao = float(proj.get('empurrao_camera', 0.035))
+        # tarefa 88: no Atlas 2.0, a câmera chega e fica (sem o avanço lento), como no Short de referência
+        self.empurrao = float(proj.get('empurrao_camera', 0.0 if self.tema == 'atlas2' else 0.035))
         # tarefa 48: a luz de cada cena (sem "luz", a da cena anterior; na primeira, a do projeto) e o ambiente de cada uma
         self.luzes, atual = [], proj.get('luz') or 'dia'
         for c in proj['cenas']:
@@ -3738,7 +4195,69 @@ class Video:
             self.preparar_viagens()
             if not self.seguir_depois_do_globo():
                 break
+        if self.tema == 'atlas2':
+            self.segurar_para_revelar()
         self.preparar_volta_do_laco()
+
+    def revelado_ate(self, e):
+        """Quando a informação do elemento termina de entrar: a entrada, a linha que se desenha, os lugares pintados um
+        depois do outro."""
+        fim = e.t0 + e.entra
+        if isinstance(e, Traco):
+            fim = max(fim, e.t0 + e.dur)
+        if isinstance(e, Pintar) and len(e.lugares) > 1:
+            fim = max(fim, e.t0 + e.passo * (len(e.lugares) - 1) + e.entra)
+        return fim
+
+    def segurar_para_revelar(self):
+        """Tarefa 88 (a vistoria do Short de referência: a câmera fica parada enquanto a informação entra, e anda entre
+        uma revelação e outra). Só no Atlas 2.0: se a viagem de uma cena (no mapa ou pelo globo) ainda estaria andando
+        quando a primeira informação dela entra, ela sai antes da cena, depois de a informação da cena anterior ficar
+        SEGURA_S na tela (até ADIANTA_S antes), e, se ainda não der, fica mais curta, até o mínimo. As cenas com a linha
+        seguida ficam como estão: a câmera anda com a linha."""
+        L = self.L; ordem = L.ordem
+        com_seguir = {e.cena for e in self.elems if isinstance(e, Traco) and e.s.get('seguir')}
+        livre_desde = 0.0  # o fim da viagem anterior
+        for i, cid in enumerate(ordem):
+            g = self.globos.get(cid)
+            if i == 0 or i in self.partida or i in self.ini_forcado or cid in com_seguir or ordem[i - 1] in com_seguir:
+                if g:
+                    livre_desde = g['t0'] + g['dur']
+                elif i in self.viagens:
+                    livre_desde = self.partida.get(i, L.inicio[cid]) + self.viagens[i]['dur']
+                continue
+            mov = g or self.viagens.get(i)
+            if not mov:
+                continue
+            inicio, dur = L.inicio[cid], mov['dur']
+            primeira = min((e.t0 for e in self.elems if e.cena == cid and e.s['tipo'] != 'escurecer'),
+                           default=L.fim_cena(cid))
+            if inicio + dur <= primeira - FOLGA_S:  # já chega antes da informação
+                livre_desde = inicio + dur
+                continue
+            anterior = ordem[i - 1]
+            visto = max((self.revelado_ate(e) for e in self.elems if e.cena == anterior), default=L.inicio[anterior])
+            cedo = min(inicio, max(inicio - ADIANTA_S, visto + SEGURA_S, livre_desde + SEGURA_S, L.inicio[anterior]))
+            sai = max(cedo, min(inicio, primeira - FOLGA_S - dur))
+            minimo = GLOBO_MINIMO_S if g else VIAGEM_MINIMA_S
+            curta = max(min(dur, minimo), min(dur, primeira - FOLGA_S - sai))
+            if not g and curta < dur:  # a viagem no mapa encurtada afasta menos e não vira mergulho (o borrão)
+                ini, alvo, afasta = self.cams[i - 1], self.cams[i], mov['afasta']
+                limite = max(MERGULHO_LIMIAR * 0.95, rapidez_da_viagem(ini[2], alvo[2], afasta, dur))
+                while True:  # o salto curto afasta menos; só fica mais longo se nem sem afastar couber
+                    menos = afasta * curta / dur
+                    while menos > 0.02 and rapidez_da_viagem(ini[2], alvo[2], menos, curta) > limite:
+                        menos *= 0.8
+                    if rapidez_da_viagem(ini[2], alvo[2], menos, curta) <= limite or curta >= dur:
+                        break
+                    curta = min(dur, curta + 0.05)
+                mov['afasta'] = menos if curta < dur else afasta
+            dur = curta
+            self.partida[i] = sai
+            mov['dur'] = dur
+            if g:
+                g['t0'] = sai
+            livre_desde = sai + dur
 
     def preparar_volta_do_laco(self):
         """12/11 (pedido do Wedson: "a transição do final para o começo não deve ser brusca, deve fazer sentido, uma
@@ -3989,7 +4508,9 @@ class Video:
         L = self.L; ordem = L.ordem
         i = 0
         for j, cid in enumerate(ordem):
-            if t >= L.inicio[cid]:
+            # tarefa 88: no Atlas 2.0 a viagem pode sair antes da cena (a partida antes do início); nos outros visuais a
+            # partida nunca vem antes, e a cena da câmera continua a do início
+            if t >= min(L.inicio[cid], self.partida.get(j, L.inicio[cid])):
                 i = j
         def fim(j):  # estado no fim da cena j
             lon, lat, z = self.cams[j]
@@ -4287,6 +4808,7 @@ SONS_DO_ATLAS = os.path.join(ASSETS, 'sfx', 'atlas')
 GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8, 'curtir': 0.55}
 PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'curtir': 2, 'ding': 2, 'clique': 1, 'velho': 0}
 COLADO_S, MESMO_SOM_S = 0.12, 0.3
+CLIQUE_A_CADA_S = 1.2     # tarefa 91: no Atlas 2.0, o clique só toca a esse tanto do som anterior (poucos efeitos)
 BOOM_A_CADA_S, DING_NO_MAXIMO, DING_A_CADA_S = 6.0, 2, 8.0
 MERGULHO_ZOOM = 2.2       # a viagem que aproxima isso ou mais é um mergulho: riser em vez de whoosh
 SUTIL_PX, SUTIL_ZOOM = 60, 1.25  # a câmera que anda menos que isso na tela e muda o zoom menos que isso: sem som
@@ -4321,6 +4843,12 @@ def tipo_do_som(e, t, nome):
     """O som do Atlas para um efeito que o elemento pediu: 'clique', 'ding', 'whoosh', 'boom', 'curtir' (o clique do botão
     de curtir, 12/11), 'velho' (o mar fica como era) ou None (sem som)."""
     tipo = e.s['tipo']
+    if tipo in ('contorno', 'anel'):  # tarefa 89: o desenho que cresce fica em silêncio, como a linha
+        return None
+    if tipo == 'carimbo':
+        return 'boom'
+    if tipo == 'contador':
+        return 'ding' if nome == 'fim' else 'clique'
     if tipo == 'curtir' and nome == 'tique':  # 12/11, pedido do Wedson: o pedido de like é o botão, e o clique dele soa
         return 'curtir'
     if nome in ('tique', 'mar'):
@@ -4400,6 +4928,13 @@ def sons_do_mapa(v):
         if any(tp == tipo and t - tt < MESMO_SOM_S for tt, tp, _d in limpo[-4:]):
             continue
         limpo.append((t, tipo, det))
+    if v.tema == 'atlas2':  # tarefa 91: o som mais calmo do Short de referência; o ding, o boom e o whoosh ficam
+        calmo = []
+        for t, tipo, det in limpo:
+            if tipo == 'clique' and calmo and t - calmo[-1][0] < CLIQUE_A_CADA_S:
+                continue
+            calmo.append((t, tipo, det))
+        limpo = calmo
     saida, vezes = [], {}
     for t, tipo, det in limpo:
         if tipo == 'velho':
@@ -4461,8 +4996,14 @@ FUSAO_DO_LACO = 0.4
 VOLTA_DO_LACO = 2.2  # s: a volta ao planeta, durante a ponte, quando a abertura é no globo
 VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar
 
-def volume_da_musica(ff, musica, segundos):
-    """O ganho que põe a faixa (o pedaço que entra no vídeo) em ALVO_DA_MUSICA."""
+MUSICA_MAIS_BAIXA_DB = 3.0  # tarefa 91: no Atlas 2.0, a música fica uns 6 dB abaixo da voz nas pausas (antes, uns 3)
+
+def alvo_da_musica(proj):
+    """O volume da música antes de abaixar sob a voz: o de sempre, ou 3 dB a menos no Atlas 2.0."""
+    return ALVO_DA_MUSICA - (MUSICA_MAIS_BAIXA_DB if proj.get('tema') == 'atlas2' else 0.0)
+
+def volume_da_musica(ff, musica, segundos, alvo=ALVO_DA_MUSICA):
+    """O ganho que põe a faixa (o pedaço que entra no vídeo) em "alvo" (ALVO_DA_MUSICA, se não vier)."""
     try:
         r = subprocess.run([ff, '-hide_banner', '-nostats', '-t', f'{segundos + 2:.1f}', '-i', musica, '-af', 'ebur128',
                             '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
@@ -4471,7 +5012,7 @@ def volume_da_musica(ff, musica, segundos):
         return VOLUME_DA_MUSICA_SEM_MEDIDA
     if medido <= -70:  # faixa muda: o ganho não importa
         return VOLUME_DA_MUSICA_SEM_MEDIDA
-    return min(1.0, 10 ** ((ALVO_DA_MUSICA - medido) / 20))
+    return min(1.0, 10 ** ((alvo - medido) / 20))
 
 ENTRADA_DA_MUSICA = 1.5  # s: no laço, a música começa este tanto depois de a faixa começar a tocar (pula a batida de abertura)
 
@@ -4527,7 +5068,8 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
                 musica = os.path.join(md, f); break
     if musica:
         entradas += ['-stream_loop', '-1', '-i', musica]
-        vm = float(proj['volume_musica']) if 'volume_musica' in proj else volume_da_musica(ff, musica, linha.total)
+        vm = (float(proj['volume_musica']) if 'volume_musica' in proj
+              else volume_da_musica(ff, musica, linha.total, alvo_da_musica(proj)))
         if proj.get('laco') and linha.total > 2 * FUSAO_DO_LACO:
             # 12/11, o laço: a música começa um pouco depois do início da faixa e, no fim, se funde no trecho que vem logo
             # antes; quando o vídeo recomeça, ela continua do ponto em que parou, sem sumir nem entrar devagar. 13/11 (o El
@@ -4634,8 +5176,8 @@ def desenhar_capa(proj, pasta, ref):
 
 # ----------------------------------------------------------------- revisão (tarefa 33)
 PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto',
-           'esquema')
-NO_MAPA = ('icone', 'rotulo', 'etiqueta', 'figurinha', 'retrato')
+           'esquema', 'contador', 'carimbo', 'miniatura')  # tarefa 89: os três do Atlas 2.0 que ficam na tela
+NO_MAPA = ('icone', 'rotulo', 'etiqueta', 'figurinha', 'retrato', 'selo')  # tarefa 89: o selo
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
 COBRE_NO_MAPA = 0.35   # ícone ou rótulo embaixo (ou em cima) de outro elemento
@@ -4666,7 +5208,9 @@ def nome_do_elemento(e):
     nomes = {'cartao': 'o cartão', 'barras': 'as barras', 'grafico': 'o gráfico', 'medalhao': 'o medalhão',
              'pergaminho': 'o pergaminho', 'titulo': 'o título', 'faixa': 'a faixa', 'curtir': 'o botão de curtir',
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
-             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta', 'figurinha': 'a figurinha', 'retrato': 'o retrato'}
+             'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta', 'figurinha': 'a figurinha', 'retrato': 'o retrato',
+             'contador': 'o contador', 'selo': 'o selo', 'contorno': 'o contorno', 'carimbo': 'o carimbo',
+             'miniatura': 'a miniatura', 'anel': 'o anel'}  # tarefa 89
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):
@@ -4805,7 +5349,8 @@ def trechos_parados(video, linha):
             faixas.append((e.t0, e.t0 + e.passo * (len(e.lugares) - 1) + e.entra))
     for i, cid in enumerate(linha.ordem):
         if i in video.viagens:
-            faixas.append((linha.inicio[cid], linha.inicio[cid] + video.viagens[i]['dur']))
+            sai = min(linha.inicio[cid], video.partida.get(i, linha.inicio[cid]))  # tarefa 88
+            faixas.append((sai, sai + video.viagens[i]['dur']))
         if cid in video.globos:
             g = video.globos[cid]
             faixas.append((g['t0'], g['t0'] + g['dur']))

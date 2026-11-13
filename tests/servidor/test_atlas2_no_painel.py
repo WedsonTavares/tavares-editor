@@ -4,7 +4,10 @@ seletor dos outros visuais; tudo o que a validação aceita no Atlas vale nele; 
 do Atlas e uma nota do globo; o crédito da NASA vai na descrição como no Atlas."""
 import json
 
+import pytest
+
 from servidor.etapas import Etapas
+from servidor.projeto_mapa import ProjetoInvalido
 from tests.servidor.apoio import ClaudeFalso, cliente, montar
 from tests.servidor.test_atlas_no_projeto import validar as validar_atlas
 from tests.servidor.test_figurinhas_no_projeto import DESENHO, FIGURINHA, RETRATO
@@ -49,3 +52,67 @@ def test_o_credito_da_nasa_vale_no_atlas_2(tmp_path):
     (tmp_path / "projeto.json").write_text(json.dumps({"tema": "atlas2", "cenas": []}), encoding="utf-8")
 
     assert Etapas._projeto_no_satelite(tmp_path)
+
+
+# Tarefa 89, o passo 3: as animações do Short de referência, só no Atlas 2.0
+ANIMACOES = [
+    {"tipo": "contador", "valor": 400, "sufixo": " km", "legenda": "de costa", "pos": {"x": 260, "y": 900}, "em": ":Brasil",
+     "dur": 1.2},
+    {"tipo": "selo", "pais": "Bolívia", "nome": True, "em": ":Brasil"},
+    {"tipo": "contorno", "pais": "Brasil", "em": ":Brasil", "dur": 1.0},
+    {"tipo": "carimbo", "texto": "DIA DO MAR", "complemento": "23 DE MARÇO", "em": ":Espanha", "y": 520},
+    {"tipo": "miniatura", "pais": "Brasil", "estados": ["Pernambuco", "Alagoas"], "texto": "≈ Pernambuco + Alagoas",
+     "pos": {"x": 820, "y": 1050}, "em": ":Espanha"},
+    {"tipo": "anel", "pos": [-69.3, -15.9], "em": ":Espanha"},
+]
+
+
+def erro_de(tmp_path, *elementos, tema="atlas2"):
+    with pytest.raises(ProjetoInvalido) as e:
+        validar_atlas(tmp_path, *elementos, tema=tema)
+    return str(e.value)
+
+
+def test_as_animacoes_novas_passam_no_atlas_2(tmp_path):
+    projeto = validar_atlas(tmp_path, *ANIMACOES, tema="atlas2")
+
+    assert [e["tipo"] for e in projeto["cenas"][0]["elementos"]] == [a["tipo"] for a in ANIMACOES]
+
+
+@pytest.mark.parametrize("tema", ["atlas", "satelite"])  # o pergaminho só cobre o Mediterrâneo
+def test_as_animacoes_novas_sao_so_do_atlas_2(tmp_path, tema):
+    for animacao in ANIMACOES:
+        assert "só do visual Atlas 2.0" in erro_de(tmp_path, animacao, tema=tema), (tema, animacao["tipo"])
+
+
+def test_o_que_falta_em_cada_animacao_volta_em_portugues(tmp_path):
+    assert "\"valor\"" in erro_de(tmp_path, {"tipo": "contador", "sufixo": " km"})
+    assert "dur" in erro_de(tmp_path, {"tipo": "contador", "valor": 3, "dur": 9})
+    assert "bandeira" in erro_de(tmp_path, {"tipo": "selo", "pais": "Atlântida"})
+    assert "não existe" in erro_de(tmp_path, {"tipo": "contorno", "pais": "Atlântida"})
+    assert "\"texto\"" in erro_de(tmp_path, {"tipo": "carimbo"})
+    assert "no máximo 4" in erro_de(tmp_path, {"tipo": "miniatura", "pais": "Brasil",
+                                                "estados": ["Pernambuco", "Alagoas", "Sergipe", "Bahia", "Ceará"]})
+    assert "[longitude, latitude]" in erro_de(tmp_path, {"tipo": "anel", "pos": {"x": 100, "y": 100}})
+
+
+def test_o_pedido_do_atlas_2_ensina_as_animacoes_novas():
+    atlas, atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas"}), Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+
+    for tipo in ("contador", "selo", "contorno", "carimbo", "miniatura", "anel"):
+        assert f'"{tipo}"' in atlas2 and f'"{tipo}"' not in atlas, tipo
+
+
+# Tarefas 90 a 92: o título palavra por palavra, a voz no primeiro quadro e os 60 quadros por segundo
+def test_o_atlas_2_sai_a_60_quadros_com_a_voz_no_primeiro_quadro(tmp_path):
+    atlas2 = validar_atlas(tmp_path, tema="atlas2")
+    atlas = validar_atlas(tmp_path, tema="atlas")
+
+    assert (atlas2["fps"], atlas2["respiro_inicial"]) == (60, 0.0)
+    assert (atlas["fps"], atlas["respiro_inicial"]) == (30, 0.3)  # o Atlas continua como era
+
+
+def test_o_pedido_do_atlas_2_ensina_o_titulo_palavra_por_palavra():
+    atlas, atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas"}), Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+
+    assert "palavra por palavra" in atlas2 and "palavra por palavra" not in atlas

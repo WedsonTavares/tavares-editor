@@ -266,7 +266,14 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o zoom vira o raio do globo, e o que é preso no mapa gira com ele na viagem, sem a troca de imagem;
        - tudo do Atlas vale nele (elementos, legenda, sons, laço, crédito, ficha, post);
        - o render demora cerca do dobro;
-       - faltam os passos 2 a 6: as pausas, as animações novas, o título palavra por palavra, a voz no quadro 0 com o som mais calmo e os 60 fps.
+       - faltavam os passos 2 a 6; vieram nas tarefas 88 a 92.
+     - 13/11, **tarefas 88 a 92, o Atlas 2.0, passos 2 a 6** ("pode fazer, tá? Só no 2.0"):
+       - 88, as pausas: a câmera chega e fica, e a viagem sai entre as revelações (no El Niño, de 46 para 24 entradas com a câmera andando);
+       - 89, seis animações novas, só no 2.0: o contador, o selo, o contorno, o carimbo, a miniatura (a régua brasileira) e o anel;
+       - 90, o título do gancho entra palavra por palavra com a voz, e o nome do país vem com a bandeira dentro das letras;
+       - 91, a voz começa no primeiro quadro, a música fica 3 dB mais baixa e o clique toca no máximo a cada 1,2 s (no El Niño, de 82 para 50 efeitos);
+       - 92, 60 qps: a conferência do vídeo final espera os quadros do projeto, e o globo ficou mais rápido (a câmera parada reaproveita o globo; o OpenCV amostra o satélite); o El Niño inteiro monta em 4,8 min e passa na conferência;
+       - o Atlas, o satélite e o pergaminho não mudaram.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

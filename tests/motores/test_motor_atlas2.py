@@ -119,3 +119,21 @@ def test_o_atlas_2_tem_tudo_do_atlas(m, tmp_path):
     v = video(m, tmp_path, "atlas2")
 
     assert m.no_atlas(v.mapa) and "atlas2" in m.SATELITES and "atlas2" in m.ATLAS
+
+
+def test_o_globo_rapido_e_o_mesmo_e_a_camera_parada_reaproveita(m, tmp_path):
+    """Tarefa 92 (a 60 qps, o quadro do Atlas 2.0 levava 0,9 s): o globo pelo OpenCV é o mesmo do numpy, e a câmera
+    parada não refaz o globo."""
+    v = video(m, tmp_path, "atlas2")
+    if m.cv2 is None:
+        pytest.skip("sem o OpenCV, o globo usa o numpy")
+    for cam in ((-60.0, -10.0, 0.4), (-70.0, -20.0, 4.0), (120.0, 0.0, 1.0)):
+        a, _ = v.mapa._render_opencv(cam, [], [])
+        b, _ = v.mapa._render_numpy(cam, [], [])
+        assert float(np.mean(np.abs(np.asarray(a, float) - np.asarray(b, float)))) < 1.0, cam
+    primeiro, _ = v.mapa.render((-64.8, -17.0, 1.2), [], [])
+    guardado = v.mapa._ultimo
+    segundo, _ = v.mapa.render((-64.8, -17.0, 1.2), [], [])
+    assert v.mapa._ultimo is guardado and np.array_equal(np.asarray(primeiro), np.asarray(segundo))
+    primeiro.paste((255, 0, 0), (0, 0, 50, 50))  # quem recebe pode desenhar por cima sem estragar o guardado
+    assert np.asarray(v.mapa.render((-64.8, -17.0, 1.2), [], [])[0])[10, 10].tolist() != [255, 0, 0]

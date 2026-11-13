@@ -15,7 +15,8 @@ TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "ic
                 "esquema",  # tarefa 56
                 "pintar",  # tarefa 59
                 "etiqueta",  # tarefa 60
-                "figurinha", "retrato"]  # tarefa 61
+                "figurinha", "retrato",  # tarefa 61
+                "contador", "selo", "contorno", "carimbo", "miniatura", "anel"]  # tarefa 89, só no Atlas 2.0
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 # tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
 FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
@@ -442,6 +443,57 @@ def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[st
     return problemas
 
 
+# Tarefa 89 (13/11): as animações do Short de referência, só no Atlas 2.0 (o Atlas e os outros visuais não mudam)
+ANIMACOES_DO_ATLAS2 = {"contador": "o contador", "selo": "o selo", "contorno": "o contorno", "carimbo": "o carimbo",
+                       "miniatura": "a miniatura", "anel": "o anel"}
+MINIATURA_NO_MAXIMO = 4  # lugares lado a lado: mais que isso não se lê
+
+
+def _numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _animacao_do_atlas2(no: dict, onde: str, tema: str | None) -> list[str]:
+    """O que cada animação do Atlas 2.0 precisa, como o motor desenha (ver PROJETO.md)."""
+    tipo = no.get("tipo")
+    if tipo not in ANIMACOES_DO_ATLAS2:
+        return []
+    if tema != "atlas2":
+        return [f"{onde}: {ANIMACOES_DO_ATLAS2[tipo]} é só do visual Atlas 2.0 (o canal escolhe no Inspetor); neste visual, "
+                "use a etiqueta, o rótulo, o pintar ou o ícone"]
+    problemas = []
+    if tipo == "contador":
+        if not _numero(no.get("valor")):
+            problemas.append(f"{onde}: o contador precisa de \"valor\" (o número a que ele chega, como 400)")
+        if "de" in no and not _numero(no["de"]):
+            problemas.append(f"{onde}: \"de\" é o número de onde o contador sai (0, se não vier)")
+        if "dur" in no and not (_numero(no["dur"]) and 0.3 <= no["dur"] <= 4):
+            problemas.append(f"{onde}: dur '{no['dur']}' (os segundos que o contador leva subindo, de 0,3 a 4)")
+        if no.get("casas", 0) not in (0, 1, 2):
+            problemas.append(f"{onde}: casas '{no.get('casas')}' (as casas depois da vírgula: 0, 1 ou 2)")
+    if tipo == "selo" and not existe_a_bandeira(no.get("pais")):
+        problemas.append(f"{onde}: a bandeira de '{no.get('pais')}' não existe (use o nome do país em português, como "
+                         "\"Bolívia\")")
+    if tipo in ("contorno", "miniatura"):
+        lugares = lugares_para_pintar(no)
+        if not lugares:
+            problemas.append(f"{onde}: {ANIMACOES_DO_ATLAS2[tipo]} precisa de \"pais\" (ou \"paises\": [...]) ou de "
+                             "\"estado\" (ou \"estados\", com o \"pais\")")
+        for pais, estado in lugares or []:
+            if not isinstance(estado or pais, str) or not existe_o_destaque(pais, estado):
+                problemas.append(f"{onde}: {_lugar_que_nao_existe(pais, estado)} não existe (use o nome em português, "
+                                 "como \"Brasil\" ou \"Pernambuco\")")
+        if tipo == "miniatura" and lugares and len(lugares) > MINIATURA_NO_MAXIMO:
+            problemas.append(f"{onde}: a miniatura mostra no máximo {MINIATURA_NO_MAXIMO} lugares juntos")
+        if tipo == "contorno" and "dur" in no and not (_numero(no["dur"]) and 0.3 <= no["dur"] <= 4):
+            problemas.append(f"{onde}: dur '{no['dur']}' (os segundos que o contorno leva se desenhando, de 0,3 a 4)")
+    if tipo == "carimbo" and not (isinstance(no.get("texto"), str) and no["texto"].strip()):
+        problemas.append(f"{onde}: o carimbo precisa de \"texto\" (o que bate na tela, como \"DIA DO MAR\")")
+    if tipo == "anel" and not _numeros(no.get("pos"), 2):
+        problemas.append(f"{onde}: o anel precisa de \"pos\" [longitude, latitude] (o ponto do mapa em volta do qual ele pulsa)")
+    return problemas
+
+
 # Tarefa 68: no Atlas, o ícone de barco vira um navio desenhado pelo motor (assets/navios_atlas); o cargueiro e o veleiro
 # não existem como ícone, mas existem como navio
 NAVIOS_DO_ATLAS = ("caravel", "galleon", "cargo-ship", "fishing-boat", "sailboat")
@@ -488,6 +540,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
             problemas.extend(_figurinha(no, onde, projeto.get("tema")))
         if "emocao" in no and (no.get("tipo") != "figurinha" or no["emocao"] not in EMOCOES):  # 13/11: o bonequinho
             problemas.append(f"{onde}: \"emocao\" é só da figurinha e vale {', '.join(EMOCOES)}")
+        problemas.extend(_animacao_do_atlas2(no, onde, projeto.get("tema")))  # tarefa 89
         if (nome := _do_atlas(no)) is not None:  # tarefa 60
             problemas.extend(_texto_do_atlas(no, onde, projeto.get("tema"), nome))
         if satelite and no.get("tipo") == "zonas":
@@ -553,6 +606,7 @@ def _globos(cenas: list[dict]) -> list[str]:
     return problemas
 
 
+QPS_DO_ATLAS2 = 60  # tarefa 92: o movimento mais liso do Short de referência (a montagem leva o dobro)
 PADROES = {"fps": 30, "respiro_inicial": 0.3, "pausa_entre_cenas": 0.12, "respiro_final": 1.2,
            "palavras_por_minuto": 165, "legendas": True}
 
@@ -594,6 +648,8 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         raise ProjetoInvalido("O projeto.json usa o que o motor do mapa não tem: " + "; ".join(problemas[:4]) +
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}
+    if projeto.get("tema") == "atlas2":  # tarefas 91 e 92: a voz no primeiro quadro e os 60 quadros por segundo
+        projeto.update(respiro_inicial=0.0, fps=QPS_DO_ATLAS2)
     if laco is not None:
         projeto["laco"] = laco
     elif "laco" in projeto and not isinstance(projeto["laco"], bool):

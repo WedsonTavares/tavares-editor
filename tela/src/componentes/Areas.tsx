@@ -758,7 +758,7 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
                 <option value="pergaminho">Pergaminho (ilustrado)</option>
                 <option value="satelite">Satélite (realista, o mundo inteiro)</option>
                 <option value="atlas">Atlas (satélite com os países pintados, como o GeoGlobeTales)</option>
-                <option value="atlas2">Atlas 2.0 (o Atlas num globo só: gira e aproxima sem trocar de imagem)</option>
+                <option value="atlas2">Atlas 2.0 (o Atlas num globo só, com pausas, animações novas e 60 qps; a montagem leva mais tempo)</option>
               </select>
               <span className="dica"> Vale do próximo quadro-chave em diante.</span>
             </dd>

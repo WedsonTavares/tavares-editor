@@ -1594,6 +1594,19 @@ class Etapas:
             globo = (" Este canal usa o Atlas 2.0: o mapa é o próprio globo. A câmera desce, sobe e gira sem trocar de "
                      "imagem, e o que é preso no mapa (o país pintado, os nomes, as linhas, os ícones) gira com ele e some "
                      "atrás do horizonte. Escreva o projeto como no Atlas: as câmeras, os elementos e os tempos são os mesmos."
+                     " A câmera fica parada enquanto a informação entra, e o painel faz a viagem sair entre uma revelação e "
+                     "outra. Só no Atlas 2.0 há seis animações a mais, as do Short de referência (os campos estão na "
+                     "referência do motor), cada uma na palavra que a fala diz: o \"contador\" (o número que sobe, \"0\" a "
+                     "\"400 km\", com a legenda pequena embaixo), o \"selo\" (a bandeira redonda presa no país, com o nome), "
+                     "o \"contorno\" (o contorno dourado que se desenha em volta do país ou do estado, para o \"olhe este "
+                     "lugar\"), o \"carimbo\" (o texto que bate na tela e treme, para o fato que fecha uma ideia, como "
+                     "\"DIA DO MAR\"; no máximo um a cada 6 segundos), a \"miniatura\" (o estado ou o país do Brasil em "
+                     "miniatura ao lado do número, para comparar o tamanho: \"≈ Pernambuco + Alagoas\") e o \"anel\" (as "
+                     "ondas que pulsam em volta de um ponto, como um lago ou uma cidade). Use quando a fala pede: o "
+                     "contador no número que impressiona, o selo no país que entra na história, a miniatura quando a fala "
+                     "compara com o Brasil. O título do gancho entra palavra por palavra, junto com a voz: escreva-o "
+                     "com as mesmas palavras que a fala diz (\"POR QUE A BOLÍVIA TEM MARINHA?\"), e o nome do país sai com "
+                     "a bandeira dentro das letras."
                      if video.get("tema_mapa") == "atlas2" else "")
             return ("\n- Visual do mapa deste canal: Atlas, o satélite com os países pintados (o mundo como a NASA fotografou, com "
                     "as fronteiras finas dos países e dos estados; o globo da abertura também é de satélite, no espaço). O mapa é o "
@@ -1974,12 +1987,14 @@ class Etapas:
     def _conferir_video(self, video: dict, registrar, log_da_montagem: str | None = None) -> None:
         """Sem log (não remontou aqui), vale o log da etapa Montagem: é nele que está o aviso de CPU, se houve."""
         pasta = Path(video["pasta"])
+        fps = 30.0
         if video.get("jeito") == "material":  # o meu material: o vídeo dura o que os trechos do roteiro de edição somam
             arquivo, _previa, duracao = roteiro_de_edicao.video_final(pasta)
             montagem = "montagem-material"  # o log da 9M (o aviso de CPU vem dele)
         else:
             projeto, _motor = self._projeto_para_conferir(pasta)
             arquivo, duracao, montagem = pasta / projeto["arquivo_saida"], conferencia.duracao_da_narracao(pasta, projeto), "montagem"
+            fps = float(projeto.get("fps", 30))  # tarefa 92: 60 no Atlas 2.0
         if log_da_montagem is None:
             with self.ctx.banco.conexao() as con:
                 log = con.execute("SELECT i.log FROM item_fila i JOIN etapa e ON e.id = i.etapa_id"
@@ -1987,7 +2002,7 @@ class Etapas:
                                   (video["id"], montagem)).fetchone()
             log_da_montagem = Path(log["log"]).read_text(encoding="utf-8") if log and Path(log["log"]).exists() else ""
         registrar("Conferindo o vídeo final: volume, pico, quadros pretos, sincronia, resolução e codificação...")
-        relatorio = self.ctx.conferente.conferir(arquivo, video["formato"], duracao, log_da_montagem)
+        relatorio = self.ctx.conferente.conferir(arquivo, video["formato"], duracao, log_da_montagem, fps)
         (pasta / "conferencia-video.json").write_text(json.dumps(relatorio.para_json(), ensure_ascii=False, indent=2), encoding="utf-8")
         for i in relatorio.itens:
             registrar(f"{'ok' if i.ok else 'ATENÇÃO'} · {i.nome}: {i.detalhe}")

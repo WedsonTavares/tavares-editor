@@ -57,7 +57,9 @@ def _segundos(texto: str) -> float:
 
 
 class ConferenteDeVideo:
-    def conferir(self, arquivo: Path, formato: str, duracao_esperada: float | None, log_da_montagem: str) -> Relatorio:
+    def conferir(self, arquivo: Path, formato: str, duracao_esperada: float | None, log_da_montagem: str,
+                 fps_esperado: float = 30) -> Relatorio:
+        """Tarefa 92: "fps_esperado" é o do projeto (30, ou 60 no Atlas 2.0)."""
         ffmpeg = achar_ffmpeg()
         if not ffmpeg:
             return Relatorio(False, [Item("FFmpeg", False, "FFmpeg não encontrado: não deu para conferir o vídeo.")])
@@ -73,7 +75,8 @@ class ConferenteDeVideo:
         esperado = TAMANHO.get(formato)
         itens.append(Item("Resolução", (largura, altura) == esperado if esperado else True,
                           f"{largura}x{altura}" + (f" (esperado {esperado[0]}x{esperado[1]})" if esperado and (largura, altura) != esperado else "")))
-        itens.append(Item("Quadros por segundo", abs(fps - 30) <= 0.5, f"{fps:g} qps"))
+        itens.append(Item("Quadros por segundo", abs(fps - fps_esperado) <= 0.5,
+                          f"{fps:g} qps" + (f" (esperado {fps_esperado:g})" if abs(fps - fps_esperado) > 0.5 else "")))
         tem_audio = "Audio:" in info
         itens.append(Item("Áudio", tem_audio, "presente" if tem_audio else "o vídeo está sem áudio"))
         if duracao_esperada:
