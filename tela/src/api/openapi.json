@@ -5013,6 +5013,28 @@
           }
         }
       }
+    },
+    "/api/sistema/reiniciar": {
+      "post": {
+        "tags": [
+          "sistema"
+        ],
+        "summary": "Reiniciar Painel",
+        "description": "13/11 (pedido do Wedson: \"sempre que atualizar, abra de novo sozinho\"): depois do Atualizar, o painel fecha e\nabre de novo pelo ABRIR_PAINEL.bat. Nunca com etapa rodando (regra de 12/11: não derrubar nada no meio).",
+        "operationId": "reiniciar_painel_api_sistema_reiniciar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__sistema__Ok"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

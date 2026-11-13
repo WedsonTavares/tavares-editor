@@ -1787,6 +1787,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sistema/reiniciar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reiniciar Painel
+         * @description 13/11 (pedido do Wedson: "sempre que atualizar, abra de novo sozinho"): depois do Atualizar, o painel fecha e
+         *     abre de novo pelo ABRIR_PAINEL.bat. Nunca com etapa rodando (regra de 12/11: não derrubar nada no meio).
+         */
+        post: operations["reiniciar_painel_api_sistema_reiniciar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6859,6 +6880,26 @@ export interface operations {
         };
     };
     fechar_painel_api_sistema_fechar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__sistema__Ok"];
+                };
+            };
+        };
+    };
+    reiniciar_painel_api_sistema_reiniciar_post: {
         parameters: {
             query?: never;
             header?: never;

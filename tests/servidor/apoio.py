@@ -38,6 +38,9 @@ class SistemaFalso:
     def acompanhar(self, arquivo: Path, titulo: str) -> None:
         self.pedidos.append(("acompanhar", arquivo, titulo))
 
+    def reabrir_o_painel(self, raiz: Path, pid: int, porta: int) -> None:
+        self.pedidos.append(("reabrir_o_painel", raiz, pid, porta))
+
     def mandar_para_lixeira(self, pasta: Path) -> None:
         """Como a Lixeira do Windows: a pasta sai do lugar, mas dá para recuperar."""
         import shutil

@@ -1,4 +1,5 @@
 """Pedidos ao sistema operacional e ciclo de vida do painel."""
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -62,6 +63,18 @@ def rotas(ctx, ciclo) -> APIRouter:
 
     @r.post("/sistema/fechar", response_model=Ok)
     def fechar_painel(tarefas: BackgroundTasks):
+        tarefas.add_task(ciclo.desligar)
+        return Ok()
+
+    @r.post("/sistema/reiniciar", response_model=Ok)
+    def reiniciar_painel(tarefas: BackgroundTasks):
+        """13/11 (pedido do Wedson: "sempre que atualizar, abra de novo sozinho"): depois do Atualizar, o painel fecha e
+        abre de novo pelo ABRIR_PAINEL.bat. Nunca com etapa rodando (regra de 12/11: não derrubar nada no meio)."""
+        if (rodando := ctx.fila.etapa_rodando()):
+            raise HTTPException(409, f"Espere a etapa {rodando} terminar antes de reabrir o painel.")
+        ctx.fila.pausar()
+        from servidor.atualizacao import RAIZ
+        ctx.sistema.reabrir_o_painel(getattr(ctx.atualizador, "raiz", None) or RAIZ, os.getpid(), ctx.cfg.porta)
         tarefas.add_task(ciclo.desligar)
         return Ok()
 

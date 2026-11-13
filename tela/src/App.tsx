@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, token, type Canal, type Estilo, type Perfil, type Video } from "./api/cliente";
+import { api, mensagemDeErro, token, type Canal, type Estilo, type Perfil, type Video } from "./api/cliente";
 import { BarraSuperior } from "./componentes/BarraSuperior";
 import { Dialogo } from "./componentes/Basicos";
 import { Fila, Inspetor, Monitor, useFila } from "./componentes/Areas";
@@ -77,6 +77,7 @@ const aoPerderOServidor = (setDesligado: (v: boolean) => void) => () => setDesli
 export default function App() {
   const [perfil, setPerfil] = useState<Perfil | null>(lerPerfilDaSessao);
   const [desligado, setDesligado] = useState(false);
+  const [reabrindo, setReabrindo] = useState(false);  // 13/11: depois do Atualizar, o painel abre de novo sozinho
   const [confirmarFechar, setConfirmarFechar] = useState(false);
   const [canal, setCanal] = useState<Canal | null>(null);
   const [video, setVideo] = useState<Video | null>(null);
@@ -108,6 +109,17 @@ export default function App() {
     window.close();
   };
 
+  /** 13/11, pedido do Wedson ("sempre que atualizar, abra de novo sozinho"): o servidor fecha e o ABRIR_PAINEL.bat abre a
+   *  versão nova numa janela nova. Devolve o motivo, se não deu (uma etapa rodando, por exemplo). */
+  const reabrir = async (): Promise<string | null> => {
+    const { error } = await api.POST("/api/sistema/reiniciar");
+    if (error) return mensagemDeErro(error);
+    setReabrindo(true);
+    setDesligado(true);
+    setTimeout(() => window.close(), 600);
+    return null;
+  };
+
   /** O aviso "pergunta esperando" da barra abre o vídeo: o Inspetor mostra a Conversa com as perguntas (tarefa 29). */
   const abrirVideo = async (canalId: number, videoId: number | null) => {  // sem vídeo: a pergunta é de uma etapa do canal
     if (!perfil) return;
@@ -120,7 +132,7 @@ export default function App() {
     if (c && (v || videoId === null)) { setCanal(c); setVideo(v); }
   };
 
-  if (desligado) return <PainelDesligado />;
+  if (desligado) return <PainelDesligado reabrindo={reabrindo} />;
   if (!perfil) return <QuemEstaUsando aoEscolher={escolher} />;
 
   return (
@@ -130,7 +142,7 @@ export default function App() {
     }}>
       <BarraSuperior perfil={perfil} fila={fila} escala={escala} aoMudarEscala={setEscala}
                      aoTrocarPerfil={() => escolher(null)} aoFechar={() => setConfirmarFechar(true)} aoAbrirVideo={abrirVideo}
-                     aoFecharDeVez={fechar} />
+                     aoFecharDeVez={fechar} aoReabrir={reabrir} />
       <Estudio perfil={perfil} estilos={estilos} selecionado={canal} video={video} aoSelecionar={(c) => { setCanal(c); setVideo(null); }} />
       <Divisoria area="div-estudio" orientacao="vertical" rotulo="Largura do Estúdio"
                  aoArrastar={(e) => layout.arrastar("estudio", e)} aoTeclar={(e) => layout.teclado("estudio", e)}

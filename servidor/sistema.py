@@ -128,6 +128,20 @@ class SistemaDoComputador:
             ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
             ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if ligado else 0))
 
+    def reabrir_o_painel(self, raiz: Path, pid: int, porta: int) -> None:
+        """13/11 (pedido do Wedson: "sempre que atualizar, abra de novo sozinho"): um processo à parte, que sobrevive ao
+        fechamento do servidor, espera ele sair e abre o ABRIR_PAINEL.bat (servidor/reabrir.py)."""
+        cmd = [sys.executable, "-m", "servidor.reabrir", "--pid", str(pid), "--porta", str(porta)]
+        saidas = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        if WINDOWS:
+            solto = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+            try:  # fora do grupo do servidor: o fechamento dele não leva o ajudante junto
+                subprocess.Popen(cmd, cwd=raiz, creationflags=solto | 0x01000000, close_fds=True, **saidas)
+            except OSError:  # CREATE_BREAKAWAY_FROM_JOB não permitido: solto já basta
+                subprocess.Popen(cmd, cwd=raiz, creationflags=solto, close_fds=True, **saidas)
+        else:
+            subprocess.Popen(cmd, cwd=raiz, start_new_session=True, **saidas)
+
     def abrir_janela(self, url: str) -> None:
         """Abre o painel numa janela própria, sem barra de endereço: Chrome em modo aplicativo.
 

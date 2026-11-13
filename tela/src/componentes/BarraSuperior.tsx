@@ -43,6 +43,7 @@ type Props = {
   perfil: Perfil; fila: SituacaoDaFila | null; escala: number; aoMudarEscala: (e: number) => void;
   aoTrocarPerfil: () => void; aoFechar: () => void; aoAbrirVideo: (canalId: number, videoId: number | null) => void;
   aoFecharDeVez: () => void;  // depois de aplicar a atualização: a fila já está pausada, não precisa perguntar de novo
+  aoReabrir: () => Promise<string | null>;  // 13/11: depois de aplicar a atualização, o painel abre de novo sozinho
 };
 
 /** Menu de Configurações: o que não se usa toda hora sai da barra e fica aqui. */
@@ -91,7 +92,7 @@ function Configuracoes({ novidades, escala, aoMudarEscala, aoAbrir, aoTrocarPerf
   );
 }
 
-export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPerfil, aoFechar, aoAbrirVideo, aoFecharDeVez }: Props) {
+export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPerfil, aoFechar, aoAbrirVideo, aoFecharDeVez, aoReabrir }: Props) {
   const voicestudio = useVoiceStudio();
   const perguntas = usePerguntasPendentes(perfil.id);
   const [janela, setJanela] = useState<Janela>(null);
@@ -144,7 +145,7 @@ export function BarraSuperior({ perfil, fila, escala, aoMudarEscala, aoTrocarPer
       {janela === "programas" && <Programas aoFechar={() => setJanela(null)} />}
       {janela === "youtube" && <ChaveDoYouTube perfilId={perfil.id} aoFechar={() => setJanela(null)} />}
       {janela === "atualizar" && <Atualizar novidades={novidades} aoProcurar={procurar} aoFechar={() => setJanela(null)}
-                                            aoFecharPainel={() => { setJanela(null); aoFecharDeVez(); }} />}
+                                            aoFecharPainel={() => { setJanela(null); aoFecharDeVez(); }} aoReabrir={aoReabrir} />}
     </header>
   );
 }
