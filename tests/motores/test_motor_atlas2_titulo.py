@@ -100,3 +100,20 @@ def test_no_laco_a_primeira_palavra_ja_esta_no_primeiro_quadro_e_a_emenda_fecha(
     assert float(np.mean(np.abs(primeiro - faixa_do_titulo(sem_titulo, 0.0)))) > 0.3  # o "POR" já está lá
     ultimo, comeco = v.quadro(v.L.total - 1 / 30), v.quadro(0.0)
     assert float(np.mean(np.abs(np.asarray(ultimo, float) - np.asarray(comeco, float)))) < 2.0
+
+
+def test_o_titulo_do_ano_com_o_complemento_embaixo(m, tmp_path):
+    """Tarefa 94 (o modelo da Bolívia: "1879 · Guerra do Pacífico"): no Atlas 2.0, o título que a fala não diz pode ter o
+    complemento menor embaixo, entre duas linhas; no Atlas, ele continua como era."""
+    ano = {"tipo": "titulo", "texto": "1879", "complemento": "GUERRA DO PACÍFICO", "em": "S01", "y": 300}
+    v = video(m, tmp_path, "atlas2", titulo=ano, nome="ano2")
+    so_o_ano = video(m, tmp_path, "atlas2", titulo={**ano, "complemento": None}, nome="ano-sozinho")
+    e = v.elems[0]
+    caixa = lambda vv: next(b for d, b in vv.medir(1.0)[0] if d != "legenda")
+
+    assert e.tempos is None  # a fala não diz "1879": entra inteiro
+    com, sem = caixa(v), caixa(so_o_ano)
+    assert (com[3] - com[1]) > (sem[3] - sem[1]) + 30  # o complemento embaixo
+    im = np.asarray(e.com_complemento(m.fonte("legenda", 120)).convert("RGBA"), dtype=int)
+    quente = (im[..., 0] > 230) & (im[..., 1] > 200) & (im[..., 2] < 200) & (im[..., 2] > 120) & (im[..., 3] > 200)
+    assert quente.sum() > 300  # as letras e as linhas na cor do complemento

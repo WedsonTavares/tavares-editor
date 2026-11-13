@@ -140,6 +140,8 @@ O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 9
 - A voz começa no primeiro quadro, a música fica mais baixa nas pausas e o clique toca no máximo a cada 1,2 s (o ding, o boom e o whoosh continuam).
 - O vídeo sai a 60 quadros por segundo (o painel põe no projeto).
 - Seis animações só dele: o `contador`, o `selo`, o `contorno`, o `carimbo`, a `miniatura` e o `anel` (as seções estão em Elementos).
+- De perto (a câmera bem descida), o preenchimento do país pintado some e o satélite aparece por dentro do contorno, como no "olhe por dentro" da referência; o contorno e o nome ficam, e na subida a pintura volta. Pinte o país na cena de longe; o close mostra o lugar de verdade.
+- O `titulo` que a fala não diz (o ano, o nome de um fato) aceita o `complemento`: o texto menor embaixo, entre duas linhas finas ("1879" e "GUERRA DO PACÍFICO").
 
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
@@ -355,6 +357,12 @@ Texto grande no alto da tela (`y` em pixels da tela 1080x1920).
 
 ```json
 {"tipo": "titulo", "texto": "3 MESES?", "em": ":meses", "y": 300, "tam": 150}
+```
+
+No Atlas 2.0, o título que a fala diz entra palavra por palavra, e o que ela não diz aceita o `complemento` embaixo:
+
+```json
+{"tipo": "titulo", "texto": "1879", "complemento": "GUERRA DO PACÍFICO", "em": ":Guerra", "y": 300}
 ```
 
 ### faixa

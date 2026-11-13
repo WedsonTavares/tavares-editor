@@ -277,6 +277,11 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - 13/11, **tarefa 93, o tranquinho e o som do Atlas 2.0** ("um levezinho bem pequeno quando ele gira o mapa"; "o som tá bem baixinho"):
        - o globo pulava 5% de tamanho ao começar e pousar (o zoom 0,95 do projeto contra o mínimo de 1 da câmera), e a volta do laço saía antes de a câmera chegar; os dois foram corrigidos no 2.0;
        - no 2.0, a voz ficou 1 dB acima, e a música 2 dB acima, voltando em 0,2 s nas pausas (no El Niño, +3,3 dB sob a voz e +6,3 dB nas pausas, com o total em −13,7 LUFS).
+     - 13/11, **tarefa 94, as regras da referência e o que faltava do modelo da Bolívia** ("consegue aplicar essas regras? Complementando as antigas, sem conflitos"):
+       - o roteiro do 2.0 ganha a frase-guia, a pergunta que religa a cada 15 a 20 s e a régua brasileira nos números grandes, depois das regras de sempre e sem trocar nenhuma;
+       - o quadro-chave liga isso ao desenho (o contorno, a tela limpa com a dúvida, o contador e a miniatura);
+       - no 2.0, de perto, o satélite aparece por dentro do país pintado, e o título do ano aceita o complemento embaixo;
+       - o pedido de like novo (os ícones 3D do Fluent Emoji, MIT) espera o Wedson escolher um dos três modelos.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

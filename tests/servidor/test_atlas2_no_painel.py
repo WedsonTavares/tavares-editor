@@ -116,3 +116,22 @@ def test_o_pedido_do_atlas_2_ensina_o_titulo_palavra_por_palavra():
     atlas, atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas"}), Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
 
     assert "palavra por palavra" in atlas2 and "palavra por palavra" not in atlas
+
+
+# Tarefa 94: as regras de fala do Short de referência no roteiro do Atlas 2.0, depois das de sempre
+def test_o_roteiro_do_atlas_2_ganha_o_ritmo_da_referencia_e_os_outros_nao():
+    from servidor.etapas import PEDIDOS, ritmo_do_visual
+
+    atlas2 = ritmo_do_visual({"tema_mapa": "atlas2", "estilo": "mapa"})
+    assert "frase-guia" in atlas2 and "religa" in atlas2 and "régua brasileira" in atlas2
+    assert "continuam" in atlas2 and "nunca no lugar da virada nem no fim" in atlas2  # complementa, sem trocar as regras
+    for video in ({"tema_mapa": "atlas", "estilo": "mapa"}, {"tema_mapa": "satelite", "estilo": "mapa"},
+                  {"tema_mapa": None, "estilo": "documentario"}):
+        assert ritmo_do_visual(video) == ""
+    assert "{ritmo_do_visual}" in (PEDIDOS / "roteiro.md").read_text(encoding="utf-8")
+
+
+def test_o_pedido_do_quadro_chave_do_atlas_2_liga_a_fala_ao_desenho():
+    atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+
+    assert "frase-guia" in atlas2 and "pergunta que religa" in atlas2 and "\"duvida\"" in atlas2

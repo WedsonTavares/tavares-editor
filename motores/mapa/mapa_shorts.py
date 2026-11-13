@@ -1415,6 +1415,26 @@ class Titulo(Elemento):
             self.tempos = tempos_das_palavras(self.s['texto'], self.L.palavras.get(self.cena) or [], self.t0)
 
     PALAVRA_ENTRA = 0.22  # s
+    COR_DO_COMPLEMENTO = (255, 230, 170)
+
+    def com_complemento(self, f):
+        """Tarefa 94: o título do ano do modelo da Bolívia: o "1879" grande e, embaixo, o complemento menor ("GUERRA DO
+        PACÍFICO") entre duas linhas finas."""
+        chave = ('titulo_complemento', self.s['texto'], self.s['complemento'], id(f), self.s.get('cor', '#ffffff'))
+        if chave not in _cache:
+            grande = texto_moderno(self.s['texto'], f, hexcor(self.s.get('cor', '#ffffff'))[:3], 3)
+            pequeno = texto_moderno(self.s['complemento'], fonte('texto', max(24, f.size / ESCALA * 0.3)), self.COR_DO_COMPLEMENTO, 2)
+            w = int(max(grande.width, pequeno.width + S(170)))
+            im = Image.new('RGBA', (w, int(grande.height + pequeno.height - S(20))), (0, 0, 0, 0))
+            im.alpha_composite(grande, ((w - grande.width) // 2, 0))
+            y_linha = int(grande.height - S(20) + pequeno.height / 2)
+            d = ImageDraw.Draw(im)
+            cor = self.COR_DO_COMPLEMENTO + (210,)
+            d.line((S(12), y_linha, (w - pequeno.width) // 2 + S(6), y_linha), fill=cor, width=max(1, int(S(2))))
+            d.line(((w + pequeno.width) // 2 - S(6), y_linha, w - S(12), y_linha), fill=cor, width=max(1, int(S(2))))
+            im.alpha_composite(pequeno, ((w - pequeno.width) // 2, int(grande.height - S(20))))
+            _cache[chave] = im
+        return _cache[chave]
 
     def desenhar_palavra_por_palavra(self, t, q, f, x, y, a):
         """Tarefa 90: cada palavra no lugar dela no título inteiro (as linhas centradas), entrando pulando e subindo um
@@ -1457,6 +1477,9 @@ class Titulo(Elemento):
             f = fonte(nome_da_fonte, tam)
         if atlas and self.tempos:  # tarefa 90
             self.desenhar_palavra_por_palavra(t, q, f, x, y, self.k_out(t))
+            return
+        if atlas and self.s.get('complemento') and getattr(self.mapa, 'tema', None) == 'atlas2':  # tarefa 94
+            colar(q, self.com_complemento(f), x, y, 0.55 + 0.45 * k, a)
             return
         if atlas:
             colar(q, texto_moderno(self.s['texto'], f, hexcor(self.s.get('cor', '#ffffff'))[:3], 3), x, y, 0.55 + 0.45 * k, a)
@@ -3161,6 +3184,18 @@ def aneis_movidos(aneis, de, para, girar=0.0):
         saida.append(novo)
     return saida
 
+# Tarefa 94 (o modelo da Bolívia: "a pintura que some no mergulho e volta na subida", o "olhe por dentro" do Short de
+# referência): no Atlas 2.0, quando a câmera desce muito (o globo passa de TINTA_SOME_DE px de raio), o preenchimento do país
+# pintado vai sumindo até TINTA_SOME_ATE, e o satélite aparece por dentro; o contorno e o nome ficam. Na subida, volta.
+TINTA_SOME_DE, TINTA_SOME_ATE = 3400, 6200  # px de raio do globo numa tela de 1080
+
+def tinta_no_mergulho(cx):
+    """Quanto do preenchimento do país pintado aparece: 1 no Atlas e longe; perto de 0 no close do Atlas 2.0."""
+    R = getattr(cx, 'R', None)
+    if R is None:
+        return 1.0
+    return 1.0 - ease_in_out((R / ESCALA - TINTA_SOME_DE) / (TINTA_SOME_ATE - TINTA_SOME_DE))
+
 def rotulo_pintado(texto, f):
     """O nome do lugar pintado: letra branca com contorno escuro, como no GeoGlobeTales."""
     k = ('pintado', texto, id(f))
@@ -3230,6 +3265,7 @@ class Pintar(Elemento):
         brilho = self.s.get('brilho')  # tarefa 62: a região que acende, como o Darién do GeoGlobeTales
         borda = tuple(hexcor(brilho)[:3]) if brilho else tuple(int(v * 0.55) for v in cor)
         opac = float(self.s.get('opacidade', 0.92))  # quase liso: as linhas dos estados do satélite somem por baixo
+        opac *= tinta_no_mergulho(cx)  # tarefa 94: no Atlas 2.0, de perto, o satélite aparece por dentro do contorno
         de = self.mapa.para_tela(cx, *self.s['de']) if self.s.get('de') else None
         larg = max(1, round(S(self.s.get('larg', 3))))
         ponto, giro = self.onde_esta(t)

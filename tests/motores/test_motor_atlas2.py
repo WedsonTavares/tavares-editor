@@ -173,3 +173,20 @@ def test_a_camera_nao_pula_entre_o_globo_e_o_mapa(m, tmp_path):
     for i in range(1, len(zoom) - 1):  # o pulo é a mudança de um quadro que destoa dos vizinhos (a câmera andando, não)
         assert zoom[i] <= 2 * max(zoom[i - 1], zoom[i + 1]) + 0.01, (i / 60, zoom[i - 1:i + 2])  # o tamanho não pula
         assert anda[i] <= 2 * max(anda[i - 1], anda[i + 1]) + 15, (i / 60, anda[i - 1:i + 2])  # nem o lugar
+
+
+def test_de_perto_o_satelite_aparece_por_dentro_do_pais_pintado(m, tmp_path):
+    """Tarefa 94 (o modelo da Bolívia: "a pintura que some no mergulho e volta na subida"): no Atlas 2.0, no close, o
+    preenchimento do país pintado some e o satélite aparece por dentro; de longe, e no Atlas, continua pintado."""
+    def pintado(tema, zoom):
+        cenas = [{"id": "S01", "texto": "A Bolívia fica no meio da América do Sul, bem longe do mar.",
+                  "camera": [-64.8, -17.0, zoom],
+                  "elementos": [{"tipo": "pintar", "paises": ["Bolívia"], "cor": "#3fbf3f", "em": "S01", "fica": True}]}]
+        p = projeto(tema, cenas)
+        pasta = tmp_path / f"{tema}-{zoom}"; pasta.mkdir()
+        achado = verde(m.Video(p, m.Linha(p, str(pasta), teste=True)).quadro(2.0))
+        return achado[2] if achado else 0
+
+    assert pintado("atlas2", 6.0) < 0.2 * pintado("atlas", 6.0)  # de perto: o satélite por dentro
+    assert pintado("atlas2", 1.2) > 0.8 * pintado("atlas", 1.2)  # de longe: pintado como sempre
+    assert m.tinta_no_mergulho((0, 0, 100, 100)) == 1.0  # o mapa plano (o Atlas) não tem raio: nada some

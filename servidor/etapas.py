@@ -103,6 +103,29 @@ FIM_DO_LONGO = ("- Termine o vídeo com uma pergunta para quem assiste responder
                 "botão na tela, em silêncio.")
 
 
+# Tarefa 94 (13/11, pedido do Wedson: "consegue aplicar essas regras? Complementando as antigas, sem conflitos"): o
+# roteiro do Atlas 2.0 ganha as técnicas de fala do Short de referência que o modelo da Bolívia testou. Elas vêm depois das
+# regras de sempre e não trocam nenhuma: a frase-guia vem depois da tensão, a pergunta que religa fica no meio (o Short
+# continua terminando no fecho e na ponte do laço) e a régua brasileira só entra no número grande demais para imaginar.
+RITMO_DO_ATLAS2 = """
+- O visual deste vídeo é o Atlas 2.0, com o ritmo do Short de referência do canal. Além das regras acima (elas continuam
+  valendo todas), a fala tem três coisas que o desenho usa:
+  - Depois da tensão, quando a história vai para o mapa, uma frase-guia curta diz para onde olhar ("Comece pelo mapa.",
+    "Repare na costa."). É nela que o contorno do lugar se desenha.
+  - A cada quinze a vinte segundos, uma pergunta curta religa a atenção ("E a Marinha?", "Mas por que lá?"), e a fala
+    seguinte já responde. Ela fica no meio da história, nunca no lugar da virada nem no fim: o Short continua terminando
+    no fecho e na ponte do laço.
+  - O número grande demais para imaginar (uma área, uma distância, uma população) ganha uma régua brasileira: a comparação
+    com um estado, uma cidade ou uma viagem do Brasil ("cento e vinte mil quilômetros quadrados, quase Pernambuco e
+    Alagoas juntos"). Um ou dois por vídeo, só onde ajuda a entender.
+  Na releitura do fim, confira também isso: a frase-guia, as perguntas no meio e a régua nos números grandes."""
+
+
+def ritmo_do_visual(video: dict) -> str:
+    """Tarefa 94: as regras de fala do Atlas 2.0 (vazio nos outros visuais, que não mudam)."""
+    return RITMO_DO_ATLAS2 if video.get("tema_mapa") == "atlas2" and video.get("estilo") == "mapa" else ""
+
+
 def fim_do_video(formato: str) -> str:
     """Como o roteiro termina: o Short (vertical) no fecho, seco; o longo com a pergunta e o pedido falado."""
     return FIM_DO_SHORT if formato == "vertical" else FIM_DO_LONGO
@@ -1604,7 +1627,11 @@ class Etapas:
                      "miniatura ao lado do número, para comparar o tamanho: \"≈ Pernambuco + Alagoas\") e o \"anel\" (as "
                      "ondas que pulsam em volta de um ponto, como um lago ou uma cidade). Use quando a fala pede: o "
                      "contador no número que impressiona, o selo no país que entra na história, a miniatura quando a fala "
-                     "compara com o Brasil. O título do gancho entra palavra por palavra, junto com a voz: escreva-o "
+                     "compara com o Brasil. O roteiro do 2.0 traz três coisas que o desenho mostra: na frase-guia "
+                     "(\"Comece pelo mapa.\"), o \"contorno\" se desenha em volta do lugar; na pergunta que religa "
+                     "(\"E a Marinha?\"), a tela fica limpa (o que veio antes sai com \"ate\") e entra uma coisa só, "
+                     "como a figurinha com \"emocao\": \"duvida\"; e o número com a régua brasileira vai com o "
+                     "\"contador\" e a \"miniatura\" lado a lado. O título do gancho entra palavra por palavra, junto com a voz: escreva-o "
                      "com as mesmas palavras que a fala diz (\"POR QUE A BOLÍVIA TEM MARINHA?\"), e o nome do país sai com "
                      "a bandeira dentro das letras."
                      if video.get("tema_mapa") == "atlas2" else "")
@@ -2305,6 +2332,7 @@ class Etapas:
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             palavras_do_short=palavras_do_short, duracao_do_short=duracao_do_short, fim_do_video=fim_do_video(video["formato"]),
+            ritmo_do_visual=ritmo_do_visual(video),
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
             original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")

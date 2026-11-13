@@ -28,7 +28,7 @@ Tarefa: escreva o roteiro do vídeo no arquivo roteiro.md, nesta pasta.
 - Cada linha é um trecho pensado na ordem e na sincronia (pedido do Wedson em 12/11), porque cada uma vira uma cena:
   - na ordem: cada linha nasce da anterior e prepara a seguinte, e a informação entra na hora em que faz falta, nem antes nem depois;
   - na sincronia: cada linha diz uma coisa que dá para mostrar naquele instante (o lugar, o número, a pessoa, a coisa), com a palavra que leva a imagem no começo da frase. Linha sem nada para mostrar ("O nome ficou até hoje:") deixa a tela parada: junte com a seguinte ou dê a ela o que mostrar.
-{fim_do_video}
+{fim_do_video}{ritmo_do_visual}
 - Vídeo vertical (Short): no máximo {duracao_do_short}, ou seja, até {palavras_do_short} palavras de fala (o limite é do canal). Corte o que só enfeita; o gancho, a virada e o fecho ficam.
 - Confira em fonte os fatos históricos antes de escrever.
 - Números e datas da fala vão por extenso.
