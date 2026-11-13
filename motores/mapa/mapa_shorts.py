@@ -4133,6 +4133,9 @@ class Video:
             die('A primeira cena precisa de "camera": [lon, lat, zoom].')
         # tarefa 88: no Atlas 2.0, a câmera chega e fica (sem o avanço lento), como no Short de referência
         self.empurrao = float(proj.get('empurrao_camera', 0.0 if self.tema == 'atlas2' else 0.035))
+        # tarefa 93: no Atlas 2.0 o globo não tem borda, e a câmera vai até o zoom que o painel aceita (0,95), o mesmo do
+        # globo da viagem; no mapa plano, abaixo de 1 apareceria a borda do mapa
+        self.zoom_minimo = 0.95 if self.tema == 'atlas2' else 1.0
         # tarefa 48: a luz de cada cena (sem "luz", a da cena anterior; na primeira, a do projeto) e o ambiente de cada uma
         self.luzes, atual = [], proj.get('luz') or 'dia'
         for c in proj['cenas']:
@@ -4274,6 +4277,14 @@ class Video:
             comeco = max(comeco, g['t0'] + g['dur'])
         if fim - comeco < 0.8:
             return
+        viagem, cid_ultima = self.viagens.get(ultima), self.L.ordem[ultima]
+        if (self.tema == 'atlas2' and viagem and cid_ultima not in self.globos
+                and comeco < self.partida.get(ultima, self.L.inicio[cid_ultima]) + viagem['dur']):
+            # tarefa 93: a volta começaria antes de a câmera chegar à última cena, e no Atlas 2.0 não há a dissolução que
+            # escondia o pulo; a ponte fica onde a câmera está, e a volta sai dali
+            self.cams[ultima] = self.ini_forcado.get(ultima) or self.fim_da_cena(ultima - 1)
+            self.viagens.pop(ultima)
+            self.partida.pop(ultima, None)
         origem = self.fim_da_cena(ultima)
         destino = abertura['origem']
         self.globos['_volta'] = {'t0': comeco, 'dur': fim - comeco + 1e-3, 'origem': origem,
@@ -4501,7 +4512,7 @@ class Video:
                 depois = clamp((t - s['t0'] - s['dur']) / max(0.1, s['solta'] - s['t0'] - s['dur']))
                 z = s['zoom'] * (1 + self.empurrao * depois)
                 return (lerp(base[0], x / s['cx'], w), lerp(base[1], y, w),
-                        max(1.0, math.exp(lerp(math.log(base[2]), math.log(z), w))))
+                        max(self.zoom_minimo, math.exp(lerp(math.log(base[2]), math.log(z), w))))
         return base
 
     def _camera_das_cenas(self, t):
@@ -4529,10 +4540,10 @@ class Video:
             z = math.exp(lerp(math.log(ini[2]), math.log(alvo[2]), k))
             afasta = viagem['afasta'] if viagem else min(0.5, math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1]) / 40)
             z = z / (1 + afasta * math.sin(k * math.pi))
-            return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(1.0, z))
+            return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(self.zoom_minimo, z))
         base_t = T0 + (dur_tr if ini != alvo else 0)
         k = clamp((t - base_t) / max(0.1, T1 - base_t))
-        return (alvo[0], alvo[1], max(1.0, alvo[2] * (1 + self.empurrao * k)))
+        return (alvo[0], alvo[1], max(self.zoom_minimo, alvo[2] * (1 + self.empurrao * k)))
 
     def camadas_mapa(self, t):
         fixas, fades = [], []
@@ -4996,11 +5007,25 @@ FUSAO_DO_LACO = 0.4
 VOLTA_DO_LACO = 2.2  # s: a volta ao planeta, durante a ponte, quando a abertura é no globo
 VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar
 
-MUSICA_MAIS_BAIXA_DB = 3.0  # tarefa 91: no Atlas 2.0, a música fica uns 6 dB abaixo da voz nas pausas (antes, uns 3)
+# Tarefa 93 (13/11, o Wedson ouvindo o El Niño no Atlas 2.0: "o som tá bem baixinho no geral [...] pode aumentar um
+# pouquinho o som quando fala, só um pouco, e quando não fala pode aumentar um pouco mais"). Só no Atlas 2.0: a voz 1 dB
+# acima, a música 2 dB acima da de sempre e voltando em 0,2 s quando a voz para (antes, 0,6 s). Medido no El Niño: a voz
+# +0,9 dB, a música +3,3 dB enquanto a voz fala (ainda uns 21 dB abaixo dela) e +6,3 dB nas pausas; o total, -13,7 LUFS.
+VOZ_LUFS = -15.0            # a narração antes de juntar a música e os efeitos
+SOLTURA_DA_MUSICA_MS = 600  # o tempo de a música voltar depois que a voz para
+VOZ_DO_ATLAS2_DB, MUSICA_DO_ATLAS2_DB, SOLTURA_DO_ATLAS2_MS = 1.0, 2.0, 200
 
 def alvo_da_musica(proj):
-    """O volume da música antes de abaixar sob a voz: o de sempre, ou 3 dB a menos no Atlas 2.0."""
-    return ALVO_DA_MUSICA - (MUSICA_MAIS_BAIXA_DB if proj.get('tema') == 'atlas2' else 0.0)
+    """O volume da música antes de abaixar sob a voz: o de sempre, ou 2 dB acima no Atlas 2.0."""
+    return ALVO_DA_MUSICA + (MUSICA_DO_ATLAS2_DB if proj.get('tema') == 'atlas2' else 0.0)
+
+def voz_lufs(proj):
+    """O volume da narração: o de sempre, ou 1 dB acima no Atlas 2.0."""
+    return VOZ_LUFS + (VOZ_DO_ATLAS2_DB if proj.get('tema') == 'atlas2' else 0.0)
+
+def soltura_da_musica(proj):
+    """Quanto a música demora para voltar nas pausas, em ms: a de sempre, ou mais rápido no Atlas 2.0."""
+    return SOLTURA_DO_ATLAS2_MS if proj.get('tema') == 'atlas2' else SOLTURA_DA_MUSICA_MS
 
 def volume_da_musica(ff, musica, segundos, alvo=ALVO_DA_MUSICA):
     """O ganho que põe a faixa (o pedaço que entra no vídeo) em "alvo" (ALVO_DA_MUSICA, se não vier)."""
@@ -5038,7 +5063,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[n{n}]'); rot.append(f'[n{n}]'); n += 1
     narr = n
     if narr:
-        filtros.append(f'{"".join(rot)}amix=inputs={narr}:normalize=0:dropout_transition=0,apad=whole_dur={linha.total:.3f},loudnorm=I=-15:TP=-1.5:LRA=9[narr]')
+        filtros.append(f'{"".join(rot)}amix=inputs={narr}:normalize=0:dropout_transition=0,apad=whole_dur={linha.total:.3f},loudnorm=I={voz_lufs(proj):g}:TP=-1.5:LRA=9[narr]')
     else:
         filtros.append(f'anullsrc=r=48000:cl=stereo,atrim=0:{linha.total:.3f}[narr]')
     rot2 = ['[narr]']
@@ -5085,7 +5110,7 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         # tarefa 67: a música abaixa quando a voz fala e volta nas pausas (como nos Shorts do GeoGlobeTales, que nunca ficam
         # em silêncio entre as frases); a voz comanda pelo mesmo nível do loudnorm
         filtros.append('[narr]aresample=48000,asplit=2[narr_mix][narr_sc]')
-        filtros.append('[m0][narr_sc]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=600[m]')
+        filtros.append(f'[m0][narr_sc]sidechaincompress=threshold=0.03:ratio=4:attack=20:release={soltura_da_musica(proj):g}[m]')
         rot2[0] = '[narr_mix]'; rot2.append('[m]')
     # o teto do limitador fica em −1,9 dB, com folga para o AAC: o pico real tem de ficar abaixo de −1 dBTP (com 0,95, o
     # Short 07 saiu em −0,4); o nível automático, ligado por padrão no FFmpeg, fica desligado para não subir o som de volta

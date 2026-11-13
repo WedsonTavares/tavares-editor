@@ -137,3 +137,39 @@ def test_o_globo_rapido_e_o_mesmo_e_a_camera_parada_reaproveita(m, tmp_path):
     assert v.mapa._ultimo is guardado and np.array_equal(np.asarray(primeiro), np.asarray(segundo))
     primeiro.paste((255, 0, 0), (0, 0, 50, 50))  # quem recebe pode desenhar por cima sem estragar o guardado
     assert np.asarray(v.mapa.render((-64.8, -17.0, 1.2), [], [])[0])[10, 10].tolist() != [255, 0, 0]
+
+
+def camera_na_tela(v, t):
+    """(lon, lat, raio do globo) do quadro t: o globo da viagem, se houver, ou a câmera das cenas."""
+    g = v.globo_em(t) if v.globos else None
+    if g:
+        return g[:3]
+    lon, lat, z = v.camera(t)
+    return lon, lat, v.mapa.raio(z)
+
+
+def test_a_camera_nao_pula_entre_o_globo_e_o_mapa(m, tmp_path):
+    """13/11, pedido do Wedson ("um levezinho bem pequeno quando ele gira o mapa"): o projeto pede zoom 0,95; o globo da
+    viagem usava 0,95 e a câmera do mapa, no mínimo 1, e o tamanho pulava 5% num quadro quando o globo começava e
+    pousava. E a volta do laço saía do lugar da última cena antes de a câmera chegar lá (o mapa pulava de lugar)."""
+    cenas = [{"id": "S01", "texto": "A Bolívia fica no meio da América do Sul, bem longe do mar.", "camera": [-64.8, -17.0, 0.95],
+              "globo": {}, "elementos": []},
+             {"id": "S02", "texto": "Brasília fica no Planalto Central, a mais de mil quilômetros dali.",
+              "camera": [-47.9, -15.8, 0.95], "elementos": []},
+             {"id": "S03", "texto": "Do outro lado do oceano, na Holanda, fica a corte de Haia, onde o caso foi parar.",
+              "camera": [4.6, 52.1, 0.95], "globo": {}, "elementos": []},
+             {"id": "S04", "texto": "E a Bolívia ainda espera a resposta, mais de cem anos depois.", "camera": [-64.8, -17.0, 1.4],
+              "elementos": []}]
+    p = projeto("atlas2", cenas)
+    p["laco"] = True
+    pasta = tmp_path / "pulos"; pasta.mkdir()
+    v = m.Video(p, m.Linha(p, str(pasta), teste=True))
+    assert "_volta" in v.globos
+
+    quadros = [camera_na_tela(v, i / 60) for i in range(int(v.L.total * 60))]
+    zoom = [abs(math.log(r1 / r0)) for (_, _, r0), (_, _, r1) in zip(quadros, quadros[1:])]
+    anda = [math.radians(m.distancia_graus((l0, b0), (l1, b1))) * (r0 + r1) / 2
+            for (l0, b0, r0), (l1, b1, r1) in zip(quadros, quadros[1:])]
+    for i in range(1, len(zoom) - 1):  # o pulo é a mudança de um quadro que destoa dos vizinhos (a câmera andando, não)
+        assert zoom[i] <= 2 * max(zoom[i - 1], zoom[i + 1]) + 0.01, (i / 60, zoom[i - 1:i + 2])  # o tamanho não pula
+        assert anda[i] <= 2 * max(anda[i - 1], anda[i + 1]) + 15, (i / 60, anda[i - 1:i + 2])  # nem o lugar

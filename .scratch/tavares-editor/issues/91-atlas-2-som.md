@@ -13,7 +13,7 @@ Muda só no Atlas 2.0.
 **Status:** done (13/11)
 
 - [x] **A voz começa no primeiro quadro.** O painel grava `respiro_inicial` 0 no projeto do 2.0, e a conferência da duração usa o mesmo número.
-- [x] **A música fica 3 dB mais baixa** (`alvo_da_musica`). O abaixar sob a voz continua o mesmo.
+- [x] **A música fica 3 dB mais baixa** (`alvo_da_musica`). O abaixar sob a voz continua o mesmo. Depois, a pedido do Wedson ("o som tá bem baixinho"), a tarefa 93 subiu a voz e a música do 2.0.
 - [x] **O clique só toca a 1,2 s do som anterior.** O ding, o boom, o whoosh e o riser continuam.
 
 Medido nas cópias dos vídeos do Lupa (efeitos):

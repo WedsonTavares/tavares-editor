@@ -60,10 +60,14 @@ def test_os_cliques_ficam_espacados_no_atlas_2(m, tmp_path):
         assert not anteriores or t - anteriores[-1] >= m.CLIQUE_A_CADA_S - 1e-6
 
 
-def test_a_musica_fica_mais_baixa_no_atlas_2(m):
-    assert m.alvo_da_musica({"tema": "atlas2"}) == pytest.approx(m.ALVO_DA_MUSICA - 3.0)
-    assert m.alvo_da_musica({"tema": "atlas"}) == m.ALVO_DA_MUSICA
-    assert m.alvo_da_musica({}) == m.ALVO_DA_MUSICA
+def test_o_som_do_atlas_2_um_pouco_mais_alto_e_a_musica_volta_rapido_nas_pausas(m):
+    """13/11, o Wedson ouvindo o El Niño no 2.0: "o som tá bem baixinho [...] pode aumentar um pouquinho o som quando fala,
+    só um pouco, e quando não fala pode aumentar um pouco mais". A voz 1 dB acima, a música 2 dB acima e voltando em 0,2 s."""
+    assert m.alvo_da_musica({"tema": "atlas2"}) == pytest.approx(m.ALVO_DA_MUSICA + 2.0)
+    assert m.voz_lufs({"tema": "atlas2"}) == pytest.approx(m.VOZ_LUFS + 1.0)
+    assert m.soltura_da_musica({"tema": "atlas2"}) < m.soltura_da_musica({"tema": "atlas"})
+    for proj in ({"tema": "atlas"}, {"tema": "satelite"}, {}):  # os outros visuais continuam como eram
+        assert (m.alvo_da_musica(proj), m.voz_lufs(proj), m.soltura_da_musica(proj)) == (-30.0, -15.0, 600)
 
 
 def test_a_60_quadros_o_laco_continua_fechando(m, tmp_path):

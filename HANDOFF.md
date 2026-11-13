@@ -274,6 +274,9 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - 91, a voz começa no primeiro quadro, a música fica 3 dB mais baixa e o clique toca no máximo a cada 1,2 s (no El Niño, de 82 para 50 efeitos);
        - 92, 60 qps: a conferência do vídeo final espera os quadros do projeto, e o globo ficou mais rápido (a câmera parada reaproveita o globo; o OpenCV amostra o satélite); o El Niño inteiro monta em 4,8 min e passa na conferência;
        - o Atlas, o satélite e o pergaminho não mudaram.
+     - 13/11, **tarefa 93, o tranquinho e o som do Atlas 2.0** ("um levezinho bem pequeno quando ele gira o mapa"; "o som tá bem baixinho"):
+       - o globo pulava 5% de tamanho ao começar e pousar (o zoom 0,95 do projeto contra o mínimo de 1 da câmera), e a volta do laço saía antes de a câmera chegar; os dois foram corrigidos no 2.0;
+       - no 2.0, a voz ficou 1 dB acima, e a música 2 dB acima, voltando em 0,2 s nas pausas (no El Niño, +3,3 dB sob a voz e +6,3 dB nas pausas, com o total em −13,7 LUFS).
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
