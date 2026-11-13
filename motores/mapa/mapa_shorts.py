@@ -3497,6 +3497,8 @@ class Video:
                     die(f'Tipo de elemento desconhecido: {e["tipo"]}')
                 self.elems.append(cls(e, c['id'], linha, self.mapa))
         self.elems.sort(key=lambda e: e.camada_z)
+        if proj.get('laco'):
+            self.titulo_da_abertura_na_tela()
         # câmera
         self.cams = []
         for c in proj['cenas']:
@@ -3548,6 +3550,20 @@ class Video:
         self.globos_das_cenas = {k: dict(g) for k, g in self.globos.items()}  # os pedidos ("globo" na cena)
         self.sair_antes_da_viagem()
         self.preparar_camera()
+
+    def titulo_da_abertura_na_tela(self):
+        """13/11 (o El Niño refeito; pedido do Wedson: "os próximos devem encaixar"): no laço, o título da abertura já está
+        na tela no primeiro quadro, sem entrar nem fazer som. O fim do vídeo se funde no primeiro quadro, e a ponte traz o
+        mesmo título: com ele já lá, o título fica parado na emenda, em vez de sumir e voltar na primeira palavra."""
+        primeira = self.L.ordem[0] if self.L.ordem else None
+        if primeira is None:
+            return
+        fala = self.L.palavras.get(primeira) or []
+        ate = (fala[0][1] if fala else self.L.inicio[primeira]) + 0.3  # o que entra até a primeira palavra
+        for e in self.elems:
+            if isinstance(e, Titulo) and e.cena == primeira and e.t0 <= ate:
+                e.t0 = -e.entra  # já entrou
+                e.sfx = []
 
     def preparar_camera(self):
         """As linhas seguidas, as viagens e os globos. Tarefa 65: se uma linha seguida começava escondida pelo globo, ela
@@ -4287,6 +4303,17 @@ def volume_da_musica(ff, musica, segundos):
         return VOLUME_DA_MUSICA_SEM_MEDIDA
     return min(1.0, 10 ** ((ALVO_DA_MUSICA - medido) / 20))
 
+ENTRADA_DA_MUSICA = 1.5  # s: no laço, a música começa este tanto depois de a faixa começar a tocar (pula a batida de abertura)
+
+
+def inicio_da_musica(ff, musica):
+    """Onde a faixa começa a tocar de verdade: muitas abrem com um silêncio (a do El Niño, com 0,45 s)."""
+    r = subprocess.run([ff, '-hide_banner', '-nostats', '-t', '15', '-i', musica, '-af', 'silencedetect=noise=-40dB:d=0.05',
+                        '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    m = re.search(r'silence_start: (-?[\d.]+)[\s\S]*?silence_end: ([\d.]+)', r.stderr or '')
+    return float(m.group(2)) if m and float(m.group(1)) <= 0.05 else 0.0
+
+
 def montar_audio(ff, proj, pasta, linha, video, saida, teste):
     """Narração + efeitos + música (opcional), normalizado para Shorts."""
     entradas = []; filtros = []; rot = []
@@ -4332,12 +4359,14 @@ def montar_audio(ff, proj, pasta, linha, video, saida, teste):
         entradas += ['-stream_loop', '-1', '-i', musica]
         vm = float(proj['volume_musica']) if 'volume_musica' in proj else volume_da_musica(ff, musica, linha.total)
         if proj.get('laco') and linha.total > 2 * FUSAO_DO_LACO:
-            # 12/11, o laço: a música começa um pouco depois do início da faixa e, no fim, se funde no começo dela; quando
-            # o vídeo recomeça, ela continua do ponto em que parou, sem sumir nem entrar devagar
+            # 12/11, o laço: a música começa um pouco depois do início da faixa e, no fim, se funde no trecho que vem logo
+            # antes; quando o vídeo recomeça, ela continua do ponto em que parou, sem sumir nem entrar devagar. 13/11 (o El
+            # Niño refeito): o ponto de partida pula o silêncio e a batida de abertura da faixa, que tocavam a cada volta
             T, F = linha.total, FUSAO_DO_LACO
+            O = max(F, inicio_da_musica(ff, musica) + ENTRADA_DA_MUSICA)
             filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},asplit=2[ma][mb]')
-            filtros.append(f'[ma]atrim=start={F:.3f}:end={F + T:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={T - F:.3f}:d={F:.3f}[ma2]')
-            filtros.append(f'[mb]atrim=0:{F:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={F:.3f},adelay={int((T - F) * 1000)}|{int((T - F) * 1000)}[mb2]')
+            filtros.append(f'[ma]atrim=start={O:.3f}:end={O + T:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={T - F:.3f}:d={F:.3f}[ma2]')
+            filtros.append(f'[mb]atrim=start={O - F:.3f}:end={O:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={F:.3f},adelay={int((T - F) * 1000)}|{int((T - F) * 1000)}[mb2]')
             filtros.append('[ma2][mb2]amix=inputs=2:normalize=0:duration=first:dropout_transition=0[m0]'); n += 1
         else:
             filtros.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={vm},atrim=0:{linha.total:.3f},afade=t=in:d=1.0,afade=t=out:st={max(0, linha.total - 1.5):.3f}:d=1.5[m0]'); n += 1

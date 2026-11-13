@@ -245,6 +245,9 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o pacote de todos os canais traz o post: um teste do YouTube (ou uma enquete) com a pergunta do vídeo e a palavra-chave, nos limites da ajuda do YouTube;
        - o post errado volta ao Claude uma vez e nunca barra o pacote;
        - a aba Pacote mostra o passo a passo: o vídeo programado às 11:00 e o post às 18:00.
+     - 13/11, **tarefa 83, o laço que encaixa** (o El Niño v3: o título piscava na emenda e a batida de abertura da música tocava a cada volta):
+       - no laço, o título da abertura já está no primeiro quadro, sem entrar nem fazer som;
+       - a música começa depois do silêncio e da batida de abertura da faixa e, no fim, se funde nela mesma.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

@@ -87,6 +87,75 @@ def test_no_laco_a_musica_nao_some_no_fim_nem_entra_devagar_no_comeco(m, tmp_pat
     assert com_inicio > sem_inicio + 6.0, niveis  # e entra devagar no começo
 
 
+def branco_no_titulo(im):
+    """A fração de pixels brancos na faixa do título (y de 220 a 380): o texto do título."""
+    a = np.asarray(im.convert("L"), dtype=float)[220:380]
+    return float(np.mean(a > 200))
+
+
+def test_no_laco_o_titulo_da_abertura_ja_esta_no_primeiro_quadro_e_nao_pisca_na_emenda(m, tmp_path):
+    """13/11, o El Niño refeito: o título "EL NIÑO 2026" sumia nos últimos 0,3 s e voltava aos 0,5 s, porque o primeiro
+    quadro ainda não tinha o título (ele entrava na primeira palavra). Pedido do Wedson: "os próximos devem encaixar". No
+    laço, o título da abertura já está na tela no primeiro quadro, sem entrar nem fazer som, e a ponte, que traz o mesmo
+    título, se funde nele sem piscar."""
+    def proj(laco):
+        p = projeto(laco)
+        p["cenas"][1]["elementos"][0]["texto"] = "LAGO"  # a ponte traz o título da abertura, como o pedido manda
+        return p
+
+    (tmp_path / "com").mkdir(); (tmp_path / "sem").mkdir()
+    com = m.Video(proj(True), m.Linha(proj(True), str(tmp_path / "com"), teste=True))
+    sem = m.Video(proj(False), m.Linha(proj(False), str(tmp_path / "sem"), teste=True))
+    abertura = next(e for e in com.elems if isinstance(e, m.Titulo) and e.cena == "S01")
+
+    assert branco_no_titulo(com.quadro(0.0)) > 0.01  # o título já está lá
+    assert branco_no_titulo(sem.quadro(0.0)) < 0.002  # sem laço, ele entra na primeira palavra, como sempre
+    assert abertura.sfx == []  # sem o som de impacto, que tocaria de novo a cada volta
+    fim = com.L.total
+    na_emenda = [branco_no_titulo(com.quadro(t)) for t in (fim - 0.4, fim - 0.25, fim - 0.1, fim - 1 / 30)]
+    assert min(na_emenda) > 0.6 * branco_no_titulo(com.quadro(0.0)), na_emenda  # não some na emenda
+
+
+def musica_com_entrada(caminho, taxa=24000):
+    """Como a faixa do El Niño (cinemact-hereic-epic.mp3): 0,45 s de silêncio, a batida de abertura e a música contínua."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(11)
+    partes = [np.zeros(int(taxa * 0.45)), rng.uniform(-0.9, 0.9, int(taxa * 0.35)), rng.uniform(-0.2, 0.2, int(taxa * 14.2))]
+    x = (np.concatenate(partes) * 32000).astype(np.int16)
+    with wave.open(str(caminho), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa); w.writeframes(x.tobytes())
+
+
+def test_a_musica_do_laco_pula_o_silencio_e_a_batida_da_entrada(m, tmp_path):
+    """13/11, o El Niño refeito: a faixa abria com 0,45 s de silêncio e uma batida. O laço emendava o fim no começo da faixa:
+    a música sumia no fim, ficava muda por 0,1 s e a batida de abertura tocava de novo a cada volta. Agora a música do laço
+    começa depois da entrada da faixa, e o fim se funde no trecho que vem logo antes: a volta continua a mesma música."""
+    pasta = tmp_path / "laco"
+    gravar(pasta / "audio" / "S01.wav", 1.5, [(0.0, 1.2, 300, 0.5)])
+    gravar(pasta / "audio" / "S02.wav", 1.5, [(0.0, 1.2, 300, 0.5)])
+    musica_com_entrada(pasta / "musica" / "trilha.wav")
+    assert 0.35 < m.inicio_da_musica(m.ffmpeg_bin(), str(pasta / "musica" / "trilha.wav")) < 0.6
+    proj = projeto(True)
+    v = m.Video(proj, m.Linha(proj, str(pasta), teste=False))
+    saida = pasta / "_render" / "audio_final.wav"
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    m.montar_audio(m.ffmpeg_bin(), v.proj, str(pasta), v.L, v, str(saida), False)
+    with wave.open(str(saida)) as w:
+        taxa, canais = w.getframerate(), w.getnchannels()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).reshape(-1, canais)[:, 0].astype(float)
+    total = len(x) / taxa
+
+    inicio, logo_depois, fim = banda(x, taxa, 0.0, 0.1, 5000), banda(x, taxa, 0.1, 0.2, 5000), banda(x, taxa, total - 0.1, total, 5000)
+    assert abs(inicio - fim) < 6.0, (inicio, fim)  # o fim emenda no começo, sem o buraco do silêncio da faixa
+    assert logo_depois < inicio + 4.0, (inicio, logo_depois)  # e a batida de abertura não toca a cada volta
+
+
+def test_a_faixa_sem_silencio_comeca_no_zero(m, tmp_path):
+    ruido(tmp_path / "trilha.wav", 3.0)
+
+    assert m.inicio_da_musica(m.ffmpeg_bin(), str(tmp_path / "trilha.wav")) < 0.05
+
+
 def projeto_com_globo(laco):
     p = projeto(laco)
     p["cenas"][0]["globo"] = {"de": [-150.0, 10.0], "dur": 2.0}
