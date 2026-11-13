@@ -326,6 +326,12 @@ class ConferenteFalso:
         return Relatorio(all(i.ok for i in itens), itens)
 
 
+# 13/11: o post das 18h do pacote (um teste do YouTube, com a resposta certa e a explicação)
+POST_DAS_18H = {"tipo": "teste", "pergunta": "Por que Roma ficou sem trigo em 67 a.C.?",
+                "opcoes": ["Uma seca no Egito", "Os piratas fecharam o mar", "Uma guerra civil"], "correta": 2,
+                "explicacao": "Os piratas fecharam o mar. O Short de hoje mostra no mapa como Pompeu limpou tudo em 3 meses."}
+
+
 @dataclass
 class ClaudeFalso:
     """Faz o papel do Claude Code. Cada chamada segue o próximo cenário da lista (o último se repete):
@@ -447,11 +453,19 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito, com SEO e capa.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
-        if cenario in ("pacote", "pacote_invalido"):
-            titulo = "Como Roma acabou com os piratas em 3 meses?" if cenario == "pacote" else "x" * 130
+        if cenario == "corrige_post":  # 13/11: o post das 18h corrigido, na mesma conversa
+            arquivo = pedido.pasta / "pacote.json"
+            arquivo.write_text(json.dumps({**json.loads(arquivo.read_text(encoding="utf-8")), "post": POST_DAS_18H},
+                                          ensure_ascii=False), encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-3")
+        if cenario in ("pacote", "pacote_invalido", "pacote_com_post", "pacote_post_errado"):
+            titulo = "x" * 130 if cenario == "pacote_invalido" else "Como Roma acabou com os piratas em 3 meses?"
+            post = ({"post": POST_DAS_18H} if cenario == "pacote_com_post" else
+                    {"post": {**POST_DAS_18H, "opcoes": ["x" * 81, "Os piratas fecharam o mar"]}} if cenario == "pacote_post_errado"
+                    else {})
             (pedido.pasta / "pacote.json").write_text(json.dumps({
                 "titulo": titulo, "descricao": "Em 67 a.C., Roma passava fome por causa dos piratas.\n\n#shorts #historia",
-                "tags": ["roma antiga", "piratas", "pompeu", "história"]}, ensure_ascii=False), encoding="utf-8")
+                "tags": ["roma antiga", "piratas", "pompeu", "história"], **post}, ensure_ascii=False), encoding="utf-8")
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")

@@ -3,9 +3,11 @@
 O painel não envia nada ao YouTube (decisão Q25): você copia os campos e sobe o vídeo no YouTube Studio.
 """
 import json
+import unicodedata
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
 from servidor.capa import ARQUIVO as CAPA
 
@@ -35,6 +37,57 @@ class CapaDoPacote(BaseModel):
         return v
 
 
+# 13/11, pedido do Wedson: "posto o vídeo às 11, programado, e às 18 crio um post ou enquete, pra tentar chamar pro vídeo
+# das 11 de novo e pegar o público da noite". Os limites são os da ajuda do YouTube ("Create a post"): até 4 respostas; 80
+# caracteres por resposta no teste e 65 na enquete de texto; uma resposta certa no teste; a explicação até 500.
+HORA_DO_VIDEO, HORA_DO_POST = "11h", "18h"
+RESPOSTA_NO_TESTE, RESPOSTA_NA_ENQUETE, EXPLICACAO = 80, 65, 500
+
+
+class PostDaNoite(BaseModel):
+    """O post das 18h: o "teste" (o quiz, com a resposta certa e a explicação que aparece depois do voto) ou a "enquete"
+    de texto (sem resposta certa)."""
+    tipo: Literal["teste", "enquete"] = "teste"
+    pergunta: str
+    opcoes: list[str]
+    correta: int | None = None  # no teste, o número da resposta certa, a partir de 1
+    explicacao: str = ""
+
+    @field_validator("pergunta")
+    @classmethod
+    def pergunta_ok(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("a pergunta do post está vazia")
+        return v
+
+    @field_validator("opcoes")
+    @classmethod
+    def opcoes_ok(cls, v: list[str]) -> list[str]:
+        v = [" ".join(str(o).split()) for o in v if str(o).strip()]
+        if not 2 <= len(v) <= 4:
+            raise ValueError(f"o post tem {len(v)} respostas, e o YouTube aceita de 2 a 4")
+        if len({o.lower() for o in v}) < len(v):
+            raise ValueError("o post tem uma resposta repetida")
+        return v
+
+    @model_validator(mode="after")
+    def conforme_o_tipo(self) -> "PostDaNoite":
+        limite = RESPOSTA_NO_TESTE if self.tipo == "teste" else RESPOSTA_NA_ENQUETE
+        if (longa := next((o for o in self.opcoes if len(o) > limite), None)):
+            raise ValueError(f"a resposta \"{longa[:30]}...\" tem {len(longa)} caracteres, e no {self.tipo} o YouTube aceita "
+                             f"até {limite} caracteres")
+        if self.tipo == "enquete":  # a enquete não tem resposta certa nem explicação
+            self.correta, self.explicacao = None, ""
+            return self
+        if self.correta is None or not 1 <= self.correta <= len(self.opcoes):
+            raise ValueError(f"no teste, \"correta\" é o número da resposta certa, de 1 a {len(self.opcoes)}")
+        self.explicacao = self.explicacao.strip()
+        if len(self.explicacao) > EXPLICACAO:
+            raise ValueError(f"a explicação do teste tem {len(self.explicacao)} caracteres, e o YouTube aceita até {EXPLICACAO}")
+        return self
+
+
 class Pacote(BaseModel):
     titulo: str
     descricao: str
@@ -45,6 +98,16 @@ class Pacote(BaseModel):
     comentario_fixado: str = ""
     capa: CapaDoPacote | None = None
     capas: list[CapaDoPacote] = []  # tarefa 50: três alternativas para você escolher
+    post: PostDaNoite | None = None  # 13/11: o post das 18h (o pacote de antes, sem ele, continua valendo)
+
+    @field_validator("post", mode="before")
+    @classmethod
+    def post_ok(cls, v):
+        """O post fora dos limites fica de fora, sem barrar o título, a descrição e as capas (a etapa avisa)."""
+        try:
+            return PostDaNoite.model_validate(v) if v is not None else None
+        except ValidationError:
+            return None
 
     @field_validator("capas", mode="before")
     @classmethod
@@ -104,6 +167,32 @@ class PacoteInvalido(Exception):
     pass
 
 
+SEM_A_PALAVRA_CHAVE = "o post não cita a palavra-chave principal do vídeo"
+
+
+def _sem_acento(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto.lower()) if not unicodedata.combining(c))
+
+
+def problema_do_post(pasta: Path) -> str | None:
+    """O que o post das 18h tem de errado: fora dos limites do YouTube ou sem a palavra-chave principal do vídeo (a mesma
+    do título, para o post e o vídeo falarem do mesmo assunto). None quando está certo ou quando o pacote não tem post."""
+    try:
+        dados = json.loads((pasta / ARQUIVO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(dados, dict) or dados.get("post") is None:
+        return None
+    try:
+        post = PostDaNoite.model_validate(dados["post"])
+    except ValidationError as e:
+        return e.errors()[0]["msg"].removeprefix("Value error, ")
+    chave = next((k for k in dados.get("palavras_chave") or [] if isinstance(k, str) and k.strip()), None)
+    if chave and _sem_acento(chave.strip()) not in _sem_acento(" ".join([post.pergunta, *post.opcoes, post.explicacao])):
+        return f"{SEM_A_PALAVRA_CHAVE} (\"{chave.strip()}\")"
+    return None
+
+
 def lembretes(pasta: Path, p: Pacote) -> list[str]:
     """Os lembretes de sempre, mais os da capa e do comentário fixado quando o pacote traz."""
     extra = []
@@ -111,6 +200,11 @@ def lembretes(pasta: Path, p: Pacote) -> list[str]:
         extra.append(f"Suba a {CAPA} desta pasta (a capa que você escolheu na aba Pacote) como capa do vídeo no YouTube Studio.")
     if p.comentario_fixado:
         extra.append("Logo depois de publicar, escreva o comentário fixado do pacote e fixe ele no topo.")
+    if p.post:  # 13/11: o vídeo de manhã e o post de noite, chamando de volta para ele
+        extra.append(f"Programe o vídeo para as {HORA_DO_VIDEO} e, no mesmo dia, o post para as {HORA_DO_POST} (horário de "
+                     "Brasília). O passo a passo está no bloco Post das 18h.")
+    else:
+        extra.append(f"Programe o vídeo para as {HORA_DO_VIDEO} (horário de Brasília).")
     return LEMBRETES + extra
 
 

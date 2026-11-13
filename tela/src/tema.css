@@ -371,6 +371,11 @@ select.entrada { appearance: auto; }
 .campo-topo { display: flex; align-items: center; gap: 10px; }
 .campo-topo .rotulo { flex: 1; }
 .lembretes { margin: 0; padding-left: 18px; color: var(--aviso); display: grid; gap: 4px; }
+/* 13/11: o post das 18h, com o passo a passo para programar o vídeo e o post */
+.post-das-18h { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
+.post-das-18h > * { min-width: 0; }
+.post-das-18h .campo-pacote { background: var(--fundo); }
+.passos-do-post { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 /* tarefa 47: a capa do pacote */
 .capa-pacote { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--painel); }
 .capa-pacote img { width: 180px; max-width: 100%; height: auto; border-radius: var(--raio); border: 1px solid var(--borda); }

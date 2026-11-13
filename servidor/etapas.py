@@ -55,6 +55,12 @@ ERRO_DE_REDE = re.compile(r"ECONNRESET|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|EAI_AGAI
 def erro_de_rede(mensagem: str | None) -> bool:
     """A falha que é da internet ou do servidor do Claude, e não da tarefa: vale esperar e continuar."""
     return bool(mensagem and ERRO_DE_REDE.search(mensagem))
+# 13/11: o post das 18h fora dos limites do YouTube volta ao Claude uma vez, na mesma conversa
+CORRIGIR_O_POST = ("No pacote.json desta pasta, o post das 18h veio com um problema: {problema}. Corrija só o \"post\", sem mexer "
+                   "no resto do pacote. No \"teste\": de 2 a 4 respostas de até 80 caracteres, uma só certa (\"correta\": o "
+                   "número dela, a partir de 1) e a explicação até 500 caracteres. Na \"enquete\": de 2 a 4 respostas de até 65 "
+                   "caracteres. O post cita a palavra-chave principal do vídeo, a mesma do título. Passe o texto novo pela skill "
+                   "humanizer.")
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
 # tarefa 46 (pedido do Wedson, 10/11): o Short tem no máximo 1 minuto. 150 palavras de fala dão uns 55 segundos de voz (a
 # 165 por minuto), e as pausas entre as cenas e os respiros do começo e do fim completam o minuto
@@ -1388,8 +1394,8 @@ class Etapas:
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, marca, "a etapa")
         sessao_do_pacote = self._garantir_humanizer(
-            video, resultado, "o pacote.json (o título, os títulos alternativos, a descrição, as tags, o comentário fixado e o "
-                              "texto da capa)", registrar)
+            video, resultado, "o pacote.json (o título, os títulos alternativos, a descrição, as tags, o comentário fixado, o "
+                              "texto da capa e o post das 18h)", registrar)
         etiquetas = pasta / banco_de_assets.ETIQUETAS_DO_CLAUDE
         if etiquetas.exists():
             try:
@@ -1399,6 +1405,7 @@ class Etapas:
                 registrar(f"Aviso: {e}")
             except (OSError, ValueError):
                 registrar("Aviso: as etiquetas do banco vieram num formato que o painel não entendeu.")
+        sessao_do_pacote = self._conferir_o_post(video, pasta, sessao_do_pacote, registrar)
         try:
             pronto = pacote.ler(pasta)
         except pacote.PacoteInvalido as e:
@@ -1410,6 +1417,22 @@ class Etapas:
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return sessao_do_pacote
+
+    def _conferir_o_post(self, video: dict, pasta: Path, sessao: str | None, registrar) -> str | None:
+        """13/11: o post das 18h fora dos limites do YouTube (ou sem a palavra-chave principal) volta ao Claude uma vez, na
+        mesma conversa. Se continuar errado, o pacote segue com um aviso: o post nunca barra o título, a descrição e as
+        capas. Fora dos limites, ele fica de fora; só sem a palavra-chave, fica como veio. Devolve a sessão."""
+        if not (problema := pacote.problema_do_post(pasta)):
+            return sessao
+        registrar(f"O post das 18h veio com um problema: {problema}. Pedindo a correção, na mesma sessão...")
+        de_novo = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=CORRIGIR_O_POST.format(problema=problema),
+                                                     ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao), video["perfil_id"], registrar)
+        if (problema := pacote.problema_do_post(pasta)):
+            fica = "ficou como veio" if problema.startswith(pacote.SEM_A_PALAVRA_CHAVE) else "ficou de fora"
+            registrar(f"Aviso: o post das 18h {fica}: {problema}. Para refazer, peça a correção do pacote.")
+        else:
+            registrar("Post das 18h corrigido.")
+        return (de_novo.sessao or sessao) if de_novo.ok else sessao
 
     # -------------------------------------------------------------- tarefa 51: a embalagem (título e palavra-chave)
     def _pesquisar_seo(self, video: dict, registrar) -> dict:

@@ -7833,6 +7833,16 @@
             "type": "array",
             "title": "Capas",
             "default": []
+          },
+          "post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostDaNoite"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8492,6 +8502,53 @@
           "fora_do_painel"
         ],
         "title": "Placar"
+      },
+      "PostDaNoite": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "teste",
+              "enquete"
+            ],
+            "title": "Tipo",
+            "default": "teste"
+          },
+          "pergunta": {
+            "type": "string",
+            "title": "Pergunta"
+          },
+          "opcoes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Opcoes"
+          },
+          "correta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correta"
+          },
+          "explicacao": {
+            "type": "string",
+            "title": "Explicacao",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "pergunta",
+          "opcoes"
+        ],
+        "title": "PostDaNoite",
+        "description": "O post das 18h: o \"teste\" (o quiz, com a resposta certa e a explicação que aparece depois do voto) ou a \"enquete\"\nde texto (sem resposta certa)."
       },
       "Proposta": {
         "properties": {

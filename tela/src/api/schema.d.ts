@@ -2706,6 +2706,7 @@ export interface components {
              * @default []
              */
             capas?: components["schemas"]["CapaAlternativa"][];
+            post?: components["schemas"]["PostDaNoite"] | null;
         };
         /** ParteDaNarracao */
         ParteDaNarracao: {
@@ -2940,6 +2941,30 @@ export interface components {
             videos: components["schemas"]["LinhaDoPlacar"][];
             /** Fora Do Painel */
             fora_do_painel: components["schemas"]["SoNoYouTube"][];
+        };
+        /**
+         * PostDaNoite
+         * @description O post das 18h: o "teste" (o quiz, com a resposta certa e a explicação que aparece depois do voto) ou a "enquete"
+         *     de texto (sem resposta certa).
+         */
+        PostDaNoite: {
+            /**
+             * Tipo
+             * @default teste
+             * @enum {string}
+             */
+            tipo?: "teste" | "enquete";
+            /** Pergunta */
+            pergunta: string;
+            /** Opcoes */
+            opcoes: string[];
+            /** Correta */
+            correta?: number | null;
+            /**
+             * Explicacao
+             * @default
+             */
+            explicacao?: string;
         };
         /**
          * Proposta

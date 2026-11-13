@@ -23,6 +23,29 @@ function Campo({ nome, valor, varias = false }: { nome: string; valor: string; v
   );
 }
 
+/** 13/11: o post das 18h, que chama de volta para o vídeo das 11h, com o passo a passo para programar os dois. */
+function PostDas18h({ post }: { post: NonNullable<Pacote["post"]> }) {
+  const teste = post.tipo === "teste";
+  return (
+    <div className="post-das-18h">
+      <div className="campo-topo">
+        <span className="rotulo">Post das 18h</span>
+        <span className="dica">{teste ? "Teste: a pergunta, as respostas, a certa e a explicação" : "Enquete com texto: a pergunta e as respostas"}</span>
+      </div>
+      <ol className="passos-do-post">
+        <li>Vídeo: no envio, em Visibilidade, escolha Programar e ponha 11:00 (horário de Brasília).</li>
+        <li>Post: no computador, abra o seu canal no YouTube, aba Posts (ou Criar post no painel do YouTube Studio), e escolha {teste ? "Teste" : "Enquete com texto"}. Cole a pergunta e as respostas{teste ? ", marque a certa e cole a explicação" : ""}.</li>
+        <li>Na setinha ao lado de Postar, escolha Programar post: o mesmo dia do vídeo, 18:00, fuso de São Paulo.</li>
+      </ol>
+      <Campo nome="Pergunta" valor={post.pergunta} />
+      {post.opcoes.map((o, i) => (
+        <Campo key={o} nome={`Resposta ${i + 1}${teste && post.correta === i + 1 ? " (a certa)" : ""}`} valor={o} />
+      ))}
+      {teste && post.explicacao && <Campo nome="Explicação" valor={post.explicacao} varias />}
+    </div>
+  );
+}
+
 /** O pacote para você subir no YouTube Studio: o painel nunca envia nada sozinho (Q25). */
 export function PacoteDePublicacao({ video }: { video: Video }) {
   const [pacote, setPacote] = useState<Pacote | null>(null);
@@ -90,6 +113,7 @@ export function PacoteDePublicacao({ video }: { video: Video }) {
       <Campo nome="Tags" valor={pacote.tags.join(", ")} />
       {(pacote.palavras_chave ?? []).length > 0 && <Campo nome="Palavras-chave" valor={(pacote.palavras_chave ?? []).join(", ")} />}
       {pacote.comentario_fixado && <Campo nome="Comentário fixado" valor={pacote.comentario_fixado} />}
+      {pacote.post && <PostDas18h post={pacote.post} />}
       <ul className="lembretes">{pacote.lembretes.map((l) => <li key={l}>{l}</li>)}</ul>
       <a className="botao principal" href={pacote.enviar_em} target="_blank" rel="noreferrer">
         <ExternalLink size={14} /> Abrir a página de envio do YouTube
