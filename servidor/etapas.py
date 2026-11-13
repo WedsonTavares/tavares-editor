@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, marca_dagua, material, mensagens, metricas, original, pacote,
+from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, ficha_de_seo, marca_dagua, material, mensagens,
+                      metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       sobras, troca_de_fala, uso_da_ia)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
@@ -55,6 +56,10 @@ ERRO_DE_REDE = re.compile(r"ECONNRESET|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|EAI_AGAI
 def erro_de_rede(mensagem: str | None) -> bool:
     """A falha que é da internet ou do servidor do Claude, e não da tarefa: vale esperar e continuar."""
     return bool(mensagem and ERRO_DE_REDE.search(mensagem))
+# 13/11, o estudo de SEO do Lupa no Mapa: o pacote fora da ficha de SEO do canal volta ao Claude uma vez, na mesma conversa
+CORRIGIR_A_FICHA = ("No pacote.json desta pasta, o pacote ficou fora da ficha de SEO do canal (ela está no pedido do pacote):\n"
+                    "{problemas}\nCorrija só isso, sem mexer no resto. A frase do canal e a linha de inscrição entram exatamente "
+                    "como na ficha, sem passar pela humanizer; o texto novo que você escrever passa pela skill humanizer.")
 # 13/11: o post das 18h fora dos limites do YouTube volta ao Claude uma vez, na mesma conversa
 CORRIGIR_O_POST = ("No pacote.json desta pasta, o post das 18h veio com um problema: {problema}. Corrija só o \"post\", sem mexer "
                    "no resto do pacote. No \"teste\": de 2 a 4 respostas de até 80 caracteres, uma só certa (\"correta\": o "
@@ -1364,9 +1369,9 @@ class Etapas:
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
         if self._projeto_no_satelite(pasta):  # tarefa 53: a NASA pede o crédito da imagem
-            extra += '\n- Termine a descrição com o crédito do mapa: "Mapa: NASA Earth Observatory (Blue Marble) e Natural Earth."'
+            extra += '\n- Antes das hashtags, ponha o crédito do mapa: "Mapa: NASA Earth Observatory (Blue Marble) e Natural Earth."'
         if (creditos := self._creditos_das_fotos(pasta)):  # tarefa 48: a licença CC BY pede o crédito do autor
-            extra += f"\n- Termine a descrição com os créditos das fotos do Wikimedia Commons, como estão:\n{creditos}"
+            extra += f"\n- Antes das hashtags, ponha os créditos das fotos do Wikimedia Commons, como estão:\n{creditos}"
         # tarefa 47: antes do Claude, o que as pessoas digitam no YouTube sobre o assunto (o autocompletar, no Brasil);
         # tarefa 51: a pesquisa feita antes do roteiro é reaproveitada (a mesma palavra-chave do título e da abertura)
         if (pesquisa := seo.ler(pasta)):
@@ -1375,7 +1380,10 @@ class Etapas:
                 pesquisa = seo.pesquisar_nicho(pasta, pesquisa, self.ctx.sugestoes, self._nicho_do_seo(video))
         else:
             pesquisa = self._pesquisar_seo(video, registrar)
+        ficha = ficha_de_seo.ler(Path(video["canal_pasta"]))  # 13/11: a parte fixa do pacote, igual em todo vídeo do canal
+        arroba = marca_dagua.do_canal(video.get("canal_youtube"), video["canal_nome"])
         texto = (PEDIDOS / "pacote.md").read_text(encoding="utf-8").format(
+            ficha=ficha_de_seo.para_o_pedido(ficha, video["canal_nome"], arroba),
             canal=video["canal_nome"], nicho=video.get("nicho_nome") or "", formato=video["formato"],
             canal_modelo=video["canal_modelo"], titulo=video["titulo"],
             contexto_canal=self._contexto_do_canal(video), extra_formato=extra, seo=seo.para_o_pedido(pesquisa),
@@ -1406,17 +1414,60 @@ class Etapas:
             except (OSError, ValueError):
                 registrar("Aviso: as etiquetas do banco vieram num formato que o painel não entendeu.")
         sessao_do_pacote = self._conferir_o_post(video, pasta, sessao_do_pacote, registrar)
+        sessao_do_pacote = self._conferir_a_ficha(video, pasta, ficha, sessao_do_pacote, registrar)
         try:
             pronto = pacote.ler(pasta)
         except pacote.PacoteInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         registrar(f"Pacote pronto: {pronto.titulo}")
+        if ficha is None:  # 13/11: o primeiro pacote do canal cria a ficha, e os seguintes seguem ela
+            self._guardar_a_ficha(video, pasta, registrar)
         if (capas := pronto.todas_as_capas()):
             self._montar_capas(video, pasta, capas, do_material, registrar)
         if etapa["comentario"]:  # o pedido vale uma vez: refazer de novo não repete
             with self.ctx.banco.conexao() as con:
                 con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
         return sessao_do_pacote
+
+    def _conferir_a_ficha(self, video: dict, pasta: Path, ficha, sessao: str | None, registrar) -> str | None:
+        """13/11, o estudo de SEO do Lupa no Mapa: a descrição, as hashtags e as tags seguem a ficha de SEO do canal. Fora
+        dela, o pacote volta ao Claude uma vez, na mesma conversa; se continuar fora, segue com um aviso (a ficha nunca
+        barra o pacote). Sem ficha, nada a conferir. Devolve a sessão."""
+        if ficha is None:
+            return sessao
+
+        def achar() -> list[str]:
+            try:
+                dados = json.loads((pasta / pacote.ARQUIVO).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return []
+            return ficha_de_seo.problemas(dados, ficha, video["formato"] == "vertical") if isinstance(dados, dict) else []
+
+        if not (problemas := achar()):
+            registrar("Pacote conferido pela ficha de SEO do canal.")
+            return sessao
+        registrar("O pacote ficou fora da ficha de SEO do canal: " + "; ".join(problemas) + ". Pedindo a correção, na mesma sessão...")
+        de_novo = self.rodar_no_rodizio(PedidoClaude(
+            pasta=pasta, texto=CORRIGIR_A_FICHA.format(problemas="\n".join(f"- {p}" for p in problemas)),
+            ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao), video["perfil_id"], registrar)
+        if (problemas := achar()):
+            registrar("Aviso: o pacote ficou fora da ficha de SEO do canal: " + "; ".join(problemas) + ". Confira antes de publicar.")
+        else:
+            registrar("Pacote corrigido pela ficha de SEO do canal.")
+        return (de_novo.sessao or sessao) if de_novo.ok else sessao
+
+    @staticmethod
+    def _guardar_a_ficha(video: dict, pasta: Path, registrar) -> None:
+        """O campo "ficha" do primeiro pacote do canal vira o seo-do-canal.json da pasta do canal."""
+        try:
+            nova = ficha_de_seo.da_resposta(json.loads((pasta / pacote.ARQUIVO).read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            nova = None
+        if nova is None:
+            registrar("Aviso: o pacote não trouxe a ficha de SEO do canal; o próximo pacote tenta de novo.")
+            return
+        ficha_de_seo.gravar(Path(video["canal_pasta"]), nova)
+        registrar(f"Ficha de SEO do canal criada ({ficha_de_seo.ARQUIVO}, na pasta do canal): vale para os próximos vídeos.")
 
     def _conferir_o_post(self, video: dict, pasta: Path, sessao: str | None, registrar) -> str | None:
         """13/11: o post das 18h fora dos limites do YouTube (ou sem a palavra-chave principal) volta ao Claude uma vez, na

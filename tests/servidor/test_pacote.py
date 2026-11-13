@@ -8,10 +8,13 @@ from tests.servidor.test_fila_e_roteiro import esperar
 from tests.servidor.test_narracao_e_montagem import ate_a_narracao, confirmar
 
 
-def ate_o_pacote(c, tmp_path):
+def ate_o_pacote(c, tmp_path, antes_do_pacote=None):
     video = ate_a_narracao(c, tmp_path)
     confirmar(c, video)
-    c.post(f"/api/etapas/{esperar(c, video, 10, 'esperando_aprovacao')['id']}/aprovar")
+    ajustes = esperar(c, video, 10, "esperando_aprovacao")
+    if antes_do_pacote:  # 13/11: a ficha de SEO do canal, gravada antes de o pacote rodar
+        antes_do_pacote(video)
+    c.post(f"/api/etapas/{ajustes['id']}/aprovar")
     return video
 
 

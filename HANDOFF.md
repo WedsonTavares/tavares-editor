@@ -253,6 +253,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o Claude (esforço máximo) pesquisa e confere os fatos e escreve até 3 pautas, e o painel tira a sem fonte e a que repete o que o canal já tem;
        - as pautas entram em "Pautas para aprovar" com o selo "do dia", sem apagar as que esperavam, e seguem o fluxo de sempre;
        - a página do YouTube (o yt-dlp) não filtra mais por data: até o "Shorts desta semana" da etapa 5 volta vazio (só registrado, não mexido).
+     - 13/11, **tarefa 85, a ficha de SEO do canal** (o estudo SEO-YouTube-Lupa-no-Mapa-Completo.md: "replicar a estratégia e o modo de pensar para outros nichos"):
+       - cada canal tem seo-do-canal.json, com a frase do canal e a linha de inscrição iguais em todo vídeo, as tags fixas, os pilares (playlist e tag) e a categoria e o idioma do envio;
+       - o primeiro pacote de um canal sem ficha a cria, e os seguintes seguem ela, com a descrição na ordem do estudo e as hashtags na última linha;
+       - o pacote fora da ficha volta ao Claude uma vez e nunca é barrado; a ficha do Lupa no Mapa já está gravada com os valores do estudo.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

@@ -12,6 +12,7 @@ from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
+from servidor import ficha_de_seo
 from servidor.pacote import PostDaNoite
 from servidor.perguntas import Perguntas
 from servidor.projeto_mapa import saidas_do_video
@@ -868,6 +869,9 @@ def rotas(ctx) -> APIRouter:
         capa: str | None = None  # o endereço da capa.jpg, quando ela existe
         capas: list[CapaAlternativa] = []  # tarefa 50: as alternativas, para você escolher
         post: PostDaNoite | None = None  # 13/11: o post das 18h, que chama de volta para o vídeo das 11h
+        pilar: str = ""              # 13/11, a ficha de SEO do canal: o pilar do vídeo e a playlist dele
+        playlist: str = ""
+        video_relacionado: str = ""  # o vídeo do canal para o campo "Vídeo relacionado" do Studio
 
     @r.get("/videos/{video_id}/capas/{numero}.jpg")
     def ver_capa_alternativa(video_id: int, numero: int):
@@ -909,7 +913,9 @@ def rotas(ctx) -> APIRouter:
                  for n, c in enumerate(p.todas_as_capas(), 1) if (pasta / capa.ALTERNATIVA.format(n=n)).is_file()]
         return PacoteDePublicacao(titulo=p.titulo, descricao=p.descricao, tags=p.tags, lembretes=pacote.lembretes(pasta, p),
                                   titulos_alternativos=p.titulos_alternativos, palavras_chave=p.palavras_chave,
-                                  comentario_fixado=p.comentario_fixado, capas=capas, post=p.post,
+                                  comentario_fixado=p.comentario_fixado, capas=capas, post=p.post, pilar=p.pilar,
+                                  playlist=ficha_de_seo.playlist_do_pilar(ficha_de_seo.ler(pasta.parent.parent), p.pilar),
+                                  video_relacionado=p.video_relacionado,
                                   capa=f"/api/videos/{video_id}/capa.jpg" if (pasta / "capa.jpg").is_file() else None)
 
     @r.post("/etapas/{etapa_id}/rodar", response_model=Ok)

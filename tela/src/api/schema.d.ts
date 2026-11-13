@@ -2736,6 +2736,21 @@ export interface components {
              */
             capas?: components["schemas"]["CapaAlternativa"][];
             post?: components["schemas"]["PostDaNoite"] | null;
+            /**
+             * Pilar
+             * @default
+             */
+            pilar?: string;
+            /**
+             * Playlist
+             * @default
+             */
+            playlist?: string;
+            /**
+             * Video Relacionado
+             * @default
+             */
+            video_relacionado?: string;
         };
         /** ParteDaNarracao */
         ParteDaNarracao: {

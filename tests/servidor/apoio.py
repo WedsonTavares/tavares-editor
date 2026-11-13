@@ -326,6 +326,27 @@ class ConferenteFalso:
         return Relatorio(all(i.ok for i in itens), itens)
 
 
+# 13/11: a ficha de SEO do canal (o estudo de SEO do Lupa no Mapa, replicado) e um pacote que segue ela
+FICHA_DE_TESTE = {
+    "frase_do_canal": "No Roma em Mapas, a história de Roma explicada em mapas: batalhas, engenharia e curiosidades da Roma "
+                      "Antiga em um minuto.",
+    "linha_de_inscricao": "Inscreva-se para ver Roma de perto: https://www.youtube.com/@RomaEmMapas?sub_confirmation=1",
+    "tags_fixas": ["roma antiga", "história de roma", "império romano", "Roma em Mapas"],
+    "pilares": [{"nome": "Batalhas", "playlist": "Batalhas de Roma", "tag": "batalhas de roma"},
+                {"nome": "Engenharia", "playlist": "Engenharia romana", "tag": "engenharia romana"}],
+    "hashtags_do_nicho": ["#roma", "#historia"], "categoria": "Educação", "idioma": "Português (Brasil)"}
+PACOTE_NA_FICHA = {
+    "titulo": "Como Roma acabou com os piratas em 3 meses?",
+    "descricao": ("Piratas de Roma: como Pompeu limpou o Mediterrâneo em 3 meses, em 67 a.C.\n\n"
+                  "Roma passava fome porque os piratas fechavam o mar. Pompeu dividiu o Mediterrâneo em 13 zonas e "
+                  "usou 500 navios.\n\n" + FICHA_DE_TESTE["frase_do_canal"] + "\n\n" + FICHA_DE_TESTE["linha_de_inscricao"]
+                  + "\n\nFontes: Plutarco (Vida de Pompeu); Cássio Dio (História Romana, livro 36).\n\n"
+                  "Mapa: NASA Earth Observatory (Blue Marble) e Natural Earth.\n\n#shorts #piratas #pompeu #roma"),
+    "tags": ["piratas de roma", "piratas", "pompeu", "pompeu piratas", "mar mediterraneo", "batalhas de roma",
+             "roma antiga", "história de roma", "império romano", "Roma em Mapas"],
+    "comentario_fixado": "Você teria entrado na frota de Pompeu?", "pilar": "Batalhas", "video_relacionado": ""}
+
+
 # 13/11: o post das 18h do pacote (um teste do YouTube, com a resposta certa e a explicação)
 POST_DAS_18H = {"tipo": "teste", "pergunta": "Por que Roma ficou sem trigo em 67 a.C.?",
                 "opcoes": ["Uma seca no Egito", "Os piratas fecharam o mar", "Uma guerra civil"], "correta": 2,
@@ -453,6 +474,13 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Pacote de publicação escrito, com SEO e capa.\n")
             return ResultadoClaude(ok=True, sessao="sessao-3")
+        if cenario in ("pacote_segue_ficha", "pacote_cria_ficha", "corrige_seo"):  # 13/11: a ficha de SEO do canal
+            ficha = {"ficha": FICHA_DE_TESTE} if cenario == "pacote_cria_ficha" else {}
+            (pedido.pasta / "pacote.json").write_text(json.dumps({**PACOTE_NA_FICHA, **ficha}, ensure_ascii=False), encoding="utf-8")
+            if cenario != "corrige_seo":
+                with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                    f.write("\n- Pacote de publicação escrito, pela ficha de SEO do canal.\n")
+            return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-3")
         if cenario == "busca_do_dia":  # tarefa 84: as pautas do dia (a terceira repete uma pauta que o canal já tem)
             def pauta(titulo):
                 return {"titulo": titulo, "tema": "o assunto quente", "original": "The lake that vanished in a week",

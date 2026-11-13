@@ -7960,6 +7960,21 @@
                 "type": "null"
               }
             ]
+          },
+          "pilar": {
+            "type": "string",
+            "title": "Pilar",
+            "default": ""
+          },
+          "playlist": {
+            "type": "string",
+            "title": "Playlist",
+            "default": ""
+          },
+          "video_relacionado": {
+            "type": "string",
+            "title": "Video Relacionado",
+            "default": ""
           }
         },
         "type": "object",

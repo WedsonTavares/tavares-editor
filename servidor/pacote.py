@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
+from servidor import ficha_de_seo
 from servidor.capa import ARQUIVO as CAPA
 
 ARQUIVO = "pacote.json"
@@ -99,6 +100,13 @@ class Pacote(BaseModel):
     capa: CapaDoPacote | None = None
     capas: list[CapaDoPacote] = []  # tarefa 50: três alternativas para você escolher
     post: PostDaNoite | None = None  # 13/11: o post das 18h (o pacote de antes, sem ele, continua valendo)
+    pilar: str = ""              # 13/11, a ficha de SEO do canal: o pilar do vídeo (dá a playlist)
+    video_relacionado: str = ""  # o vídeo do canal de assunto mais parecido, para o campo "Vídeo relacionado" do Studio
+
+    @field_validator("pilar", "video_relacionado", mode="before")
+    @classmethod
+    def texto_curto(cls, v) -> str:
+        return " ".join(str(v).split()) if isinstance(v, str) else ""
 
     @field_validator("post", mode="before")
     @classmethod
@@ -200,6 +208,7 @@ def lembretes(pasta: Path, p: Pacote) -> list[str]:
         extra.append(f"Suba a {CAPA} desta pasta (a capa que você escolheu na aba Pacote) como capa do vídeo no YouTube Studio.")
     if p.comentario_fixado:
         extra.append("Logo depois de publicar, escreva o comentário fixado do pacote e fixe ele no topo.")
+    extra += ficha_de_seo.lembretes(ficha_de_seo.ler(pasta.parent.parent), p.pilar, p.video_relacionado)  # 13/11
     if p.post:  # 13/11: o vídeo de manhã e o post de noite, chamando de volta para ele
         extra.append(f"Programe o vídeo para as {HORA_DO_VIDEO} e, no mesmo dia, o post para as {HORA_DO_POST} (horário de "
                      "Brasília). O passo a passo está no bloco Post das 18h.")

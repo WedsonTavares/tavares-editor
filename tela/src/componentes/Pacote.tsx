@@ -113,6 +113,8 @@ export function PacoteDePublicacao({ video }: { video: Video }) {
       <Campo nome="Tags" valor={pacote.tags.join(", ")} />
       {(pacote.palavras_chave ?? []).length > 0 && <Campo nome="Palavras-chave" valor={(pacote.palavras_chave ?? []).join(", ")} />}
       {pacote.comentario_fixado && <Campo nome="Comentário fixado" valor={pacote.comentario_fixado} />}
+      {pacote.playlist && <Campo nome={`Playlist (pilar ${pacote.pilar})`} valor={pacote.playlist} />}
+      {pacote.video_relacionado && <Campo nome="Vídeo relacionado" valor={pacote.video_relacionado} />}
       {pacote.post && <PostDas18h post={pacote.post} />}
       <ul className="lembretes">{pacote.lembretes.map((l) => <li key={l}>{l}</li>)}</ul>
       <a className="botao principal" href={pacote.enviar_em} target="_blank" rel="noreferrer">
