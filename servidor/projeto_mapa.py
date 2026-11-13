@@ -29,9 +29,12 @@ AMBIENTES = ("brasas", "neve", "chuva", "poeira", "fumaca")
 TRATAMENTOS = ("antigo", "cor")
 # tarefa 53: o visual do mapa. O pergaminho (ilustrado) cobre a Europa e o Mediterrâneo; o satélite, o mundo inteiro
 # tarefa 59: o Atlas é o satélite com os países pintados (o visual do GeoGlobeTales, do canal Lupa no Mapa)
-TEMAS = ("pergaminho", "satelite", "atlas")
-SATELITES = ("satelite", "atlas")  # os visuais com a base de satélite: o mundo inteiro, o globo no espaço
-LIMITES = {"pergaminho": (-14, 46, 0, 72), "satelite": (-180, 180, -85, 85), "atlas": (-180, 180, -85, 85)}
+TEMAS = ("pergaminho", "satelite", "atlas", "atlas2")
+SATELITES = ("satelite", "atlas", "atlas2")  # os visuais com a base de satélite: o mundo inteiro, o globo no espaço
+# tarefa 87 (13/11): o Atlas 2.0 é o Atlas num globo só, com as mesmas regras e os mesmos elementos
+ATLAS = ("atlas", "atlas2")
+LIMITES = {"pergaminho": (-14, 46, 0, 72), "satelite": (-180, 180, -85, 85), "atlas": (-180, 180, -85, 85),
+           "atlas2": (-180, 180, -85, 85)}
 SO_NO_PERGAMINHO = "só existe no visual pergaminho (é desenhado para o mapa do Mediterrâneo)"
 _FRONTEIRAS = None
 
@@ -325,7 +328,7 @@ def lugares_para_pintar(no: dict) -> list[tuple[str | None, str | None]] | None:
 def _pintar(no: dict, onde: str, tema: str | None) -> list[str]:
     """Tarefa 59: o que o país pintado precisa. Só vale no visual Atlas (o canal escolhe no seletor): o Roma em Mapas, no
     satélite ou no pergaminho, mostra o país com o destaque."""
-    if tema != "atlas":
+    if tema not in ATLAS:
         return [f"{onde}: o \"pintar\" é só do visual Atlas (o canal escolhe no Inspetor); neste visual, mostre o país com o "
                 "\"destaque\""]
     problemas = []
@@ -388,7 +391,7 @@ def _figurinha(no: dict, onde: str, tema: str | None) -> list[str]:
     """Tarefa 61: a figurinha e o retrato do GeoGlobeTales. Só no Atlas; a imagem vem do Commons ("imagem", o nome do
     arquivo) ou é gerada no ComfyUI ("gerar", o pedido em inglês)."""
     tipo = no.get("tipo")
-    if tema != "atlas":
+    if tema not in ATLAS:
         return [f"{onde}: {'a figurinha' if tipo == 'figurinha' else 'o retrato'} é só do visual Atlas (o canal escolhe no "
                 "Inspetor); neste visual, use a foto ou o ícone"]
     problemas = []
@@ -420,7 +423,7 @@ EMOCOES = ("raiva", "choro", "alegria", "joinha", "susto", "duvida")  # as mesma
 
 def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[str]:
     """Tarefa 60: a etiqueta, o alfinete com bandeira e o texto na linha são do visual Atlas (o Roma em Mapas não muda)."""
-    if tema != "atlas":
+    if tema not in ATLAS:
         return [f"{onde}: {nome} é só do visual Atlas (o canal escolhe no Inspetor); neste visual, use o rótulo, a faixa ou "
                 "o título"]
     problemas, tipo = [], no.get("tipo")
@@ -462,7 +465,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
             return
         problemas.extend(_desenho(no, onde))
         # tarefa 68: só o elemento ícone vira navio (o ícone de dentro de um esquema continua ícone)
-        navio_do_atlas = projeto.get("tema") == "atlas" and no.get("tipo") == "icone" and no.get("icone") in NAVIOS_DO_ATLAS
+        navio_do_atlas = projeto.get("tema") in ATLAS and no.get("tipo") == "icone" and no.get("icone") in NAVIOS_DO_ATLAS
         if (icone := no.get("icone")) is not None and icone not in ICONES and icone not in baixados and not navio_do_atlas:
             problemas.append(f"{onde}: o ícone '{icone}' não existe no game-icons.net" if icones_da_internet.da_internet(icone)
                              else f"{onde}: o ícone '{icone}' não existe (use um da lista ou \"autor/nome\" do game-icons.net)")
@@ -478,7 +481,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                              "(use o nome do país em português, como \"Brasil\", ou \"estado\" com o nome do estado)")
         if no.get("tipo") == "pintar":  # tarefa 59
             problemas.extend(_pintar(no, onde, projeto.get("tema")))
-        if projeto.get("tema") == "atlas" and no.get("tipo") in ("pergaminho", "medalhao"):  # tarefa 62: o papel antigo
+        if projeto.get("tema") in ATLAS and no.get("tipo") in ("pergaminho", "medalhao"):  # tarefa 62: o papel antigo
             troca = "o \"cartao\" (o cartão branco)" if no.get("tipo") == "pergaminho" else "o \"retrato\" (a foto no hexágono)"
             problemas.append(f"{onde}: o {no.get('tipo').replace('medalhao', 'medalhão')} é do visual antigo; no Atlas, use {troca}")
         if no.get("tipo") in ("figurinha", "retrato"):  # tarefa 61
@@ -511,7 +514,7 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
     for c in projeto["cenas"]:
         olhar(c.get("elementos", []), f"cena {c['id']}")
         if (cfg := c.get("cartao_3d")):  # tarefa 62: o mapa deitado como cartão, que se endireita
-            if projeto.get("tema") != "atlas":
+            if projeto.get("tema") not in ATLAS:
                 problemas.append(f"cena {c['id']}: o cartão 3D é só do visual Atlas")
             elif not (cfg is True or (isinstance(cfg, dict) and all(isinstance(cfg.get(k, 1), (int, float)) for k in ("dur", "segura"))
                                        and 0.3 <= cfg.get("dur", 1.2) <= 3 and 0 <= cfg.get("segura", 0) <= 6)):

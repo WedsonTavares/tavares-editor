@@ -751,13 +751,14 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
             <dt>Visual do mapa</dt>
             <dd>
               <select className="entrada" value={canal.tema_mapa ?? "pergaminho"} aria-label="Visual do mapa do canal" onChange={async (e) => {
-                const tema = e.target.value as "pergaminho" | "satelite" | "atlas";
+                const tema = e.target.value as "pergaminho" | "satelite" | "atlas" | "atlas2";
                 const { data, error } = await api.PUT("/api/canais/{canal_id}/tema-do-mapa", { params: { path: { canal_id: canal.id } }, body: { tema } });
                 if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
               }}>
                 <option value="pergaminho">Pergaminho (ilustrado)</option>
                 <option value="satelite">Satélite (realista, o mundo inteiro)</option>
                 <option value="atlas">Atlas (satélite com os países pintados, como o GeoGlobeTales)</option>
+                <option value="atlas2">Atlas 2.0 (o Atlas num globo só: gira e aproxima sem trocar de imagem)</option>
               </select>
               <span className="dica"> Vale do próximo quadro-chave em diante.</span>
             </dd>
@@ -941,10 +942,11 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
 
 /* 12/11, pedido do Wedson: o visual e a duração escolhidos só para um vídeo, na hora de criar ou de refazer. Vazio ("")
    é o padrão do canal, como sempre foi; o canal e os outros vídeos não mudam. */
-type Visual = "pergaminho" | "satelite" | "atlas";
+type Visual = "pergaminho" | "satelite" | "atlas" | "atlas2";
 type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90" };
 const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "" };
-const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)" };
+const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)",
+  atlas2: "Atlas 2.0 (num globo só)" };
 const temEscolha = (canal: Canal) => canal.estilo === "mapa" || canal.formato === "vertical";
 const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90) : null });
 /** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */

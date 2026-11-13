@@ -6118,7 +6118,8 @@
                 "enum": [
                   "pergaminho",
                   "satelite",
-                  "atlas"
+                  "atlas",
+                  "atlas2"
                 ]
               },
               {
@@ -9268,7 +9269,8 @@
             "enum": [
               "pergaminho",
               "satelite",
-              "atlas"
+              "atlas",
+              "atlas2"
             ],
             "title": "Tema"
           }
@@ -9983,7 +9985,8 @@
                 "enum": [
                   "pergaminho",
                   "satelite",
-                  "atlas"
+                  "atlas",
+                  "atlas2"
                 ]
               },
               {

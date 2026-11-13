@@ -1590,7 +1590,11 @@ class Etapas:
     def _visual_do_mapa(video: dict) -> str:
         """Tarefa 53: o que o pedido do quadro-chave diz do visual do mapa do canal (vazio no pergaminho, o de sempre).
         Tarefa 59: o Atlas (o satélite com os países pintados) tem o texto dele; o do satélite não muda."""
-        if video.get("tema_mapa") == "atlas":
+        if video.get("tema_mapa") in ("atlas", "atlas2"):  # tarefa 87: o Atlas 2.0 tem as mesmas regras do Atlas
+            globo = (" Este canal usa o Atlas 2.0: o mapa é o próprio globo. A câmera desce, sobe e gira sem trocar de "
+                     "imagem, e o que é preso no mapa (o país pintado, os nomes, as linhas, os ícones) gira com ele e some "
+                     "atrás do horizonte. Escreva o projeto como no Atlas: as câmeras, os elementos e os tempos são os mesmos."
+                     if video.get("tema_mapa") == "atlas2" else "")
             return ("\n- Visual do mapa deste canal: Atlas, o satélite com os países pintados (o mundo como a NASA fotografou, com "
                     "as fronteiras finas dos países e dos estados; o globo da abertura também é de satélite, no espaço). O mapa é o "
                     "mundo inteiro: a câmera vai de -180 a 180 de longitude e de -85 a 85 de latitude. O recurso principal deste "
@@ -1629,7 +1633,7 @@ class Etapas:
                     "em inglês, que o painel desenha e recorta. O visual é moderno do começo ao fim: fotos em "
                     "cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem como cartão branco com letra "
                     "moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato). As \"zonas\" são só do "
-                    "pergaminho. O painel põe \"tema\": \"atlas\" no projeto.")
+                    f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo)
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "

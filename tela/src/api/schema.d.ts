@@ -2161,7 +2161,7 @@ export interface components {
          */
         EscolhaDoVideo: {
             /** Visual */
-            visual?: ("pergaminho" | "satelite" | "atlas") | null;
+            visual?: ("pergaminho" | "satelite" | "atlas" | "atlas2") | null;
             /** Duracao */
             duracao?: (60 | 90) | null;
         };
@@ -3219,7 +3219,7 @@ export interface components {
              * Tema
              * @enum {string}
              */
-            tema: "pergaminho" | "satelite" | "atlas";
+            tema: "pergaminho" | "satelite" | "atlas" | "atlas2";
         };
         /** TempoDaEtapa */
         TempoDaEtapa: {
@@ -3460,7 +3460,7 @@ export interface components {
              */
             titulo?: string;
             /** Visual */
-            visual?: ("pergaminho" | "satelite" | "atlas") | null;
+            visual?: ("pergaminho" | "satelite" | "atlas" | "atlas2") | null;
             /** Duracao */
             duracao?: (60 | 90) | null;
             /** Pauta */

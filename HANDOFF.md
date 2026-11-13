@@ -257,6 +257,16 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - cada canal tem seo-do-canal.json, com a frase do canal e a linha de inscrição iguais em todo vídeo, as tags fixas, os pilares (playlist e tag) e a categoria e o idioma do envio;
        - o primeiro pacote de um canal sem ficha a cria, e os seguintes seguem ela, com a descrição na ordem do estudo e as hashtags na última linha;
        - o pacote fora da ficha volta ao Claude uma vez e nunca é barrado; a ficha do Lupa no Mapa já está gravada com os valores do estudo.
+     - 13/11, **tarefa 86, o tempo de criação** ("além do custo do vídeo e dos tokens, coloque o tempo de criação dele"):
+       - o tempo sai dos logs das etapas, e os vídeos já feitos também o ganham;
+       - duas medidas: o trabalho (a soma das rodadas) e do começo ao fim (com as aprovações);
+       - aparece na aba Métricas (por etapa) e na coluna "Tempo" do Placar.
+     - 13/11, **tarefa 87, o Atlas 2.0, passo 1** (a vistoria do Short de referência: "o nosso, às vezes, o mapa gira, mas ele engloba uma foto"; "não pode se perder nada do que tem o outro"):
+       - o visual `atlas2` é o Atlas inteiro num globo só, escolhido no seletor do canal ou do vídeo, e nenhum canal muda sozinho;
+       - o zoom vira o raio do globo, e o que é preso no mapa gira com ele na viagem, sem a troca de imagem;
+       - tudo do Atlas vale nele (elementos, legenda, sons, laço, crédito, ficha, post);
+       - o render demora cerca do dobro;
+       - faltam os passos 2 a 6: as pausas, as animações novas, o título palavra por palavra, a voz no quadro 0 com o som mais calmo e os 60 fps.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

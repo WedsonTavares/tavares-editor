@@ -91,7 +91,7 @@ class TipoDoCanal(BaseModel):
 
 
 class TemaDoMapa(BaseModel):  # tarefa 53
-    tema: Literal["pergaminho", "satelite", "atlas"]  # tarefa 59: o Atlas, o satélite com os países pintados
+    tema: Literal["pergaminho", "satelite", "atlas", "atlas2"]  # tarefa 59: o Atlas; tarefa 87: o Atlas 2.0, num globo só
 
 
 class DuracaoDoShort(BaseModel):  # tarefa 58

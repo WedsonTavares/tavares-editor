@@ -532,7 +532,10 @@ class Mapa:
 SATELITE = os.path.join(ASSETS, 'satelite')
 # tarefa 59: o "atlas" é o satélite com os países pintados (o visual do GeoGlobeTales, do canal Lupa no Mapa): a mesma
 # base, o mesmo globo no espaço; o elemento "pintar" só vale nele
-SATELITES = ('satelite', 'atlas')
+SATELITES = ('satelite', 'atlas', 'atlas2')
+# tarefa 87 (13/11, pedido do Wedson: "crie um novo visual, Atlas 2.0 [...] não pode se perder nada do que tem o outro"): o
+# Atlas 2.0 é o Atlas inteiro (os elementos, as cores, a legenda, os sons, o laço) num globo só (ver MapaGlobo)
+ATLAS = ('atlas', 'atlas2')
 SAT_COLUNAS, SAT_LINHAS, SAT_LADO, SAT_PX_GRAU = 8, 4, 2700, 60.0  # 21600x10800 em blocos, 60 px por grau
 K_DO_ZOOM = 84.6       # px do mapa base por grau no zoom 1, o mesmo do pergaminho: o zoom quer dizer o mesmo nos dois temas
 BASE_MAXIMA = 9000     # px: a base maior que isso perde resolução (o vídeo que vai de um continente a outro)
@@ -697,6 +700,166 @@ class MapaSatelite(Mapa):
             d.line([((x - x0) * sx, (y - y0) * sy) for x, y in pts], fill=(255, 255, 255, alfa), width=max(1, round(S(largura))))
         out.paste(camada, (0, 0), camada)
         return out, caixa
+
+class CaixaGlobo(tuple):
+    """Tarefa 87: a caixa do mapa plano equivalente (x0, y0, largura, altura: a escala que os elementos usam para os
+    tamanhos) e, em atributos, a câmera do globo: o centro (lon0, lat0), o raio R e o centro dele na tela (cxs, cys)."""
+    def __new__(cls, caixa, lon0, lat0, R, cys):
+        c = super().__new__(cls, caixa)
+        c.lon0, c.lat0, c.R, c.cxs, c.cys = lon0, lat0, R, W / 2, cys
+        return c
+
+def projetar_no_globo(cx, lon, lat):
+    """Tarefa 87: (x, y, cosseno) do ponto na tela, em projeção ortográfica. O ponto do outro lado da Terra (cosseno
+    negativo) vai para a borda do globo, na direção dele: o polígono que passa para trás fica cortado no horizonte."""
+    l, b = math.radians(lon - cx.lon0), math.radians(lat)
+    b0 = math.radians(cx.lat0)
+    x = math.cos(b) * math.sin(l)
+    y = math.cos(b0) * math.sin(b) - math.sin(b0) * math.cos(b) * math.cos(l)
+    cosc = math.sin(b0) * math.sin(b) + math.cos(b0) * math.cos(b) * math.cos(l)
+    if cosc < 0:
+        n = math.hypot(x, y) or 1.0
+        x, y = x / n, y / n
+    return cx.cxs + cx.R * x, cx.cys - cx.R * y, cosc
+
+class MapaGlobo(MapaSatelite):
+    """Tarefa 87, o Atlas 2.0 (13/11; pedido do Wedson: "o nosso, às vezes, o mapa gira, mas ele engloba uma foto [...]
+    esse aí acontece, as animações tudo no mapa mesmo"). O mapa é o próprio globo: do espaço ao close, a mesma projeção
+    ortográfica, com o satélite de alta resolução da região do vídeo (a base do mapa do satélite) e o globo inteiro em
+    volta. O zoom das câmeras vira o raio do globo (o mesmo enquadramento do Atlas), os elementos vão para a tela pela
+    projeção do globo (giram com ele e somem atrás do horizonte), e o território do pergaminho é levado para o globo."""
+    def __init__(self, proj):
+        super().__init__(proj)
+        self._base_np = None
+        self._camadas_np = {}
+        self._bordas = None
+
+    def raio(self, zoom):
+        return self.k_zoom * zoom * ESCALA / 3.0 * 180.0 / math.pi
+
+    def centro_na_tela(self, R):
+        """Como no globo do Atlas: a Terra inteira sobe um pouco (deixa a legenda livre) e o close fica no meio."""
+        longe = GLOBO_RAIO * ESCALA
+        perto = max(longe * 1.01, self.raio(1.0))
+        return H * lerp(0.46, 0.5, clamp((R - longe) / (perto - longe)))
+
+    def caixa(self, cam):
+        R = self.raio(cam[2])
+        return CaixaGlobo(super().caixa(cam[:3]), cam[0], cam[1], R, self.centro_na_tela(R))
+
+    def para_tela(self, cx, lon, lat):
+        if not isinstance(cx, CaixaGlobo):
+            return super().para_tela(cx, lon, lat)
+        x, y, _ = projetar_no_globo(cx, lon, lat)
+        return x, y
+
+    def _preparar_fronteiras(self, lon0, lon1, lat0, lat1):
+        return []  # no globo, as fronteiras vão pelo _desenhar_fronteiras (o mundo inteiro, em longitude e latitude)
+
+    def _vetores_das_fronteiras(self):
+        """As fronteiras em vetores: os países do mundo todo e os estados da região do vídeo."""
+        if self._bordas is None:
+            f, lons, lats, quebras, estilos = fronteiras(), [], [], [0], []
+            lon1, lat0 = self.lon0 + self.BW / (self.cx * self.k), self.lat1 - self.BH / self.k  # a região da base
+            for grupo, largura, alfa, so_regiao in ((f['estados'].values(), 1.5, 80, True), (f['paises'].values(), 2.2, 150, False)):
+                for item in grupo:
+                    for anel in item['aneis']:
+                        xs = [p[0] for p in anel]; ys = [p[1] for p in anel]
+                        if so_regiao and (max(xs) < self.lon0 or min(xs) > lon1 or max(ys) < lat0 or min(ys) > self.lat1
+                                          or len(anel) < 2):
+                            continue
+                        lons += xs; lats += ys
+                        quebras.append(len(lons)); estilos.append((largura, alfa))
+            self._bordas = (np.radians(np.array(lons)), np.radians(np.array(lats)), quebras, estilos)
+        return self._bordas
+
+    def _desenhar_fronteiras(self, img, cx):
+        lon, lat, quebras, estilos = self._vetores_das_fronteiras()
+        b0, l = math.radians(cx.lat0), lon - math.radians(cx.lon0)
+        x = np.cos(lat) * np.sin(l)
+        y = math.cos(b0) * np.sin(lat) - math.sin(b0) * np.cos(lat) * np.cos(l)
+        vis = (math.sin(b0) * np.sin(lat) + math.cos(b0) * np.cos(lat) * np.cos(l)) > 0
+        sx, sy = cx.cxs + cx.R * x, cx.cys - cx.R * y
+        dentro = vis & (sx > -50) & (sx < W + 50) & (sy > -50) & (sy < H + 50)
+        longe = GLOBO_RAIO * ESCALA
+        forca = clamp(0.35 + (cx.R - longe) / max(1.0, self.raio(1.0) - longe))  # longe, a Terra inteira: linhas mais leves
+        camada = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(camada)
+        for i, (largura, alfa) in enumerate(estilos):
+            a, b = quebras[i], quebras[i + 1]
+            if not dentro[a:b].any():
+                continue
+            pts, run = list(zip(sx[a:b].tolist(), sy[a:b].tolist())), []
+            for j, ok in enumerate(vis[a:b].tolist()):
+                if ok:
+                    run.append(pts[j])
+                elif run:
+                    if len(run) > 1:
+                        d.line(run, fill=(255, 255, 255, int(alfa * forca)), width=max(1, round(S(largura))))
+                    run = []
+            if len(run) > 1:
+                d.line(run, fill=(255, 255, 255, int(alfa * forca)), width=max(1, round(S(largura))))
+        img.alpha_composite(camada)
+
+    def _amostrar(self, tex, u, v):
+        h, w = tex.shape[:2]
+        u = np.clip(u, 0, w - 1.001); v = np.clip(v, 0, h - 1.001)
+        u0 = u.astype(np.int32); v0 = v.astype(np.int32)
+        fu = (u - u0)[:, None]; fv = (v - v0)[:, None]
+        u1 = np.minimum(u0 + 1, w - 1); v1 = np.minimum(v0 + 1, h - 1)
+        return (tex[v0, u0] * (1 - fu) * (1 - fv) + tex[v0, u1] * fu * (1 - fv) + tex[v1, u0] * (1 - fu) * fv
+                + tex[v1, u1] * fu * fv)
+
+    def render(self, cam, fixas, fades):
+        """O globo na câmera (no espaço, com a atmosfera, enquanto a Terra cabe na tela), as fronteiras e o território."""
+        cx = self.caixa(cam)
+        R, cys = cx.R, cx.cys
+        q = Image.new('RGBA', (W, H), FUNDO_DO_ESPACO + (255,))
+        if R < H * 1.2:
+            q.alpha_composite(estrelas(q.size))
+            halo = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(halo).ellipse((W / 2 - R * 1.05, cys - R * 1.05, W / 2 + R * 1.05, cys + R * 1.05), fill=150)
+            q.paste(ATMOSFERA + (255,), (0, 0), halo.filter(ImageFilter.GaussianBlur(max(4, R * 0.04))))
+        x0, x1 = max(0, int(W / 2 - R) - 1), min(W, int(W / 2 + R) + 2)
+        y0, y1 = max(0, int(cys - R) - 1), min(H, int(cys + R) + 2)
+        if x1 > x0 and y1 > y0:
+            ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+            x = (xs + 0.5 - W / 2) / R; y = (cys - ys - 0.5) / R
+            r2 = x * x + y * y
+            dentro = r2 < 1.0
+            xi, yi = x[dentro], y[dentro]
+            z = np.sqrt(np.clip(1.0 - r2[dentro], 0.0, 1.0))
+            sf, cf = math.sin(math.radians(cx.lat0)), math.cos(math.radians(cx.lat0))
+            lat = np.degrees(np.arcsin(np.clip(z * sf + yi * cf, -1.0, 1.0)))
+            lon = (cx.lon0 + np.degrees(np.arctan2(xi, z * cf - yi * sf)) + 180.0) % 360.0 - 180.0
+            if self._base_np is None:
+                self._base_np = np.asarray(self.niveis[1], dtype=np.uint8)
+            bx = (lon - self.lon0) * self.cx * self.k; by = (self.lat1 - lat) * self.k
+            reg = (bx >= 0) & (bx < self.BW - 1) & (by >= 0) & (by < self.BH - 1)
+            cor = np.empty((len(lon), 3), np.float32)
+            cor[reg] = self._amostrar(self._base_np, bx[reg], by[reg])
+            tex = textura_do_mundo('satelite'); Ht, Wt = tex.shape[:2]
+            fora = ~reg
+            cor[fora] = self._amostrar(tex, (lon[fora] + 180.0) / 360.0 * Wt - 0.5, (90.0 - lat[fora]) / 180.0 * Ht - 0.5)
+            for nome, a in [(n, 1.0) for n in fixas] + list(fades):  # o território do pergaminho, levado para o globo
+                im, off, _lv = self.camada(nome)
+                if nome not in self._camadas_np:
+                    self._camadas_np[nome] = np.asarray(im, dtype=np.uint8)
+                lay = self._camadas_np[nome]
+                lx, ly = bx - off[0], by - off[1]
+                sel = (lx >= 0) & (lx < lay.shape[1] - 1) & (ly >= 0) & (ly < lay.shape[0] - 1)
+                if sel.any():
+                    rgba = self._amostrar(lay, lx[sel], ly[sel])
+                    k = (rgba[:, 3:4] / 255.0) * a
+                    cor[sel] = cor[sel] * (1 - k) + rgba[:, :3] * k
+            luz = 0.80 + 0.20 * z + 0.08 * np.clip(-0.45 * xi + 0.55 * yi, -1, 1)
+            rgb = np.clip(cor * luz[:, None], 0, 255)
+            alfa = np.clip((1.0 - np.sqrt(r2[dentro])) * R, 0.0, 1.0) * 255.0
+            rgba = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
+            rgba[dentro] = np.concatenate([rgb, alfa[:, None]], axis=1).astype(np.uint8)
+            q.alpha_composite(Image.fromarray(rgba, 'RGBA'), (x0, y0))
+        self._desenhar_fronteiras(q, cx)
+        return q.convert('RGB'), cx
 
 _ESTRELAS = {}
 
@@ -869,7 +1032,7 @@ def desfoque_de_zoom(q, forca):
 
 def no_atlas(mapa):
     """Tarefa 60: o visual Atlas usa o texto moderno do GeoGlobeTales (Montserrat branca, sombra suave)."""
-    return getattr(mapa, 'tema', 'pergaminho') == 'atlas'
+    return getattr(mapa, 'tema', 'pergaminho') in ATLAS
 
 def texto_moderno(txt, f, cor=(255, 255, 255), contorno=2):
     """Tarefa 60: o texto do GeoGlobeTales: branco, contorno fino e sombra suave embaixo (sem o contorno grosso do
@@ -3484,8 +3647,9 @@ class Video:
     def __init__(self, proj, linha):
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
-        usar_estilo(self.tema == 'atlas')  # tarefa 62: os painéis modernos do Atlas
-        self.mapa = MapaSatelite(proj) if self.tema in SATELITES else Mapa()
+        usar_estilo(self.tema in ATLAS)  # tarefa 62: os painéis modernos do Atlas (e do Atlas 2.0, tarefa 87)
+        self.mapa = (MapaGlobo(proj) if self.tema == 'atlas2' else MapaSatelite(proj) if self.tema in SATELITES
+                     else Mapa())
         self.mapa.tema = self.tema  # tarefa 60: o elemento no Atlas usa o texto do GeoGlobeTales
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
         self._marca = None
@@ -3524,7 +3688,7 @@ class Video:
         self.globos = {}  # tarefa 38: a viagem pelo globo no começo da cena (abertura ou mudança grande de lugar)
         for i, c in enumerate(proj['cenas']):
             g = c.get('globo')
-            do_cartao = (g is None or g is False) and bool(c.get('cartao_3d')) and self.tema == 'atlas'
+            do_cartao = (g is None or g is False) and bool(c.get('cartao_3d')) and self.tema in ATLAS
             if do_cartao:  # 13/11: o cartão 3D saiu; a cena que o pedia abre o assunto novo pela volta no globo
                 g = {}
             if g is None or g is False:  # "globo": {} (sem opções) também vale
@@ -3677,7 +3841,7 @@ class Video:
             if ini == alvo:
                 continue
             cena = self.proj['cenas'][i]
-            v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), self.tema == 'atlas', 'transicao' in cena)
+            v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), self.tema in ATLAS, 'transicao' in cena)
             T0, T1 = self.partida.get(i, self.L.inicio[cid]), self.L.fim_cena(cid)  # tarefa 65: depois da linha
             if v['globo'] and np is not None and T1 - T0 > 2.0:
                 dur = max(1.0, min(v['dur'], T1 - T0 - 0.2))
@@ -3877,6 +4041,12 @@ class Video:
         return Image.blend(im, primeiro, k)
 
     def _quadro(self, t):
+        if self.tema == 'atlas2':  # tarefa 87: um globo só; na viagem, a mesma câmera dela, sem trocar de imagem
+            globo = self.globo_em(t) if self.globos else None
+            if globo is None:
+                return self.quadro_plano(t)
+            lon, lat, R = globo[:3]
+            return self.quadro_plano(t, (lon, lat, R / self.raio_do_plano(lat, 1.0)))
         globo = self.globo_em(t) if self.globos else None
         if globo is None:
             return self.quadro_plano(t)
@@ -3921,7 +4091,7 @@ class Video:
         abertura entra quando o nome dele é dito, com a Terra ainda girando."""
         if e.s['tipo'] in PAINEIS:
             return True
-        if self.tema != 'atlas' or e.s['tipo'] not in NO_MAPA:
+        if self.tema not in ATLAS or e.s['tipo'] not in NO_MAPA:
             return False
         return isinstance(e.s.get('pos'), dict) or (e.s['tipo'] == 'figurinha' and ('pos' not in e.s or bool(e.s.get('tela_cheia'))))
 
@@ -3936,7 +4106,7 @@ class Video:
             if not isinstance(e, Territorio) and e.ativo(t):
                 e.desenhar(t, q, d, cx, cam)
                 d = ImageDraw.Draw(q)
-        if self.tema == 'atlas':  # tarefa 62: o mergulho e o cartão 3D; a legenda continua reta por cima
+        if self.tema in ATLAS:  # tarefa 62: o mergulho e o cartão 3D; a legenda continua reta por cima
             q = cartao_3d(desfoque_de_zoom(q, self.forca_do_mergulho(t)), self.inclinacao(t))
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
@@ -4054,7 +4224,7 @@ class Video:
         return self._blocos[cid]
 
     def desenhar_bloco(self, q, bloco, t):
-        if self.tema == 'atlas':  # tarefa 60
+        if self.tema in ATLAS:  # tarefa 60 (e o Atlas 2.0, tarefa 87)
             return self.desenhar_bloco_atlas(q, bloco, t)
         tam = self.proj.get('tam_legenda', 66)
         f = fonte('legenda', tam)
@@ -4748,7 +4918,7 @@ def revisar(proj, pasta):
                    f'(":{nome_da_palavra(dita)}"), para ele entrar junto com a fala.')
     # tarefa 62 (pedido do Wedson em 11/11: "muitas animações, várias variações, sincronia, fluidez"): no GeoGlobeTales algo
     # entra ou se mexe a cada 1 ou 2 segundos. No Atlas, o trecho maior que PARADO_S sem nada novo volta para a IA.
-    if video.tema == 'atlas':
+    if video.tema in ATLAS:
         for a, b in trechos_parados(video, linha):
             cid = linha.ordem[video.cena_de(a + 0.05)]
             anotar(('parado', round(a, 1)), 'parado', cid, a,

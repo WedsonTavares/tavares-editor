@@ -131,6 +131,8 @@ As transições do Atlas:
 
 O ritmo é o do GeoGlobeTales: algo muda a cada 1 ou 2 segundos, na palavra que a fala diz. Pode ser o país pintado, a linha andando, um ícone, um rótulo, uma etiqueta, a figurinha ou a câmera indo ao ponto. A conferência do desenho acusa o trecho de mais de 2,5 s sem nada novo.
 
+O Atlas 2.0 (tarefa 87): `"tema": "atlas2"` (o visual `atlas2`, que o painel põe pelo canal ou pelo vídeo) é o Atlas inteiro num globo só. Escreva o projeto como no Atlas: as câmeras, os elementos, as cores e os tempos são os mesmos, e tudo o que esta seção diz do Atlas vale nele. O que muda é só o desenho. O mapa da cena é o próprio globo, e o zoom da câmera vira o tamanho dele na tela. A câmera desce, sobe e gira sem trocar de imagem. O que é preso no mapa (o país pintado, os nomes, as linhas, os ícones) continua na tela durante a viagem, girando com a Terra, e some atrás do horizonte.
+
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
 - a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;
