@@ -34,6 +34,9 @@ class PedidoClaude:
     so_leitura: bool = False     # a Conversa (tarefa 26): o Claude só lê, nada de escrever, editar ou rodar comandos
     modelo: str = MODELO         # tarefa 66
     esforco: str | None = None   # tarefa 66: low, medium, high, xhigh ou max (None: o da etapa que está rodando, ou o médio)
+    # 12/11 (pedido do Wedson: "fechar sem querer ou queda de energia"): chamado com o número da conversa assim que o Claude
+    # Code o informa, para a etapa anotar e, se o painel cair no meio, continuar a mesma conversa na próxima abertura
+    ao_sessao: Callable[[str], None] | None = None
 
 
 PROIBIDAS_NA_LEITURA = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")
@@ -235,6 +238,11 @@ class ExecutorClaude:
                 if not linha.startswith("[mcp-sdk]"):  # ruído interno do Claude Code, não interessa no log
                     ao_evento(linha[:300])
                 continue
+            if evento.get("session_id") and evento["session_id"] != sessao and pedido.ao_sessao:
+                try:
+                    pedido.ao_sessao(evento["session_id"])
+                except Exception:  # noqa: BLE001 - anotar a conversa é um extra: o Claude segue trabalhando
+                    pass
             sessao = evento.get("session_id") or sessao
             modelo = _modelo(evento) or modelo
             if evento.get("error") == "rate_limit" and aviso_de_limite is None:

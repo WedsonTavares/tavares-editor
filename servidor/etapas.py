@@ -11,6 +11,7 @@ import contextvars
 import re
 import shutil
 import sys
+import time
 import traceback
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -41,6 +42,19 @@ PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
 CONTINUAR_DEPOIS_DO_LIMITE = ("A conta anterior bateu no limite de uso no meio da tarefa. Continue de onde parou, "
                               "seguindo o pedido original. Releia o CONTEXTO.md se precisar.\n")
+# 12/11 (pedido do Wedson: "pode dar melhoria, inclusive fechar sem querer ou queda de energia"; "tá caindo tudo"): a
+# internet caiu, o painel fechou ou a luz acabou no meio da tarefa. O Claude continua a mesma conversa, sem recomeçar.
+CONTINUAR_DEPOIS_DA_QUEDA = ("A conexão caiu no meio da tarefa. Continue de onde parou, seguindo o pedido original. Confira "
+                             "o que já está escrito na pasta antes de refazer e releia o CONTEXTO.md se precisar.\n")
+ESPERAS_DA_REDE = (30, 60, 120, 240)  # s antes de cada nova tentativa, quando a internet cai: uns 7,5 minutos ao todo
+ERRO_DE_REDE = re.compile(r"ECONNRESET|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|EPIPE|Connection dropped|Can't reach the "
+                          r"API|socket hang up|fetch failed|network error|overloaded|Internal server error|"
+                          r"Service Unavailable|Bad Gateway|Gateway Timeout|\b50[0234]\b", re.IGNORECASE)
+
+
+def erro_de_rede(mensagem: str | None) -> bool:
+    """A falha que é da internet ou do servidor do Claude, e não da tarefa: vale esperar e continuar."""
+    return bool(mensagem and ERRO_DE_REDE.search(mensagem))
 FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "Skill"]
 # tarefa 46 (pedido do Wedson, 10/11): o Short tem no máximo 1 minuto. 150 palavras de fala dão uns 55 segundos de voz (a
 # 165 por minuto), e as pausas entre as cenas e os respiros do começo e do fim completam o minuto
@@ -934,6 +948,7 @@ class Etapas:
         claude = claude or self.ctx.claude
         pedido = replace(pedido, esforco=pedido.esforco or ESFORCO_DA_ETAPA.get())  # tarefa 66
         modelo = f"{NOME_DO_MODELO}, esforço {pedido.esforco}"
+        quedas = 0
         while True:
             try:
                 conta = self.ctx.contas.escolher(perfil_id)
@@ -948,6 +963,18 @@ class Etapas:
                 uso_da_ia.anotar(pedido.pasta, ETAPA_DO_USO.get() or ("conversa" if pedido.so_leitura else "outra"),
                                  resultado.modelo or pedido.modelo, pedido.esforco, resultado.uso)
                 registrar(uso_da_ia.frase(resultado.uso))
+            if (not resultado.ok and not resultado.limite and erro_de_rede(resultado.mensagem)
+                    and quedas < len(ESPERAS_DA_REDE)):
+                espera = ESPERAS_DA_REDE[quedas]
+                quedas += 1
+                registrar(f"A conexão com o Claude caiu ({resultado.mensagem.split('.')[0][:120]}). Esperando {espera} s "
+                          f"e continuando de onde parou (tentativa {quedas} de {len(ESPERAS_DA_REDE)}).")
+                if not self._esperar(espera, claude):
+                    return resultado  # o painel está fechando: a etapa volta para a fila na próxima abertura
+                if resultado.sessao and not pedido.so_leitura:  # a mesma conversa, de onde parou
+                    volta = PROTOCOLO_NA_RETOMADA if PROTOCOLO_DE_PERGUNTAS in pedido.texto or PROTOCOLO_NA_RETOMADA in pedido.texto else ""
+                    pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DA_QUEDA + volta)
+                continue
             if resultado.modelo and not resultado.modelo.startswith(pedido.modelo):  # o registro para não perder qualidade
                 registrar(f"Atenção: quem respondeu foi o {resultado.modelo}, não o {NOME_DO_MODELO} pedido.")
             if resultado.limite and not conta:  # o login padrão (sem conta cadastrada) bateu no limite: espera, não falha
@@ -962,6 +989,24 @@ class Etapas:
                 # só a etapa que pode perguntar recebe o caminho de perguntar (a pesquisa de nichos não lê perguntas.json)
                 volta = PROTOCOLO_NA_RETOMADA if PROTOCOLO_DE_PERGUNTAS in pedido.texto or PROTOCOLO_NA_RETOMADA in pedido.texto else ""
                 pedido = replace(pedido, sessao=resultado.sessao, texto=CONTINUAR_DEPOIS_DO_LIMITE + volta)
+
+    @staticmethod
+    def _esperar(segundos: float, claude) -> bool:
+        """Espera a internet voltar, de segundo em segundo; False se o painel começou a fechar no meio."""
+        fim = time.monotonic() + segundos
+        while time.monotonic() < fim:
+            if getattr(claude, "_parado", False) or (getattr(claude, "parado", None) is not None and claude.parado.is_set()):
+                return False
+            time.sleep(min(1.0, max(0.0, fim - time.monotonic())))
+        return not (getattr(claude, "_parado", False)
+                    or (getattr(claude, "parado", None) is not None and claude.parado.is_set()))
+
+    def _anotar_sessao_em_andamento(self, etapa_id: int, sessao: str) -> None:
+        """12/11: a conversa do Claude fica anotada assim que começa. Se o painel fechar ou a luz cair no meio, a etapa
+        continua "rodando" no banco, volta para a fila na próxima abertura e continua essa conversa (retomar 3)."""
+        with self.ctx.banco.conexao() as con:
+            con.execute("UPDATE etapa SET sessao = ?, retomar = CASE WHEN retomar = 1 THEN 1 ELSE 3 END "
+                        "WHERE id = ? AND estado = 'rodando'", (sessao, etapa_id))
 
     def retomar_esperando_conta(self) -> None:
         """Chamado pela fila quando está à toa: se alguma conta liberou, as etapas que esperavam voltam."""
@@ -1000,6 +1045,10 @@ class Etapas:
         elif etapa["retomar"] == 2 and etapa["sessao"]:
             sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DO_LIMITE
             registrar("Uma conta liberou: continuando a mesma sessão.")
+        elif etapa["retomar"] == 3 and etapa["sessao"]:  # 12/11: o painel fechou ou a luz caiu no meio desta etapa
+            sessao, texto = etapa["sessao"], CONTINUAR_DEPOIS_DA_QUEDA
+            registrar("Esta etapa parou no meio (o painel fechou ou a luz caiu): continuando a mesma conversa do Claude, "
+                      "de onde parou.")
         protocolo = PROTOCOLO_NA_RETOMADA if sessao else PROTOCOLO_DE_PERGUNTAS  # a rodada de perguntas já foi feita
         extras = []
         if (do_material := material.pasta_do_material(pasta)) != pasta / material.PASTA:  # o corte vertical filho (tarefa 24)
@@ -1007,7 +1056,7 @@ class Etapas:
             texto = (f"O material deste vídeo é o do vídeo de origem e fica em {do_material} (as transcrições em "
                      f"{do_material / material.TRANSCRICOES}). Onde o pedido falar em material/, leia de lá, sem mexer.\n\n") + texto
         pedido = PedidoClaude(pasta=pasta, texto=texto + protocolo, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao,
-                              pastas_extras=extras)
+                              pastas_extras=extras, ao_sessao=lambda s: self._anotar_sessao_em_andamento(etapa["id"], s))
         resultado = self.rodar_no_rodizio(pedido, video["perfil_id"], registrar)
         if not resultado.ok:
             raise FalhaDaEtapa(resultado.mensagem or "O Claude terminou com erro.")

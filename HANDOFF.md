@@ -226,6 +226,9 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o painel marca `laco` no projeto do Short, e o motor acaba 0,35 s depois da última palavra, funde os últimos 0,4 s no primeiro quadro e emenda a música;
        - a revisão do desenho passa a conferir o rótulo na palavra que nomeia (o "mar frio" do El Niño);
        - skills dos canais: Roma v5, Lupa v4.
+     - 12/11, **tarefa 77, as quedas** (o quadro-chave do vídeo 04 do Lupa caiu duas vezes sem internet; "fechar sem querer ou queda de energia"):
+       - quando a internet cai, o painel espera 30, 60, 120 e 240 s e continua a mesma conversa do Claude;
+       - a conversa fica anotada assim que começa, e o painel que fechou ou a luz que caiu continuam de onde pararam na próxima abertura.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

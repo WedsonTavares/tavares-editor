@@ -362,6 +362,8 @@ class ClaudeFalso:
 
     def rodar(self, pedido, ao_evento):
         from servidor.claude import ResultadoClaude
+        if self.parado.is_set():  # como o executor de verdade: com o painel fechando, não começa outro Claude
+            return ResultadoClaude(ok=False, mensagem="O painel está fechando.")
         if "confira o que você desenhou" in pedido.texto:
             return self._revisar(pedido)
         cenario = self.cenarios[min(len(self.chamadas), len(self.cenarios) - 1)]
@@ -393,7 +395,14 @@ class ClaudeFalso:
                                    skills=["humanizer"] if cenario == "humaniza" else [])
         ao_evento("Lendo o contexto do canal e do vídeo")
         if cenario == "lento":
+            if getattr(pedido, "ao_sessao", None):  # 12/11: a conversa começou (o evento "init" do Claude Code)
+                pedido.ao_sessao("sessao-1")
             self.liberar.wait(10)
+            if self.parado.is_set():  # o painel fechou no meio: o Claude de verdade sai sem terminar
+                return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude saiu sem terminar (código 1).")
+        if cenario == "rede":  # 12/11: a internet caiu no meio (o quadro-chave do vídeo 04 do Lupa)
+            return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="API Error: Connection dropped (ECONNRESET). "
+                                   "A VPN, firewall, or security software can cause this.")
         if cenario == "falha":
             return ResultadoClaude(ok=False, sessao="sessao-1", mensagem="O Claude parou no meio.")
         if cenario.startswith("limite"):
