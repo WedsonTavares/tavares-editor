@@ -19,6 +19,7 @@ import { VersoesDeGancho } from "./Ganchos";
 import { tempo } from "./Basicos";
 import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
+import { doPerfilAberto } from "../perfil";
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -112,7 +113,7 @@ function AvisoDeFilaPausada() {
   return (
     <div className="aviso-caixa">
       <span>Tem etapa na fila, mas a fila está pausada (ela sempre abre assim, para nada rodar sem você).</span>
-      <button className="botao principal" onClick={() => api.POST("/api/fila/retomar")}><Play size={14} /> Retomar a fila</button>
+      <button className="botao principal" onClick={() => api.POST("/api/fila/retomar", { params: doPerfilAberto() })}><Play size={14} /> Retomar a fila</button>
     </div>
   );
 }
@@ -1111,7 +1112,7 @@ function Reprovar({ etapa, aoFechar }: { etapa: Etapa; aoFechar: () => void }) {
 export function useFila() {
   const [fila, setFila] = useState<SituacaoDaFila | null>(null);
   const carregar = useCallback(async () => {
-    const { data } = await api.GET("/api/fila");
+    const { data } = await api.GET("/api/fila", { params: doPerfilAberto() });  // tarefa 114: a pausa é a do perfil aberto
     if (data) setFila(data);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -1134,7 +1135,7 @@ export function Fila({ fila: filaInteira, video = null, canal = null, semTopo = 
   const [progresso, setProgresso] = useState<Record<number, { feito: number; total: number; falta_s?: number }>>({});
   useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
   useAoVivo(["progresso"], (e) => setProgresso((p) => ({ ...p, [e.dados.item as number]: e.dados as { feito: number; total: number; falta_s?: number } })));
-  const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar");
+  const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar", { params: doPerfilAberto() });
   const [erroDoBloco, setErroDoBloco] = useState<Record<number, string>>({});
   // só o bloco mais novo de cada etapa pode tentar de novo (os antigos ficam como histórico)
   const ultimoDaEtapa = ultimosDasEtapas(fila);

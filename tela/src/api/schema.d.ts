@@ -5664,7 +5664,9 @@ export interface operations {
     };
     ver_fila_api_fila_get: {
         parameters: {
-            query?: never;
+            query?: {
+                perfil_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5680,11 +5682,22 @@ export interface operations {
                     "application/json": components["schemas"]["SituacaoDaFila"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     pausar_api_fila_pausar_post: {
         parameters: {
-            query?: never;
+            query?: {
+                perfil_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5700,11 +5713,22 @@ export interface operations {
                     "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     retomar_api_fila_retomar_post: {
         parameters: {
-            query?: never;
+            query?: {
+                perfil_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5718,6 +5742,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

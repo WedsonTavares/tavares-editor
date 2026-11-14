@@ -1,6 +1,11 @@
 """Fila única (decisão Q11): um trabalho por vez para todos os perfis, porque a placa de vídeo é uma só.
 
 Ao abrir o painel, a fila começa pausada e o que ficou "rodando" volta para a fila.
+
+Tarefa 114 (pedido do Wedson em 14/11: "cliquei em retomar lá na Edilaine e começou a rodar o Chile [...] não pode
+interferir uma conta na outra"): cada perfil pausa e retoma o que é dele. O Retomar de um perfil solta só os itens dele;
+o dos outros continua esperando o Retomar de cada um. A placa continua uma só: um trabalho por vez. O pausar e o retomar
+sem perfil (o painel fechando, a atualização, e o Retomar de antes) valem para todos.
 Regras para não travar: a linha da fila nunca mexe no banco segurando a própria trava, toda passagem de
 estado confere o estado anterior (dois cliques não viram dois itens), e erro nenhum mata a fila.
 """
@@ -36,6 +41,8 @@ class Fila:
     def abrir(self) -> None:
         with self.banco.conexao() as con:
             con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada', '1')")
+            con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada_padrao', '1')")  # tarefa 114
+            con.execute("DELETE FROM ajuste WHERE chave LIKE 'fila_pausada:%'")
             con.execute("UPDATE item_fila SET estado = 'na_fila' WHERE estado = 'rodando'")
             con.execute("UPDATE etapa SET estado = 'na_fila' WHERE estado = 'rodando'")
         self._parar = False
@@ -56,14 +63,39 @@ class Fila:
             linha = con.execute("SELECT valor FROM ajuste WHERE chave = 'fila_pausada'").fetchone()
         return linha is None or linha["valor"] == "1"
 
-    def _marcar_pausa(self, pausada: bool) -> None:
+    def pausada_do(self, perfil_id: int) -> bool:
+        """Tarefa 114: se a fila deste perfil está parada (a de todos parada, ou a dele)."""
         with self.banco.conexao() as con:
-            con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada', ?)", ("1" if pausada else "0",))
-            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", {"pausada": pausada}))
+            return self._parado(con, perfil_id)
+
+    @staticmethod
+    def _parado(con, perfil_id: int) -> bool:
+        def valor(chave):
+            linha = con.execute("SELECT valor FROM ajuste WHERE chave = ?", (chave,)).fetchone()
+            return linha["valor"] if linha else None
+        if valor("fila_pausada") in (None, "1"):
+            return True
+        proprio = valor(f"fila_pausada:{perfil_id}")
+        return (proprio if proprio is not None else valor("fila_pausada_padrao") or "0") == "1"
+
+    def _marcar_pausa(self, pausada: bool, perfil_id: int | None = None) -> None:
+        with self.banco.conexao() as con:
+            if perfil_id is not None:  # tarefa 114: só a do perfil (retomar também solta a de todos, que abre parada)
+                con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES (?, ?)",
+                            (f"fila_pausada:{perfil_id}", "1" if pausada else "0"))
+                if not pausada:
+                    con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada', '0')")
+            else:
+                con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada', ?)", ("1" if pausada else "0",))
+                if not pausada:  # o Retomar de todos (o de antes): ninguém fica para trás
+                    con.execute("INSERT OR REPLACE INTO ajuste (chave, valor) VALUES ('fila_pausada_padrao', '0')")
+                    con.execute("DELETE FROM ajuste WHERE chave LIKE 'fila_pausada:%'")
+            aviso = {"pausada": pausada, **({"perfil_id": perfil_id} if perfil_id is not None else {})}
+            con.depois_de_gravar.append(lambda: self.eventos.publicar("fila", aviso))
             con.depois_de_gravar.append(self._acordar.set)
 
-    def pausar(self) -> None:
-        self._marcar_pausa(True)
+    def pausar(self, perfil_id: int | None = None) -> None:
+        self._marcar_pausa(True, perfil_id)
 
     def etapa_rodando(self) -> str | None:
         """O nome da etapa que a fila está rodando agora, se houver."""
@@ -71,8 +103,8 @@ class Fila:
             linha = con.execute("SELECT e.nome FROM item_fila i JOIN etapa e ON e.id = i.etapa_id WHERE i.estado = 'rodando'").fetchone()
         return linha["nome"] if linha else None
 
-    def retomar(self) -> None:
-        self._marcar_pausa(False)
+    def retomar(self, perfil_id: int | None = None) -> None:
+        self._marcar_pausa(False, perfil_id)
 
     def enfileirar(self, con, perfil_id: int, etapa_id: int, log: str) -> int:
         """Grava o item na transação de quem chama; a fila só acorda depois que ela for gravada."""
@@ -102,6 +134,8 @@ class Fila:
     def _proximo(self) -> dict | None:
         with self.banco.conexao() as con:
             for linha in con.execute("SELECT * FROM item_fila WHERE estado = 'na_fila' ORDER BY id").fetchall():
+                if self._parado(con, linha["perfil_id"]):  # tarefa 114: o perfil parado espera o Retomar dele
+                    continue
                 if con.execute("UPDATE item_fila SET estado = 'rodando' WHERE id = ? AND estado = 'na_fila'",
                                (linha["id"],)).rowcount:
                     return dict(linha)

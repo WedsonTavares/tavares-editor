@@ -1088,7 +1088,7 @@ def rotas(ctx) -> APIRouter:
 
     # -------------------------------------------------------------- fila
     @r.get("/fila", response_model=SituacaoDaFila)
-    def ver_fila():
+    def ver_fila(perfil_id: int | None = None):
         with ctx.banco.conexao() as con:
             # o que espera e o que roda, mais a rodada mais nova de cada etapa (a falha antiga sai quando a etapa roda de novo)
             linhas = con.execute(
@@ -1102,16 +1102,17 @@ def rotas(ctx) -> APIRouter:
                 " ORDER BY i.id").fetchall()
         from servidor.etapas import POR_CHAVE
         itens = [ItemDaFila(**dict(l), trabalho=POR_CHAVE[l["chave"]].trabalho) for l in linhas]
-        return SituacaoDaFila(pausada=ctx.fila.pausada, itens=itens)
+        # tarefa 114: com o perfil, a pausa é a dele (cada perfil pausa e retoma o que é seu)
+        return SituacaoDaFila(pausada=ctx.fila.pausada if perfil_id is None else ctx.fila.pausada_do(perfil_id), itens=itens)
 
     @r.post("/fila/pausar", response_model=Ok)
-    def pausar():
-        ctx.fila.pausar()
+    def pausar(perfil_id: int | None = None):
+        ctx.fila.pausar(perfil_id)
         return Ok()
 
     @r.post("/fila/retomar", response_model=Ok)
-    def retomar():
-        ctx.fila.retomar()
+    def retomar(perfil_id: int | None = None):
+        ctx.fila.retomar(perfil_id)
         return Ok()
 
     @r.delete("/fila/{item_id}", response_model=Ok)

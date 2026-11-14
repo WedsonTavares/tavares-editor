@@ -3017,6 +3017,24 @@
         ],
         "summary": "Ver Fila",
         "operationId": "ver_fila_api_fila_get",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Perfil Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3024,6 +3042,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SituacaoDaFila"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3038,6 +3066,24 @@
         ],
         "summary": "Pausar",
         "operationId": "pausar_api_fila_pausar_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Perfil Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3045,6 +3091,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3059,6 +3115,24 @@
         ],
         "summary": "Retomar",
         "operationId": "retomar_api_fila_retomar_post",
+        "parameters": [
+          {
+            "name": "perfil_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Perfil Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3066,6 +3140,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }

@@ -7,8 +7,7 @@ import { Estudio } from "./componentes/Estudio";
 import { PainelDesligado } from "./componentes/PainelDesligado";
 import { QuemEstaUsando } from "./componentes/QuemEstaUsando";
 import { type Medidas, useEscala, useMedidas } from "./layout";
-
-const CHAVE_PERFIL = "tavares-perfil";
+import { CHAVE_PERFIL, lerPerfilDaSessao } from "./perfil";
 const SINAL_MS = 5000;
 
 /** Sinal de vida enquanto a janela está aberta, mesmo minimizada (o Worker não é freado pelo Chrome). */
@@ -62,14 +61,6 @@ function Divisoria({ area, orientacao, rotulo, aoArrastar, aoTeclar, aoRestaurar
          style={{ gridArea: area }} onPointerDown={aoArrastar} onKeyDown={aoTeclar} onDoubleClick={aoRestaurar}
          title="Arraste para mudar o tamanho. Dois cliques voltam ao tamanho padrão." />
   );
-}
-
-function lerPerfilDaSessao(): Perfil | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(CHAVE_PERFIL) ?? "null");
-  } catch {
-    return null;
-  }
 }
 
 const aoPerderOServidor = (setDesligado: (v: boolean) => void) => () => setDesligado(true);
