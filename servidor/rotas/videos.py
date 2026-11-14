@@ -9,7 +9,7 @@ from pydantic import BaseModel, field_validator, model_validator
 
 from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal, takes
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor.estudio import novo_video
+from servidor.estudio import normalizar, novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
 from servidor.etapas import EtapaRecusada
 from servidor import ficha_de_seo
@@ -757,6 +757,39 @@ def rotas(ctx) -> APIRouter:
         if video["jeito"] != "material":
             raise HTTPException(409, "Este vídeo é de pauta: o material só entra no vídeo criado com \"Com o meu material\".")
         return Path(video["pasta"])
+
+    class PastaDoMaterial(BaseModel):
+        pasta: str
+
+    class MaterialDaPasta(BaseModel):  # tarefa 113: o que veio da pasta escolhida
+        vieram: list[str]
+        ja_estavam: list[str]
+        ignorados: list[str]
+        na_fila: bool  # a 6M entrou na fila
+
+    @r.post("/videos/{video_id}/material/pasta", response_model=MaterialDaPasta)
+    async def material_da_pasta(video_id: int, pedido: PastaDoMaterial):
+        """Tarefa 113: escolher uma pasta põe cada arquivo no seu campo (pelas subpastas do padrão da Edilaine ou pela
+        extensão), sem copiar (link no mesmo disco), e põe a 6M na fila. Só a pasta escolhida na janela do painel."""
+        video = linha_do_video(video_id)
+        pasta = material_ou_erro(video_id, video)
+        origem = normalizar(Path(pedido.pasta))
+        if origem not in ctx.pastas_escolhidas:
+            raise HTTPException(403, "Escolha a pasta pelo botão \"Escolher a pasta do material\", que abre a janela de pastas.")
+        if not origem.is_dir():
+            raise HTTPException(404, f"A pasta {origem} não existe mais.")
+        trazido = await run_in_threadpool(material.importar_pasta, pasta, origem)
+        na_fila = False
+        if trazido["vieram"]:
+            contexto.anexar(pasta, f"Material trazido da pasta {origem}: {len(trazido['vieram'])} arquivo(s).")
+            seis = next((e for e in ctx.etapas.do_video(video_id) if e["chave"] == "material"), None)
+            if seis:
+                try:
+                    ctx.etapas.rodar(seis["id"])
+                    na_fila = True
+                except EtapaRecusada:
+                    pass  # a 6M já está na fila ou rodando: ela mede o que chegou
+        return MaterialDaPasta(**trazido, na_fila=na_fila)
 
     @r.get("/videos/{video_id}/material", response_model=MaterialDoVideo)
     def ver_material(video_id: int):

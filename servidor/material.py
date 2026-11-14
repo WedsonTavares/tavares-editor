@@ -67,6 +67,86 @@ def compartilhado(pasta_video: Path) -> bool:
     return (pasta_video / COMPARTILHADO).is_file()
 
 
+# tarefa 113: o material numa pasta só. As subpastas do padrão da Edilaine (e os nomes parecidos) dizem o campo de cada
+# arquivo; fora delas, vale a extensão. A gameplay é gravação sem fala: a 6M mede e não transcreve o som do jogo.
+SEM_FALA = "sem-fala.json"
+SUBPASTAS = (
+    (("video_jogo", "videos_jogo", "gameplay", "jogo"), "gravacoes", True),
+    (("video_apresentadora", "apresentadora", "camera", "gravacoes"), "gravacoes", False),
+    (("audio_voz", "voz", "narracao", "audio", "audios"), "audios", False),
+    (("fotos_e_prints", "fotos", "prints", "imagens"), "fotos", False),
+    (("musica", "musicas", "trilha"), "musicas", False),
+    (("efeitos_sonoros", "efeitos", "sons", "legendas_srt", "legendas", "outros"), "outros", False),
+)
+EXTENSOES_DE_OUTROS = (".srt", ".vtt", ".ass")  # a legenda vem junto; documento e planilha ficam de fora
+NAO_E_MATERIAL = ("desktop.ini", "thumbs.db")
+PROFUNDIDADE_DA_PASTA = 4
+
+
+def _nome_simples(nome: str) -> str:
+    import unicodedata
+    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", sem_acento).strip("_")
+
+
+def _campo(origem: Path, arquivo: Path) -> tuple[str | None, bool]:
+    """O campo do arquivo (e se é gravação sem fala), pela subpasta mais perto dele; senão, pela extensão."""
+    for pasta in arquivo.relative_to(origem).parents:
+        nome = _nome_simples(pasta.name)
+        for nomes, campo, sem_fala_ in SUBPASTAS:
+            if nome in nomes:
+                return campo, sem_fala_
+    ext = arquivo.suffix.lower()
+    if ext in EXTENSOES_DE_OUTROS:
+        return "outros", False
+    for campo in ("gravacoes", "audios", "fotos"):
+        if ext in EXTENSOES[campo]:
+            return campo, False
+    return (None, False)
+
+
+def sem_fala(pasta_video: Path) -> set[str]:
+    """As gravações sem fala do material ("gravacoes/jogo.mp4"): a 6M mede e não transcreve."""
+    try:
+        return set(json.loads((pasta_do_material(pasta_video) / SEM_FALA).read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def importar_pasta(pasta_video: Path, origem: Path) -> dict:
+    """Põe no material tudo o que está na pasta escolhida, cada arquivo no seu campo. O arquivo vem por link no mesmo
+    disco (sem ocupar espaço de novo) ou por cópia, e nada é sobrescrito: o nome que já está no campo fica como está."""
+    import shutil
+    base = pasta_do_material(pasta_video)
+    vieram, ja_estavam, ignorados, sem_fala_novos = [], [], [], []
+    arquivos = sorted(a for a in origem.rglob("*") if a.is_file() and len(a.relative_to(origem).parts) <= PROFUNDIDADE_DA_PASTA)
+    for arquivo in arquivos:
+        relativo = arquivo.relative_to(origem).as_posix()
+        if arquivo.name.startswith(".") or arquivo.name.lower() in NAO_E_MATERIAL or arquivo.name.endswith(".enviando"):
+            continue
+        campo, e_gameplay = _campo(origem, arquivo)
+        if campo is None:
+            ignorados.append(relativo)
+            continue
+        destino = base / campo / arquivo.name
+        chave = f"{campo}/{arquivo.name}"
+        if destino.exists():
+            ja_estavam.append(chave)
+            continue
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(arquivo, destino)
+        except OSError:  # outro disco, ou um sistema de arquivos sem link
+            shutil.copy2(arquivo, destino)
+        vieram.append(chave)
+        if e_gameplay:
+            sem_fala_novos.append(chave)
+    if sem_fala_novos:
+        (base / SEM_FALA).write_text(json.dumps(sorted(sem_fala(pasta_video) | set(sem_fala_novos)), ensure_ascii=False),
+                                     encoding="utf-8")
+    return {"vieram": vieram, "ja_estavam": ja_estavam, "ignorados": ignorados}
+
+
 def gravar_midia_comum(pasta_video: Path, pasta_comum: Path) -> None:
     """Anota em material/ onde fica a mídia comum do perfil (a 6M anota; o roteiro e o motor leem)."""
     destino = pasta_do_material(pasta_video) / MIDIA_COMUM_ANOTADA
@@ -334,6 +414,7 @@ def medir_e_transcrever(pasta_video: Path, transcrever_palavras, registrar) -> d
         raise MaterialRecusado("Ainda não há material: envie as gravações, áudios ou fotos na aba Material e rode de novo.")
     pasta_transcricoes = pasta_do_material(pasta_video) / TRANSCRICOES
     pasta_transcricoes.mkdir(exist_ok=True)
+    sem_fala_ = sem_fala(pasta_video)  # tarefa 113: a gameplay (o som do jogo não é fala)
     for n, (tipo, arquivo) in enumerate(arquivos, start=1):
         chave, assinatura = _chave(tipo, arquivo), _assinatura(arquivo)
         if antes.get(chave, {}).get("assinatura") == assinatura:
@@ -341,7 +422,7 @@ def medir_e_transcrever(pasta_video: Path, transcrever_palavras, registrar) -> d
             continue
         registrar(f"Medindo {n}/{len(arquivos)}: {chave}")
         info = {**medir(arquivo), "assinatura": assinatura, "fala": False, "palavras": 0}
-        if tipo in COM_FALA and info["tem_som"]:
+        if tipo in COM_FALA and info["tem_som"] and chave not in sem_fala_:
             registrar(f"Transcrevendo {chave} (as falas, com o tempo de cada palavra)...")
             with tempfile.TemporaryDirectory() as tmp:
                 wav = Path(tmp) / "som.wav"

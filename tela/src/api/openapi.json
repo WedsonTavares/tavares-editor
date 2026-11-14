@@ -1883,6 +1883,59 @@
         }
       }
     },
+    "/api/videos/{video_id}/material/pasta": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Material Da Pasta",
+        "description": "Tarefa 113: escolher uma pasta põe cada arquivo no seu campo (pelas subpastas do padrão da Edilaine ou pela\nextensão), sem copiar (link no mesmo disco), e põe a 6M na fila. Só a pasta escolhida na janela do painel.",
+        "operationId": "material_da_pasta_api_videos__video_id__material_pasta_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastaDoMaterial"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDaPasta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/{video_id}/material": {
       "get": {
         "tags": [
@@ -7350,6 +7403,43 @@
         ],
         "title": "ListaDeProgramas"
       },
+      "MaterialDaPasta": {
+        "properties": {
+          "vieram": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Vieram"
+          },
+          "ja_estavam": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ja Estavam"
+          },
+          "ignorados": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignorados"
+          },
+          "na_fila": {
+            "type": "boolean",
+            "title": "Na Fila"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vieram",
+          "ja_estavam",
+          "ignorados",
+          "na_fila"
+        ],
+        "title": "MaterialDaPasta"
+      },
       "MaterialDoVideo": {
         "properties": {
           "pasta": {
@@ -8140,6 +8230,19 @@
           "pronta"
         ],
         "title": "ParteDaNarracao"
+      },
+      "PastaDoMaterial": {
+        "properties": {
+          "pasta": {
+            "type": "string",
+            "title": "Pasta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pasta"
+        ],
+        "title": "PastaDoMaterial"
       },
       "PastaEscolhida": {
         "properties": {

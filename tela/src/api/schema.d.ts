@@ -671,6 +671,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/material/pasta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Material Da Pasta
+         * @description Tarefa 113: escolher uma pasta põe cada arquivo no seu campo (pelas subpastas do padrão da Edilaine ou pela
+         *     extensão), sem copiar (link no mesmo disco), e põe a 6M na fila. Só a pasta escolhida na janela do painel.
+         */
+        post: operations["material_da_pasta_api_videos__video_id__material_pasta_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/{video_id}/material": {
         parameters: {
             query?: never;
@@ -2532,6 +2553,17 @@ export interface components {
             /** Programas */
             programas: components["schemas"]["SituacaoDoPrograma"][];
         };
+        /** MaterialDaPasta */
+        MaterialDaPasta: {
+            /** Vieram */
+            vieram: string[];
+            /** Ja Estavam */
+            ja_estavam: string[];
+            /** Ignorados */
+            ignorados: string[];
+            /** Na Fila */
+            na_fila: boolean;
+        };
         /** MaterialDoVideo */
         MaterialDoVideo: {
             /** Pasta */
@@ -2811,6 +2843,11 @@ export interface components {
              * @default 0
              */
             versao?: number;
+        };
+        /** PastaDoMaterial */
+        PastaDoMaterial: {
+            /** Pasta */
+            pasta: string;
         };
         /** PastaEscolhida */
         PastaEscolhida: {
@@ -4846,6 +4883,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CriandoAsVersoes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    material_da_pasta_api_videos__video_id__material_pasta_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastaDoMaterial"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDaPasta"];
                 };
             };
             /** @description Validation Error */

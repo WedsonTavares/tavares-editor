@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, ExternalLink, FolderOpen, FolderDown, LoaderCircle, Upload } from "lucide-react";
+import { CircleCheck, CircleX, ExternalLink, FolderInput, FolderOpen, FolderDown, LoaderCircle, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { abrirPasta, api, mensagemDeErro, token, type ListaDaFicha, type MaterialDoVideo, type Video } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -141,6 +141,25 @@ export function MaterialDoVideo({ video }: { video: Video }) {
     }
   };
 
+  // tarefa 113: o material numa pasta só. A janela de pastas escolhe; o painel separa cada arquivo no seu campo
+  const [trazendoPasta, setTrazendoPasta] = useState(false);
+  const [daPasta, setDaPasta] = useState("");
+  const escolherAPasta = async () => {
+    setErros([]); setDaPasta("");
+    const { data: escolha } = await api.POST("/api/sistema/escolher-pasta", { body: { sugestao: null } });
+    if (!escolha?.pasta) return;
+    setTrazendoPasta(true);
+    const { data, error } = await api.POST("/api/videos/{video_id}/material/pasta", {
+      params: { path: { video_id: video.id } }, body: { pasta: escolha.pasta } });
+    setTrazendoPasta(false);
+    if (error || !data) { setErros([mensagemDeErro(error)]); return; }
+    const partes = [`${data.vieram.length} arquivo(s) separados nos campos`];
+    if (data.ja_estavam.length) partes.push(`${data.ja_estavam.length} já estavam aqui`);
+    if (data.ignorados.length) partes.push(`ficaram de fora (não são vídeo, áudio, foto nem legenda): ${data.ignorados.slice(0, 4).join(", ")}${data.ignorados.length > 4 ? "…" : ""}`);
+    setDaPasta(`${partes.join("; ")}.${data.na_fila ? " A 6M (Material) entrou na fila: se a fila estiver pausada, clique em Retomar." : ""}`);
+    carregar();
+  };
+
   const abrirAPasta = async () => {
     const erro = material && await abrirPasta(material.pasta);
     if (erro) setErros([erro]);
@@ -149,9 +168,21 @@ export function MaterialDoVideo({ video }: { video: Video }) {
   const itens = material?.itens ?? [];
   return (
     <div className="area-corpo material">
+      {!material?.compartilhado && (
+        <div className="linha material-topo">
+          <button type="button" className="botao principal" onClick={escolherAPasta} disabled={!material || trazendoPasta}
+                  title="Escolha a pasta com tudo do vídeo: o painel separa cada arquivo no campo dele, sem copiar">
+            {trazendoPasta ? <LoaderCircle size={14} className="girando" /> : <FolderInput size={14} />} Escolher a pasta do material
+          </button>
+          <p className="dica">Uma pasta só, com tudo do vídeo: a gameplay em video_jogo, a câmera em video_apresentadora, a voz em
+            audio_voz, as imagens em fotos_e_prints, a trilha em musica e os sons em efeitos_sonoros (ou tudo solto: o painel
+            separa pela extensão). Nada é copiado, e a 6M já entra na fila.</p>
+        </div>
+      )}
+      {daPasta && <p className="dica sucesso-texto">{daPasta}</p>}
       <div className="linha material-topo">
         <p className="dica">
-          Arraste cada arquivo no campo do tipo dele, ou ponha direto na pasta pelo Explorer. Depois, rode a etapa 6M (Material),
+          Ou arraste cada arquivo no campo do tipo dele, ou ponha direto na pasta pelo Explorer. Depois, rode a etapa 6M (Material),
           no Inspetor: ela mede tudo e transcreve as falas com o tempo de cada palavra.
         </p>
         <button type="button" className="botao" onClick={abrirAPasta} disabled={!material}><FolderOpen size={14} /> Abrir pasta</button>
