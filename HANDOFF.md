@@ -285,6 +285,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
      - 13/11, **tarefa 95, o like do Atlas 2.0** ("o pedido de like via emoji ali tá feio"; dos três modelos, "eu gostei mais do estilo 3"):
        - no 2.0, o `curtir` vira os botões redondos do aplicativo, na lateral direita, com o polegar, o sino e a mãozinha 3D (assets/curtir_3d, Fluent Emoji, MIT);
        - a mãozinha toca um e depois o outro: o círculo fica vermelho com uma onda, o polegar pula com o "+1" e o sino toca; nos outros visuais, o botão é o de sempre.
+     - 13/11, **tarefa 96, manter como está** (o vídeo 05 do Lupa: "falei para não mexer [...] e rodou tudo de novo"):
+       - a Conversa não chega às etapas, e com pergunta pendente o Aprovar não valia: responder era o único jeito de destravar, e toda resposta roda a etapa de novo;
+       - agora, a etapa parada com perguntas que já tem o resultado pronto (no Ajustes, o vídeo final) tem "Manter como está e aprovar", no cartão da etapa e no formulário das perguntas: as perguntas ficam descartadas, nada roda, e a etapa é aprovada;
+       - a Conversa indica esse botão quando o Wedson diz para não mexer.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

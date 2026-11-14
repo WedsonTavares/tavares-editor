@@ -132,6 +132,11 @@ class Etapa(BaseModel):
     pela_aba: str | None = None  # a etapa começa pela sua decisão nessa aba do vídeo (a 12, na aba Métricas)
     comentario: str | None = None
     mensagem: str | None = None
+    pode_manter: bool = False  # tarefa 96: parada com perguntas e com o resultado pronto: dá para manter como está
+
+
+class PerguntasDaEtapa(Perguntas):
+    pode_manter: bool = False  # tarefa 96: o formulário mostra "Manter como está e aprovar"
 
 
 class VozConfirmada(BaseModel):
@@ -948,12 +953,22 @@ def rotas(ctx) -> APIRouter:
         except EtapaRecusada as e:
             raise _recusa(e) from e
 
-    @r.get("/etapas/{etapa_id}/perguntas", response_model=Perguntas)
+    @r.get("/etapas/{etapa_id}/perguntas", response_model=PerguntasDaEtapa)
     def ver_perguntas(etapa_id: int):
         try:
-            return ctx.etapas.perguntas_da_etapa(etapa_id)
+            pendentes = ctx.etapas.perguntas_da_etapa(etapa_id)
         except EtapaRecusada as e:
             raise _recusa(e) from e
+        return PerguntasDaEtapa(perguntas=pendentes.perguntas, pode_manter=ctx.etapas.pode_manter(etapa_id))
+
+    @r.post("/etapas/{etapa_id}/manter", response_model=Ok)
+    def manter(etapa_id: int):
+        """Tarefa 96: a etapa parada com perguntas fica como está e é aprovada, sem rodar de novo."""
+        try:
+            ctx.etapas.manter(etapa_id)
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
+        return Ok()
 
     @r.post("/etapas/{etapa_id}/responder", response_model=Ok)
     def responder(etapa_id: int, pedido: Respostas):

@@ -2665,7 +2665,50 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Perguntas"
+                  "$ref": "#/components/schemas/PerguntasDaEtapa"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/etapas/{etapa_id}/manter": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Manter",
+        "description": "Tarefa 96: a etapa parada com perguntas fica como está e é aprovada, sem rodar de novo.",
+        "operationId": "manter_api_etapas__etapa_id__manter_post",
+        "parameters": [
+          {
+            "name": "etapa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Etapa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
                 }
               }
             }
@@ -6358,6 +6401,11 @@
               }
             ],
             "title": "Mensagem"
+          },
+          "pode_manter": {
+            "type": "boolean",
+            "title": "Pode Manter",
+            "default": false
           }
         },
         "type": "object",
@@ -8477,7 +8525,7 @@
         ],
         "title": "PerguntaPendente"
       },
-      "Perguntas": {
+      "PerguntasDaEtapa": {
         "properties": {
           "perguntas": {
             "items": {
@@ -8485,13 +8533,18 @@
             },
             "type": "array",
             "title": "Perguntas"
+          },
+          "pode_manter": {
+            "type": "boolean",
+            "title": "Pode Manter",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "perguntas"
         ],
-        "title": "Perguntas"
+        "title": "PerguntasDaEtapa"
       },
       "Pesquisa": {
         "properties": {

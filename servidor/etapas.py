@@ -318,7 +318,8 @@ class Etapas:
                                  (video_id,)).fetchall()
             estilo = con.execute("SELECT c.estilo FROM video v JOIN canal c ON c.id = v.canal_id WHERE v.id = ?",
                                  (video_id,)).fetchone()
-        return [self._para_a_tela(dict(l), estilo["estilo"] if estilo else "") for l in linhas]
+            alvos = {l["id"]: self._alvo(con, dict(l)) for l in linhas if l["estado"] == "esperando_resposta"}
+        return [self._para_a_tela(dict(l), estilo["estilo"] if estilo else "", alvos.get(l["id"])) for l in linhas]
 
     def do_canal(self, canal_id: int) -> list[dict]:
         """As etapas 3 a 5 do canal. Canal criado antes delas existirem ganha as etapas na primeira leitura."""
@@ -330,7 +331,8 @@ class Etapas:
                 self.criar_do_canal(con, canal_id)
             linhas = con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'canal' AND alvo_id = ? ORDER BY numero",
                                  (canal_id,)).fetchall()
-        return [self._para_a_tela(dict(l), canal["estilo"]) for l in linhas]
+            alvos = {l["id"]: self._alvo(con, dict(l)) for l in linhas if l["estado"] == "esperando_resposta"}
+        return [self._para_a_tela(dict(l), canal["estilo"], alvos.get(l["id"])) for l in linhas]
 
     def criar_do_canal(self, con, canal_id: int) -> None:
         for d in ETAPAS_DO_CANAL:
@@ -341,11 +343,55 @@ class Etapas:
         """A primeira etapa do vídeo que ainda não terminou (None: todas feitas)."""
         return next((e for e in self.do_video(video_id) if e["estado"] != "concluida"), None)
 
-    def _para_a_tela(self, e: dict, estilo: str) -> dict:
+    def _para_a_tela(self, e: dict, estilo: str, alvo: dict | None = None) -> dict:
         d = POR_CHAVE[e["chave"]]
         return {**e, "rotulo": d.rotulo or str(d.numero), "aprovacao": d.aprovacao, "trabalho": d.trabalho,
                 "confirma_voz": d.confirma_voz, "pela_aba": d.pela_aba,
-                "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo)}
+                "disponivel": d.chave in self.executores and self.suportada(d.chave, estilo),
+                "pode_manter": bool(alvo) and e["estado"] == "esperando_resposta" and self._tem_resultado(e, alvo)}
+
+    def _tem_resultado(self, etapa: dict, alvo: dict) -> bool:
+        """Tarefa 96: a etapa que você aprova e que já entregou o resultado dela (no Ajustes, o vídeo final; nas outras,
+        os arquivos que ela entrega), para manter como está sem responder às perguntas."""
+        d = POR_CHAVE[etapa["chave"]]
+        if not d.aprovacao:
+            return False
+        pasta = Path(alvo["pasta"])
+        try:
+            if d.chave == "ajustes":
+                return self._tem_video_final(alvo)
+        except (OSError, ValueError, KeyError):
+            return False
+        return bool(d.saidas) and all((pasta / nome).exists() for nome in d.saidas)
+
+    def pode_manter(self, etapa_id: int) -> bool:
+        """Tarefa 96: a etapa está parada com perguntas e já tem o resultado pronto."""
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            alvo = self._alvo(con, etapa)
+        return etapa["estado"] == "esperando_resposta" and self._tem_resultado(etapa, alvo)
+
+    def manter(self, etapa_id: int) -> None:
+        """Tarefa 96 (13/11, o vídeo 05 do Lupa no Mapa: "falei para não mexer [...] e rodou tudo de novo"): a etapa parou
+        com perguntas, e você quer o resultado de agora como está. As perguntas vão para perguntas/ como descartadas, nada
+        roda de novo, e a etapa é aprovada (a seguinte é liberada). Responder continua rodando a etapa, como sempre."""
+        with self.ctx.banco.conexao() as con:
+            etapa = self._ler(con, etapa_id)
+            alvo = self._alvo(con, etapa)
+            if etapa["estado"] != "esperando_resposta":
+                raise EtapaRecusada(f"A etapa {etapa['nome']} não está parada com perguntas.")
+            if not self._tem_resultado(etapa, alvo):
+                raise EtapaRecusada(f"A etapa {etapa['nome']} ainda não tem um resultado para manter: responda às perguntas.")
+            pasta = Path(alvo["pasta"])
+            if not self._mudar(con, etapa, "esperando_aprovacao", de=("esperando_resposta",), retomar=0, comentario=None,
+                               mensagem=None):
+                raise EtapaRecusada("Essas perguntas já foram respondidas.")
+            perguntas.descartar(pasta)
+            contexto.anexar(pasta, f"{alvo['perfil_nome']} manteve {etapa['nome']} como estava, sem responder às perguntas: "
+                                   "nada mudou.")
+        self._na_conversa(pasta, etapa, "voce", "Manter como está: as perguntas ficaram sem resposta e nada mudou.",
+                          tipo="respostas", etapa=etapa["nome"])
+        self.aprovar(etapa_id)
 
     def _ler(self, con, etapa_id: int) -> dict:
         e = con.execute("SELECT * FROM etapa WHERE id = ?", (etapa_id,)).fetchone()

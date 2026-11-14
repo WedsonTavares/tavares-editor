@@ -962,6 +962,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/etapas/{etapa_id}/manter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manter
+         * @description Tarefa 96: a etapa parada com perguntas fica como está e é aprovada, sem rodar de novo.
+         */
+        post: operations["manter_api_etapas__etapa_id__manter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/etapas/{etapa_id}/responder": {
         parameters: {
             query?: never;
@@ -2244,6 +2264,11 @@ export interface components {
             comentario?: string | null;
             /** Mensagem */
             mensagem?: string | null;
+            /**
+             * Pode Manter
+             * @default false
+             */
+            pode_manter?: boolean;
         };
         /** EtapaDaConversa */
         EtapaDaConversa: {
@@ -2913,10 +2938,15 @@ export interface components {
             /** Perfil Id */
             perfil_id: number;
         };
-        /** Perguntas */
-        Perguntas: {
+        /** PerguntasDaEtapa */
+        PerguntasDaEtapa: {
             /** Perguntas */
             perguntas: components["schemas"]["Pergunta"][];
+            /**
+             * Pode Manter
+             * @default false
+             */
+            pode_manter?: boolean;
         };
         /** Pesquisa */
         Pesquisa: {
@@ -5352,7 +5382,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Perguntas"];
+                    "application/json": components["schemas"]["PerguntasDaEtapa"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manter_api_etapas__etapa_id__manter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                etapa_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
                 };
             };
             /** @description Validation Error */

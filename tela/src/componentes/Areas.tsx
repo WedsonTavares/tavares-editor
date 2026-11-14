@@ -840,7 +840,7 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
   useEffect(() => { setEtapas([]); carregar(); }, [carregar]);
   useAoVivo(["etapa"], (e) => { if (e.dados.alvo_tipo === alvo.tipo && e.dados.alvo_id === alvo.id) carregar(); });
 
-  const acao = async (etapa: Etapa, qual: "rodar" | "aprovar" | "refazer") => {
+  const acao = async (etapa: Etapa, qual: "rodar" | "aprovar" | "refazer" | "manter") => {
     setErro("");
     const { error } = await api.POST(`/api/etapas/{etapa_id}/${qual}`, { params: { path: { etapa_id: etapa.id } } });
     if (error) setErro(mensagemDeErro(error));
@@ -900,6 +900,12 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
                 {e.estado === "esperando_resposta" && (
                   <button className="botao principal" onClick={aoConversar} title="As perguntas ficam na Conversa do vídeo">
                     <MessageCircleQuestion size={14} /> Responder perguntas
+                  </button>
+                )}
+                {e.estado === "esperando_resposta" && e.pode_manter && (  /* tarefa 96 */
+                  <button className="botao" onClick={() => acao(e, "manter")}
+                          title="Aprova o resultado de agora sem responder às perguntas: nada roda de novo e a etapa seguinte é liberada">
+                    <Check size={14} /> Manter como está e aprovar
                   </button>
                 )}
                 {e.estado === "esperando_aprovacao" && (

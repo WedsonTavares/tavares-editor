@@ -17,12 +17,14 @@ export function FormularioDePerguntas({ etapa, aoResponder }: { etapa: Etapa; ao
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [podeManter, setPodeManter] = useState(false);  // tarefa 96: a etapa já tem o resultado pronto
 
   useEffect(() => {
     setPerguntas([]); setErro("");
     api.GET("/api/etapas/{etapa_id}/perguntas", { params: { path: { etapa_id: etapa.id } } }).then(({ data, error }) => {
       if (error || !data) { setErro(mensagemDeErro(error)); return; }
       setPerguntas(data.perguntas);
+      setPodeManter(!!data.pode_manter);
       setRespostas(Object.fromEntries(data.perguntas.map((p) => [p.id, p.recomendacao])));
     });
   }, [etapa.id]);
@@ -33,6 +35,13 @@ export function FormularioDePerguntas({ etapa, aoResponder }: { etapa: Etapa; ao
       params: { path: { etapa_id: etapa.id } },
       body: aceitarTodas ? { aceitar_recomendacoes: true } : { respostas },
     });
+    setEnviando(false);
+    if (error) setErro(mensagemDeErro(error));
+    else aoResponder();
+  };
+  const manter = async () => {  // tarefa 96: sem responder, nada roda de novo e a etapa é aprovada
+    setEnviando(true);
+    const { error } = await api.POST("/api/etapas/{etapa_id}/manter", { params: { path: { etapa_id: etapa.id } } });
     setEnviando(false);
     if (error) setErro(mensagemDeErro(error));
     else aoResponder();
@@ -72,7 +81,17 @@ export function FormularioDePerguntas({ etapa, aoResponder }: { etapa: Etapa; ao
         <button className="botao principal" onClick={() => enviar(true)} disabled={!perguntas.length || enviando}>
           <Check size={14} /> Aceitar todas as recomendações
         </button>
+        {podeManter && (
+          <button className="botao" onClick={manter} disabled={enviando}
+                  title="Aprova o resultado de agora sem responder: nada roda de novo e a etapa seguinte é liberada">
+            <Check size={14} /> Manter como está e aprovar
+          </button>
+        )}
       </div>
+      {podeManter && (
+        <p className="dica">Responder (ou aceitar as recomendações) roda a etapa de novo com a resposta. Para não mexer em nada,
+          use "Manter como está e aprovar".</p>
+      )}
     </>
   );
 }

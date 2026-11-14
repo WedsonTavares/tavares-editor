@@ -74,11 +74,29 @@ def guardar_respostas(pasta: Path, perguntas: Perguntas, respostas: dict[str, st
     """Guarda a rodada (perguntas e respostas) em perguntas/ e tira o perguntas.json da pasta do vídeo."""
     destino = pasta / PASTA
     destino.mkdir(exist_ok=True)
-    rodada = 1 + len(list(destino.glob("rodada-*-respostas.json")))
+    rodada = _proxima_rodada(destino)
     (pasta / ARQUIVO).replace(destino / f"rodada-{rodada:02d}-perguntas.json")
     arquivo = destino / f"rodada-{rodada:02d}-respostas.json"
     arquivo.write_text(json.dumps(respostas, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return arquivo
+
+
+def _proxima_rodada(destino: Path) -> int:
+    """O número da rodada seguinte: as respondidas e as descartadas (tarefa 96) contam."""
+    return 1 + len(list(destino.glob("rodada-*-respostas.json"))) + len(list(destino.glob("rodada-*-descartada.json")))
+
+
+def descartar(pasta: Path) -> Path | None:
+    """Tarefa 96 (manter como está): as perguntas pendentes vão para perguntas/rodada-NN-descartada.json, sem resposta, e
+    o perguntas.json sai da pasta do vídeo. None se não havia perguntas."""
+    arq = pasta / ARQUIVO
+    if not arq.exists():
+        return None
+    destino = pasta / PASTA
+    destino.mkdir(exist_ok=True)
+    final = destino / f"rodada-{_proxima_rodada(destino):02d}-descartada.json"
+    arq.replace(final)
+    return final
 
 
 def ultimas_respostas(pasta: Path) -> Path | None:
