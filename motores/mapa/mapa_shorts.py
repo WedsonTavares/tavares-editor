@@ -43,6 +43,11 @@ import marca_dagua  # noqa: E402  (tarefa 41: a marca d'água do canal, a mesma 
 VOICESTUDIO = os.environ.get('TAVARES_VOICESTUDIO', 'http://127.0.0.1:3900')  # os testes apontam para um de mentira
 
 W, H, FPS = 1080, 1920, 30
+# Tarefa 98, o 3.0 (o vídeo longo deitado): o tamanho da tela vem do formato do projeto. BASE_W x BASE_H é a tela em pixels
+# de medida (a que S() converte), MEIO_X o meio dela; em pé, os Shorts, são os números de sempre.
+FORMATOS = {'em_pe': (1080, 1920), 'deitado': (1920, 1080)}
+BASE_W, BASE_H = FORMATOS['em_pe']
+MEIO_X = BASE_W // 2
 ESCALA = 1.0  # 0.5 no modo rápido
 
 # ----------------------------------------------------------------- utilidades
@@ -83,6 +88,25 @@ def hexcor(c, a=255):
     if isinstance(c, (list, tuple)):
         return tuple(c[:3]) + ((c[3],) if len(c) > 3 else (a,))
     c = c.lstrip('#'); return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a)
+
+def usar_formato(proj):
+    """Tarefa 98: a tela do projeto: "formato": "deitado" é 1920x1080 (o vídeo longo do 3.0); sem ele, a tela em pé."""
+    global BASE_W, BASE_H, MEIO_X, W, H, TELA, LARGURA_UTIL, MINIATURA
+    BASE_W, BASE_H = FORMATOS['deitado' if proj.get('formato') == 'deitado' else 'em_pe']
+    MEIO_X = BASE_W // 2
+    W, H = int(BASE_W * ESCALA), int(BASE_H * ESCALA)
+    TELA = (0, 0, BASE_W, BASE_H)
+    LARGURA_UTIL = BASE_W - 120
+    MINIATURA = (360, 640) if BASE_H > BASE_W else (640, 360)
+
+def deitado():
+    return BASE_W > BASE_H
+
+def Y(v):
+    """Tarefa 98: uma altura pensada na tela em pé (1920) na tela de agora: a mesma em pé, proporcional deitada."""
+    return v if BASE_H == 1920 else v * BASE_H / 1920
+
+Y_LEGENDA_DEITADA = 940  # px de 1080: a legenda perto do pé da tela, como nos vídeos longos
 
 def S(v):
     """Converte medida de tela (pensada em 1080x1920) para a resolução atual."""
@@ -484,7 +508,7 @@ class Mapa:
     def caixa(self, cam):
         lon, lat, zoom = cam
         cxp, cyp = self.proj(lon, lat)
-        vw = 3.0 * 1080 / zoom; vh = 3.0 * 1920 / zoom
+        vw = 3.0 * BASE_W / zoom; vh = 3.0 * BASE_H / zoom
         x0 = clamp(cxp - vw / 2, 0, self.BW - vw); y0 = clamp(cyp - vh / 2, 0, self.BH - vh)
         return x0, y0, vw, vh
 
@@ -635,8 +659,8 @@ class MapaSatelite(Mapa):
         self.cx = max(0.35, math.cos(math.radians(sum(c[1] for c in cams) / len(cams))))
         lons, lats = [], []
         for lon, lat, zoom in cams:
-            meia_l = 3.0 * 1080 / zoom / 2 / (self.cx * K_DO_ZOOM) * 1.3
-            meia_a = 3.0 * 1920 / zoom / 2 / K_DO_ZOOM * 1.3
+            meia_l = 3.0 * BASE_W / zoom / 2 / (self.cx * K_DO_ZOOM) * 1.3
+            meia_a = 3.0 * BASE_H / zoom / 2 / K_DO_ZOOM * 1.3
             lons += [lon - meia_l, lon + meia_l]; lats += [lat - meia_a, lat + meia_a]
         lon0, lon1 = max(-180.0, min(lons)), min(180.0, max(lons))
         lat0, lat1 = max(-85.0, min(lats)), min(85.0, max(lats))
@@ -656,7 +680,7 @@ class MapaSatelite(Mapa):
         lon, lat, zoom = cam
         fator = self.k / self.k_zoom
         cxp, cyp = self.proj(lon, lat)
-        vw = 3.0 * 1080 / zoom * fator; vh = 3.0 * 1920 / zoom * fator
+        vw = 3.0 * BASE_W / zoom * fator; vh = 3.0 * BASE_H / zoom * fator
         x0 = clamp(cxp - vw / 2, 0, max(0.0, self.BW - vw)); y0 = clamp(cyp - vh / 2, 0, max(0.0, self.BH - vh))
         return x0, y0, vw, vh
 
@@ -1469,7 +1493,8 @@ class Titulo(Elemento):
         atlas = no_atlas(self.mapa)  # tarefa 60: no Atlas, o título do GeoGlobeTales (o "1998"), em Montserrat
         nome_da_fonte = 'legenda' if atlas else 'titulo'
         f = fonte(nome_da_fonte, tam)
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 300)))
+        # tarefa 98: deitada, o título de duas linhas cabe com o meio em 210 (a altura proporcional, 169, cortava o alto)
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', 210 if deitado() else 300)))
         linhas = self.s['texto'].split('\n')
         larga = max(ImageDraw.Draw(Image.new('L', (1, 1))).textlength(ln, font=f) for ln in linhas)
         if larga > S(LARGURA_UTIL):  # texto comprido encolhe para caber (Short 07: o título encostava nas bordas)
@@ -1484,7 +1509,7 @@ class Titulo(Elemento):
         if atlas:
             colar(q, texto_moderno(self.s['texto'], f, hexcor(self.s.get('cor', '#ffffff'))[:3], 3), x, y, 0.55 + 0.45 * k, a)
             return
-        tmp = Image.new('RGBA', (int(S(1080)), int(S(tam * 1.35 * len(linhas) + 60))), (0, 0, 0, 0))
+        tmp = Image.new('RGBA', (int(S(BASE_W)), int(S(tam * 1.35 * len(linhas) + 60))), (0, 0, 0, 0))
         dt = ImageDraw.Draw(tmp)
         for i, ln in enumerate(linhas):
             yy = S(30) + (i + 0.5) * S(tam * 1.3)
@@ -1500,7 +1525,7 @@ class Faixa(Elemento):
         if a <= 0: return
         im = faixa_img(self.s['texto'], self.s.get('tam', 44), self.s.get('cor', '#a8261f'),
                        'legenda' if no_atlas(self.mapa) else 'faixa')  # tarefa 60: no Atlas, a letra moderna
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 500)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(500))))
         if k < 1:
             w = max(1, int(im.width * (0.15 + 0.85 * k)))
             im = im.resize((w, im.height), Image.BILINEAR)
@@ -1582,7 +1607,7 @@ class Etiqueta(Elemento):
         k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0:
             return
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 640)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(640))))
         colar(q, self.imagem(), x, y, 0.5 + 0.5 * k, a)
 
 # Tarefa 68 (pedido do Wedson no vídeo 02 do Lupa no Mapa, o El Niño: "ele criou uns navios branquinhos de recorte, mas
@@ -1823,8 +1848,8 @@ class Curtir(Elemento):
 
     def centro_do_botao(self, i):
         """O centro do botão i (0 o de curtir, 1 o de se inscrever) quando ele está no lugar."""
-        y = S(self.s.get('y', self.LATERAL_Y)) + i * S(self.LATERAL_PASSO)
-        return S(1080 - self.LATERAL_X), y
+        y = S(self.s.get('y', Y(self.LATERAL_Y))) + i * S(Y(self.LATERAL_PASSO))
+        return S(BASE_W - self.LATERAL_X), y
 
     @staticmethod
     def circulo_3d(ativo, raio):
@@ -1861,7 +1886,7 @@ class Curtir(Elemento):
             if k <= 0:
                 continue
             x0, y = self.centro_do_botao(i)
-            x = lerp(S(1080 + 120), x0, k) + S(240) * saindo
+            x = lerp(S(BASE_W + 120), x0, k) + S(240) * saindo
             ativo = t >= t_toque
             pulo = math.sin(math.pi * clamp((t - t_toque) / 0.3)) if ativo else 0.0
             colar(q, self.circulo_3d(ativo, r), x, y, 1 + 0.12 * math.sin(math.pi * clamp((t - t_toque) / 0.25)) if ativo else 1.0, 1.0)
@@ -1925,8 +1950,8 @@ class Curtir(Elemento):
         k = ease_back(self.k_in(t), 2.2); a = self.k_out(t)
         if a <= 0 or k <= 0: return
         k = self._apertar(k, t, self.t_clique, self.APERTO)
-        y_padrao = self.L.proj.get('y_legenda', 1440) - 190  # logo acima da legenda, acompanhando a altura dela
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', y_padrao)))
+        y_padrao = self.L.proj.get('y_legenda', Y(1440)) - Y(190)  # logo acima da legenda, acompanhando a altura dela
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', y_padrao)))
         curtir = self.botao_img(t >= self.t_clique)
         if not self.inscrever:
             colar(q, curtir, x, y, k, a)
@@ -2023,7 +2048,7 @@ class Cartao(Elemento):
                 tw = dd.textlength(txt, font=fonte('titulo', 76))
                 dd.text((S(190) + tw, y + S(72)), ln.get('rotulo', ''), font=fonte('texto', 34), fill=DESTAQUE, anchor='lm')
             y += S(132)
-        x, yy = (S(540), S(self.s.get('y', 960))) if 'pos' not in self.s else self.pos(cx)
+        x, yy = (S(MEIO_X), S(self.s.get('y', Y(960)))) if 'pos' not in self.s else self.pos(cx)
         colar(q, im, x, yy, 0.7 + 0.3 * k, a)
 
 class Grafico(Elemento):
@@ -2065,7 +2090,7 @@ class Grafico(Elemento):
         if t > self.tq + 0.6:
             seta = adesivo('arrow-down' if os.path.exists(os.path.join(ASSETS, 'icones', 'arrow-down.png')) else 'chart', S(110), '#3c7846')
             im.alpha_composite(seta, (int(w - S(170)), int(S(110))))
-        x, y = S(540), S(self.s.get('y', 960))
+        x, y = S(MEIO_X), S(self.s.get('y', Y(960)))
         colar(q, im, x, y, 0.7 + 0.3 * k, a)
 
 class Medalhao(Elemento):
@@ -2094,7 +2119,7 @@ class Medalhao(Elemento):
             fx = faixa_img(self.s['nome'], 44)
             im.alpha_composite(fx, (int(c[0] - fx.width / 2), int(c[1] + R - S(40))))
             _cache[k2] = im
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(900))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(Y(900)))
         colar(q, _cache[k2], x, y, 0.5 + 0.5 * k, a)
 
 class Pergaminho(Elemento):
@@ -2119,7 +2144,7 @@ class Pergaminho(Elemento):
             for i, ln in enumerate(linhas):
                 f = fonte('titulo' if i == 0 else 'faixa', 58 if i == 0 else 34)
                 dd.text((ox + w / 2, oy + S(70) + i * S(78)), ln, font=f, fill=(90, 30, 22, al), anchor='mm')
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(900))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(Y(900)))
         colar(q, im, x, y, 1.0, a)
 
 class Barras(Elemento):
@@ -2166,7 +2191,7 @@ class Barras(Elemento):
                 else:
                     dd.text((S(40) + max(S(16), bw) + S(16), y + S(77)), b['valor'], font=fv, fill=TINTA, anchor='lm')
             y += S(150)
-        x, yy = S(540), S(self.s.get('y', 960))
+        x, yy = S(MEIO_X), S(self.s.get('y', Y(960)))
         colar(q, im, x, yy, 0.7 + 0.3 * k, a)
 
 class Escurecer(Elemento):
@@ -2704,7 +2729,7 @@ class Lupa(Elemento):
             alto.alpha_composite(moldura, ((alto.width - moldura.width) // 2, fx.height // 2))
             alto.alpha_composite(fx, ((alto.width - fx.width) // 2, 0))
             moldura = alto
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 900)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(900))))
         mx, my = self.mapa.para_tela(cx, *self.s['centro'])  # a ligação com o ponto do mapa
         if 0 <= mx <= q.width and 0 <= my <= q.height and a * k > 0.3:
             dl = ImageDraw.Draw(q)
@@ -2799,7 +2824,7 @@ class Corte(Elemento):
         im.alpha_composite(janela, (int(wx0), int(wy0)))
         dd = ImageDraw.Draw(im)
         dd.rounded_rectangle((wx0, wy0, wx0 + ww, wy0 + wh), S(14), outline=TINTA + (255,), width=int(S(3)))
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(960))))
         colar(q, im, x, y, 0.7 + 0.3 * k, a)
 
 # ----------------------------------------------------------------- esquema (tarefa 56)
@@ -3032,7 +3057,7 @@ class Esquema(Elemento):
         im.alpha_composite(janela, (int(wx0), int(wy0)))
         dd = ImageDraw.Draw(im)
         dd.rounded_rectangle((wx0, wy0, wx0 + ww, wy0 + wh), S(14), outline=TINTA + (255,), width=int(S(3)))
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 960)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(960))))
         colar(q, im, x, y, 0.7 + 0.3 * k, a)
 
 # ----------------------------------------------------------------- cenário (tarefa 48)
@@ -3173,7 +3198,36 @@ class Foto(Elemento):
             self._base = (tom_do_mapa(big, self.s.get('tratamento', 'cor')), int(larg), int(alt))
         return self._base
 
+    def desenhar_tela_cheia(self, t, q):
+        """Tarefa 98, o 3.0: a foto de época na tela inteira, como metade do vídeo longo de referência (o Capital
+        Financeiro): entra e sai dissolvendo por cima do mapa, com o zoom lento por dentro, e a legenda pequena no canto
+        de cima. Não conta como painel na conferência do desenho: o mapa embaixo fica escondido de propósito."""
+        a = clamp((t - self.t0) / 0.35) * self.k_out(t)
+        if a <= 0:
+            return
+        if getattr(self, '_cheia', None) is None:
+            im = Image.open(self.arquivo).convert('RGB')
+            self._cheia = tom_do_mapa(ImageOps.fit(im, (int(W * 1.15), int(H * 1.15)), Image.LANCZOS),
+                                      self.s.get('tratamento', 'cor')).convert('RGB')
+        big = self._cheia
+        p = clamp((t - self.t0) / max(0.5, self.t1 - self.t0))
+        z = 1.0 + 0.12 * ease_in_out(p)
+        jw, jh = big.width / 1.15 / z * 1.12, big.height / 1.15 / z * 1.12
+        mx, my = (big.width - jw) / 2, (big.height - jh) / 2
+        cxj = big.width / 2 + self.rumo[0] * mx * (p - 0.5)
+        cyj = big.height / 2 + self.rumo[1] * my * (p - 0.5)
+        tela = big.resize((W, H), Image.BILINEAR, box=(cxj - jw / 2, cyj - jh / 2, cxj + jw / 2, cyj + jh / 2)).convert('RGBA')
+        if self.s.get('legenda'):
+            rot = texto_moderno(str(self.s['legenda']), fonte('texto', self.s.get('tam', 34)), (255, 255, 255), 2)
+            tela.alpha_composite(rot, (int(S(36)), int(S(30))))
+        if a < 0.999:
+            tela.putalpha(int(255 * a))
+        q.alpha_composite(tela)
+
     def desenhar(self, t, q, d, cx, cam):
+        if self.s.get('tela_cheia'):  # tarefa 98
+            self.desenhar_tela_cheia(t, q)
+            return
         k = ease_back(self.k_in(t), 1.5); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0 or k <= 0: return
         big, larg, alt = self.base()
@@ -3204,7 +3258,7 @@ class Foto(Elemento):
         card.alpha_composite(fita, (int(card.width / 2 - fita.width / 2), max(0, int(sombra - fita.height / 2))))
         angulo = self.inclinar + (1 - clamp(self.k_in(t))) * -9
         card = card.rotate(angulo, resample=Image.BICUBIC, expand=True)
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 900)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(900))))
         colar(q, card, x, y, 0.6 + 0.4 * k, a)
 
 class Destaque(Elemento):
@@ -3761,7 +3815,7 @@ class Figurinha(Elemento, ComFala):
             topo = self.tela_cheia(t, q, a)
         else:
             im = self.imagem(S(self.s.get('tam', 520)))
-            x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 1100)))
+            x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(1100))))
             kin = self.k_in(t)
             jeito = self.s.get('entrada_tipo', 'pulo')
             escala, alfa = 1.0, a
@@ -3946,7 +4000,7 @@ class Contador(Elemento):
         k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0:
             return
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 760)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(760))))
         batida = 0.08 * math.sin(math.pi * clamp((t - self.t0 - self.dur) / 0.25))
         colar(q, self.imagem(self.valor_em(t)), x, y, (0.6 + 0.4 * k) * (1 + batida), a)
 
@@ -4095,7 +4149,7 @@ class Carimbo(Elemento):
         a = self.k_out(t) * clamp((t - self.t0) / self.BATE * 1.5)
         if a <= 0:
             return
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 520)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(520))))
         colar(q, self.imagem(), x + self.tremor_em(t), y, self.escala_em(t), a)
 
 class Miniatura(Elemento):
@@ -4146,7 +4200,7 @@ class Miniatura(Elemento):
         im = self.imagem()
         if a <= 0 or im is None:
             return
-        x, y = self.pos(cx) if 'pos' in self.s else (S(540), S(self.s.get('y', 1000)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(1000))))
         colar(q, im, x, y, 0.5 + 0.5 * k, a)
 
 class Anel(Elemento):
@@ -4276,6 +4330,7 @@ def desenhar_globo(lon0, lat0, R, cxs, cys, tema='pergaminho'):
 # ----------------------------------------------------------------- composição
 class Video:
     def __init__(self, proj, linha):
+        usar_formato(proj)  # tarefa 98: a tela em pé ou deitada, antes do mapa (que mede a área visível por ela)
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
         usar_estilo(self.tema in ATLAS)  # tarefa 62: os painéis modernos do Atlas (e do Atlas 2.0, tarefa 87)
@@ -4636,7 +4691,7 @@ class Video:
             dx += ex; dy += ey
         if not dx and not dy:
             return cam
-        por_px = 3.0 * 1080 / (cam[2] * W)  # px do mapa base por px da tela
+        por_px = 3.0 * BASE_W / (cam[2] * W)  # px do mapa base por px da tela
         return (cam[0] - dx * por_px / (self.mapa.cx * self.mapa.k_zoom), cam[1] + dy * por_px / self.mapa.k_zoom, cam[2])
 
     def cena_de(self, t):
@@ -4935,7 +4990,7 @@ class Video:
             return self.desenhar_bloco_atlas(q, bloco, t)
         tam = self.proj.get('tam_legenda', 66)
         f = fonte('legenda', tam)
-        y = S(self.proj.get('y_legenda', 1440))
+        y = S(self.proj.get('y_legenda', Y(1440)))
         palavras = [w.upper() for w, s_, e in bloco]
         d = ImageDraw.Draw(q)
         larg = [d.textlength(p, font=f) for p in palavras]
@@ -4946,7 +5001,7 @@ class Video:
             f = fonte('legenda', int(tam * lim / total))
             larg = [d.textlength(p, font=f) for p in palavras]; esp = d.textlength(' ', font=f)
             total = sum(larg) + esp * (len(palavras) - 1)
-        x = S(540) - total / 2
+        x = S(MEIO_X) - total / 2
         if _REG is not None:
             _REG.append(('legenda', (x - S(10), y - f.size * 0.75, x + total + S(10), y + f.size * 0.75)))
         k = ease_back(clamp((t - bloco[0][1] + 0.05) / 0.18), 2.0)
@@ -4971,7 +5026,7 @@ class Video:
         if getattr(self, '_legenda_atlas', (None, None))[0] != chave:  # só a última: a memória do render não cresce
             self._legenda_atlas = (chave, legenda_do_atlas(palavras, atual, self.proj.get('tam_legenda_atlas', 58)))
         im = self._legenda_atlas[1]
-        x, y = S(540), S(self.proj.get('y_legenda_atlas', 1365))
+        x, y = S(MEIO_X), S(self.proj.get('y_legenda_atlas', Y_LEGENDA_DEITADA if deitado() else 1365))
         if _REG is not None:
             _REG.append(('legenda', (x - im.width / 2 + S(14), y - im.height / 2 + S(14), x + im.width / 2 - S(14),
                                      y + im.height / 2 - S(14))))
@@ -5144,7 +5199,8 @@ def sons_do_mapa(v):
 _V = None
 def _init(proj, pasta, teste, escala):
     global _V, ESCALA, W, H, ICONES_DO_VIDEO
-    ESCALA = escala; W, H = int(1080 * escala), int(1920 * escala)
+    ESCALA = escala
+    usar_formato(proj)
     ICONES_DO_VIDEO = os.path.join(pasta, 'icones')  # cada processo do render paralelo precisa saber
     _V = Video(proj, Linha(proj, pasta, teste))
 
@@ -5569,7 +5625,8 @@ def trechos_parados(video, linha):
 def revisar(proj, pasta):
     """Folhas de contato de todas as cenas e o relatório do que estraga o vídeo, em quadro-chave/revisao/."""
     global ESCALA, W, H
-    ESCALA, W, H = 0.5, 540, 960  # basta para ver e medir, e sai rápido
+    ESCALA = 0.5  # basta para ver e medir, e sai rápido
+    usar_formato(proj)
     linha = Linha(proj, pasta, teste=True)
     video = Video(proj, linha)
     destino = os.path.join(pasta, 'quadro-chave', 'revisao')
@@ -5719,7 +5776,7 @@ def revisar(proj, pasta):
             progresso('quadros', feito=f0 + i, total=len(momentos))
             mini = video.quadro(tq).resize((mw, mh), Image.LANCZOS)
             dm = ImageDraw.Draw(mini)
-            esc = mw / 1080
+            esc = mw / BASE_W
             for _ch, _tipo, _c, _txt, caixas, _nomes in checar_instante(video, tq):
                 for (x0, y0, x1, y1) in caixas:
                     dm.rectangle((x0 * esc, y0 * esc, x1 * esc, y1 * esc), outline=(230, 30, 30), width=3)
@@ -5798,7 +5855,8 @@ def main():
             progresso('pronto', arquivo=os.path.join(pasta, 'audio')); return
     escala = 0.5 if rapido else 1.0
     fps = 15 if rapido else int(proj.get('fps', 30))
-    ESCALA = escala; W, H = int(1080 * escala), int(1920 * escala)
+    ESCALA = escala
+    usar_formato(proj)
     linha = Linha(proj, pasta, teste)
     video = Video(proj, linha)
     total = linha.total if ate is None else min(ate, linha.total)

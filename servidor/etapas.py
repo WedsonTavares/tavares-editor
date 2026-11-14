@@ -2044,7 +2044,8 @@ class Etapas:
         try:
             self._exigir_contexto(pasta, marca, "o ajuste")
             validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"),
-                                self._figurinhas(registrar), laco=bool(antes.get("laco")))
+                                self._figurinhas(registrar), laco=bool(antes.get("laco")),
+                                formato=antes.get("formato"))  # tarefa 98: o ajuste mantém o formato do vídeo
         except (FalhaDaEtapa, ProjetoInvalido) as e:
             shutil.copy2(guardar / "projeto.json", arquivo)
             registrar("O projeto anterior foi restaurado; o ajuste não foi aplicado.")

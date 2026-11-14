@@ -289,6 +289,11 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a Conversa não chega às etapas, e com pergunta pendente o Aprovar não valia: responder era o único jeito de destravar, e toda resposta roda a etapa de novo;
        - agora, a etapa parada com perguntas que já tem o resultado pronto (no Ajustes, o vídeo final) tem "Manter como está e aprovar", no cartão da etapa e no formulário das perguntas: as perguntas ficam descartadas, nada roda, e a etapa é aprovada;
        - a Conversa indica esse botão quando o Wedson diz para não mexer.
+     - 13/11, **o 3.0, o vídeo longo deitado** ("avance pra versão 3.0 dos vídeos deitados [...] n deve mexer no que já tá bom"):
+       - a pesquisa dos canais de vídeo longo do nicho está nas issues 97 a 101. O modelo de formato é o longo do Isso Virou História: 13 min, um capítulo por minuto, abre na cena e vira contra o título. O Capital Financeiro é o mais parecido com o Lupa: 409 mil views por vídeo, metade mapa pintado e metade foto de época;
+       - tarefa 97: os quadros de controle. O teste monta um Short em cada visual com o motor de agora e com o de antes do 3.0 (o commit fa5f332, tirado do Git) e exige os quadros idênticos, pixel por pixel;
+       - tarefa 98: o motor deitado (`"formato": "deitado"`, só no Atlas 2.0), em 1920x1080, com o título no alto, a legenda no pé, o like na lateral e a foto de época em tela cheia. O formato é do painel: no Short, o que o Claude escrever sai;
+       - faltam a 99 (os blocos e a junção), a 100 (o formato Longo no painel) e a 101 (o primeiro longo, com o Wedson).
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

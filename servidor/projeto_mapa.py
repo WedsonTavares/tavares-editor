@@ -523,6 +523,8 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                              else f"{onde}: o ícone '{icone}' não existe (use um da lista ou \"autor/nome\" do game-icons.net)")
         if no.get("tipo") == "territorio" and no.get("camada") not in CAMADAS:
             problemas.append(f"{onde}: a camada '{no.get('camada')}' não existe (há: {', '.join(sorted(CAMADAS))})")
+        if no.get("tela_cheia") and (no.get("tipo") != "foto" or projeto.get("formato") != "deitado"):  # tarefa 98
+            problemas.append(f"{onde}: a foto em tela cheia é só do vídeo longo deitado (\"tela_cheia\" vai na foto)")
         if no.get("tipo") == "foto":  # tarefa 48
             if not isinstance(no.get("imagem"), str) or not no["imagem"].strip():
                 problemas.append(f"{onde}: a foto precisa de \"imagem\" (o nome do arquivo no Wikimedia Commons)")
@@ -573,6 +575,11 @@ def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
                                        and 0.3 <= cfg.get("dur", 1.2) <= 3 and 0 <= cfg.get("segura", 0) <= 6)):
                 problemas.append(f"cena {c['id']}: cartao_3d é true ou {{\"dur\": de 0,3 a 3, \"segura\": de 0 a 6}} (segundos)")
     problemas += _globos(projeto["cenas"])
+    if "formato" in projeto:  # tarefa 98, o 3.0: o vídeo longo deitado leva a qualidade do Atlas 2.0
+        if projeto["formato"] != "deitado":
+            problemas.append(f"formato '{projeto['formato']}' (o único é \"deitado\", o vídeo longo; o Short não leva o campo)")
+        elif projeto.get("tema") != "atlas2":
+            problemas.append("o formato deitado (o vídeo longo) é só do visual Atlas 2.0")
     if (fotos := len(fotos_da_internet.nomes_no_projeto(projeto))) > fotos_da_internet.FOTOS_NO_MAXIMO:
         problemas.append(f"{fotos} fotos: no máximo {fotos_da_internet.FOTOS_NO_MAXIMO} (o mapa continua o centro do vídeo)")
     return problemas
@@ -617,7 +624,7 @@ def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
 
 
 def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None,
-                        laco: bool | None = None) -> dict:
+                        laco: bool | None = None, formato: str | None = None) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
     do canal (tarefa 53). Tarefa 61b: "figurinhas" (pasta, projeto) -> problemas prepara as figurinhas e os retratos do
     Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa. 12/11: "laco"
@@ -626,6 +633,11 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
         if tema and isinstance(bruto, dict):
             bruto["tema"] = tema
+        if isinstance(bruto, dict):  # tarefa 98: o formato é do painel; no Short, o que o Claude escrever sai
+            if formato == "deitado":
+                bruto["formato"] = "deitado"
+            else:
+                bruto.pop("formato", None)
         ProjetoMapa.model_validate(bruto)
     except FileNotFoundError as e:
         raise ProjetoInvalido("O Claude não entregou o projeto.json.") from e

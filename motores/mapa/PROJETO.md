@@ -144,6 +144,12 @@ O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 9
 - De perto (a câmera bem descida), o preenchimento do país pintado some e o satélite aparece por dentro do contorno, como no "olhe por dentro" da referência; o contorno e o nome ficam, e na subida a pintura volta. Pinte o país na cena de longe; o close mostra o lugar de verdade.
 - O `titulo` que a fala não diz (o ano, o nome de um fato) aceita o `complemento`: o texto menor embaixo, entre duas linhas finas ("1879" e "GUERRA DO PACÍFICO").
 
+O formato deitado, o vídeo longo do 3.0 (tarefa 98): com `"formato": "deitado"` (o painel põe no projeto do vídeo longo; só no Atlas 2.0), a tela é 1920x1080, e tudo do Atlas 2.0 vale nela. O que muda:
+
+- As posições na tela (`pos` {"x", "y"} e `y`) são em 1920x1080: o meio é x 960. O título fica perto de y 210, a legenda perto do pé (y 940; deixe a faixa de y 880 a 1000 livre) e o like, na lateral direita (x acima de 1650).
+- A câmera é a mesma: o zoom quer dizer o mesmo, e a tela deitada mostra mais mapa dos lados.
+- A foto de época pode ocupar a tela inteira, com `"tela_cheia": true` (só no deitado): ela entra dissolvendo por cima do mapa, com o zoom lento por dentro e a `legenda` pequena no canto de cima. Como no vídeo longo de referência, alterne o mapa e a foto: o mapa mostra onde e quanto, a foto mostra como era.
+
 Os personagens também são os do GeoGlobeTales (tarefa 61), e só existem no Atlas:
 
 - a `figurinha`: a pessoa ou o objeto recortado, com contorno branco;
@@ -182,6 +188,8 @@ A foto demonstra o fato que a fala conta naquele momento (pedido do Wedson em 10
 - Prefira, nesta ordem: a foto atual e colorida do lugar, da obra ou da peça; a reconstrução, a maquete ou o desenho técnico que mostra como funcionava; a pintura ou a gravura de época, só quando o fato é sobre ela. Nada de foto preto e branco, escura, borrada ou pequena.
 - Entra na palavra que nomeia a coisa (`em`) e sai quando a fala muda de assunto (`ate`). A `legenda` diz o que é ou o número que a fala dá ("O ÓCULO: 9 M", "GALEÃO ESPANHOL").
 - Antes de escolher, abra a página do arquivo no Commons e confira a descrição: o que mostra, se é colorida e o tamanho (pelo menos 1000 px de largura).
+
+No vídeo longo deitado, `"tela_cheia": true` põe a foto na tela inteira, sem o quadro de papel (a seção do formato deitado, no Atlas 2.0).
 
 ```json
 {"tipo": "foto", "imagem": "Pompey the Great, mid 1st cent. BCE, Ny Carlsberg Glyptotek, Copenhagen (36023583270).jpg",

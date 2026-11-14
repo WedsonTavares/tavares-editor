@@ -12,14 +12,25 @@ O que as referências mostram:
 - **o Capital Financeiro** usa metade do tempo o mapa de satélite pintado e metade fotos de época em tela cheia;
 - **o Isso Virou História** usa a mesma linguagem dos Shorts dele, deitada.
 
-**Status:** a fazer
+> Pedido do Wedson, no meio da tarefa: "cuidado pra n afetar o atlas 2.0 short em, muito cuidado".
 
-- [ ] **O tamanho da tela e o meio dela vêm do formato.** Em pé, continuam 1080x1920 e 540.
-- [ ] **O layout deitado:**
-  - a legenda embaixo;
-  - o título no alto;
-  - os painéis nas laterais;
-  - o enquadramento do globo e o tamanho da Terra inteira para a tela deitada.
-- [ ] **A foto de época em tela cheia** entre os trechos de mapa. A foto do Commons já existe no motor.
-- [ ] **O like no longo** é o pedido falado no fim, com o botão; no meio, só o botão.
-- [ ] **O PROJETO.md ganha a seção do formato deitado**, com as posições em 1920x1080.
+**Status:** done (13/11)
+
+- [x] **O tamanho da tela, o meio dela e as alturas padrão vêm do formato** (`usar_formato`, `Y`).
+  - Em pé, são os números de sempre: 1080x1920 e o meio em 540.
+  - Os quadros de controle dos 4 visuais (inclusive o Short do Atlas 2.0) continuam idênticos ao motor de antes do 3.0, pixel por pixel.
+- [x] **O layout deitado:**
+  - o título no alto (y 210);
+  - a legenda perto do pé (y 940);
+  - o like na lateral direita;
+  - as outras alturas proporcionais;
+  - o globo com o lugar no meio da tela.
+- [x] **A foto de época em tela cheia** (`"tela_cheia": true`, só no deitado): entra dissolvendo por cima do mapa, com o zoom lento por dentro e a legenda pequena no canto. Não conta como painel na conferência do desenho.
+- [x] **O formato é do painel.** Ele só vale no Atlas 2.0. No Short, o `"formato"` que o Claude escrever sai, e a foto em tela cheia volta para ele corrigir: o Short nunca sai deitado. O ajuste mantém o formato que o vídeo já tinha.
+- [x] **O PROJETO.md tem a seção do formato deitado:** as posições em 1920x1080, a faixa da legenda e a foto em tela cheia alternando com o mapa.
+- [ ] **O like no longo** (o pedido falado no fim, com o botão) entra com o roteiro longo, na tarefa 100.
+
+Testes:
+- `tests/motores/test_motor_deitado.py`;
+- `tests/motores/test_motor_quadros_de_controle.py`;
+- `tests/servidor/test_formato_deitado_no_projeto.py`.
