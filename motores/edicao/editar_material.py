@@ -42,7 +42,7 @@ sys.path.insert(0, str(RAIZ / "motores"))
 import marca_dagua  # noqa: E402  (tarefa 41: a marca d'água do canal, a mesma dos três motores)
 from servidor.roteiro_de_edicao import ARQUIVO, RoteiroInvalido, palavras_do_trecho, validar  # noqa: E402
 
-FPS = 30
+FPS = 30  # o padrão; o roteiro do Material dinâmico pede 60 (tarefa 104), e cada função usa o do roteiro (ctx.fps)
 VERSAO = "1"  # muda quando o jeito de montar um trecho muda: os trechos prontos são refeitos
 FONTES = RAIZ / "motores" / "mapa" / "fontes"  # as mesmas fontes do mapa (a legenda padrão é a Montserrat Black)
 FUNDO_DO_AUDIO = "0x15110e"  # trecho só de áudio, sem cena de apoio: fundo escuro
@@ -53,6 +53,17 @@ CPU_TESTE = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23"]
 
 PROGRESSO = False
 FFMPEG = "ffmpeg"
+
+# tarefa 104, o Material dinâmico (a v3 do vídeo do Hookshot, da Edilaine)
+FONTE_DO_EMOJI = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf"  # a fonte de emoji do Windows
+FONTE_DO_CARTAO = FONTES / "Montserrat-Black.ttf"
+AMARELO_DO_CARTAO = (255, 212, 0)
+POP_S = 0.25          # o pulinho de entrada do cartão e do emoji
+SAIDA_DA_FIGURA_S = 0.15
+TRANSICAO_S = 0.3     # o flash branco e o fade preto: um número par de quadros (o erro do meio quadro, na v2 do Hookshot)
+# os campos novos do trecho e do apoio: no valor padrão, ficam fora da assinatura (o trecho pronto de hoje continua valendo)
+PADROES_DO_TRECHO = {"transicao": "corte", "sons": [], "textos": [], "emojis": []}
+PADROES_DO_APOIO = {"som": 0, "foco": 0.5}
 
 
 def log(msg=""):
@@ -111,7 +122,8 @@ class Contexto:
     def __init__(self, pasta_video: Path, saida: Path, roteiro, rapido: bool, codificador: list[str], marca: str | None = None):
         self.pasta, self.saida, self.roteiro = pasta_video, saida, roteiro
         self.material = material.pasta_do_material(pasta_video)  # o corte vertical filho usa o do pai
-        largura, altura = (1080, 1920) if roteiro.formato == "vertical" else (1920, 1080)
+        self.fps = roteiro.fps  # tarefa 104: 30, ou 60 no Material dinâmico
+        largura, altura = (1080, 1920) if roteiro.formato == "vertical" else (roteiro.altura * 16 // 9, roteiro.altura)
         self.W, self.H = (largura // 2, altura // 2) if rapido else (largura, altura)
         self.vertical = roteiro.formato == "vertical"
         self.codificador = codificador
@@ -131,7 +143,7 @@ class Contexto:
             self.marca_png = Path(marca_dagua.gravar_png(marca, self.W, self.H, self.montagem / f"marca_{self.W}x{self.H}.png"))
 
     def arquivo(self, relativo: str) -> Path:
-        return self.material / relativo
+        return material.arquivo_do_material(self.pasta, relativo)  # tarefa 103: e a mídia comum do perfil ("comum/…")
 
     def medir(self, relativo: str) -> dict:
         if relativo not in self._medidas:
@@ -381,6 +393,7 @@ def _proxima_entrada(entradas: list[str]) -> int:
 
 def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list[str], str]:
     """As entradas do FFmpeg e o filtro de um trecho. O vídeo sai em [v] e o som em [a] (sem o som com `so_imagem`)."""
+    FPS = ctx.fps  # noqa: N806 - tarefa 104: os quadros do roteiro (30, ou 60 no Material dinâmico)
     W, H, dur, vertical = ctx.W, ctx.H, trecho.duracao, ctx.vertical
     fonte = ctx.arquivo(trecho.arquivo)
     entradas: list[str] = []
@@ -423,6 +436,7 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
     atual = "c0"
 
     no_meio = []
+    sons_extras = []  # tarefa 104: (entrada do som, volume, quando) do apoio com som e dos efeitos sonoros
     for j, apoio in enumerate(trecho.apoio):
         n = _proxima_entrada(entradas)
         e_foto = Path(apoio.arquivo).suffix.lower() in material.EXTENSOES["fotos"]
@@ -433,10 +447,13 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
             if (total_apoio := ctx.medir(apoio.arquivo).get("duracao")):
                 dur_apoio = max(0.1, min(apoio.dur, total_apoio - apoio.inicio))
             entradas += ["-ss", f"{apoio.inicio}", "-t", f"{dur_apoio}", "-i", str(ctx.arquivo(apoio.arquivo))]
+            if apoio.som > 0 and ctx.medir(apoio.arquivo).get("tem_som") and not so_imagem:
+                sons_extras.append((f"{n}:a", apoio.som, apoio.em))
         cima_no_vertical = apoio.layout == "cima" and vertical
         aw, ah = (W, H // 2 // 2 * 2) if cima_no_vertical else (W, H)
         quando = f"enable='between(t,{apoio.em},{apoio.em + dur_apoio})'"
-        filtros.append(f"[{n}:v]fps={FPS},scale={aw}:{ah}:force_original_aspect_ratio=increase,crop={aw}:{ah},setsar=1,"
+        corte = f"crop={aw}:{ah}" if apoio.foco == 0.5 else f"crop={aw}:{ah}:(iw-ow)*{apoio.foco}:(ih-oh)/2"
+        filtros.append(f"[{n}:v]fps={FPS},scale={aw}:{ah}:force_original_aspect_ratio=increase,{corte},setsar=1,"
                        f"setpts=PTS-STARTPTS+{apoio.em}/TB[ap{j}]")
         if apoio.layout == "tela-cheia":
             filtros.append(f"[{atual}][ap{j}]overlay=0:0:{quando}:eof_action=pass[c{j + 1}]")
@@ -454,6 +471,16 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
             filtros.append(f"[s{j}][pm{j}]overlay={W - pw - W // 40}:{H - ph - H // 40}:{quando}[c{j + 1}]")
         atual = f"c{j + 1}"
 
+    for k, (padrao, quadros_pop, cw, ch, x, y, em, dur_fig) in enumerate(figuras_do_trecho(ctx, trecho)):  # tarefa 104
+        n = _proxima_entrada(entradas)
+        entradas += ["-framerate", str(FPS), "-i", padrao]
+        segura = max(0.0, dur_fig - quadros_pop / FPS)
+        filtros.append(f"[{n}:v]format=rgba,tpad=stop_mode=clone:stop_duration={segura:.3f},"
+                       f"fade=t=out:st={max(0.0, dur_fig - SAIDA_DA_FIGURA_S):.3f}:d={SAIDA_DA_FIGURA_S}:alpha=1,"
+                       f"setpts=PTS-STARTPTS+{em}/TB[fg{k}]")
+        filtros.append(f"[{atual}][fg{k}]overlay={x}:{y}:enable='between(t,{em},{em + dur_fig})':eof_action=pass[cf{k}]")
+        atual = f"cf{k}"
+
     com_legenda = ctx.estilo and trecho.legenda and trecho.tipo != "foto"
     palavras = palavras_do_trecho(ctx.pasta, trecho) if com_legenda else []
     if palavras:
@@ -462,6 +489,10 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
                                              encoding="utf-8")
         filtros.append(f"[{atual}]subtitles=filename={nome_ass}:fontsdir=fontes[cl]")  # caminhos relativos: o FFmpeg
         atual = "cl"                                                                   # roda dentro de _montagem/edicao
+    if trecho.transicao != "corte":  # tarefa 104: o flash branco (os momentos do canal) ou o fade preto (a porta)
+        cor = "white" if trecho.transicao == "flash" else "black"
+        filtros.append(f"[{atual}]fade=t=in:s=0:n={quadros_da_transicao(FPS)}:color={cor}[ct]")
+        atual = "ct"
     if ctx.marca_png:  # tarefa 41: a marca d'água do canal, por cima de tudo (até da legenda)
         n = _proxima_entrada(entradas)
         entradas += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur}", "-i", str(ctx.marca_png)]
@@ -475,9 +506,132 @@ def montar_comando(ctx: Contexto, trecho, so_imagem: bool = False) -> tuple[list
             entradas += ["-f", "lavfi", "-t", f"{dur}", "-i", "anullsrc=r=48000:cl=stereo"]
             audio = f"{n}:a"
         fim_do_fade = max(0.0, dur - 0.05)
-        filtros.append(f"[{audio}]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=0:{dur},"
-                       f"afade=t=in:d=0.03,afade=t=out:st={fim_do_fade}:d=0.05[a]")
+        for som in trecho.sons:  # tarefa 104: o efeito sonoro, no instante em que entra
+            n = _proxima_entrada(entradas)
+            entradas += ["-i", str(ctx.arquivo(som.arquivo))]
+            sons_extras.append((f"{n}:a", som.volume, som.em))
+        if not sons_extras:
+            filtros.append(f"[{audio}]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=0:{dur},"
+                           f"afade=t=in:d=0.03,afade=t=out:st={fim_do_fade}:d=0.05[a]")
+        else:
+            filtros.append(f"[{audio}]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,apad,atrim=0:{dur}[a0]")
+            for k, (entrada, vol, quando) in enumerate(sons_extras):
+                atraso = round(quando * 1000)
+                filtros.append(f"[{entrada}]aresample=48000,aformat=sample_fmts=s16:channel_layouts=stereo,volume={vol},"
+                               f"adelay={atraso}:all=1[sx{k}]")
+            filtros.append("[a0]" + "".join(f"[sx{k}]" for k in range(len(sons_extras))) +
+                           f"amix=inputs={len(sons_extras) + 1}:normalize=0:duration=first,atrim=0:{dur},"
+                           f"afade=t=in:d=0.03,afade=t=out:st={fim_do_fade}:d=0.05[a]")
     return entradas, ";".join(filtros)
+
+
+# ------------------------------------------------------------------ tarefa 104: o cartão, o emoji e a transição
+
+def quadros_da_transicao(fps: int) -> int:
+    """O flash e o fade preto num número par de quadros (na v2 do Hookshot, 0,35 s dava meio quadro de diferença)."""
+    return max(2, int(TRANSICAO_S * fps / 2 + 0.5) * 2)
+
+
+def imagem_do_cartao(ctx: Contexto, texto) -> "Image.Image":
+    """O cartão grande: o texto em maiúsculas, branco com o contorno preto e a palavra em destaque em amarelo, em até
+    duas linhas na largura da tela."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    tamanho = round((0.062 if ctx.vertical else 0.085) * ctx.H)
+    fonte = ImageFont.truetype(str(FONTE_DO_CARTAO), tamanho)
+    contorno = max(2, round(tamanho * 0.09))
+    palavras = texto.texto.upper().split()
+    destaques = {re.sub(r"\W", "", p) for p in (texto.destaque or "").upper().split()}
+    limite = ctx.W * 0.86
+    linhas, linha = [], []
+    for p in palavras:
+        if linha and fonte.getlength(" ".join(linha + [p])) > limite:
+            linhas.append(linha)
+            linha = []
+        linha.append(p)
+    linhas.append(linha)
+    espaco, altura_linha = fonte.getlength(" "), round(tamanho * 1.12)
+    largura = round(max(fonte.getlength(" ".join(l)) for l in linhas)) + 4 * contorno
+    im = Image.new("RGBA", (largura, altura_linha * len(linhas) + 4 * contorno), (0, 0, 0, 0))
+    sombra = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    for camada, deslocamento in ((sombra, round(tamanho * 0.06)), (im, 0)):
+        d = ImageDraw.Draw(camada)
+        y = 2 * contorno + deslocamento
+        for l in linhas:
+            x = (largura - fonte.getlength(" ".join(l))) / 2 + deslocamento
+            for p in l:
+                cor = (0, 0, 0, 150) if camada is sombra else (
+                    AMARELO_DO_CARTAO + (255,) if re.sub(r"\W", "", p) in destaques else (255, 255, 255, 255))
+                d.text((x, y), p, font=fonte, fill=cor, stroke_width=contorno,
+                       stroke_fill=(0, 0, 0, 150) if camada is sombra else (0, 0, 0, 255))
+                x += fonte.getlength(p) + espaco
+            y += altura_linha
+    sombra = sombra.filter(ImageFilter.GaussianBlur(max(1, tamanho // 18)))
+    return Image.alpha_composite(sombra, im)
+
+
+def imagem_do_emoji(ctx: Contexto, emoji) -> "Image.Image | None":
+    """O emoji na largura pedida: o PNG do material ou da mídia comum, ou o caractere pela fonte de emoji do Windows."""
+    from PIL import Image, ImageDraw, ImageFont
+    if emoji.arquivo:
+        im = Image.open(ctx.arquivo(emoji.arquivo)).convert("RGBA")
+    else:
+        if not FONTE_DO_EMOJI.is_file():
+            progresso("aviso", mensagem=f"Sem a fonte de emoji do Windows ({FONTE_DO_EMOJI.name}): o emoji {emoji.emoji} ficou de fora.")
+            return None
+        fonte = ImageFont.truetype(str(FONTE_DO_EMOJI), 160)
+        im = Image.new("RGBA", (320, 320), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((160, 160), emoji.emoji.strip(), font=fonte, anchor="mm", embedded_color=True)
+        if (caixa := im.getbbox()) is None:
+            return None
+        im = im.crop(caixa)
+    lado = max(8, round(emoji.tam * ctx.W))
+    return im.resize((lado, max(1, round(im.height * lado / im.width))), Image.LANCZOS)
+
+
+def figura_animada(ctx: Contexto, imagem, chave: str) -> tuple[str, int, int, int]:
+    """Os quadros do pulinho de entrada (cresce de 60% a 112% e assenta em 100%), num quadro de tamanho fixo, para o
+    FFmpeg sobrepor como sequência. Devolve o padrão dos arquivos, quantos quadros, a largura e a altura."""
+    from PIL import Image
+    cw, ch = (round(imagem.width * 1.12) + 1) // 2 * 2, (round(imagem.height * 1.12) + 1) // 2 * 2
+    n = max(2, round(POP_S * ctx.fps))
+    prefixo = f"fig_{chave}_{ctx.fps}"
+    for k in range(n):
+        arq = ctx.montagem / f"{prefixo}_{k:03d}.png"
+        if arq.exists():
+            continue
+        p = (k + 1) / n
+        escala = 0.6 + 0.52 * (p / 0.7) if p < 0.7 else 1.12 - 0.12 * ((p - 0.7) / 0.3)
+        alfa = min(1.0, p / 0.4)
+        w, h = max(1, round(imagem.width * escala)), max(1, round(imagem.height * escala))
+        quadro = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        peca = imagem.resize((w, h), Image.LANCZOS)
+        if alfa < 1:
+            peca.putalpha(peca.getchannel("A").point(lambda a: round(a * alfa)))
+        quadro.alpha_composite(peca, ((cw - w) // 2, (ch - h) // 2))
+        quadro.save(arq)
+    return f"{prefixo}_%03d.png", n, cw, ch
+
+
+def figuras_do_trecho(ctx: Contexto, trecho) -> list[tuple]:
+    """Os cartões e os emojis do trecho, prontos para sobrepor: (padrão, quadros, largura, altura, x, y, em, dur)."""
+    figuras = []
+    for texto in trecho.textos:
+        im = imagem_do_cartao(ctx, texto)
+        chave = hashlib.sha1(json.dumps([texto.model_dump(), ctx.W, ctx.H]).encode()).hexdigest()[:10]
+        padrao, n, cw, ch = figura_animada(ctx, im, f"c{chave}")
+        topo = {"alto": round(ctx.H * (0.1 if ctx.vertical else 0.08)), "meio": round(ctx.H * 0.45 - ch / 2),
+                "baixo": round(ctx.H * 0.78 - ch)}[texto.posicao]
+        figuras.append((padrao, n, cw, ch, (ctx.W - cw) // 2, max(0, topo), texto.em, texto.dur))
+    for emoji in trecho.emojis:
+        if (im := imagem_do_emoji(ctx, emoji)) is None:
+            continue
+        marca = f"{emoji.arquivo}:{ctx.arquivo(emoji.arquivo).stat().st_mtime}" if emoji.arquivo else emoji.emoji
+        chave = hashlib.sha1(json.dumps([marca, emoji.tam, ctx.W]).encode()).hexdigest()[:10]
+        padrao, n, cw, ch = figura_animada(ctx, im, f"e{chave}")
+        x = min(max(0, round(emoji.x * ctx.W - cw / 2)), ctx.W - cw)
+        y = min(max(0, round(emoji.y * ctx.H - ch / 2)), ctx.H - ch)
+        figuras.append((padrao, n, cw, ch, x, y, emoji.em, emoji.dur))
+    return figuras
 
 
 def assinatura(ctx: Contexto, trecho) -> str:
@@ -485,13 +639,24 @@ def assinatura(ctx: Contexto, trecho) -> str:
     é montado de novo. O nome do trecho montado é só esta assinatura (sem o número): um trecho novo no começo do
     roteiro não faz montar de novo os seguintes."""
     usados = [trecho.arquivo] + [a.arquivo for a in trecho.apoio]
+    usados += [s.arquivo for s in trecho.sons] + [e.arquivo for e in trecho.emojis if e.arquivo]  # tarefa 104
     transcricao = material.arquivo_da_transcricao(ctx.pasta, trecho.arquivo)
     marcas = [f"{a}:{ctx.arquivo(a).stat().st_size}:{int(ctx.arquivo(a).stat().st_mtime)}" for a in usados]
     if transcricao.exists():
         marcas.append(f"t:{int(transcricao.stat().st_mtime)}")
     estilo = ctx.estilo.model_dump() if ctx.estilo else None
-    partes = [VERSAO, trecho.model_dump(exclude={"motivo"}), ctx.roteiro.formato, estilo, ctx.W, ctx.H, ctx.codificador, marcas,
+    dados_do_trecho = trecho.model_dump(exclude={"motivo"})
+    for campo, padrao in PADROES_DO_TRECHO.items():  # tarefa 104: sem os campos novos, a assinatura de antes
+        if dados_do_trecho.get(campo) == padrao:
+            dados_do_trecho.pop(campo)
+    for apoio in dados_do_trecho["apoio"]:
+        for campo, padrao in PADROES_DO_APOIO.items():
+            if apoio.get(campo) == padrao:
+                apoio.pop(campo)
+    partes = [VERSAO, dados_do_trecho, ctx.roteiro.formato, estilo, ctx.W, ctx.H, ctx.codificador, marcas,
               ctx.vertical and tem_opencv()]
+    if ctx.fps != FPS:
+        partes.append({"fps": ctx.fps})
     if ctx.marca:  # a marca d'água entra na assinatura só quando existe: sem ela, os trechos já montados continuam valendo
         partes.append({"marca_dagua": ctx.marca})
     dados = json.dumps(partes, sort_keys=True)
@@ -499,6 +664,7 @@ def assinatura(ctx: Contexto, trecho) -> str:
 
 
 def montar_trecho(ctx: Contexto, trecho, destino: Path) -> None:
+    FPS = ctx.fps  # noqa: N806 - tarefa 104
     entradas, filtro = montar_comando(ctx, trecho)
     parcial = destino.with_name(destino.stem + ".parcial.mkv")
     run([*entradas, "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-t", f"{trecho.duracao}", "-r", str(FPS),
@@ -546,6 +712,7 @@ def timeline_premiere(ctx: Contexto, destino: Path) -> None:
     """A timeline com os cortes, no formato XML do Final Cut Pro, que o Premiere importa: V1 os trechos, V2 as cenas de
     apoio, A1 o som dos trechos, A2 a música. Aponta para os arquivos originais do material."""
     from xml.sax.saxutils import escape
+    FPS = ctx.fps  # noqa: N806 - tarefa 104
     rate = f"<rate><timebase>{FPS}</timebase><ntsc>FALSE</ntsc></rate>"
     vistos: set[str] = set()
 
@@ -607,6 +774,7 @@ def instantes(spec: str, total: float) -> list[float]:
 
 
 def desenhar_quadros(ctx: Contexto, spec: str) -> list[Path]:
+    FPS = ctx.fps  # noqa: N806 - tarefa 104
     total = sum(t.duracao for t in ctx.roteiro.trechos)
     destino = ctx.saida / "quadro-chave"
     destino.mkdir(parents=True, exist_ok=True)
@@ -713,7 +881,7 @@ def main():
         progresso("aviso", mensagem="Sem a placa NVIDIA (NVENC): codificando pelo processador (libx264), mais devagar.")
     ctx = Contexto(pasta_do_roteiro, saida, roteiro, args.rapido, codificador, marca=marca_dagua.ler(pasta))
     log(f"Codificação: {'placa NVIDIA (NVENC)' if 'h264_nvenc' in codificador else 'processador (libx264)'}, "
-        f"{ctx.W}x{ctx.H} a {FPS} qps.")
+        f"{ctx.W}x{ctx.H} a {ctx.fps} qps.")
 
     if args.quadros:
         quadros = desenhar_quadros(ctx, args.quadros)

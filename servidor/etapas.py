@@ -34,6 +34,7 @@ from servidor.nomes import nome_de_pasta
 PEDIDOS = Path(__file__).resolve().parent / "pedidos"
 
 REFERENCIA_DO_MAPA = Path(__file__).resolve().parents[1] / "motores" / "mapa" / "PROJETO.md"
+REFERENCIA_DO_DINAMICO = Path(__file__).resolve().parents[1] / "motores" / "edicao" / "DINAMICO.md"  # tarefa 102
 REFERENCIA_DA_EDICAO = Path(__file__).resolve().parents[1] / "motores" / "edicao" / "ROTEIRO.md"  # tarefa 22: o formato do roteiro de edição
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 RODADAS_DE_REVISAO = 2     # tarefa 33: quantas vezes a IA confere e corrige o desenho antes da aprovação
@@ -334,7 +335,7 @@ class Etapas:
     @staticmethod
     def suportada(chave: str, estilo: str) -> bool:
         """Quadro-chave, narração, montagem e ajustes dependem do motor do estilo: o mapa ilustrado e o documentário."""
-        return chave not in ("quadro-chave", "narracao", "montagem", "ajustes") or estilo in ("mapa", "documentario")
+        return chave not in ("quadro-chave", "narracao", "montagem", "ajustes") or estilo in ("mapa", "documentario", "dinamico")
 
     # -------------------------------------------------------------- leitura
     def do_video(self, video_id: int) -> list[dict]:
@@ -451,7 +452,8 @@ class Etapas:
             " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, n.nome AS nicho_nome,"
             # 12/11: o visual e a duração do vídeo, se ele tiver os dele; senão, os do canal (como sempre foi)
             " COALESCE(v.tema_proprio, c.tema_mapa) AS tema_mapa, COALESCE(v.duracao_propria, c.duracao_short) AS duracao_short,"
-            " p.nome AS perfil_nome FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
+            " p.nome AS perfil_nome, p.pasta_estudio AS perfil_estudio"  # tarefa 103: a mídia comum do perfil
+            " FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
             (video_id,)).fetchone())
 
@@ -1911,6 +1913,7 @@ class Etapas:
         """Mede cada mídia de material/ (duração, resolução, se tem som) e transcreve as falas das gravações e dos áudios,
         com o tempo de cada palavra, para a decupagem. Rodar de novo só mede o que é novo ou mudou."""
         pasta = Path(video["pasta"])
+        self._anotar_midia_comum(video, registrar)  # tarefa 103
         try:
             medido = material.medir_e_transcrever(pasta, self.ctx.voicestudio.transcrever_palavras, registrar)
         except material.MaterialRecusado as e:
@@ -1924,6 +1927,41 @@ class Etapas:
         registrar(resumo)
         contexto.anexar(pasta, resumo)
         return None
+
+    @staticmethod
+    def _anotar_midia_comum(video: dict, registrar) -> None:
+        """Tarefa 103: no Material dinâmico, a marca do canal, os efeitos sonoros e os emojis de todo vídeo ficam na mídia
+        comum do perfil (04_midia_comum, na pasta do estúdio); a 6M anota onde, para o roteiro e o motor usarem."""
+        if video.get("estilo") != "dinamico" or not video.get("perfil_estudio"):
+            return
+        comum = Path(video["perfil_estudio"]) / material.MIDIA_COMUM
+        if comum.is_dir():
+            material.gravar_midia_comum(Path(video["pasta"]), comum)
+            registrar(f"Mídia comum do perfil: {comum}")
+        else:
+            registrar(f"O perfil ainda não tem a mídia comum ({comum}): a marca do canal, os sons e os emojis de todo vídeo "
+                      "ficam nela.")
+
+    def _qualidade_do_dinamico(self, video: dict, pasta: Path, registrar) -> None:
+        """Tarefa 105: no Material dinâmico, a qualidade de saída sai do bruto: os quadros por segundo (60 se a gravação
+        tem 60) e, no vídeo longo, a altura (4K, 1440p ou 1080p). O Short sai em 1080x1920."""
+        if video.get("estilo") != "dinamico":
+            return
+        roteiro = roteiro_de_edicao.ler((pasta / roteiro_de_edicao.ARQUIVO).read_text(encoding="utf-8"))
+        medido = material.inventario(pasta)
+        gravacoes = []
+        for arquivo in dict.fromkeys(a for a in roteiro.arquivos() if roteiro_de_edicao._e_video(a)):
+            medida = medido.get(arquivo) or {}
+            if "fps" not in medida:  # medido antes da tarefa 105, ou da mídia comum
+                try:
+                    medida = material.medir(material.arquivo_do_material(pasta, arquivo))
+                except material.MaterialRecusado:
+                    continue
+            gravacoes.append(medida)
+        fps, altura = roteiro_de_edicao.qualidade_pelo_bruto(roteiro.formato, gravacoes)
+        roteiro_de_edicao.gravar_qualidade(pasta, fps, altura)
+        tela = "1080x1920" if roteiro.formato == "vertical" else f"{altura * 16 // 9}x{altura}"
+        registrar(f"Qualidade de saída pelo bruto: {tela} a {fps} quadros por segundo.")
 
     # -------------------------------------------------------------- etapa 7M: a decupagem (tarefa 22)
     def _executar_decupagem(self, etapa: dict, video: dict, registrar) -> str | None:
@@ -1946,10 +1984,16 @@ class Etapas:
                                "os trechos que funcionam sozinhos num Short, na duração que a skill do canal pede."
                                if material.opcoes(pasta)["cortes_verticais"] and material.aceita_cortes_verticais(video["formato"])
                                else "")
+        resumo, referencia = self._resumo_do_material(itens), REFERENCIA_DA_EDICAO.read_text(encoding="utf-8")
+        if video.get("estilo") == "dinamico":  # tarefa 102: as regras de qualidade da sessão do Zelda e a mídia comum
+            comum = material.midia_comum_para_o_pedido(pasta)
+            resumo += ("\n\nA mídia comum do perfil (a marca do canal, os efeitos sonoros, os emojis e as músicas de todo vídeo), "
+                       "pelo caminho \"comum/…\" no roteiro:\n" + comum) if comum else ""
+            referencia += "\n\n---\n\n" + REFERENCIA_DO_DINAMICO.read_text(encoding="utf-8")
         texto = (PEDIDOS / "decupagem.md").read_text(encoding="utf-8").format(
             quem=video["perfil_nome"], canal=video["canal_nome"], formato=video["formato"].capitalize(), titulo=video["titulo"],
-            contexto_canal=self._contexto_do_canal(video), comentario=comentario, material=self._resumo_do_material(itens),
-            formato_roteiro=video["formato"], verticais=pedido_de_verticais, referencia=REFERENCIA_DA_EDICAO.read_text(encoding="utf-8"))
+            contexto_canal=self._contexto_do_canal(video), comentario=comentario, material=resumo,
+            formato_roteiro=video["formato"], verticais=pedido_de_verticais, referencia=referencia)
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         self._exigir_contexto(pasta, antes, "a decupagem")
@@ -1964,6 +2008,7 @@ class Etapas:
                      [f"o corte de {c.arquivo} em {c.inicio} s" for c in roteiro.cortes if not c.motivo.strip()]
         if sem_porque:  # a decupagem é "o que fica, o que sai e por quê": sem o porquê, você não tem como conferir
             raise FalhaDaEtapa(f"A decupagem não disse por que ficam ou saem: {', '.join(sem_porque)}. Rode de novo.")
+        self._qualidade_do_dinamico(video, pasta, registrar)  # tarefa 105
         registrar(f"Roteiro de edição conferido: {len(roteiro.trechos)} trechos, {roteiro.duracao:.0f} s, {len(roteiro.cortes)} cortes. "
                   "Esperando a sua aprovação.")
         return resultado.sessao
@@ -1982,6 +2027,7 @@ class Etapas:
         except roteiro_de_edicao.RoteiroInvalido as e:
             raise FalhaDaEtapa(str(e)) from e
         roteiro_de_edicao.gravar_nome_do_video(pasta, nome_do_mp4(video))
+        self._qualidade_do_dinamico(video, pasta, registrar)  # tarefa 105
         registrar("Desenhando os quadros do começo, do meio e do fim pelo motor de edição...")
         motor = self.ctx.motores.rodar("edicao", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE], self._ao_motor(registrar))
         if not motor.ok:
@@ -1999,6 +2045,7 @@ class Etapas:
         montagem continua de onde parou: a prévia desta mesma montagem fica, e o motor aproveita os trechos já montados
         em _montagem/edicao/."""
         self._marca_dagua(video)
+        self._qualidade_do_dinamico(video, pasta, registrar)  # tarefa 105: o ajuste pode ter trocado a gravação
         final, previa, _duracao = roteiro_de_edicao.video_final(pasta)
         roteiro = pasta / roteiro_de_edicao.ARQUIVO
         continua = not final.exists() and previa.exists() and previa.stat().st_mtime >= roteiro.stat().st_mtime
@@ -2177,9 +2224,14 @@ class Etapas:
         """Sem log (não remontou aqui), vale o log da etapa Montagem: é nele que está o aviso de CPU, se houve."""
         pasta = Path(video["pasta"])
         fps = 30.0
+        tamanho = None
         if video.get("jeito") == "material":  # o meu material: o vídeo dura o que os trechos do roteiro de edição somam
             arquivo, _previa, duracao = roteiro_de_edicao.video_final(pasta)
             montagem = "montagem-material"  # o log da 9M (o aviso de CPU vem dele)
+            roteiro = roteiro_de_edicao.ler((pasta / roteiro_de_edicao.ARQUIVO).read_text(encoding="utf-8"))
+            fps = float(roteiro.fps)  # tarefa 105: 60 no Material dinâmico, quando o bruto tem 60
+            if roteiro.formato == "longo" and roteiro.altura != 1080:
+                tamanho = (roteiro.altura * 16 // 9, roteiro.altura)
         elif takes.e_o_longo(video):  # tarefa 100e: o vídeo inteiro, juntado dos takes (a junção mediu a duração)
             juncao = takes.da_juncao(pasta)
             arquivo, duracao, montagem = pasta / nome_do_mp4(video), juncao.get("duracao"), "montagem"
@@ -2195,7 +2247,8 @@ class Etapas:
                                   (video["id"], montagem)).fetchone()
             log_da_montagem = Path(log["log"]).read_text(encoding="utf-8") if log and Path(log["log"]).exists() else ""
         registrar("Conferindo o vídeo final: volume, pico, quadros pretos, sincronia, resolução e codificação...")
-        relatorio = self.ctx.conferente.conferir(arquivo, video["formato"], duracao, log_da_montagem, fps)
+        relatorio = self.ctx.conferente.conferir(arquivo, video["formato"], duracao, log_da_montagem, fps,
+                                                 **({"tamanho": tamanho} if tamanho else {}))
         (pasta / "conferencia-video.json").write_text(json.dumps(relatorio.para_json(), ensure_ascii=False, indent=2), encoding="utf-8")
         for i in relatorio.itens:
             registrar(f"{'ok' if i.ok else 'ATENÇÃO'} · {i.nome}: {i.detalhe}")

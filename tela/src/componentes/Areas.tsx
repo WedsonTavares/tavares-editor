@@ -149,6 +149,8 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState<number | string | null>(null);
   const [jeito, setJeito] = useState<"pauta" | "material">("pauta");  // decisão Q37: o vídeo novo pergunta o jeito
+  const dinamico = canal.estilo === "dinamico";  // tarefa 102: o Material dinâmico é feito só com o material
+  const [formatoDinamico, setFormatoDinamico] = useState<"vertical" | "longo">("vertical");
   const [escolha, setEscolha] = useState<Escolha>(ESCOLHA_DO_CANAL);  // 12/11: o visual e a duração só do próximo vídeo
   useEffect(() => { setEscolha(ESCOLHA_DO_CANAL); }, [canal.id]);
   const [apagando, setApagando] = useState<Video | null>(null);
@@ -251,7 +253,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      {paraAprovar.length > 0 && (
+      {!dinamico && paraAprovar.length > 0 && (
         <section className="secao-canal">
           <h4>Pautas para aprovar ({paraAprovar.length})</h4>
           <p className="dica">O lote que o Claude propôs. Aprovada vai para "Pautas para fazer"; descartada sai da lista.</p>
@@ -276,7 +278,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      {paraFazer.length > 0 && (
+      {!dinamico && paraFazer.length > 0 && (
         <section className="secao-canal">
           <h4>Pautas para fazer</h4>
           <p className="dica">Aprovadas para o canal. "Criar e começar" cria o vídeo com os fatos da pauta e já põe o roteiro na fila.</p>
@@ -305,14 +307,16 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      <section className="secao-canal">
-        <div className="linha">
-          <button className="botao" onClick={gerarPautas} title="Etapa 5: confere o que o canal modelo postou por último e propõe 15 pautas para você aprovar">
-            <ListChecks size={14} /> Gerar 15 pautas novas
-          </button>
-        </div>
-        {aviso && <p className="dica">{aviso}</p>}
-      </section>
+      {!dinamico && (
+        <section className="secao-canal">
+          <div className="linha">
+            <button className="botao" onClick={gerarPautas} title="Etapa 5: confere o que o canal modelo postou por último e propõe 15 pautas para você aprovar">
+              <ListChecks size={14} /> Gerar 15 pautas novas
+            </button>
+          </div>
+          {aviso && <p className="dica">{aviso}</p>}
+        </section>
+      )}
       <SkillDoCanal canal={canal} />
 
       {fichasLivres.length > 0 && (
@@ -340,7 +344,30 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      <section className="secao-canal">
+      {dinamico && (  /* tarefa 102: o Material dinâmico, o Short ou o vídeo longo, sempre com o seu material */
+        <section className="secao-canal">
+          <h4>Vídeo novo</h4>
+          <div className="escolha-jeito" role="radiogroup" aria-label="Formato do vídeo novo">
+            <label>
+              <input type="radio" name={`formato-${canal.id}`} checked={formatoDinamico === "vertical"} onChange={() => setFormatoDinamico("vertical")} />
+              <span><strong>Short</strong> em pé, 1080x1920, a 60 quadros quando a gravação tem 60</span>
+            </label>
+            <label>
+              <input type="radio" name={`formato-${canal.id}`} checked={formatoDinamico === "longo"} onChange={() => setFormatoDinamico("longo")} />
+              <span><strong>Vídeo longo</strong> deitado, em 4K ou 1440p pelo bruto, a 60 quadros</span>
+            </label>
+          </div>
+          <span className="dica">Você manda a gameplay, a voz, a apresentadora, os sons e os emojis na aba Material (ou direto na pasta
+            do vídeo), e o painel monta (etapas 6M a 9M). A marca do canal e os sons de sempre ficam na mídia comum do perfil.</span>
+          <form className="linha" onSubmit={(e) => { e.preventDefault();
+            criar({ titulo, jeito: "material", ...(formatoDinamico === "longo" ? { formato: "longo" as const } : {}) }, "material"); }}>
+            <input className="entrada" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120}
+                   placeholder="Título do vídeo (ex.: Zelda Ocarina of Time nativo no PC)" />
+            <button className="botao" disabled={enviando !== null || !titulo.trim()}><FolderUp size={14} /> Novo vídeo</button>
+          </form>
+        </section>
+      )}
+      {!dinamico && <section className="secao-canal">
         <h4>Vídeo novo</h4>
         <div className="escolha-jeito" role="radiogroup" aria-label="Como fazer o vídeo novo">
           <label>
@@ -360,7 +387,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
             {jeito === "material" ? <FolderUp size={14} /> : <Plus size={14} />} Novo vídeo
           </button>
         </form>
-      </section>
+      </section>}
       {apagando && <ApagarDoPainel alvo={{ tipo: "video", id: apagando.id, nome: apagando.titulo }} aoFechar={() => setApagando(null)}
                                    aoApagado={() => { setApagando(null); carregar(); }} />}
       {!!videos?.length && <PlacarDoCanal canal={canal} />}
@@ -955,7 +982,7 @@ type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90"; formato?: "" | 
 const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "", formato: "" };
 const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)",
   atlas2: "Atlas 2.0 (num globo só)" };
-const temEscolha = (canal: Canal) => canal.estilo === "mapa" || canal.formato === "vertical";
+const temEscolha = (canal: Canal) => (canal.estilo === "mapa" || canal.formato === "vertical") && canal.estilo !== "dinamico";
 const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90) : null });
 /** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */
 const refazComEscolha = (e: Etapa, canal: Canal) =>

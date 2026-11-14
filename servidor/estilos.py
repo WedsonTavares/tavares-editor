@@ -24,6 +24,11 @@ ESTILOS = [
     Estilo(id="documentario", nome="Documentário com imagens",
            descricao="Imagens do Wikimedia de um tipo só (pintura, gravura ou foto), com movimento e narração.",
            formatos=["longo"], disponivel=True),
+    # tarefa 102 (14/11): o perfil da Edilaine, com a qualidade da v3 do vídeo do Hookshot
+    Estilo(id="dinamico", nome="Material dinâmico",
+           descricao="O seu material (gameplay, voz, apresentadora, sons e emojis), com cortes rápidos, cartões, a marca do "
+                     "canal e 60 quadros: o Short em 1080p e o vídeo longo em 4K ou 1440p, pelo bruto.",
+           formatos=["vertical", "longo"], disponivel=True),
     Estilo(id="desenho-history-in-bold", nome="Desenho ilustrado",
            descricao="Quadrinho com caricatura e cenário pintado, no estilo History In Bold, gerado na sua placa.",
            formatos=["vertical", "longo"], disponivel=False, motivo="Chega na versão 2, com o ComfyUI (grátis)."),

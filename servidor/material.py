@@ -36,6 +36,11 @@ class MaterialRecusado(Exception):
 
 
 COMPARTILHADO = "material-compartilhado.json"  # tarefa 24: o corte vertical filho usa o material do vídeo pai
+# tarefa 103: o que se usa em todo vídeo do perfil (a marca do canal, os efeitos sonoros, os emojis, as músicas) fica uma
+# vez só, na pasta do estúdio do perfil; o roteiro de edição usa pelo caminho "comum/…"
+MIDIA_COMUM = "04_midia_comum"
+MIDIA_COMUM_ANOTADA = "midia-comum.json"  # em material/: onde fica a mídia comum do perfil deste vídeo
+COMUM = "comum"
 
 
 def pasta_do_material(pasta_video: Path) -> Path:
@@ -60,6 +65,62 @@ def compartilhar(pasta_filho: Path, pasta_pai: Path) -> None:
 
 def compartilhado(pasta_video: Path) -> bool:
     return (pasta_video / COMPARTILHADO).is_file()
+
+
+def gravar_midia_comum(pasta_video: Path, pasta_comum: Path) -> None:
+    """Anota em material/ onde fica a mídia comum do perfil (a 6M anota; o roteiro e o motor leem)."""
+    destino = pasta_do_material(pasta_video) / MIDIA_COMUM_ANOTADA
+    texto = json.dumps({"pasta": str(Path(pasta_comum).resolve())}, ensure_ascii=False)
+    if not destino.is_file() or destino.read_text(encoding="utf-8") != texto:
+        destino.write_text(texto, encoding="utf-8")
+
+
+def pasta_comum(pasta_video: Path) -> Path | None:
+    """A mídia comum do perfil deste vídeo, ou None (o perfil não tem, ou a 6M ainda não anotou)."""
+    try:
+        pasta = Path(json.loads((pasta_do_material(pasta_video) / MIDIA_COMUM_ANOTADA).read_text(encoding="utf-8"))["pasta"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return pasta if pasta.is_dir() else None
+
+
+def arquivo_do_material(pasta_video: Path, relativo: str) -> Path:
+    """O arquivo que o roteiro de edição cita: dentro de material/ ("fotos/coliseu.jpg") ou da mídia comum do perfil
+    ("comum/efeitos_sonoros/navi.wav")."""
+    partes = Path(relativo).parts
+    if partes and partes[0] == COMUM:
+        comum = pasta_comum(pasta_video)
+        return (comum if comum else pasta_do_material(pasta_video) / COMUM).joinpath(*partes[1:])
+    return pasta_do_material(pasta_video) / relativo
+
+
+MIDIA_NO_PEDIDO = 120  # a lista da mídia comum no pedido da decupagem para aqui
+
+
+def midia_comum_para_o_pedido(pasta_video: Path) -> str:
+    """A mídia comum do perfil, um arquivo por linha, com a duração (o caminho já no formato "comum/…" do roteiro)."""
+    comum = pasta_comum(pasta_video)
+    if comum is None:
+        return ""
+    extensoes = {e for tipo in ("gravacoes", "audios", "fotos", "musicas") for e in EXTENSOES[tipo]}
+    linhas = []
+    for arquivo in sorted(p for p in comum.rglob("*") if p.is_file() and p.suffix.lower() in extensoes):
+        if len(linhas) == MIDIA_NO_PEDIDO:
+            linhas.append(f"- (e mais arquivos em {comum})")
+            break
+        relativo = f"{COMUM}/{arquivo.relative_to(comum).as_posix()}"
+        if arquivo.suffix.lower() in EXTENSOES["fotos"]:
+            linhas.append(f"- {relativo}: imagem")
+            continue
+        try:
+            medida = medir(arquivo)
+        except MaterialRecusado:
+            medida = {}
+        partes = [f"{medida['duracao']:.1f} s" if medida.get("duracao") else "sem duração"]
+        if medida.get("largura"):
+            partes.append(f"{medida['largura']}x{medida['altura']}")
+        linhas.append(f"- {relativo}: {', '.join(partes)}")
+    return "\n".join(linhas)
 
 
 def criar_pastas(pasta_video: Path) -> None:
@@ -246,8 +307,10 @@ def medir(arquivo: Path) -> dict:
     rotacao = re.search(r"rotation of (-?[\d.]+) degrees|rotate\s*:\s*(-?\d+)", info)
     if video and rotacao and round(abs(float(rotacao.group(1) or rotacao.group(2)))) % 180 == 90:
         largura, altura = altura, largura  # o celular grava deitado e marca a rotação: em pé, é vertical
+    quadros = re.search(r"Stream #[^\n]*Video:(?![^\n]*attached pic)[^\n]*?, ([\d.]+) fps", info)  # tarefa 105
     return {"duracao": round(int(dur.group(1)) * 3600 + int(dur.group(2)) * 60 + float(dur.group(3)), 2) if dur else None,
-            "largura": largura, "altura": altura, "tem_som": bool(re.search(r"Stream #[^\n]*Audio:", info))}
+            "largura": largura, "altura": altura, "tem_som": bool(re.search(r"Stream #[^\n]*Audio:", info)),
+            **({"fps": float(quadros.group(1))} if quadros else {})}
 
 
 def _audio_para_transcrever(arquivo: Path, destino: Path) -> None:

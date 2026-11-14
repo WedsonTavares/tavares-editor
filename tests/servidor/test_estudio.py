@@ -158,14 +158,14 @@ def test_idioma_da_voz_fica_guardado(painel):
     assert canal["voz"]["idioma"] == "pt"
 
 
-def test_catalogo_traz_os_sete_estilos_com_a_situacao(painel):
+def test_catalogo_traz_os_oito_estilos_com_a_situacao(painel):
     estilos = {e["id"]: e for e in painel.cliente.get("/api/estilos").json()}
 
-    assert len(estilos) == 7
-    assert estilos["mapa"]["disponivel"] and estilos["documentario"]["disponivel"]
+    assert len(estilos) == 8  # tarefa 102: o Material dinâmico, do perfil da Edilaine
+    assert estilos["mapa"]["disponivel"] and estilos["documentario"]["disponivel"] and estilos["dinamico"]["disponivel"]
     assert "versão 2" in estilos["desenho-history-in-bold"]["motivo"]
     assert all("Higgsfield" in e["motivo"] for e in estilos.values() if e["id"] not in
-               ("mapa", "documentario", "desenho-history-in-bold"))
+               ("mapa", "documentario", "dinamico", "desenho-history-in-bold"))
 
 
 def test_vozes_vem_do_voicestudio(painel):

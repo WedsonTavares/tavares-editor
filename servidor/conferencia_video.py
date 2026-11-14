@@ -58,8 +58,9 @@ def _segundos(texto: str) -> float:
 
 class ConferenteDeVideo:
     def conferir(self, arquivo: Path, formato: str, duracao_esperada: float | None, log_da_montagem: str,
-                 fps_esperado: float = 30) -> Relatorio:
-        """Tarefa 92: "fps_esperado" é o do projeto (30, ou 60 no Atlas 2.0)."""
+                 fps_esperado: float = 30, tamanho: tuple[int, int] | None = None) -> Relatorio:
+        """Tarefa 92: "fps_esperado" é o do projeto (30, ou 60 no Atlas 2.0). Tarefa 105: "tamanho" é o do roteiro do
+        Material dinâmico (o vídeo longo em 4K ou 1440p); sem ele, o do formato."""
         ffmpeg = achar_ffmpeg()
         if not ffmpeg:
             return Relatorio(False, [Item("FFmpeg", False, "FFmpeg não encontrado: não deu para conferir o vídeo.")])
@@ -72,7 +73,7 @@ class ConferenteDeVideo:
         if not video or not dur:
             return Relatorio(False, [Item("Arquivo", False, "O vídeo não abriu: arquivo corrompido ou incompleto.")])
         largura, altura, fps, duracao = int(video.group(1)), int(video.group(2)), float(video.group(3)), _segundos(dur.group(1))
-        esperado = TAMANHO.get(formato)
+        esperado = tamanho or TAMANHO.get(formato)
         itens.append(Item("Resolução", (largura, altura) == esperado if esperado else True,
                           f"{largura}x{altura}" + (f" (esperado {esperado[0]}x{esperado[1]})" if esperado and (largura, altura) != esperado else "")))
         itens.append(Item("Quadros por segundo", abs(fps - fps_esperado) <= 0.5,

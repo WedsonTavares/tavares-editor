@@ -85,6 +85,56 @@ class Apoio(_Estrito):
     dur: float = Field(gt=0)
     inicio: float = Field(default=0, ge=0)       # vídeo de apoio: de onde ele começa, no arquivo
     layout: Literal["cima", "tela-cheia"] = "cima"  # "cima": a cena em cima e você embaixo (no Longo, você num quadrinho)
+    som: float = Field(default=0, ge=0, le=1)    # tarefa 104: o som do vídeo de apoio (o do jogo) por baixo da voz; 0: mudo
+    foco: float = Field(default=0.5, ge=0, le=1)  # tarefa 104: onde fica o corte, da esquerda (0) à direita (1)
+
+
+# tarefa 104: o que o Material dinâmico pôs no trecho (a v3 do vídeo do Hookshot, da Edilaine)
+class Som(_Estrito):
+    """Um efeito sonoro no trecho (o whoosh da troca, o pop do número, o "Hey! Listen!" da Navi)."""
+    arquivo: str
+    em: float = Field(ge=0)                      # segundos, contados do começo do trecho
+    volume: float = Field(default=0.8, ge=0, le=2)
+
+    @model_validator(mode="after")
+    def e_audio(self):
+        if not _e_audio(self.arquivo):
+            raise ValueError(f"o som {self.arquivo} tem de ser um arquivo de áudio")
+        return self
+
+
+class Texto(_Estrito):
+    """O cartão grande no ponto crucial ("120 FPS"), com a palavra em destaque em amarelo."""
+    texto: str
+    em: float = Field(ge=0)
+    dur: float = Field(gt=0, le=15)
+    posicao: Literal["alto", "meio", "baixo"] = "alto"
+    destaque: str | None = None                  # a palavra (ou o número) do texto que vai em amarelo
+
+    @model_validator(mode="after")
+    def com_texto(self):
+        if not self.texto.strip():
+            raise ValueError("o texto do cartão está vazio")
+        return self
+
+
+class Emoji(_Estrito):
+    """O emoji por cima do trecho: o caractere ("🔥") ou uma imagem (PNG), entrando com um pulinho."""
+    emoji: str | None = None
+    arquivo: str | None = None
+    em: float = Field(ge=0)
+    dur: float = Field(gt=0, le=15)
+    x: float = Field(default=0.5, ge=0, le=1)    # o centro, em fração da largura da tela
+    y: float = Field(default=0.3, ge=0, le=1)    # o centro, em fração da altura da tela
+    tam: float = Field(default=0.16, ge=0.04, le=0.6)  # a largura, em fração da largura da tela
+
+    @model_validator(mode="after")
+    def emoji_ou_imagem(self):
+        if not (self.emoji or "").strip() and not self.arquivo:
+            raise ValueError('o emoji precisa do caractere ("emoji": "🔥") ou de uma imagem ("arquivo")')
+        if self.arquivo and not _e_foto(self.arquivo):
+            raise ValueError(f"o emoji {self.arquivo} tem de ser uma imagem (PNG)")
+        return self
 
 
 class Trecho(_Estrito):
@@ -98,6 +148,11 @@ class Trecho(_Estrito):
     zoom: list[Zoom] = []
     apoio: list[Apoio] = []
     motivo: str = ""              # por que o trecho fica (a decupagem explica)
+    # tarefa 104, o Material dinâmico: a entrada do trecho, os efeitos sonoros, os cartões e os emojis
+    transicao: Literal["corte", "flash", "preto"] = "corte"
+    sons: list[Som] = []
+    textos: list[Texto] = []
+    emojis: list[Emoji] = []
 
     @property
     def tipo(self) -> str:
@@ -120,11 +175,14 @@ class Trecho(_Estrito):
         for apoio in self.apoio:
             if not (_e_foto(apoio.arquivo) or _e_video(apoio.arquivo)):
                 raise ValueError(f"{self.id}: a cena de apoio {apoio.arquivo} tem de ser foto ou vídeo")
-        for nome, itens in (("zoom", self.zoom), ("apoio", self.apoio)):
+        for nome, itens in (("zoom", self.zoom), ("apoio", self.apoio), ("cartão", self.textos), ("emoji", self.emojis)):
             for item in itens:
                 if item.em + item.dur > self.duracao + FOLGA:
                     raise ValueError(f"{self.id}: o {nome} de {item.em} s a {item.em + item.dur} s passa do fim do trecho "
                                      f"({self.duracao} s)")
+        for som in self.sons:
+            if som.em > self.duracao + FOLGA:
+                raise ValueError(f"{self.id}: o som em {som.em} s passa do fim do trecho ({self.duracao} s)")
         return self
 
 
@@ -163,6 +221,9 @@ class RoteiroDeEdicao(_Estrito):
     trechos: list[Trecho] = Field(min_length=1)
     cortes: list[Corte] = []
     verticais: list[Vertical] = []
+    # tarefa 104: a qualidade de saída do Material dinâmico (o painel põe pelo bruto, tarefa 105)
+    fps: Literal[30, 60] = 30
+    altura: Literal[1080, 1440, 2160] = 1080     # do vídeo longo; o Short sai sempre em 1080x1920
 
     @property
     def saida(self) -> str:
@@ -183,6 +244,8 @@ class RoteiroDeEdicao(_Estrito):
     def arquivos(self) -> list[str]:
         """Todos os arquivos do material que o roteiro usa."""
         usados = [t.arquivo for t in self.trechos] + [a.arquivo for t in self.trechos for a in t.apoio]
+        usados += [s.arquivo for t in self.trechos for s in t.sons]  # tarefa 104
+        usados += [e.arquivo for t in self.trechos for e in t.emojis if e.arquivo]
         return usados + ([self.musica.arquivo] if self.musica else [])
 
     @model_validator(mode="after")
@@ -193,6 +256,8 @@ class RoteiroDeEdicao(_Estrito):
         for v in self.verticais:
             if (faltando := [i for i in v.trechos if i not in ids]):
                 raise ValueError(f"o corte vertical {v.id} cita trechos que não existem: {', '.join(faltando)}")
+        if self.formato == "vertical" and self.altura != 1080:
+            raise ValueError('o Short (Vertical) sai sempre em 1080x1920: tire a "altura" (ela é do vídeo longo)')
         return self
 
 
@@ -243,14 +308,17 @@ def validar(pasta_video: Path, texto: str | None = None) -> RoteiroDeEdicao:
         except (OSError, UnicodeDecodeError) as e:
             raise RoteiroInvalido(f"Não consegui ler o {ARQUIVO} como texto (UTF-8). Se editou à mão, salve em UTF-8.") from e
     roteiro = ler(texto)
-    base = material.pasta_do_material(pasta_video)
     fora = sorted({a for a in roteiro.arquivos() if Path(a).is_absolute() or ".." in Path(a).parts
-                   or not Path(a).parts or Path(a).parts[0] not in material.TIPOS})
+                   or not Path(a).parts or Path(a).parts[0] not in (*material.TIPOS, material.COMUM)})
     if fora:
         raise RoteiroInvalido(f"Use caminhos dentro de material/, como gravacoes/camera.mp4: {', '.join(fora)}.")
-    faltando = sorted({a for a in roteiro.arquivos() if not (base / a).is_file()})
+    comuns = sorted({a for a in roteiro.arquivos() if Path(a).parts[0] == material.COMUM})
+    if comuns and material.pasta_comum(pasta_video) is None:  # tarefa 103
+        raise RoteiroInvalido(f"O roteiro usa a mídia comum do perfil ({', '.join(comuns[:3])}), mas este vídeo não tem a "
+                              f"mídia comum: crie a pasta {material.MIDIA_COMUM} na pasta do estúdio do perfil e rode a 6M.")
+    faltando = sorted({a for a in roteiro.arquivos() if not material.arquivo_do_material(pasta_video, a).is_file()})
     if faltando:
-        raise RoteiroInvalido(f"Estes arquivos não estão em material/: {', '.join(faltando)}.")
+        raise RoteiroInvalido(f"Estes arquivos não estão em material/ (nem na mídia comum): {', '.join(faltando)}.")
     medido = material.inventario(pasta_video)
 
     def duracao(arquivo: str) -> float | None:
@@ -312,6 +380,25 @@ def gravar_nome_do_video(pasta_video: Path, nome: str) -> None:
     dados = json.loads(arq.read_text(encoding="utf-8"))
     if dados.get("arquivo_saida") != nome:
         dados["arquivo_saida"] = nome
+        arq.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def qualidade_pelo_bruto(formato: str, gravacoes: list[dict]) -> tuple[int, int]:
+    """Tarefa 105: os quadros por segundo e a altura do vídeo, pelo bruto (as gravações que o roteiro usa). Pedido do
+    Wedson (14/11): "4K 60 quadros, ou 1440p 60, dependendo do bruto, e o shorts 1080p"."""
+    fps = 60 if any((g.get("fps") or 0) >= 50 for g in gravacoes) else 30
+    if formato == "vertical":
+        return fps, 1080
+    linhas = max((min(g.get("largura") or 0, g.get("altura") or 0) for g in gravacoes), default=0)
+    return fps, 2160 if linhas >= 2160 else 1440 if linhas >= 1440 else 1080
+
+
+def gravar_qualidade(pasta_video: Path, fps: int, altura: int) -> None:
+    """A qualidade de saída é do painel, como o nome do MP4: fica gravada no roteiro, para o motor usar."""
+    arq = pasta_video / ARQUIVO
+    dados = json.loads(arq.read_text(encoding="utf-8"))
+    if (dados.get("fps"), dados.get("altura")) != (fps, altura):
+        dados.update(fps=fps, altura=altura)
         arq.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

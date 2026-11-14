@@ -292,6 +292,12 @@ def rotas(ctx) -> APIRouter:
                          jeito: str = "pauta") -> None:
         if visual is not None and estilo != "mapa":
             raise HTTPException(400, "O visual do mapa é só do estilo mapa ilustrado.")
+        if estilo == "dinamico":  # tarefa 102: o Material dinâmico é feito com o material (o Short ou o vídeo longo)
+            if jeito != "material":
+                raise HTTPException(400, "No Material dinâmico, o vídeo é feito com o seu material: use \"Com o meu material\".")
+            if duracao is not None:
+                raise HTTPException(400, "No Material dinâmico, a duração sai do material.")
+            return
         if longo:  # tarefa 100, o 3.0: o vídeo longo deitado, em takes, leva a qualidade do Atlas 2.0
             if estilo != "mapa" or jeito != "pauta":
                 raise HTTPException(400, "O vídeo longo em takes é do estilo mapa ilustrado, feito pelo título ou pela pauta.")
@@ -321,7 +327,9 @@ def rotas(ctx) -> APIRouter:
                 if novo.visual is not None or novo.duracao is not None:  # 12/11: o visual e a duração só deste vídeo
                     con.execute("UPDATE video SET tema_proprio = ?, duracao_propria = ? WHERE id = ?",
                                 (novo.visual, novo.duracao, video_id))
-                if novo.formato == "longo":  # tarefa 100: o vídeo longo deitado, em takes, no Atlas 2.0
+                if novo.formato == "longo" and canal["estilo"] == "dinamico":  # tarefa 102: o longo do Material dinâmico
+                    con.execute("UPDATE video SET formato_proprio = 'longo' WHERE id = ?", (video_id,))
+                elif novo.formato == "longo":  # tarefa 100: o vídeo longo deitado, em takes, no Atlas 2.0
                     con.execute("UPDATE video SET formato_proprio = 'longo', tema_proprio = 'atlas2' WHERE id = ?", (video_id,))
                 if novo.jeito == "material":
                     material.criar_pastas(pasta)
