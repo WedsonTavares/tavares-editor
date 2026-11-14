@@ -1431,6 +1431,40 @@ def palavra_moderna(txt, f, cor=(255, 255, 255), contorno=3, bandeira=None):
         _cache[k] = im
     return _cache[k]
 
+class Capitulo(Elemento):
+    """Tarefa 99: o título do capítulo do vídeo longo ("CAPÍTULO 2" e o nome), no alto à esquerda da tela deitada, por
+    uns segundos, entrando pela esquerda. Vem de "capitulos" no projeto do take (o painel numera)."""
+    Z = 9
+    DURA = 3.6  # s
+
+    def __init__(self, cap, n, linha, mapa):
+        em = cap.get('em') or linha.ordem[0]
+        cena = em.split(':')[0].split('+')[0] if str(em).startswith('S') else linha.ordem[0]
+        super().__init__({'tipo': 'capitulo', 'texto': cap.get('titulo', ''), 'em': em,
+                          'numero': cap.get('numero', n + 1)}, cena if cena in linha.inicio else linha.ordem[0], linha, mapa)
+
+    def preparar(self):
+        self.t1 = self.t0 + self.DURA
+        self.entra, self.sai = 0.45, 0.4
+
+    def imagem(self):
+        chave = ('capitulo', self.s['texto'], self.s['numero'])
+        if chave not in _cache:
+            numero = texto_moderno(f"CAPÍTULO {self.s['numero']}", fonte('texto', 28), AMARELO_DA_LEGENDA, 2)
+            nome = texto_moderno(self.s['texto'], fonte('legenda', 46), (255, 255, 255), 3)
+            im = Image.new('RGBA', (max(numero.width, nome.width), int(numero.height + nome.height - S(26))), (0, 0, 0, 0))
+            im.alpha_composite(numero, (0, 0))
+            im.alpha_composite(nome, (0, int(numero.height - S(26))))
+            _cache[chave] = im
+        return _cache[chave]
+
+    def desenhar(self, t, q, d, cx, cam):
+        k = ease_out(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 2)
+        if a <= 0:
+            return
+        im = self.imagem()
+        colar(q, im, S(48) + im.width / 2 - S(60) * (1 - k), S(40) + im.height / 2, 1.0, a)
+
 class Titulo(Elemento):
     def preparar(self):
         self.sfx.append((self.t0, self.s.get('som', 'impacto'), self.s.get('volume', 0.5)))
@@ -4346,7 +4380,12 @@ class Video:
                 if not cls:
                     die(f'Tipo de elemento desconhecido: {e["tipo"]}')
                 self.elems.append(cls(e, c['id'], linha, self.mapa))
+        for n, cap in enumerate(proj.get('capitulos') or []):  # tarefa 99: o título de cada capítulo do vídeo longo
+            self.elems.append(Capitulo(cap, n, linha, self.mapa))
         self.elems.sort(key=lambda e: e.camada_z)
+        if proj.get('fim_limpo'):  # tarefa 99: o take que não é o último termina com o mapa limpo (a emenda não aparece)
+            for e in self.elems:
+                e.t1 = min(e.t1, max(e.t0 + 0.2, linha.total - 0.15 - e.sai))
         if proj.get('laco'):
             self.titulo_da_abertura_na_tela()
         # câmera
@@ -4366,6 +4405,8 @@ class Video:
         # tarefa 93: no Atlas 2.0 o globo não tem borda, e a câmera vai até o zoom que o painel aceita (0,95), o mesmo do
         # globo da viagem; no mapa plano, abaixo de 1 apareceria a borda do mapa
         self.zoom_minimo = 0.95 if self.tema == 'atlas2' else 1.0
+        # tarefa 99, o take do vídeo longo: a câmera em que o take anterior parou (o take começa nela e viaja até a cena 1)
+        self.camera_inicial = tuple(float(x) for x in proj['camera_inicial']) if proj.get('camera_inicial') else None
         # tarefa 48: a luz de cada cena (sem "luz", a da cena anterior; na primeira, a do projeto) e o ambiente de cada uma
         self.luzes, atual = [], proj.get('luz') or 'dia'
         for c in proj['cenas']:
@@ -4555,6 +4596,11 @@ class Video:
         lon, lat, z = self.cams[j]
         return (lon, lat, z * (1 + self.empurrao))
 
+    def inicio_da_viagem(self, i):
+        """De onde sai a viagem da cena i: o fim da linha seguida, o fim da cena anterior ou, na primeira cena de um take
+        do vídeo longo (tarefa 99), a câmera em que o take anterior parou."""
+        return self.ini_forcado.get(i) or (self.camera_inicial if i == 0 else self.fim_da_cena(i - 1))
+
     def preparar_seguir(self):
         """Tarefa 62 (pedido do Wedson em 11/11, no vídeo 01 do Lupa no Mapa: "o mapa muda simplesmente para outro lugar
         quando deveria ir seguindo a linha"): a linha com "seguir" leva a câmera junto com a ponta enquanto se desenha;
@@ -4594,9 +4640,9 @@ class Video:
         """Tarefa 62: a viagem de cada cena (a duração e quanto se afasta). No Atlas, a muito longe vira globo."""
         self.viagens = {}
         for i, cid in enumerate(self.L.ordem):
-            if i == 0 or cid in self.globos:
+            if (i == 0 and self.camera_inicial is None) or cid in self.globos:
                 continue
-            ini = self.ini_forcado.get(i) or self.fim_da_cena(i - 1)
+            ini = self.inicio_da_viagem(i)
             alvo = self.cams[i]
             if ini == alvo:
                 continue
@@ -4760,8 +4806,10 @@ class Video:
         T0 = self.partida.get(i, L.inicio[ordem[i]]); T1 = L.fim_cena(ordem[i])  # tarefa 65: a viagem sai quando a linha acaba
         viagem = self.viagens.get(i)
         dur_tr = viagem['dur'] if viagem else float(self.proj['cenas'][i].get('transicao', 0.9))
-        if ordem[i] in self.globos or i == 0:
+        if ordem[i] in self.globos or (i == 0 and self.camera_inicial is None):
             ini = alvo  # com globo, quem viaja é o globo
+        elif i == 0:
+            ini = self.camera_inicial  # tarefa 99: o take começa onde o anterior parou
         else:
             ini = self.ini_forcado.get(i) or fim(i - 1)  # tarefa 62: depois da linha seguida, a viagem sai do fim dela
         if t < T0 + dur_tr and ini != alvo:
@@ -5128,7 +5176,7 @@ def sons_do_mapa(v):
     for i, viagem in v.viagens.items():
         cid = v.L.ordem[i]
         t0 = v.partida.get(i, v.L.inicio[cid])
-        ini, alvo = v.ini_forcado.get(i) or v.fim_da_cena(i - 1), v.cams[i]
+        ini, alvo = v.inicio_da_viagem(i), v.cams[i]
         chegada = t0 + viagem['dur']
         zoom = alvo[2] / max(ini[2], 0.1)
         anda_px = math.hypot((alvo[0] - ini[0]) * math.cos(math.radians(alvo[1])), alvo[1] - ini[1]) * K_DO_ZOOM * alvo[2] / 3
