@@ -253,7 +253,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      {!dinamico && paraAprovar.length > 0 && (
+      {paraAprovar.length > 0 && (
         <section className="secao-canal">
           <h4>Pautas para aprovar ({paraAprovar.length})</h4>
           <p className="dica">O lote que o Claude propôs. Aprovada vai para "Pautas para fazer"; descartada sai da lista.</p>
@@ -278,10 +278,12 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      {!dinamico && paraFazer.length > 0 && (
+      {paraFazer.length > 0 && (
         <section className="secao-canal">
           <h4>Pautas para fazer</h4>
-          <p className="dica">Aprovadas para o canal. "Criar e começar" cria o vídeo com os fatos da pauta e já põe o roteiro na fila.</p>
+          <p className="dica">{dinamico  /* 14/11: no Material dinâmico, a pauta vira vídeo pelo material */
+            ? "Aprovadas para o canal. \"Criar\" faz o vídeo com os fatos da pauta (no pauta.md da pasta dele); depois você manda a gameplay, a voz e o resto na aba Material."
+            : "Aprovadas para o canal. \"Criar e começar\" cria o vídeo com os fatos da pauta e já põe o roteiro na fila."}</p>
           <ul className="pautas">
             {paraFazer.map((p) => (
               <li key={p.numero} className="pauta">
@@ -297,9 +299,17 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
                     Se aquele foi criado por engano, apague-o antes (lixeira no cartão dele).</span>
                 )}
                 <div className="linha">
-                  <button className="botao principal" disabled={enviando !== null} onClick={() => criar({ pauta: p.numero, comecar: true }, p.numero)}>
-                    {enviando === p.numero ? <LoaderCircle size={14} className="girando" /> : <Play size={14} />} Criar e começar
-                  </button>
+                  {dinamico ? (
+                    <button className="botao principal" disabled={enviando !== null}
+                            onClick={() => criar({ pauta: p.numero, jeito: "material", ...(formatoDinamico === "longo" ? { formato: "longo" as const } : {}) }, p.numero)}>
+                      {enviando === p.numero ? <LoaderCircle size={14} className="girando" /> : <FolderUp size={14} />}
+                      {formatoDinamico === "longo" ? " Criar vídeo longo" : " Criar Short"}
+                    </button>
+                  ) : (
+                    <button className="botao principal" disabled={enviando !== null} onClick={() => criar({ pauta: p.numero, comecar: true }, p.numero)}>
+                      {enviando === p.numero ? <LoaderCircle size={14} className="girando" /> : <Play size={14} />} Criar e começar
+                    </button>
+                  )}
                 </div>
               </li>
             ))}
@@ -307,16 +317,14 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </section>
       )}
 
-      {!dinamico && (
-        <section className="secao-canal">
-          <div className="linha">
-            <button className="botao" onClick={gerarPautas} title="Etapa 5: confere o que o canal modelo postou por último e propõe 15 pautas para você aprovar">
-              <ListChecks size={14} /> Gerar 15 pautas novas
-            </button>
-          </div>
-          {aviso && <p className="dica">{aviso}</p>}
-        </section>
-      )}
+      <section className="secao-canal">
+        <div className="linha">
+          <button className="botao" onClick={gerarPautas} title="Etapa 5: confere o que o canal modelo postou por último e propõe 15 pautas para você aprovar">
+            <ListChecks size={14} /> Gerar 15 pautas novas
+          </button>
+        </div>
+        {aviso && <p className="dica">{aviso}</p>}
+      </section>
       <SkillDoCanal canal={canal} />
 
       {fichasLivres.length > 0 && (

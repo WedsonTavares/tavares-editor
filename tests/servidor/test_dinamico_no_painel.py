@@ -58,6 +58,27 @@ def test_no_dinamico_o_video_e_feito_com_o_material_short_ou_longo(tmp_path):
     assert lista["Zelda no PC"]["formato_proprio"] is None
 
 
+def test_a_pauta_da_busca_do_dia_vira_video_pelo_material(tmp_path):
+    """14/11, no canal Gamer Diny: a busca do dia trouxe 3 pautas e elas não apareciam. No dinâmico, a pauta aprovada vira
+    um vídeo pelo material, com os fatos dela no pauta.md (e não o roteiro narrado); "começar" não põe nada na fila,
+    porque o material vem antes."""
+    from tests.servidor.test_pautas import PAUTAS
+    app, *_ = montar(tmp_path)
+    with cliente(app) as c:
+        canal = criar_canal_dinamico(c, tmp_path)
+        (Path(canal["pasta"]) / "pautas.json").write_text(json.dumps(PAUTAS, ensure_ascii=False), encoding="utf-8")
+        pela_pauta = c.post(f"/api/canais/{canal['id']}/videos", json={"pauta": 2, "jeito": "material", "comecar": True})
+        narrada = c.post(f"/api/canais/{canal['id']}/videos", json={"pauta": 3, "comecar": True})
+        etapas = c.get(f"/api/videos/{pela_pauta.json()['id']}/etapas").json() if pela_pauta.status_code == 201 else []
+
+    assert pela_pauta.status_code == 201, pela_pauta.text
+    pasta = Path(pela_pauta.json()["pasta"])
+    assert "Agripa" in (pasta / "pauta.md").read_text(encoding="utf-8")
+    assert (pasta / "material" / "gravacoes").is_dir() and pela_pauta.json()["jeito"] == "material"
+    assert all(e["estado"] != "na_fila" for e in etapas)  # nada roda antes de o material chegar
+    assert narrada.status_code == 400  # pelo jeito narrado, continua recusado
+
+
 def test_o_longo_pelo_material_continua_so_do_dinamico(tmp_path):
     app, *_ = montar(tmp_path)
     with cliente(app) as c:

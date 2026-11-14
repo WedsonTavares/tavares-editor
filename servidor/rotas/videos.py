@@ -344,8 +344,8 @@ def rotas(ctx) -> APIRouter:
                                            "conferir antes de gravar estão em pauta.md.")
             if pauta:  # só depois de o banco gravar: a marca nunca aponta para um vídeo que não existe
                 pautas.marcar_video(Path(canal["pasta"]), pauta["numero"], video_id, pasta)
-        if novo.comecar:
-            roteiro = next(e for e in ctx.etapas.do_video(video_id) if e["chave"] == "roteiro")
+        roteiro = next((e for e in ctx.etapas.do_video(video_id) if e["chave"] == "roteiro"), None) if novo.comecar else None
+        if roteiro:  # 14/11: o vídeo de material (o Material dinâmico pela pauta) começa pelo material, que chega antes
             try:
                 ctx.etapas.rodar(roteiro["id"])
             except EtapaRecusada:
