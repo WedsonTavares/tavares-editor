@@ -16,6 +16,7 @@ O estilo do perfil da Edilaine (tarefas 102 a 105): vídeo feito com o material 
 
 ## A imagem
 
+- **A imagem de cada frase:** escolha olhando as folhas da gameplay (`material/folhas/`, uma miniatura a cada 2 s, com o tempo no arquivo). Pegue a cena que mostra o que a fala diz, no segundo exato. Depois da decupagem, você confere tudo na folha da edição.
 - **O que nunca aparece:** a janela do OBS, a área de trabalho e o cursor do mouse. Corte o começo e o fim de cada gravação até o jogo estar em tela cheia.
 - **Cartão (`textos`):** só nos pontos cruciais. São eles a promessa, o número que importa ("120 FPS"), a configuração e a pergunta para os comentários.
   - O cartão nunca cobre nem disputa espaço com texto do jogo: diálogo, nome de área, menu, HUD ou contador. Antes de pôr, confira a imagem embaixo; se tiver texto, mude a posição ou troque a imagem.

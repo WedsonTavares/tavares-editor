@@ -307,7 +307,11 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - o motor de edição ganhou campos opcionais: 60 quadros, vídeo longo em 1440p ou 4K, efeitos sonoros, cartões, emojis, transição em flash ou fade preto, o som do jogo por baixo da voz e o foco do corte vertical. A rede de segurança prova que o roteiro de hoje monta igual ao motor de antes, quadro a quadro e no som;
        - o painel põe a qualidade pelo bruto: o Short em 1080x1920, o longo em 4K ou 1440p, e 60 quadros quando a gravação tem 60. A conferência confere a resolução do roteiro;
        - na pasta dela, a marca do canal e os sons foram para `04_midia_comum/`, com o like da Navi refeito com fundo transparente. O material do vídeo do Hookshot foi para a pasta dele;
-       - faltam a 106 (o primeiro Short, com o nome do canal e a conta da Dini no perfil) e a 107 (o vídeo longo em 4 blocos de 3 minutos, com aprovação).
+       - tarefa 109, os olhos da decupagem ("pode fazer, mas sem mexer no que não precisa"). A 6M do dinâmico faz as folhas da gameplay: uma miniatura a cada 2 s, pelos quadros-chave, e a gravação de 9 min em 4K AV1 vira 10 folhas em 6 s. A decupagem escolhe a imagem de cada frase olhando as folhas e depois revisa a folha da edição. Os outros estilos não mudam;
+       - faltam:
+         - a 106: o primeiro Short, com o nome do canal e a conta da Dini no perfil;
+         - a 107: o vídeo longo em 4 blocos de 3 minutos, com aprovação;
+         - a 108: a busca do dia vira a ficha de gravação, com a sabatina (o grill-me adaptado) antes.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Callable
 
 from servidor.banco import FORMATO_DO_VIDEO
-from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, ficha_de_seo, marca_dagua, material, mensagens,
+from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, ficha_de_seo, folhas_do_material,
+                      marca_dagua, material, mensagens,
                       metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       sobras, takes, troca_de_fala, uso_da_ia)
@@ -1920,6 +1921,11 @@ class Etapas:
             raise FalhaDaEtapa(str(e)) from e
         except VoiceStudioFechado as e:  # fechado, ou aberto e demorando demais (VoiceStudioDemorou)
             raise FalhaDaEtapa(f"{e.mensagem} É ele que transcreve as falas. Depois rode de novo; o que já foi medido fica.") from e
+        if video.get("estilo") == "dinamico":  # tarefa 109: as folhas da gameplay, para a decupagem ver
+            try:
+                folhas_do_material.gerar(pasta, registrar)
+            except material.MaterialRecusado as e:
+                registrar(f"Aviso: as folhas da gameplay não saíram ({e}); a decupagem escolhe as imagens sem elas.")
         arquivos_com_fala = sum(1 for i in medido.values() if i.get("fala"))
         minutos = sum(i.get("duracao") or 0 for i in medido.values()) / 60
         resumo = (f"Material medido: {len(medido)} arquivo(s), {arquivos_com_fala} com fala, {minutos:.1f} min de gravação. "
@@ -1989,6 +1995,10 @@ class Etapas:
             comum = material.midia_comum_para_o_pedido(pasta)
             resumo += ("\n\nA mídia comum do perfil (a marca do canal, os efeitos sonoros, os emojis e as músicas de todo vídeo), "
                        "pelo caminho \"comum/…\" no roteiro:\n" + comum) if comum else ""
+            if (folhas := folhas_do_material.para_o_pedido(pasta)):  # tarefa 109
+                resumo += ("\n\nAs folhas da gameplay: uma miniatura a cada 2 s, com o tempo no arquivo. Abra com a ferramenta "
+                           "Read as que precisar e escolha, para cada frase, o segundo da gravação que mostra o que a fala diz:\n"
+                           + folhas)
             referencia += "\n\n---\n\n" + REFERENCIA_DO_DINAMICO.read_text(encoding="utf-8")
         texto = (PEDIDOS / "decupagem.md").read_text(encoding="utf-8").format(
             quem=video["perfil_nome"], canal=video["canal_nome"], formato=video["formato"].capitalize(), titulo=video["titulo"],
@@ -2008,10 +2018,40 @@ class Etapas:
                      [f"o corte de {c.arquivo} em {c.inicio} s" for c in roteiro.cortes if not c.motivo.strip()]
         if sem_porque:  # a decupagem é "o que fica, o que sai e por quê": sem o porquê, você não tem como conferir
             raise FalhaDaEtapa(f"A decupagem não disse por que ficam ou saem: {', '.join(sem_porque)}. Rode de novo.")
+        sessao = self._revisar_a_decupagem(video, pasta, resultado.sessao, registrar)  # tarefa 109
+        roteiro = roteiro_de_edicao.validar(pasta)
         self._qualidade_do_dinamico(video, pasta, registrar)  # tarefa 105
         registrar(f"Roteiro de edição conferido: {len(roteiro.trechos)} trechos, {roteiro.duracao:.0f} s, {len(roteiro.cortes)} cortes. "
                   "Esperando a sua aprovação.")
-        return resultado.sessao
+        return sessao
+
+    def _revisar_a_decupagem(self, video: dict, pasta: Path, sessao: str | None, registrar) -> str | None:
+        """Tarefa 109: no Material dinâmico, a decupagem confere, na mesma conversa, a folha da edição (o que aparece na tela
+        no meio de cada trecho, com a fala) e corrige a imagem que não mostra o que a fala diz. Se a revisão estragar o
+        roteiro, volta o de antes. Nos outros estilos, nada muda."""
+        if video.get("estilo") != "dinamico":
+            return sessao
+        arquivo = pasta / roteiro_de_edicao.ARQUIVO
+        antes = arquivo.read_bytes()
+        folhas_do_material.folha_da_edicao(pasta, roteiro_de_edicao.validar(pasta))
+        registrar("Revisão da decupagem: a IA confere a imagem de cada trecho pela folha da edição.")
+        texto = (PEDIDOS / "revisao-da-decupagem.md").read_text(encoding="utf-8").format(folha=folhas_do_material.FOLHA_DA_EDICAO)
+        resultado = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO, sessao=sessao),
+                                          video["perfil_id"], registrar)
+        if not resultado.ok:
+            arquivo.write_bytes(antes)
+            registrar("A revisão da decupagem não terminou; o roteiro fica como a decupagem deixou.")
+            return sessao
+        if arquivo.read_bytes() == antes:
+            registrar("A IA conferiu a folha da edição e não precisou mudar nada.")
+        else:
+            try:
+                folhas_do_material.folha_da_edicao(pasta, roteiro_de_edicao.validar(pasta))
+                registrar("A IA corrigiu o roteiro de edição pela folha da edição.")
+            except roteiro_de_edicao.RoteiroInvalido as e:
+                arquivo.write_bytes(antes)
+                registrar(f"A revisão estragou o roteiro de edição ({e}); voltou o da decupagem.")
+        return resultado.sessao or sessao
 
     # -------------------------------------------------------------- etapas 8M e 9M: quadro-chave e montagem (tarefa 23)
     def _executar_quadro_chave_material(self, etapa: dict, video: dict, registrar) -> str | None:
