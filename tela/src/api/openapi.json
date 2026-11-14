@@ -9954,6 +9954,17 @@
               }
             ],
             "title": "Duracao Propria"
+          },
+          "formato_proprio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato Proprio"
           }
         },
         "type": "object",
@@ -10098,6 +10109,18 @@
               }
             ],
             "title": "Ficha"
+          },
+          "formato": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "longo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato"
           }
         },
         "type": "object",

@@ -3458,6 +3458,8 @@ export interface components {
             tema_proprio?: string | null;
             /** Duracao Propria */
             duracao_propria?: number | null;
+            /** Formato Proprio */
+            formato_proprio?: string | null;
         };
         /** VideoDeSucesso */
         VideoDeSucesso: {
@@ -3508,6 +3510,8 @@ export interface components {
             jeito?: "pauta" | "material";
             /** Ficha */
             ficha?: string | null;
+            /** Formato */
+            formato?: "longo" | null;
         };
         /** Voz */
         Voz: {

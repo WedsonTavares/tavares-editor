@@ -30,6 +30,7 @@ class VideoNovo(BaseModel):
     comecar: bool = False      # já põe o roteiro na fila (o botão "Criar e começar")
     jeito: Literal["pauta", "material"] = "pauta"  # tarefa 20: "material" é o vídeo feito com as suas gravações
     ficha: str | None = None   # tarefa 40: o id de uma ficha pronta do nicho; o vídeo sai "com o meu material", com ela
+    formato: Literal["longo"] | None = None  # tarefa 100, o 3.0: o vídeo longo deitado, em takes (vazio: o do canal)
 
     @field_validator("titulo")
     @classmethod
@@ -59,6 +60,7 @@ class Video(BaseModel):
     publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
     tema_proprio: str | None = None   # 12/11: o visual escolhido só para este vídeo (None: o do canal)
     duracao_propria: int | None = None  # 12/11: a duração escolhida só para este vídeo (None: a do canal)
+    formato_proprio: str | None = None  # tarefa 100: "longo", o vídeo longo deitado do 3.0 (None: o do canal)
 
 
 class EscolhaDoVideo(BaseModel):
@@ -259,7 +261,7 @@ def rotas(ctx) -> APIRouter:
     def videos_do_canal(canal_id: int) -> list[dict]:
         with ctx.banco.conexao() as con:
             return [dict(l) for l in con.execute("SELECT v.id, v.numero, v.titulo, v.pasta, v.jeito, v.relacao, v.variante,"
-                                                 " v.tema_proprio, v.duracao_propria, p.numero AS pai_numero"
+                                                 " v.tema_proprio, v.duracao_propria, v.formato_proprio, p.numero AS pai_numero"
                                                  " FROM video v LEFT JOIN video p ON p.id = v.pai_id WHERE v.canal_id = ?"
                                                  " ORDER BY v.numero", (canal_id,))]
 
@@ -286,16 +288,25 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(409, f"Esta ficha já virou o vídeo {v['numero']:02d} do {v['canal']}. Abra o vídeo na lista do canal.")
         return pasta, fichas.resumo(nicho, pasta)
 
-    def conferir_escolha(estilo: str, formato: str, visual: str | None, duracao: int | None) -> None:
+    def conferir_escolha(estilo: str, formato: str, visual: str | None, duracao: int | None, longo: bool = False,
+                         jeito: str = "pauta") -> None:
         if visual is not None and estilo != "mapa":
             raise HTTPException(400, "O visual do mapa é só do estilo mapa ilustrado.")
+        if longo:  # tarefa 100, o 3.0: o vídeo longo deitado, em takes, leva a qualidade do Atlas 2.0
+            if estilo != "mapa" or jeito != "pauta":
+                raise HTTPException(400, "O vídeo longo em takes é do estilo mapa ilustrado, feito pelo título ou pela pauta.")
+            if visual not in (None, "atlas2"):
+                raise HTTPException(400, "O vídeo longo deitado sai no visual Atlas 2.0.")
+            if duracao is not None:
+                raise HTTPException(400, "A duração é do Short; o vídeo longo tem os takes dele.")
+            return
         if duracao is not None and formato != "vertical":
             raise HTTPException(400, "A duração do Short é só do vídeo vertical.")
 
     @r.post("/canais/{canal_id}/videos", response_model=Video, status_code=201)
     def criar_video(canal_id: int, novo: VideoNovo):
         canal = canal_ou_404(canal_id)
-        conferir_escolha(canal["estilo"], canal["formato"], novo.visual, novo.duracao)
+        conferir_escolha(canal["estilo"], canal["formato"], novo.visual, novo.duracao, novo.formato == "longo", novo.jeito)
         with pautas.uma_de_cada_vez():  # dois cliques na mesma pauta não viram dois vídeos
             pauta = pauta_do_canal(canal, novo.pauta) if novo.pauta is not None else None
             ficha = ficha_livre(canal, novo.ficha) if novo.ficha else None
@@ -310,6 +321,8 @@ def rotas(ctx) -> APIRouter:
                 if novo.visual is not None or novo.duracao is not None:  # 12/11: o visual e a duração só deste vídeo
                     con.execute("UPDATE video SET tema_proprio = ?, duracao_propria = ? WHERE id = ?",
                                 (novo.visual, novo.duracao, video_id))
+                if novo.formato == "longo":  # tarefa 100: o vídeo longo deitado, em takes, no Atlas 2.0
+                    con.execute("UPDATE video SET formato_proprio = 'longo', tema_proprio = 'atlas2' WHERE id = ?", (video_id,))
                 if novo.jeito == "material":
                     material.criar_pastas(pasta)
                 if ficha:  # tarefa 40: o pauta.md e o material da ficha, e de onde ela veio
@@ -330,7 +343,8 @@ def rotas(ctx) -> APIRouter:
             except EtapaRecusada:
                 pass  # o vídeo já existe: ele abre e o Inspetor mostra por que o roteiro não entrou na fila
         return situacao_do_video({"id": video_id, "numero": numero, "titulo": titulo, "pasta": str(pasta), "jeito": novo.jeito,
-                                  "tema_proprio": novo.visual, "duracao_propria": novo.duracao})
+                                  "tema_proprio": "atlas2" if novo.formato == "longo" else novo.visual,
+                                  "duracao_propria": novo.duracao, "formato_proprio": novo.formato})
 
     @r.put("/videos/{video_id}/escolha", response_model=Video)
     def escolher(video_id: int, escolha: EscolhaDoVideo):

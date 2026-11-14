@@ -22,7 +22,7 @@ from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, ficha_de_seo, marca_dagua, material, mensagens,
                       metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
-                      sobras, troca_de_fala, uso_da_ia)
+                      sobras, takes, troca_de_fala, uso_da_ia)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -121,8 +121,33 @@ RITMO_DO_ATLAS2 = """
   Na releitura do fim, confira também isso: a frase-guia, as perguntas no meio e a régua nos números grandes."""
 
 
+# Tarefa 100, o 3.0: o roteiro do vídeo longo deitado, em takes, no molde do longo do Isso Virou História ("Por que a
+# Rússia invadiu a Ucrânia?": 13 minutos, um capítulo com nome a cada minuto, abre na cena e vira contra o título).
+RITMO_DO_LONGO = """
+- Este vídeo não é um Short: é o vídeo longo e deitado do canal (o 3.0), feito em takes. A regra do Short (o limite de
+  palavras do Short, o laço e a ponte) não vale para ele. Ele tem uns 12 minutos de fala (por volta de 1.800 palavras), em
+  4 takes de uns 3 minutos; cada take passa pela aprovação do Wedson antes do seguinte, e no fim o painel junta tudo.
+- O molde é o vídeo longo do Isso Virou História, o modelo do canal:
+  - abre dentro da cena (o momento concreto, com a data e o lugar) e, logo depois, vira contra o que o título faz pensar;
+  - tem um capítulo com nome a cada minuto, mais ou menos (uns 3 por take, uns 12 no vídeo), e cada passagem de capítulo
+    tem uma virada que religa a atenção;
+  - fecha voltando à pergunta do título, com a resposta.
+  A frase-guia e a régua brasileira dos números grandes valem também.
+- No roteiro.md, em "## Roteiro", cada take começa com uma linha "### Take 1" ("### Take 2"…) e cada capítulo com uma
+  linha "#### Capítulo 1: nome curto", com os capítulos numerados no vídeo inteiro (o Take 2 continua de onde o Take 1
+  parou). Embaixo de cada capítulo, as falas, uma por linha, como sempre. Cada take termina numa pausa natural da fala, o
+  fim de um capítulo."""
+
+
+def longo_em_takes(video: dict) -> bool:
+    """Tarefa 100: o vídeo longo deitado do 3.0 (o formato "longo" num canal de mapa), feito em takes."""
+    return video.get("estilo") == "mapa" and video.get("formato") == "longo"
+
+
 def ritmo_do_visual(video: dict) -> str:
-    """Tarefa 94: as regras de fala do Atlas 2.0 (vazio nos outros visuais, que não mudam)."""
+    """Tarefa 94: as regras de fala do Atlas 2.0 (vazio nos outros visuais, que não mudam). Tarefa 100: as do vídeo longo."""
+    if longo_em_takes(video):
+        return RITMO_DO_LONGO
     return RITMO_DO_ATLAS2 if video.get("tema_mapa") == "atlas2" and video.get("estilo") == "mapa" else ""
 
 
@@ -2431,10 +2456,36 @@ class Etapas:
         sessao = self._conferir_embalagem(video, roteiro, sessao, registrar)  # tarefa 51
         if video["formato"] == "vertical":  # tarefa 46: o Short de até 1 minuto (tarefa 58: ou 1 minuto e meio, pelo canal)
             sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
+        if longo_em_takes(video):  # tarefa 100: o roteiro longo tem os takes e os capítulos marcados
+            sessao = self._conferir_takes(video, roteiro, sessao, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
             raise PrecisaOuvir(f"Roteiro pronto, mas ele repete: {repeticao.resumo(repetidos)}. Confira antes de aprovar: "
                                "Editar, na aba Roteiro, ou peça correção.", sessao=sessao)
         registrar("Roteiro entregue; esperando a sua aprovação.")
+        return sessao
+
+    def _conferir_takes(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
+        """Tarefa 100: o roteiro longo sem a forma dos takes e dos capítulos volta uma vez ao Claude, na mesma sessão; se
+        ainda faltar, a etapa para e mostra o que falta (o painel faz os takes a partir dela)."""
+        if not (erros := takes.problemas(roteiro.read_text(encoding="utf-8"))):
+            partes = takes.dividir(roteiro.read_text(encoding="utf-8"))
+            registrar(f"Roteiro longo: {len(partes)} takes, {sum(len(x.capitulos) for x in partes)} capítulos, "
+                      f"{takes.palavras(partes)} palavras de fala.")
+            return sessao
+        registrar("O roteiro longo não tem a forma dos takes: " + "; ".join(erros) + ". Pedindo a correção ao Claude...")
+        texto = ("O roteiro.md desta pasta é de um vídeo longo, feito em takes, e o painel precisa dele nesta forma: "
+                 + "; ".join(erros) + "." + RITMO_DO_LONGO + "\nCorrija o roteiro.md só no que falta, sem mudar os fatos "
+                 "nem a embalagem, e passe o texto que mudar pela skill humanizer. Acrescente ao CONTEXTO.md, numa linha, o "
+                 "que mudou. Não mexa em arquivos fora desta pasta.")
+        resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                       sessao=sessao), video["perfil_id"], registrar)
+        sessao = resultado.sessao or sessao
+        if resultado.ok:
+            sessao = self._garantir_humanizer(video, resultado, "as falas que mudaram no roteiro.md", registrar) or sessao
+        if (erros := takes.problemas(roteiro.read_text(encoding="utf-8"))):
+            raise PrecisaOuvir("Roteiro pronto, mas sem a forma dos takes: " + "; ".join(erros) + ". Corrija na aba Roteiro "
+                               "(Editar) ou peça a correção.", sessao=sessao)
+        registrar("Roteiro longo corrigido: os takes e os capítulos estão marcados.")
         return sessao
 
     @staticmethod

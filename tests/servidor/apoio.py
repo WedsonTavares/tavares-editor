@@ -639,12 +639,38 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write(f"\n- Roteiro com {palavras} palavras de fala.\n")
             return ResultadoClaude(ok=True, sessao="sessao-1")
+        if cenario in ("roteiro_longo", "roteiro_longo_sem_takes"):  # tarefa 100: o roteiro do vídeo longo, em takes
+            (pedido.pasta / "roteiro.md").write_text(roteiro_longo(com_takes=cenario == "roteiro_longo"), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Roteiro longo escrito pelo Claude.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-1")
         if cenario in ("escreve", "lento", "sem_contexto"):
             (pedido.pasta / "roteiro.md").write_text("# Roteiro\n\nTexto do roteiro.\n", encoding="utf-8")
         if cenario in ("escreve", "lento", "sem_roteiro"):
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Roteiro escrito pelo Claude.\n")
         return ResultadoClaude(ok=True, sessao="sessao-1")
+
+
+def roteiro_longo(com_takes=True, n_takes=4, caps_por_take=3, falas_por_cap=10) -> str:
+    """Tarefa 100: um roteiro longo de teste, com os takes e os capítulos marcados (ou sem eles)."""
+    linhas = ["# Roteiro: Bolívia", "", "## Embalagem", "", "Título: Por que a Bolívia tem Marinha?", "Palavra-chave: Bolívia",
+              "Comentário fixado: Você sabia?", "", "## Roteiro", ""]
+    n = 1
+    for tk in range(1, n_takes + 1):
+        if com_takes:
+            linhas += [f"### Take {tk}", ""]
+        for _ in range(caps_por_take):
+            if com_takes:
+                linhas += [f"#### Capítulo {n}: Nome do capítulo {n}", ""]
+            falas = [f"Esta é a fala {i} do capítulo {n}, com umas doze palavras para contar o tempo da fala."
+                     for i in range(falas_por_cap)]
+            if n == 1:  # a primeira fala é a pergunta do título, com a palavra-chave
+                falas[0] = "Por que a Bolívia tem Marinha, se não tem mar nenhum desde mil oitocentos e setenta e nove?"
+            linhas += falas
+            linhas.append("")
+            n += 1
+    return "\n".join(linhas)
 
 
 GRAVADO = Path(__file__).parent / "youtube_gravado"

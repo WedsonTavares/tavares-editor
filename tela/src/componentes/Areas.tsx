@@ -175,10 +175,12 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   });
 
   const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material"; ficha?: string;
-                               visual?: Visual | null; duracao?: 60 | 90 | null },
+                               visual?: Visual | null; duracao?: 60 | 90 | null; formato?: "longo" },
                        qual: number | string) => {
     setEnviando(qual); setErro("");
-    if (!body.ficha && body.jeito !== "material") body = { ...body, ...corpoDaEscolha(escolha) };
+    if (!body.ficha && body.jeito !== "material") {
+      body = { ...body, ...(escolha.formato === "longo" ? { formato: "longo" as const } : corpoDaEscolha(escolha)) };  // tarefa 100
+    }
     const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body });
     setEnviando(null);
     if (error || !data) { setErro(mensagemDeErro(error)); carregar(); return; }
@@ -244,7 +246,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
       {temEscolha(canal) && (
         <section className="secao-canal">
           <h4>Próximo vídeo</h4>
-          <SeletoresDoVideo canal={canal} escolha={escolha} aoMudar={setEscolha} />
+          <SeletoresDoVideo canal={canal} escolha={escolha} aoMudar={setEscolha} comFormato />
           <span className="dica">Vale para o próximo vídeo criado aqui (pela pauta ou pelo título). O padrão do canal fica como está.</span>
         </section>
       )}
@@ -949,8 +951,8 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
 /* 12/11, pedido do Wedson: o visual e a duração escolhidos só para um vídeo, na hora de criar ou de refazer. Vazio ("")
    é o padrão do canal, como sempre foi; o canal e os outros vídeos não mudam. */
 type Visual = "pergaminho" | "satelite" | "atlas" | "atlas2";
-type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90" };
-const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "" };
+type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90"; formato?: "" | "longo" };  // tarefa 100: o longo deitado
+const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "", formato: "" };
 const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)",
   atlas2: "Atlas 2.0 (num globo só)" };
 const temEscolha = (canal: Canal) => canal.estilo === "mapa" || canal.formato === "vertical";
@@ -959,13 +961,27 @@ const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.d
 const refazComEscolha = (e: Etapa, canal: Canal) =>
   (e.chave === "roteiro" && temEscolha(canal)) || (e.chave === "quadro-chave" && canal.estilo === "mapa");
 
-function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false }: {
-  canal: Canal; escolha: Escolha; aoMudar: (e: Escolha) => void; soVisual?: boolean;
+function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false, comFormato = false }: {
+  canal: Canal; escolha: Escolha; aoMudar: (e: Escolha) => void; soVisual?: boolean; comFormato?: boolean;
 }) {
   const doCanal = NOME_DO_VISUAL[(canal.tema_mapa ?? "pergaminho") as Visual] ?? "Pergaminho (ilustrado)";
+  const longo = comFormato && escolha.formato === "longo";
   return (
     <div className="linha escolha-do-video">
-      {canal.estilo === "mapa" && (
+      {comFormato && canal.estilo === "mapa" && (  /* tarefa 100, o 3.0 */
+        <label>Formato{" "}
+          <select className="entrada" value={escolha.formato ?? ""} aria-label="Formato deste vídeo"
+                  onChange={(e) => aoMudar({ ...escolha, formato: e.target.value as Escolha["formato"] })}>
+            <option value="">Padrão do canal ({canal.formato === "vertical" ? "Short, em pé" : "o do canal"})</option>
+            <option value="longo">Longo (deitado, em takes, no Atlas 2.0)</option>
+          </select>
+        </label>
+      )}
+      {longo && (
+        <span className="dica">O vídeo longo sai deitado, no Atlas 2.0, feito em takes de uns 3 minutos: cada take passa pela
+          sua aprovação antes do seguinte começar, e no fim o painel junta tudo.</span>
+      )}
+      {!longo && canal.estilo === "mapa" && (
         <label>Visual{" "}
           <select className="entrada" value={escolha.visual} aria-label="Visual do mapa deste vídeo"
                   onChange={(e) => aoMudar({ ...escolha, visual: e.target.value as Escolha["visual"] })}>
@@ -974,7 +990,7 @@ function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false }: {
           </select>
         </label>
       )}
-      {!soVisual && canal.formato === "vertical" && (
+      {!longo && !soVisual && canal.formato === "vertical" && (
         <label>Duração{" "}
           <select className="entrada" value={escolha.duracao} aria-label="Duração deste vídeo"
                   onChange={(e) => aoMudar({ ...escolha, duracao: e.target.value as Escolha["duracao"] })}>
