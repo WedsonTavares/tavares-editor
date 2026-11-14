@@ -210,6 +210,7 @@ class MotorFalso:
     baixadas: list = field(default_factory=list)  # documentário: imagens "baixadas do Wikimedia" (sem as do banco)
     falhar_no_final: int = 0  # motor de edição: quantas vezes o vídeo final cai (a prévia sai), como num painel fechado no meio
     problemas_do_desenho: list = field(default_factory=list)  # tarefa 33: o que cada --revisao acusa (uma lista por rodada)
+    emenda_aparece: bool = False  # tarefa 100e: a junção mede a emenda entre o Take 1 e o Take 2 destoando das vizinhas
 
     def rodar(self, motor, pasta, args, ao_progresso):
         from servidor.motores import ResultadoMotor
@@ -217,6 +218,21 @@ class MotorFalso:
         if not self.ok:
             return ResultadoMotor(ok=False, mensagem="O motor parou: projeto com elemento desconhecido.")
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")) if (pasta / "projeto.json").exists() else {}
+        if motor == "juntar":  # tarefa 100e: a junção dos takes do vídeo longo (juntar.py)
+            saida = args[args.index("--saida") + 1]
+            ao_progresso({"fase": "juntar", "feito": 100, "total": 100})
+            (pasta / saida).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+            nomes = sorted(d.name for d in (pasta / "takes").iterdir() if d.is_dir())
+            (pasta / "capitulos.json").write_text(json.dumps({
+                "arquivo": saida, "duracao": 720.5, "fps": 30,
+                "takes": [{"take": n, "comeca": 180.0 * i, "duracao": 180.0} for i, n in enumerate(nomes)],
+                "capitulos": [{"segundos": 0.0, "tempo": "00:00", "titulo": "Nome do capítulo 1"},
+                              {"segundos": 61.0, "tempo": "01:01", "titulo": "Nome do capítulo 2"}],
+                "avisos": []}, ensure_ascii=False), encoding="utf-8")
+            (pasta / "emendas.json").write_text(json.dumps([
+                {"segundos": 180.0 * i, "salto": 9.0 if self.emenda_aparece and i == 1 else 1.0, "vizinhos": 1.2,
+                 "lisa": not (self.emenda_aparece and i == 1)} for i in range(1, len(nomes))]), encoding="utf-8")
+            return ResultadoMotor(ok=True, final={"fase": "pronto", "arquivo": str(pasta / saida)})
         if "--capa" in args:  # tarefa 47: o quadro mais forte, sem legenda, para a capa
             from PIL import Image
             Image.new("RGB", (1080, 1920), (60, 90, 120)).save(pasta / "capa-base.png")

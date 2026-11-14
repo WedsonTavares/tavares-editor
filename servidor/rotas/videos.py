@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal
+from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal, takes
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
@@ -615,6 +615,9 @@ def rotas(ctx) -> APIRouter:
             except roteiro_de_edicao.RoteiroInvalido as e:
                 raise HTTPException(409, str(e)) from e
             nome, video = final.name, rapida if previa else final
+        elif not arq.exists() and (pasta / takes.PASTA).is_dir():  # tarefa 100e: o vídeo longo, juntado dos takes
+            nome = "" if previa else takes.da_juncao(pasta).get("arquivo", "")
+            video = pasta / nome
         elif not arq.exists():
             raise HTTPException(404, "Este vídeo ainda não foi montado.")
         else:

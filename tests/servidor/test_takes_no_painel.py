@@ -47,6 +47,22 @@ def test_aprovar_o_roteiro_longo_cria_os_takes_e_so_o_take_1_comeca(tmp_path):
     assert take2[6]["estado"] == "concluida" and take2[7]["estado"] == "bloqueada"  # o Take 2 espera
     assert do_longo[7]["estado"] == do_longo[8]["estado"] == "concluida" and do_longo[9]["estado"] == "bloqueada"
     assert do_longo[7]["mensagem"] == takes.FEITO_NOS_TAKES
+    do_take = [takes.do_projeto(Path(f["pasta"])) for f in filhos]  # tarefa 100d: o que o quadro-chave do take recebe
+    assert [c["numero"] for c in do_take[1]["capitulos"]] == [4, 5, 6] and do_take[1]["capitulos"][0]["titulo"] == "Nome do capítulo 4"
+    assert [d["fim_limpo"] for d in do_take] == [True, True, True, False] and do_take[3]["de"] == 4
+
+
+def takes_parados(c, tmp_path, filhos):
+    """Espera o quadro-chave do Take 1 (que começa sozinho) terminar e dá por feitos o quadro-chave, a narração e a
+    montagem de todos os takes, para nada rodar em segundo plano enquanto o teste aprova."""
+    import time
+    fim = time.monotonic() + 15
+    while etapas_de(c, filhos[0])[7]["estado"] in ("pronta", "na_fila", "rodando") and time.monotonic() < fim:
+        time.sleep(0.05)
+    with Banco(tmp_path / "dados").conexao() as con:
+        for f in filhos:
+            con.execute("UPDATE etapa SET estado = 'concluida' WHERE alvo_tipo = 'video' AND alvo_id = ? AND numero"
+                        " BETWEEN 7 AND 9", (f["id"],))
 
 
 def aprovar_o_take(c, tmp_path, take, camera_final):
@@ -77,12 +93,17 @@ def test_o_take_aprovado_libera_o_seguinte_na_camera_em_que_parou(tmp_path):
     assert camera == {"camera": [-68.5, -21.5, 2.2]}
 
 
-def test_o_ultimo_take_aprovado_libera_a_juncao_do_video_longo(tmp_path):
+def test_com_todos_os_takes_aprovados_a_juncao_do_video_longo_comeca(tmp_path):
     with cliente(painel(tmp_path)) as c:
         _canal, longo, filhos = ate_os_takes(c, tmp_path)
+        takes_parados(c, tmp_path, filhos)
         aprovar_o_take(c, tmp_path, filhos[3], [-70.4, -23.6, 3.0])
+        antes = etapas_de(c, longo)[9]["estado"]
+        for f in filhos[:3]:
+            aprovar_o_take(c, tmp_path, f, [-68.5, -21.5, 2.2])
         do_longo = etapas_de(c, longo)
 
+    assert antes == "bloqueada"  # faltam os Takes 1 a 3 (tarefa 100e: a junção espera todos)
     assert do_longo[9]["estado"] != "bloqueada"
 
 

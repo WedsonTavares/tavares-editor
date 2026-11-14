@@ -19,6 +19,7 @@ MOTORES = {
     "mapa": RAIZ / "motores" / "mapa" / "mapa_shorts.py",
     "documentario": RAIZ / "motores" / "documentario" / "montar_video.py",
     "edicao": RAIZ / "motores" / "edicao" / "editar_material.py",  # tarefa 23: o meu material
+    "juntar": RAIZ / "motores" / "mapa" / "juntar.py",  # tarefa 100e: a junção dos takes do vídeo longo
 }
 
 

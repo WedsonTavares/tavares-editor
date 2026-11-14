@@ -614,6 +614,7 @@ def _globos(cenas: list[dict]) -> list[str]:
 
 
 QPS_DO_ATLAS2 = 60  # tarefa 92: o movimento mais liso do Short de referência (a montagem leva o dobro)
+QPS_DO_LONGO = 30   # tarefa 100: o vídeo longo deitado (uns 12 minutos) sai a 30 quadros, como o Wedson escolheu (13/11)
 PADROES = {"fps": 30, "respiro_inicial": 0.3, "pausa_entre_cenas": 0.12, "respiro_final": 1.2,
            "palavras_por_minuto": 165, "legendas": True}
 
@@ -623,12 +624,41 @@ def saidas_do_video(arquivo_saida: str) -> tuple[str, str]:
     return arquivo_saida, arquivo_saida.replace(".mp4", "_previa.mp4")
 
 
+DO_TAKE = ("capitulos", "camera_inicial", "fim_limpo")  # tarefa 100d: o que só o take do vídeo longo leva
+
+
+def _capitulos_do_take(bruto: dict, take: dict) -> list[str]:
+    """Tarefa 100d: o Claude diz em que cena começa cada capítulo do take, um por capítulo e na ordem da fala. O número e
+    o nome vêm do roteiro aprovado (o painel põe)."""
+    esperados, escritos = take["capitulos"], bruto.get("capitulos")
+    if not isinstance(escritos, list) or len(escritos) != len(esperados):
+        nomes = "; ".join(f"Capítulo {c['numero']}: {c['titulo']}" for c in esperados)
+        return [f"\"capitulos\" tem de ter {len(esperados)} item(ns), um por capítulo deste take, na ordem ({nomes}), cada um "
+                "com o \"em\" da cena em que ele começa ({\"em\": \"S01\"})"]
+    ids = [c.get("id") for c in bruto.get("cenas") or []]
+    problemas, anterior = [], -1
+    for esperado, escrito in zip(esperados, escritos):
+        em = escrito.get("em") if isinstance(escrito, dict) else None
+        m = REFERENCIA_DE_CENA.match(em) if isinstance(em, str) else None
+        if not m or m.group(1) not in ids:
+            problemas.append(f"capítulo {esperado['numero']}: o \"em\" '{em}' não aponta para uma cena do projeto "
+                             "(use \"S03\" ou \"S03:palavra\")")
+            continue
+        if ids.index(m.group(1)) < anterior:
+            problemas.append(f"capítulo {esperado['numero']}: começa antes do capítulo anterior (os capítulos vão na ordem "
+                             "da fala)")
+        anterior = ids.index(m.group(1))
+    return problemas
+
+
 def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None,
-                        laco: bool | None = None, formato: str | None = None) -> dict:
+                        laco: bool | None = None, formato: str | None = None, take: dict | None = None) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
     do canal (tarefa 53). Tarefa 61b: "figurinhas" (pasta, projeto) -> problemas prepara as figurinhas e os retratos do
     Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa. 12/11: "laco"
-    (o Short que recomeça sem a pessoa perceber) é do painel: True no Short, e o ajuste mantém o que o vídeo já tinha."""
+    (o Short que recomeça sem a pessoa perceber) é do painel: True no Short, e o ajuste mantém o que o vídeo já tinha.
+    Tarefa 100d: "take" (takes.do_projeto) é o take do vídeo longo: a câmera de entrada, o fim limpo e os capítulos dele.
+    Fora do take, nada disso fica no projeto."""
     try:
         bruto = json.loads(arquivo.read_text(encoding="utf-8"))
         if tema and isinstance(bruto, dict):
@@ -654,6 +684,8 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         icones_da_internet.trazer(arquivo.parent, bruto)
         fotos = fotos_da_internet.trazer(arquivo.parent, bruto)  # tarefa 48: e a foto do Wikimedia Commons
     problemas = fotos + _conferir_elementos(bruto, arquivo.parent)
+    if take is not None and isinstance(bruto, dict):
+        problemas += _capitulos_do_take(bruto, take)
     if not problemas and figurinhas is not None and isinstance(bruto, dict):
         problemas = figurinhas(arquivo.parent, bruto)
     if problemas:
@@ -661,10 +693,18 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
                               (f" (e mais {len(problemas) - 4})" if len(problemas) > 4 else "") + ".")
     projeto = {**PADROES, **bruto, "voz": voz, "arquivo_saida": arquivo_saida}
     if projeto.get("tema") == "atlas2":  # tarefas 91 e 92: a voz no primeiro quadro e os 60 quadros por segundo
-        projeto.update(respiro_inicial=0.0, fps=QPS_DO_ATLAS2)
+        projeto.update(respiro_inicial=0.0, fps=QPS_DO_LONGO if projeto.get("formato") == "deitado" else QPS_DO_ATLAS2)
     if laco is not None:
         projeto["laco"] = laco
     elif "laco" in projeto and not isinstance(projeto["laco"], bool):
         projeto.pop("laco")
+    for chave in DO_TAKE:
+        projeto.pop(chave, None)
+    if take is not None:  # tarefa 100d: o número e o nome do capítulo são os do roteiro; a cena é a que o Claude escolheu
+        projeto["capitulos"] = [{"numero": c["numero"], "titulo": c["titulo"], "em": escrito["em"]}
+                                for c, escrito in zip(take["capitulos"], bruto["capitulos"])]
+        projeto["fim_limpo"] = bool(take.get("fim_limpo"))
+        if take.get("camera_inicial"):
+            projeto["camera_inicial"] = [float(x) for x in take["camera_inicial"]]
     arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return projeto

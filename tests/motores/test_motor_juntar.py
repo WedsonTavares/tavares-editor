@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.motores.conftest import RAIZ, VOZ, rodar
+from tests.motores.conftest import RAIZ, VOZ, eventos, rodar
 
 pytestmark = pytest.mark.lento
 MOTOR_JUNTAR = RAIZ / "motores" / "mapa" / "juntar.py"
@@ -63,7 +63,7 @@ def preparar(tmp_path, segundo_take_destoa=False):
 def test_os_takes_viram_um_video_so_com_os_capitulos_e_a_emenda_lisa(tmp_path, ambiente):
     pasta = preparar(tmp_path)
 
-    r = rodar(MOTOR_JUNTAR, [pasta, "--saida", "longo.mp4"], ambiente)
+    r = rodar(MOTOR_JUNTAR, [pasta, "--saida", "longo.mp4", "--progresso-json"], ambiente)
 
     assert r.returncode == 0, r.stdout + r.stderr
     exe = ffmpeg("-version")
@@ -76,6 +76,11 @@ def test_os_takes_viram_um_video_so_com_os_capitulos_e_a_emenda_lisa(tmp_path, a
     emendas = json.loads((pasta / "emendas.json").read_text(encoding="utf-8"))
     assert len(emendas) == 1 and emendas[0]["lisa"], emendas
     assert "lisa" in r.stdout
+    # tarefa 100e: o painel acompanha a junção e confere o vídeo inteiro com o que ela mediu
+    fases = [e["fase"] for e in eventos(r.stdout)]
+    assert "juntar" in fases and fases[-1] == "pronto"
+    assert (caps["arquivo"], caps["fps"]) == ("longo.mp4", 30) and abs(caps["duracao"] - 26.04) < 0.3
+    assert [(tk["take"], round(tk["comeca"], 1)) for tk in caps["takes"]] == [("01", 0.0), ("02", 13.0)]
 
 
 def test_a_emenda_que_aparece_e_acusada(tmp_path, ambiente):

@@ -1,12 +1,13 @@
 """Tarefa 99, o 3.0: a junção do vídeo longo. Pedido do Wedson (13/11): "n pode parecer junção, no fim deve ficar liso".
 
-Uso: python juntar.py <pasta do vídeo> [--saida nome.mp4]
+Uso: python juntar.py <pasta do vídeo> [--saida nome.mp4] [--progresso-json]
 
 Lê os takes aprovados (takes/01, takes/02...: o projeto e o vídeo de cada um, montados pelo motor do mapa, sem música),
 emenda os takes codificando a imagem uma vez só (sem colar arquivos prontos), põe a música do vídeo (musica/) contínua por
 cima de tudo, abaixando quando a voz fala, e acerta o volume do todo (-14 LUFS). Grava:
 - o vídeo final;
 - capitulos.json: os capítulos com os tempos ("00:00 ..."), o primeiro em 0:00, e os avisos do que o YouTube não aceita;
+  e o que o painel confere (tarefa 100e): o arquivo, a duração, os quadros por segundo e onde começa cada take;
 - emendas.json: em cada emenda, quanto a imagem muda de um quadro para o outro, comparado com os quadros vizinhos (um
   salto destoando dos vizinhos é a emenda aparecendo).
 """
@@ -16,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
@@ -125,24 +127,53 @@ def juntar(pasta, saida):
     destino = os.path.join(pasta, saida)
     erro = ""
     for opcao in (["-/filter_complex", grafo], ["-filter_complex_script", grafo]):
-        cmd = [ff, "-y", "-nostdin", "-hide_banner", "-loglevel", "error", *entradas, *opcao, "-map", "[v]", "-map", "[out]",
-               *venc, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", destino]
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode == 0:
+        cmd = [ff, "-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", *entradas,
+               *opcao, "-map", "[v]", "-map", "[out]", *venc, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+               "-ar", "48000", "-movflags", "+faststart", destino]
+        codigo, erro = ffmpeg_com_andamento(cmd, total)
+        if codigo == 0:
             break
-        erro = r.stderr[-800:]
     else:
         print(erro)
         m.die("Falha ao juntar os takes.")
-    emendas = conferir_emendas(ff, destino, [tk["comeca"] for tk in takes[1:]], int(proj.get("fps", 30)))
-    json.dump({"capitulos": caps, "avisos": avisos}, open(os.path.join(pasta, "capitulos.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=2)
+    fps = int(proj.get("fps", 30))
+    emendas = conferir_emendas(ff, destino, [tk["comeca"] for tk in takes[1:]], fps)
+    json.dump({"arquivo": saida, "duracao": round(total, 2), "fps": fps,
+               "takes": [{"take": tk["nome"], "comeca": round(tk["comeca"], 2), "duracao": round(tk["duracao"], 2)}
+                         for tk in takes],
+               "capitulos": caps, "avisos": avisos},
+              open(os.path.join(pasta, "capitulos.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     json.dump(emendas, open(os.path.join(pasta, "emendas.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     for e in emendas:
         log(f"emenda em {tempo_em_texto(e['segundos'])}: {'lisa' if e['lisa'] else 'APARECE'} "
             f"(muda {e['salto']:.1f}, os vizinhos {e['vizinhos']:.1f})")
     log(f"Pronto: {destino} ({total:.1f} s)")
+    m.progresso("pronto", arquivo=destino, duracao=round(total, 2), emendas=len(emendas),
+                aparecem=sum(1 for e in emendas if not e["lisa"]))
     return destino
+
+
+def ffmpeg_com_andamento(cmd, total):
+    """Roda o FFmpeg contando o andamento (o painel mostra, e sem nenhuma linha por muito tempo ele acharia que o motor
+    travou). Devolve o código de saída e o fim do erro."""
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as erro:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=erro, stdin=subprocess.DEVNULL, text=True,
+                                encoding="utf-8", errors="replace")
+        ultimo = -1
+        for linha in proc.stdout:
+            if not linha.startswith(("out_time_us=", "out_time_ms=")):  # os dois em microssegundos
+                continue
+            try:
+                feito = int(min(100, int(linha.split("=", 1)[1]) / 1e6 / max(total, 0.1) * 100))
+            except ValueError:
+                continue
+            if feito >= ultimo + 5:
+                ultimo = feito
+                m.progresso("juntar", feito=feito, total=100)
+                log(f"juntando: {feito}%")
+        proc.wait()
+        erro.seek(0)
+        return proc.returncode, erro.read()[-800:]
 
 
 def conferir_emendas(ff, video, instantes, fps):
@@ -174,4 +205,5 @@ if __name__ == "__main__":
     if not args or args[0] in ("-h", "--help"):
         print(__doc__); sys.exit(0)
     saida = args[args.index("--saida") + 1] if "--saida" in args else "video_longo.mp4"
+    m.PROGRESSO = "--progresso-json" in args  # tarefa 100e: os eventos "@@ {json}" para o painel
     juntar(os.path.abspath(args[0]), saida)

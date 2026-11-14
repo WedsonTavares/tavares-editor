@@ -632,6 +632,8 @@ class Etapas:
                 return roteiro_de_edicao.video_final(pasta).final.exists()
             except roteiro_de_edicao.RoteiroInvalido:
                 return False  # roteiro quebrado: a etapa roda de novo e mostra o erro
+        if takes.e_o_longo(video):  # tarefa 100e: o vídeo longo, juntado dos takes
+            return (pasta / nome_do_mp4(video)).exists()
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         return (pasta / projeto["arquivo_saida"]).exists()
 
@@ -1392,8 +1394,8 @@ class Etapas:
                                                    pasta / original.PASTA_DO_MODELO, registrar, nicho=canal["nicho_nome"])
             (pasta / pautas.NOVAS).unlink(missing_ok=True)
         with self.ctx.banco.conexao() as con:
-            videos = [dict(v) for v in con.execute("SELECT id, numero, titulo, pasta FROM video WHERE canal_id = ?",
-                                                   (canal["id"],))]
+            videos = [dict(v) for v in con.execute("SELECT id, numero, titulo, pasta FROM video WHERE canal_id = ? AND "
+                                                   f"{takes.SEM_TAKES}", (canal["id"],))]
         ja_tem = ([f"- {p['numero']:02d}. {p['titulo']}" for p in pautas.ler(pasta)]
                   + [f"- {p['titulo']} (descartada)" for p in pautas.descartadas(pasta)]
                   + [f"- vídeo {v['numero']:02d}. {v['titulo']}" for v in videos])
@@ -1424,6 +1426,9 @@ class Etapas:
         if video["estilo"] == "documentario":
             self._montar_documentario(pasta, video, registrar)
             return
+        if takes.e_o_longo(video):  # tarefa 100e: o vídeo longo é a junção dos takes aprovados
+            self._juntar_os_takes(pasta, video, registrar)
+            return
         projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
         anteriores = [pasta / s for s in saidas_do_video(projeto["arquivo_saida"])]
         if any(a.exists() for a in anteriores):
@@ -1447,6 +1452,29 @@ class Etapas:
             raise FalhaDaEtapa(f"O motor terminou, mas o {saida.name} não apareceu. Veja o log.")
         registrar(f"Vídeo pronto: {saida.name}")
         self._limpar_sobras(pasta, registrar)
+
+    def _juntar_os_takes(self, pasta: Path, video: dict, registrar) -> None:
+        """Tarefa 100e: o vídeo longo inteiro. Os takes aprovados são emendados com a imagem codificada uma vez só, e a
+        música do canal entra contínua por cima de tudo (motores/mapa/juntar.py). A junção mede cada emenda e os tempos
+        dos capítulos no vídeo inteiro."""
+        with self.ctx.banco.conexao() as con:
+            falta = takes.falta_aprovar(con, video["id"])
+        if falta:
+            lista = falta[0] if len(falta) == 1 else ", ".join(falta[:-1]) + " e " + falta[-1]
+            raise FalhaDaEtapa(f"Falta aprovar {lista}: a junção espera todos os takes do vídeo longo.")
+        saida = pasta / nome_do_mp4(video)
+        if saida.exists():
+            destino = self._pasta_de_versao(pasta, "09-montagem")
+            shutil.move(str(saida), str(destino / saida.name))
+            registrar("O vídeo longo anterior foi guardado em versoes/.")
+        self._trazer_musica_do_canal(pasta, video, registrar)
+        registrar(f"Juntando os takes aprovados em {saida.name}, com a música do canal contínua por cima...")
+        motor = self.ctx.motores.rodar("juntar", pasta, ["--saida", saida.name], self._ao_motor(registrar))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        if not saida.exists():
+            raise FalhaDaEtapa(f"A junção terminou, mas o {saida.name} não apareceu. Veja o log.")
+        registrar(f"Vídeo longo pronto: {saida.name}")
 
     @staticmethod
     def _limpar_sobras(pasta: Path, registrar) -> None:
@@ -1478,6 +1506,9 @@ class Etapas:
                       f"{hashtags}.") + extra_do_gancho
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
+        if (medidos := takes.capitulos_para_a_descricao(pasta)):  # tarefa 100e: a junção mediu no vídeo longo inteiro
+            extra += ("\n- Os capítulos da descrição são estes, com os tempos que a junção mediu no vídeo inteiro (use como "
+                      f"estão, um por linha):\n{medidos}")
         if self._projeto_no_satelite(pasta):  # tarefa 53: a NASA pede o crédito da imagem
             extra += '\n- Antes das hashtags, ponha o crédito do mapa: "Mapa: NASA Earth Observatory (Blue Marble) e Natural Earth."'
         if (creditos := self._creditos_das_fotos(pasta)):  # tarefa 48: a licença CC BY pede o crédito do autor
@@ -1626,8 +1657,8 @@ class Etapas:
     def _titulos_recentes(self, video: dict) -> str:
         """Os títulos dos últimos vídeos do canal (o do pacote, quando já tem), para a embalagem não repetir o molde."""
         with self.ctx.banco.conexao() as con:
-            outros = con.execute("SELECT numero, titulo, pasta FROM video WHERE canal_id = ? AND id != ? ORDER BY numero DESC "
-                                 "LIMIT 8", (video["canal_id"], video["id"])).fetchall()
+            outros = con.execute("SELECT numero, titulo, pasta FROM video WHERE canal_id = ? AND id != ? AND "
+                                 f"{takes.SEM_TAKES} ORDER BY numero DESC LIMIT 8", (video["canal_id"], video["id"])).fetchall()
         linhas = []
         for o in outros:
             titulo = o["titulo"]
@@ -1772,24 +1803,31 @@ class Etapas:
 
     @staticmethod
     def _projeto_no_satelite(pasta: Path) -> bool:
-        try:
-            return json.loads((pasta / "projeto.json").read_text(encoding="utf-8")).get("tema") in SATELITES
-        except (OSError, ValueError, AttributeError):
-            return False
+        for com_projeto in takes.pastas_com_projeto(pasta):  # tarefa 100e: no vídeo longo, os projetos dos takes
+            try:
+                if json.loads((com_projeto / "projeto.json").read_text(encoding="utf-8")).get("tema") in SATELITES:
+                    return True
+            except (OSError, ValueError, AttributeError):
+                pass
+        return False
 
     @staticmethod
     def _creditos_das_fotos(pasta: Path) -> str:
         """Tarefa 48: os créditos das fotos que o projeto do mapa usa (vazio sem foto). Tarefa 61b: e os das fotos do Commons
         que viraram figurinha ou retrato no Atlas."""
         from servidor import figurinhas, fotos_da_internet
-        try:
-            projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return ""
-        if not isinstance(projeto, dict):
-            return ""
-        partes = [fotos_da_internet.para_a_descricao(pasta, projeto), figurinhas.para_a_descricao(pasta, projeto)]
-        return "\n".join(dict.fromkeys(linha for parte in partes for linha in parte.splitlines() if linha))
+        linhas = []
+        for com_projeto in takes.pastas_com_projeto(pasta):  # tarefa 100e: no vídeo longo, as fotos de todos os takes
+            try:
+                projeto = json.loads((com_projeto / "projeto.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(projeto, dict):
+                continue
+            for parte in (fotos_da_internet.para_a_descricao(com_projeto, projeto),
+                          figurinhas.para_a_descricao(com_projeto, projeto)):
+                linhas += [linha for linha in parte.splitlines() if linha]
+        return "\n".join(dict.fromkeys(linhas))
 
     def _figurinhas(self, registrar):
         """Tarefa 61b: prepara as figurinhas e os retratos do Atlas (Commons ou ComfyUI) antes do motor. O problema da
@@ -1822,6 +1860,13 @@ class Etapas:
         if do_material:
             return texto + ('Em vez de "cena", cada uma usa "instante": um segundo diferente do vídeo final com um quadro forte '
                             '(um rosto, uma ação, contraste alto), pelos tempos da fala acima. O texto ocupa o alto da tela.')
+        if takes.e_o_longo(video):  # tarefa 100e: a cena é de um take, e a capa é deitada
+            return texto + ('"cena" é o take e a cena dele, como "T2:S05" (as cenas de cada take estão em takes/01/projeto.json, '
+                            'takes/02/projeto.json...), diferente em cada alternativa, com a imagem mais forte: um elemento '
+                            'central, o protagonista ou o medalhão dele, a foto, a ação ou o número desenhado. A capa do vídeo '
+                            'longo é deitada (16:9): o painel desenha o momento mais cheio da cena, sem as legendas e os títulos '
+                            'do vídeo, e o texto da capa ocupa o alto, então escolha cenas em que o que importa fica do meio '
+                            'para baixo.')
         if video.get("estilo") == "mapa":
             return texto + ('"cena" é o id de uma cena do roteiro (S01, S02...), diferente em cada alternativa, com a imagem '
                             'mais forte: um elemento central, o protagonista ou o medalhão dele, a foto, a ação ou o número '
@@ -1844,10 +1889,11 @@ class Etapas:
                 else:
                     ref = pedido.cena or (str(pedido.instante) if pedido.instante is not None else "S01")
                     registrar(f"Desenhando a base da capa {n} ({ref}), sem a legenda...")
-                    motor = self.ctx.motores.rodar("mapa", pasta, ["--capa", ref], self._ao_motor(registrar))
-                    if not motor.ok or not (pasta / capa.BASE).is_file():
+                    onde, ref = takes.onde_da_capa(pasta, ref)  # tarefa 100e: no vídeo longo, a cena de um take
+                    motor = self.ctx.motores.rodar("mapa", onde, ["--capa", ref], self._ao_motor(registrar))
+                    if not motor.ok or not (onde / capa.BASE).is_file():
                         raise capa.CapaNaoSaiu(motor.mensagem or "o motor do mapa não desenhou a base")
-                    (pasta / capa.BASE).replace(base)
+                    (onde / capa.BASE).replace(base)
                 capa.compor(base, pedido.texto, pedido.destaque, pasta / capa.ALTERNATIVA.format(n=n),
                             vertical=video["formato"] == "vertical")
                 feitas.append(n)
@@ -2043,9 +2089,39 @@ class Etapas:
             return self._ajustes_material(etapa, video, registrar)
         if video["estilo"] == "documentario":
             return self._ajustes_documentario(etapa, video, registrar)
+        if takes.e_o_longo(video):
+            return self._ajustes_do_longo(etapa, video, registrar)
         sessao = self._aplicar_ajuste(etapa, video, registrar) if etapa["comentario"] else None
         self._narrar_montar_e_conferir(pasta, video, registrar, self._montar, sessao)
         return sessao
+
+    def _ajustes_do_longo(self, etapa: dict, video: dict, registrar) -> None:
+        """Tarefa 100e: o vídeo longo inteiro. O ajuste é feito no take do trecho (cada take tem o seu projeto e a sua
+        aprovação); aqui o painel junta de novo se o vídeo saiu da pasta, confere o vídeo inteiro e mostra a emenda que
+        aparece, com o tempo dela."""
+        pasta = Path(video["pasta"])
+        if etapa["comentario"]:
+            with self.ctx.banco.conexao() as con:
+                con.execute("UPDATE etapa SET comentario = NULL WHERE id = ?", (etapa["id"],))
+            contexto.anexar(pasta, f"Pedido de ajuste no vídeo longo: {etapa['comentario']} (o ajuste é feito no take).")
+            onde = takes.onde_esta_cada_take(pasta)
+            raise PrecisaOuvir("No vídeo longo, o ajuste é feito no take" + (f" ({onde})" if onde else "") + ": abra o take do "
+                               "trecho, peça o ajuste na etapa Ajustes e vídeo final dele e aprove de novo. O painel junta "
+                               "os takes outra vez.")
+        log_da_montagem = None
+        if not (pasta / nome_do_mp4(video)).exists():
+            anotar, linhas = _com_log(registrar)
+            self._juntar_os_takes(pasta, video, anotar)
+            log_da_montagem = "\n".join(linhas)
+        avisos = takes.avisos_da_juncao(pasta)
+        try:
+            self._conferir_video(video, registrar, log_da_montagem)
+        except PrecisaOuvir as e:
+            raise PrecisaOuvir(f"{e} Além disso, " + "; ".join(avisos) + "." if avisos else str(e)) from e
+        if avisos:
+            raise PrecisaOuvir("Vídeo longo conferido, mas " + "; ".join(avisos) + ". Assista esses pontos e aprove, ou peça "
+                               "o ajuste no take.")
+        registrar("As emendas entre os takes estão lisas.")
 
     def _narrar_montar_e_conferir(self, pasta: Path, video: dict, registrar, montar, sessao: str | None) -> None:
         """O fim da etapa 10, no mapa e no documentário: narra o que ficou sem áudio (ou com áudio de outra fala), remonta
@@ -2084,9 +2160,7 @@ class Etapas:
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:
             self._exigir_contexto(pasta, marca, "o ajuste")
-            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"),
-                                self._figurinhas(registrar), laco=bool(antes.get("laco")),
-                                formato=antes.get("formato"))  # tarefa 98: o ajuste mantém o formato do vídeo
+            self._completar_o_projeto(arquivo, video, registrar, antes=antes)  # tarefa 98: o ajuste mantém o formato
         except (FalhaDaEtapa, ProjetoInvalido) as e:
             shutil.copy2(guardar / "projeto.json", arquivo)
             registrar("O projeto anterior foi restaurado; o ajuste não foi aplicado.")
@@ -2106,6 +2180,10 @@ class Etapas:
         if video.get("jeito") == "material":  # o meu material: o vídeo dura o que os trechos do roteiro de edição somam
             arquivo, _previa, duracao = roteiro_de_edicao.video_final(pasta)
             montagem = "montagem-material"  # o log da 9M (o aviso de CPU vem dele)
+        elif takes.e_o_longo(video):  # tarefa 100e: o vídeo inteiro, juntado dos takes (a junção mediu a duração)
+            juncao = takes.da_juncao(pasta)
+            arquivo, duracao, montagem = pasta / nome_do_mp4(video), juncao.get("duracao"), "montagem"
+            fps = float(juncao.get("fps", 30))
         else:
             projeto, _motor = self._projeto_para_conferir(pasta)
             arquivo, duracao, montagem = pasta / projeto["arquivo_saida"], conferencia.duracao_da_narracao(pasta, projeto), "montagem"
@@ -2187,11 +2265,12 @@ class Etapas:
                   " (um quadro por fala, com o tempo e a frase). Abra com a ferramenta Read e use como referência do que mostrar "
                   "em cada momento e do ritmo das trocas; refaça no estilo do canal, com os elementos do motor, sem copiar imagem "
                   "nem texto da tela.") if folhas else ""
+        tela, nota_do_take = self._tela_do_quadro_chave(video)
         texto = (PEDIDOS / "quadro-chave-mapa.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
             comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
             referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual,
-            tema=self._visual_do_mapa(video))
+            tema=self._visual_do_mapa(video), tela=tela, take=nota_do_take)
         antes = contexto.marca(pasta)
         resultado = self._rodar_claude(etapa, video, texto, registrar)
         if contexto.marca(pasta) == antes:
@@ -2218,6 +2297,30 @@ class Etapas:
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
         return sessao
 
+    @staticmethod
+    def _tela_do_quadro_chave(video: dict) -> tuple[str, str]:
+        """Tarefa 100d: a tela do pedido do quadro-chave e, no take do vídeo longo, a nota que explica o take ao Claude. O
+        Short recebe o pedido de sempre."""
+        if video.get("relacao") != "take":
+            return "Vertical, 1080x1920", ""
+        take = takes.do_projeto(Path(video["pasta"]))
+        if take is None:
+            raise FalhaDaEtapa(f"Falta o {takes.DO_TAKE} deste take. Aprove de novo o roteiro do vídeo longo.")
+        return takes.TELA, takes.nota_do_quadro_chave(take)
+
+    def _completar_o_projeto(self, arquivo: Path, video: dict, registrar, antes: dict | None = None) -> None:
+        """O que o painel põe no projeto do mapa: a voz, o MP4, o visual e o laço do Short. Tarefa 100d: no take do vídeo
+        longo, o formato deitado, sem laço, com a câmera de entrada, o fim limpo e os capítulos do take. "antes" é o
+        projeto anterior ao ajuste (ele mantém a voz, o MP4, o visual, o laço e o formato que o vídeo já tinha)."""
+        take = takes.do_projeto(Path(video["pasta"])) if video.get("relacao") == "take" else None
+        if antes is not None:
+            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"), self._figurinhas(registrar),
+                                laco=bool(antes.get("laco")), formato=antes.get("formato"), take=take)
+            return
+        validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
+                            self._figurinhas(registrar), laco=video["formato"] == "vertical",  # 12/11: o Short em laço
+                            formato="deitado" if take is not None else None, take=take)
+
     def _projeto_aceito(self, video: dict, sessao: str | None, registrar) -> str | None:
         """Tarefa 55: o painel confere o projeto.json (os elementos e as fotos do Commons). O que ele recusa volta para a
         IA na mesma sessão, com o motivo e os nomes parecidos da foto, até CORRECOES_DO_PROJETO vezes; só então a etapa
@@ -2225,8 +2328,7 @@ class Etapas:
         pasta = Path(video["pasta"])
         for tentativa in range(CORRECOES_DO_PROJETO + 1):
             try:
-                validar_e_completar(pasta / "projeto.json", self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                                    self._figurinhas(registrar), laco=video["formato"] == "vertical")  # 12/11: o Short em laço
+                self._completar_o_projeto(pasta / "projeto.json", video, registrar)
                 return sessao
             except ProjetoInvalido as e:
                 if tentativa == CORRECOES_DO_PROJETO:
@@ -2283,8 +2385,7 @@ class Etapas:
                 registrar("A IA conferiu o desenho e não precisou mudar nada.")
                 break
             try:
-                validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                                    self._figurinhas(registrar), laco=video["formato"] == "vertical")
+                self._completar_o_projeto(arquivo, video, registrar)
             except ProjetoInvalido as e:
                 raise FalhaDaEtapa(f"A revisão do desenho estragou o projeto: {e}") from e
             registrar("A IA corrigiu o projeto de cenas; conferindo de novo.")

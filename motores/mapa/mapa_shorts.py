@@ -5442,7 +5442,7 @@ def projeto_da_capa(proj):
     """O projeto sem a legenda e sem os textos do vídeo (título, faixa e o botão de curtir)."""
     cenas = [{**c, 'elementos': [e for e in c.get('elementos', []) if e.get('tipo') not in TEXTOS_DO_VIDEO]}
              for c in proj['cenas']]
-    return {**proj, 'legendas': False, 'cenas': cenas}
+    return {**proj, 'legendas': False, 'cenas': cenas, 'capitulos': []}  # tarefa 100e: nem o título do capítulo
 
 def instante_mais_cheio(video, cid):
     """Tarefa 50: o momento da cena com mais coisas inteiras na tela (já entraram e ainda não começaram a sair), depois

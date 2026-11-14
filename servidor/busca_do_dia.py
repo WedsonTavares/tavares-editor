@@ -26,7 +26,7 @@ import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from servidor import pautas
+from servidor import pautas, takes
 from servidor.claude import ClaudeNaoInstalado, PedidoClaude
 from servidor.youtube import ContaDoYouTube, CotaDoDia, CotaDoGoogle, ErroDoYouTube
 
@@ -310,7 +310,8 @@ class BuscaDoDia:
                 " JOIN perfil p ON p.id = n.perfil_id WHERE c.id = ?", (canal_id,)).fetchone()
             if linha is None:
                 raise CanalNaoAchado(canal_id)
-            videos = [dict(v) for v in con.execute("SELECT numero, titulo FROM video WHERE canal_id = ?", (canal_id,))]
+            videos = [dict(v) for v in con.execute(f"SELECT numero, titulo FROM video WHERE canal_id = ? AND {takes.SEM_TAKES}",
+                                                   (canal_id,))]
         return {**dict(linha), "videos": videos}
 
     def iniciar(self, canal_id: int) -> None:

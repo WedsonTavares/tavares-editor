@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
-from servidor import metricas, skill_do_canal, tempo_de_criacao, uso_da_ia
+from servidor import metricas, skill_do_canal, takes, tempo_de_criacao, uso_da_ia
 from servidor.etapas import EtapaRecusada
 from servidor.youtube import FORMATO_DA_CHAVE, ContaDoYouTube, ErroDoYouTube, NaoAchado, id_do_video
 
@@ -309,7 +309,8 @@ def rotas(ctx) -> APIRouter:
 
     def videos_do_canal(canal_id: int) -> list[dict]:
         with ctx.banco.conexao() as con:
-            return [dict(v) for v in con.execute("SELECT * FROM video WHERE canal_id = ? ORDER BY numero", (canal_id,))]
+            return [dict(v) for v in con.execute(f"SELECT * FROM video WHERE canal_id = ? AND {takes.SEM_TAKES} ORDER BY numero",
+                                                 (canal_id,))]  # tarefa 100e: o take não é publicado
 
     @r.post("/canais/{canal_id}/metricas/ler", response_model=LeituraDoCanal)
     def ler_canal(canal_id: int):
