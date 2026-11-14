@@ -502,6 +502,7 @@ class Etapas:
             return self.ctx.fila.enfileirar(con, video["perfil_id"], etapa_id, str(log))
 
     def aprovar(self, etapa_id: int) -> None:
+        papel = None  # tarefa 100: o que a aprovação faz no vídeo longo (os takes)
         with self.ctx.banco.conexao() as con:
             etapa = self._ler(con, etapa_id)
             if etapa["estado"] != "esperando_aprovacao":
@@ -520,11 +521,23 @@ class Etapas:
                     raise EtapaRecusada(f"A etapa {etapa['nome']} já foi aprovada.")
                 if (ao_aprovar := self.ao_aprovar.get(etapa["chave"])):
                     ao_aprovar(video, pasta)
-                proxima = self._liberar_proxima(con, etapa)
+                papel = takes.papel(video, etapa)  # tarefa 100: o roteiro do vídeo longo e o take aprovado
+                if papel == "roteiro_do_longo":
+                    takes.depois_do_roteiro(self, con, video)
+                    proxima = None
+                elif papel == "take_aprovado":
+                    takes.fechar_take(self, con, video)
+                    proxima = None
+                else:
+                    proxima = self._liberar_proxima(con, etapa)
                 contexto.anexar(pasta, f"{etapa['nome']} aprovado por {video['perfil_nome']}.")
                 remontar = False
         if remontar:
             self.rodar(etapa_id)
+        elif papel == "roteiro_do_longo":
+            takes.criar(self, video, pasta)
+        elif papel == "take_aprovado":
+            takes.seguinte(self, video)
         else:
             self._rodar_a_seguinte(proxima, video)
             if (depois := self.depois_de_aprovar.get(etapa["chave"])):  # fora da transação: cria vídeos e os põe na fila
@@ -1297,6 +1310,9 @@ class Etapas:
         """O motor usa a música da pasta do vídeo; sem música lá, vem uma da pasta de música do canal. Tarefa 67: a faixa
         muda de vídeo para vídeo, pela ordem (antes, todo vídeo levava a primeira)."""
         audio = (".mp3", ".wav", ".m4a", ".ogg")
+        if video.get("relacao") == "take":  # tarefa 100: a música entra uma vez, na junção do vídeo longo
+            registrar("Take do vídeo longo: sem música (ela entra na junção, contínua).")
+            return
         destino = pasta / "musica"
         if destino.is_dir() and any(p.suffix.lower() in audio for p in destino.iterdir()):
             return
