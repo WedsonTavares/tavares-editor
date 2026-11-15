@@ -114,7 +114,9 @@ def S(v):
 
 _fontes = {}
 ARQUIVOS_DAS_FONTES = {'titulo': 'Cinzel-Black.ttf', 'faixa': 'Cinzel-Bold.ttf', 'legenda': 'Montserrat-Black.ttf',
-                       'texto': 'Montserrat-ExtraBold.ttf', 'leve': 'Montserrat-SemiBold.ttf'}
+                       'texto': 'Montserrat-ExtraBold.ttf', 'leve': 'Montserrat-SemiBold.ttf',
+                       'ano': 'EBGaramond.ttf'}  # tarefa 115: o ano da linha do tempo do modo história
+PESOS_VARIAVEIS = {'EBGaramond.ttf': 600}  # a letra variável sai no peso do eixo (a EB Garamond vai de 400 a 800)
 
 def fonte(nome, tam):
     tam = max(6, int(round(S(tam))))
@@ -122,6 +124,8 @@ def fonte(nome, tam):
     if k not in _fontes:
         arq = ARQUIVOS_DAS_FONTES[nome]
         _fontes[k] = ImageFont.truetype(os.path.join(FONTES, arq), tam)
+        if arq in PESOS_VARIAVEIS:
+            _fontes[k].set_variation_by_axes([PESOS_VARIAVEIS[arq]])
     return _fontes[k]
 
 def ffmpeg_bin():
@@ -759,6 +763,15 @@ class MapaGlobo(MapaSatelite):
         self._bordas = None
         self._ultimo = None  # tarefa 92: o último globo desenhado (a câmera parada o reaproveita)
 
+    historia = False  # tarefa 115: o modo história (o Video liga): os tons do Isso Virou História, sem as fronteiras
+
+    def _base_do_globo(self):
+        base = np.asarray(self.niveis[1], dtype=np.uint8)
+        return tons_da_historia(base) if self.historia else base
+
+    def _textura(self):
+        return textura_da_historia() if self.historia else textura_do_mundo('satelite')
+
     def raio(self, zoom):
         return self.k_zoom * zoom * ESCALA / 3.0 * 180.0 / math.pi
 
@@ -868,13 +881,13 @@ class MapaGlobo(MapaSatelite):
             lat = np.degrees(np.arcsin(np.clip(z * sf + y * cf, -1.0, 1.0)))
             lon = (cx.lon0 + np.degrees(np.arctan2(np.broadcast_to(x, z.shape), z * cf - y * sf)) + 180.0) % 360.0 - 180.0
             if self._base_np is None:
-                self._base_np = np.asarray(self.niveis[1], dtype=np.uint8)
+                self._base_np = self._base_do_globo()
             bx = ((lon - self.lon0) * self.cx * self.k).astype(np.float32)
             by = ((self.lat1 - lat) * self.k).astype(np.float32)
             reg = (bx >= 0) & (bx < self.BW - 1) & (by >= 0) & (by < self.BH - 1)
             cor = cv2.remap(self._base_np, bx, by, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
             if not reg.all():
-                tex = textura_do_mundo('satelite'); Ht, Wt = tex.shape[:2]
+                tex = self._textura(); Ht, Wt = tex.shape[:2]
                 gu = ((lon + 180.0) / 360.0 * Wt - 0.5).astype(np.float32)
                 gv = ((90.0 - lat) / 180.0 * Ht - 0.5).astype(np.float32)
                 fora = cv2.remap(tex, gu, gv, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
@@ -895,7 +908,8 @@ class MapaGlobo(MapaSatelite):
             alfa = np.clip((1.0 - np.sqrt(r2)) * R, 0.0, 1.0) * 255.0
             rgba = np.dstack([rgb, alfa]).astype(np.uint8)
             q.alpha_composite(Image.fromarray(rgba, 'RGBA'), (x0, y0))
-        self._desenhar_fronteiras(q, cx)
+        if not self.historia:  # tarefa 115: no deles, o satélite é liso (só o país pintado tem borda)
+            self._desenhar_fronteiras(q, cx)
         return q.convert('RGB'), cx
 
     def _render_numpy(self, cam, fixas, fades):
@@ -921,12 +935,12 @@ class MapaGlobo(MapaSatelite):
             lat = np.degrees(np.arcsin(np.clip(z * sf + yi * cf, -1.0, 1.0)))
             lon = (cx.lon0 + np.degrees(np.arctan2(xi, z * cf - yi * sf)) + 180.0) % 360.0 - 180.0
             if self._base_np is None:
-                self._base_np = np.asarray(self.niveis[1], dtype=np.uint8)
+                self._base_np = self._base_do_globo()
             bx = (lon - self.lon0) * self.cx * self.k; by = (self.lat1 - lat) * self.k
             reg = (bx >= 0) & (bx < self.BW - 1) & (by >= 0) & (by < self.BH - 1)
             cor = np.empty((len(lon), 3), np.float32)
             cor[reg] = self._amostrar(self._base_np, bx[reg], by[reg])
-            tex = textura_do_mundo('satelite'); Ht, Wt = tex.shape[:2]
+            tex = self._textura(); Ht, Wt = tex.shape[:2]
             fora = ~reg
             cor[fora] = self._amostrar(tex, (lon[fora] + 180.0) / 360.0 * Wt - 0.5, (90.0 - lat[fora]) / 180.0 * Ht - 0.5)
             for nome, a in [(n, 1.0) for n in fixas] + list(fades):  # o território do pergaminho, levado para o globo
@@ -946,7 +960,8 @@ class MapaGlobo(MapaSatelite):
             rgba = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
             rgba[dentro] = np.concatenate([rgb, alfa[:, None]], axis=1).astype(np.uint8)
             q.alpha_composite(Image.fromarray(rgba, 'RGBA'), (x0, y0))
-        self._desenhar_fronteiras(q, cx)
+        if not self.historia:  # tarefa 115: no deles, o satélite é liso (só o país pintado tem borda)
+            self._desenhar_fronteiras(q, cx)
         return q.convert('RGB'), cx
 
 _ESTRELAS = {}
@@ -1184,6 +1199,52 @@ def legenda_do_atlas(palavras, atual, tam):
         x += lw + esp
     return im
 
+AMARELO_DA_HISTORIA, BRANCO_DA_HISTORIA = (251, 225, 61), (255, 250, 243)  # tarefa 115b, medidos nos quadros deles
+Y_LEGENDA_DA_HISTORIA = 1253  # o meio da legenda deles (65% da tela; a nossa fica em 1365)
+
+def legenda_da_historia(palavras, atual, tam):
+    """Tarefa 115b: a legenda do Isso Virou História, palavra por palavra (medida nos quadros deles: "um exército
+    gigante" com 440 px de largura e 59 de altura): a Alegreya Sans ExtraBold 66, as palavras bem separadas (mais 0,12 da
+    letra no espaço), branca, com contorno fino escuro e um halo escuro em volta; a palavra da vez em amarelo, no lugar
+    (sem subir). Larga demais, a letra encolhe para caber na tela."""
+    d = ImageDraw.Draw(Image.new('L', (1, 1)))
+    c = max(1, round(S(2)))
+
+    def medir(f):
+        trk = f.size * 0.01
+        larg = [sum(d.textlength(ch, font=f) for ch in p) + trk * (len(p) - 1) for p in palavras]
+        return larg, d.textlength(' ', font=f) + f.size * 0.12 + trk, trk
+
+    f = fonte('texto', tam)
+    larg, esp, trk = medir(f)
+    total = sum(larg) + esp * (len(palavras) - 1)
+    lim = S(960)
+    if total > lim:
+        f = fonte('texto', int(tam * lim / total))
+        larg, esp, trk = medir(f)
+        total = sum(larg) + esp * (len(palavras) - 1)
+    _l, topo, _r, base = d.textbbox((0, 0), 'ÁÉgjpq', font=f, stroke_width=c)
+    m = int(S(16))
+    im = Image.new('RGBA', (int(total + 2 * (c + m)), int(base - topo + 2 * m)), (0, 0, 0, 0))
+    y0 = m - topo
+    sombra = Image.new('L', im.size, 0)
+    ds, dt = ImageDraw.Draw(sombra), ImageDraw.Draw(im)
+    for camada in ('sombra', 'texto'):
+        x = m + c
+        for i, p in enumerate(palavras):
+            for ch in p:
+                if camada == 'sombra':
+                    ds.text((x + S(1), y0 + S(3)), ch, font=f, fill=220, stroke_width=c + max(1, round(S(2))))
+                else:
+                    cor = AMARELO_DA_HISTORIA if i == atual else BRANCO_DA_HISTORIA
+                    dt.text((x, y0), ch, font=f, fill=cor + (255,), stroke_width=c, stroke_fill=(20, 20, 20, 200))
+                x += d.textlength(ch, font=f) + trk
+            x += esp - trk
+        if camada == 'sombra':
+            im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(3))))
+            dt = ImageDraw.Draw(im)
+    return im
+
 def bandeira_de(nome):
     """Tarefa 60: a imagem da bandeira do país ("Reino Unido", "United Kingdom" ou "GBR"), de assets/bandeiras (domínio
     público, do flagcdn.com; ver scripts/baixar_bandeiras.py). None se não houver."""
@@ -1403,6 +1464,40 @@ def tempos_das_palavras(texto, falas, t0):
         tempos[i] = ultimo = max(ultimo, tp) if tp is not None else ultimo
     return tempos
 
+# Tarefa 115c: o título do Isso Virou História (medido nos quadros deles): a primeira linha grande, em maiúsculas
+# brancas, com a palavra-chave num dourado claro em degradê (253, 240, 205 no alto; 232, 196, 120 no pé), o meio em
+# 270 px; a segunda linha menor, com as letras espaçadas, o meio em 385 px. Sem contorno: só a sombra escura suave.
+BRANCO_DO_TITULO = ((255, 255, 255), (240, 239, 242))
+DOURADO_DO_TITULO = ((253, 240, 205), (232, 196, 120))
+
+def palavra_da_historia(txt, f, cores, espaco_letra=0.0):
+    """Tarefa 115c: uma palavra do título do modo história, com o degradê de cima para baixo e a sombra; todas na
+    altura da linha (a mesma base). Devolve (imagem, margem)."""
+    k = ('palavra_historia', txt, id(f), cores, espaco_letra)
+    if k not in _cache:
+        sobe, desce = f.getmetrics()
+        trk = f.size * espaco_letra
+        larg = sum(f.getlength(ch) for ch in txt) + trk * (len(txt) - 1)
+        m = int(S(20))
+        w, h = int(larg + 2 * m), int(sobe + desce + 2 * m)
+        letras, sombra = Image.new('L', (w, h), 0), Image.new('L', (w, h), 0)
+        dl, ds = ImageDraw.Draw(letras), ImageDraw.Draw(sombra)
+        x = m
+        for ch in txt:
+            dl.text((x, m), ch, font=f, fill=255)
+            ds.text((x + S(2), m + S(5)), ch, font=f, fill=210)
+            x += f.getlength(ch) + trk
+        y = np.clip((np.arange(h, dtype=np.float32) - (m + sobe * 0.3)) / (sobe * 0.7), 0, 1)[:, None]
+        c0, c1 = np.array(cores[0], np.float32), np.array(cores[1], np.float32)
+        grad = (c0 * (1 - y) + c1 * y).astype(np.uint8)[:, None, :]
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(6))))
+        tinta = Image.fromarray(np.ascontiguousarray(np.broadcast_to(grad, (h, w, 3))), 'RGB').convert('RGBA')
+        tinta.putalpha(letras)
+        im.alpha_composite(tinta)
+        _cache[k] = (im, m)
+    return _cache[k]
+
 def palavra_moderna(txt, f, cor=(255, 255, 255), contorno=3, bandeira=None):
     """Tarefa 90: uma palavra do título no estilo do texto_moderno, na altura da linha (todas na mesma base). Com a
     bandeira, as letras vêm pintadas com ela, com o contorno escuro em volta (o "BOLÍVIA" do modelo)."""
@@ -1520,7 +1615,46 @@ class Titulo(Elemento):
                 xx += lw + espaco
                 i += 1
 
+    PALAVRA_DA_HISTORIA = 0.2  # s: a palavra do título do modo história aparece e sobe um pouco
+
+    def desenhar_historia(self, t, q):
+        """Tarefa 115c: o título do Isso Virou História. A primeira linha em maiúsculas brancas, com a palavra-chave
+        ("destaque": as palavras; sem ele, a última da linha) em dourado; a segunda menor, com as letras espaçadas. Cada
+        palavra aparece quando a voz a diz (sem pular: só aparece e sobe um pouco); a letra encolhe se a linha não cabe."""
+        a = self.k_out(t)
+        if a <= 0 or t < self.t0:
+            return
+        linhas = [ln.split() for ln in self.s['texto'].upper().split('\n') if ln.split()]
+        destaque = {norm(w) for w in (self.s.get('destaque') or [])} or {norm(linhas[0][-1].strip('.,?!:;'))}
+        tam = float(self.s.get('tam', 94))
+        y = S(self.s.get('y', 270))
+        i = 0
+        for n, linha in enumerate(linhas):
+            nome, tam_linha, trk, esp = ('titulo', tam, 0.0, 1.5) if n == 0 else ('texto', tam * 0.64, 0.1, 1.6)
+            f = fonte(nome, tam_linha)
+            larg = sum(f.getlength(w) + f.size * trk * (len(w) - 1) for w in linha) + f.getlength(' ') * esp * (len(linha) - 1)
+            if larg > S(LARGURA_UTIL):
+                f = fonte(nome, tam_linha * S(LARGURA_UTIL) / larg)
+            pecas = [palavra_da_historia(w, f, DOURADO_DO_TITULO if norm(w.strip('.,?!:;')) in destaque
+                                         else BRANCO_DO_TITULO, trk) for w in linha]
+            espaco = f.getlength(' ') * esp
+            xx = S(MEIO_X) - (sum(im.width - 2 * mg for im, mg in pecas) + espaco * (len(linha) - 1)) / 2
+            yy = y + n * S(tam * 1.22)
+            for im, mg in pecas:
+                quando = self.tempos[min(i, len(self.tempos) - 1)] if self.tempos else self.t0
+                k = clamp((t - quando) / self.PALAVRA_DA_HISTORIA)
+                if k > 0:
+                    colar(q, im, xx + (im.width - 2 * mg) / 2, yy + S(12) * (1 - ease_out(k)), 1.0, a * k)
+                xx += im.width - 2 * mg + espaco
+                i += 1
+
+    def fim_da_fala(self):
+        """Tarefa 115c: (o começo da primeira, o começo da última) palavra do título que a voz diz, ou None."""
+        return (self.tempos[0], self.tempos[-1]) if self.tempos else None
+
     def desenhar(self, t, q, d, cx, cam):
+        if getattr(self.mapa, 'historia', False):  # tarefa 115c: o título do Isso Virou História
+            return self.desenhar_historia(t, q)
         k = ease_back(self.k_in(t)); a = self.k_out(t) * clamp(self.k_in(t) * 3)
         if a <= 0: return
         tam = self.s.get('tam', 120)
@@ -2421,10 +2555,18 @@ ESTILO_MODERNO = {'PAPEL': (250, 251, 253), 'TINTA': (29, 36, 51), 'DESTAQUE': (
                   'PAPEL_GRADE': (222, 228, 236)}
 FONTES_CLASSICAS = dict(ARQUIVOS_DAS_FONTES)
 FONTES_MODERNAS = {**FONTES_CLASSICAS, 'titulo': 'Montserrat-Black.ttf', 'faixa': 'Montserrat-ExtraBold.ttf'}
+# Tarefa 115 (15/11), o modo história do Atlas 2.0: as letras do Isso Virou História, de licença livre (SIL OFL; ver
+# fontes/OFL_AlegreyaSans.txt e OFL_EBGaramond.txt). A Alegreya Sans no título, na legenda, nos números e nos nomes; a
+# EB Garamond no ano da linha do tempo.
+FONTES_DA_HISTORIA = {**FONTES_MODERNAS, 'titulo': 'AlegreyaSans-Black.ttf', 'faixa': 'AlegreyaSans-ExtraBold.ttf',
+                      'legenda': 'AlegreyaSans-Black.ttf', 'texto': 'AlegreyaSans-ExtraBold.ttf',
+                      'leve': 'AlegreyaSans-Bold.ttf'}
 
-def usar_estilo(moderno):
-    """As cores e as letras dos painéis do vídeo (o motor desenha um vídeo por processo): as modernas no Atlas."""
-    cores, fontes = (ESTILO_MODERNO, FONTES_MODERNAS) if moderno else (ESTILO_CLASSICO, FONTES_CLASSICAS)
+def usar_estilo(moderno, historia=False):
+    """As cores e as letras dos painéis do vídeo (o motor desenha um vídeo por processo): as modernas no Atlas; no modo
+    história (tarefa 115), as letras do Isso Virou História."""
+    cores, fontes = ((ESTILO_MODERNO, FONTES_DA_HISTORIA if historia else FONTES_MODERNAS) if moderno
+                     else (ESTILO_CLASSICO, FONTES_CLASSICAS))
     if ARQUIVOS_DAS_FONTES == fontes and PAPEL == cores['PAPEL']:
         return
     globals().update(cores)
@@ -3334,6 +3476,12 @@ class Destaque(Elemento):
         q.alpha_composite(brilho)
         q.alpha_composite(camada)
 
+def sombra_de(mascara, alfa, cor=(0, 0, 0)):
+    """Tarefa 115b: a camada RGBA da cor, com a máscara (L) no alfa, até "alfa" (0 a 255)."""
+    im = Image.new('RGBA', mascara.size, tuple(cor) + (0,))
+    im.putalpha(mascara.point(lambda v: v * alfa // 255))
+    return im
+
 def mascara_par_impar(aneis, largura, altura):
     """Tarefa 59: a máscara (L, 0 ou 255) dos anéis na tela pela regra par-ímpar (o Lesoto é um buraco na África do Sul),
     só na caixa que eles ocupam: (máscara, x0, y0), ou None se nada aparece. Cada anel é desenhado na caixa dele e
@@ -3361,6 +3509,28 @@ def mascara_par_impar(aneis, largura, altura):
         caixa = (bx0 - x0, by0 - y0, bx1 - x0, by1 - y0)
         m.paste(ImageChops.difference(m.crop(caixa), r), caixa[:2])
     return m, x0, y0
+
+# Tarefa 115b: o país pintado do Isso Virou História (medido nos quadros deles): a tinta lisa, com listras finas na
+# diagonal (/) um tom mais claro, a cada 10 px, e a borda creme de 5 px com um fio escuro por fora.
+_HACHURA = {}
+BORDA_DA_HISTORIA = (248, 246, 236)
+
+def hachura(cor, tamanho, x0, y0):
+    """A tinta (RGBA, alfa zero) do tamanho dado, com as listras presas à tela: a caixa em (x0, y0) recorta o mesmo
+    desenho que o país inteiro teria."""
+    p = max(4, int(round(S(10))))
+    k = (p, W, H)
+    if k not in _HACHURA:
+        soma = np.arange(W + p, dtype=np.float32)[None, :] + np.arange(H, dtype=np.float32)[:, None]
+        fase = np.mod(soma, p)
+        listra = np.clip(p * 0.21 - np.abs(fase - p * 0.25) + 0.5, 0.0, 1.0)  # a listra com a borda suave
+        _HACHURA[k] = Image.fromarray((listra * 255).astype(np.uint8), 'L')
+    o = (x0 + y0) % p
+    listras = _HACHURA[k].crop((o, 0, o + tamanho[0], tamanho[1]))
+    tinta = Image.new('RGB', tamanho, cor)
+    tinta.paste(tuple(min(255, int(c + (255 - c) * 0.07 + 4)) for c in cor), (0, 0), listras)
+    tinta = tinta.convert('RGBA'); tinta.putalpha(0)
+    return tinta
 
 def centro_do_lugar(aneis):
     """O meio do maior anel (pela área), em [lon, lat]: onde vai o nome do lugar pintado."""
@@ -3450,7 +3620,8 @@ class Pintar(Elemento):
             if not aneis:
                 die(f'País ou estado desconhecido no pintar: {estado or pais}')
             self.lugares.append((nome_do_lugar(pais, estado), aneis, centro_do_lugar(aneis)))
-        self.entra = float(self.s.get('entrada', 0.8))
+        # tarefa 115b: no modo história, a tinta entra rápido (no deles, a cena já está pintada aos 0,25 s)
+        self.entra = float(self.s.get('entrada', 0.3 if getattr(self.mapa, 'historia', False) else 0.8))
         self.passo = float(self.s.get('escalonar', 0))
         self.eventos = sorted(((dict(ev), self.L.tempo(ev['em'], self.cena)) for ev in self.s.get('eventos', [])),
                               key=lambda e: e[1])
@@ -3490,11 +3661,13 @@ class Pintar(Elemento):
             return
         cor = self.cor_em(t)
         brilho = self.s.get('brilho')  # tarefa 62: a região que acende, como o Darién do GeoGlobeTales
+        historia = getattr(self.mapa, 'historia', False) and not brilho  # tarefa 115b: a tinta do Isso Virou História
         borda = tuple(hexcor(brilho)[:3]) if brilho else tuple(int(v * 0.55) for v in cor)
-        opac = float(self.s.get('opacidade', 0.92))  # quase liso: as linhas dos estados do satélite somem por baixo
-        opac *= tinta_no_mergulho(cx)  # tarefa 94: no Atlas 2.0, de perto, o satélite aparece por dentro do contorno
+        opac = float(self.s.get('opacidade', 1.0 if historia else 0.92))  # quase liso: as linhas dos estados somem
+        if not getattr(self.mapa, 'historia', False):  # tarefa 115b: no deles, o país continua pintado de perto
+            opac *= tinta_no_mergulho(cx)  # tarefa 94: no Atlas 2.0, de perto, o satélite aparece por dentro do contorno
         de = self.mapa.para_tela(cx, *self.s['de']) if self.s.get('de') else None
-        larg = max(1, round(S(self.s.get('larg', 3))))
+        larg = max(1, round(S(self.s.get('larg', 5 if historia else 3))))
         ponto, giro = self.onde_esta(t)
         ancora = self.lugares[0][2]
         movido = ponto != ancora or abs(giro) > 0.01  # tarefa 62: o país que mudou de lugar
@@ -3509,7 +3682,7 @@ class Pintar(Elemento):
             if achado is None:
                 continue
             m, x0, y0 = achado
-            circulo = None
+            circulo, raio = None, 0.0
             if de is not None:  # a tinta se espalha a partir do ponto "de"
                 cantos = [(x0, y0), (x0 + m.width, y0), (x0, y0 + m.height), (x0 + m.width, y0 + m.height)]
                 raio = ease_in_out(k) * max(math.hypot(x - de[0], y - de[1]) for x, y in cantos)  # anda por igual
@@ -3520,8 +3693,14 @@ class Pintar(Elemento):
                 alfa = a
             else:
                 alfa = a * ease_out(k)
-            tinta = Image.new('RGBA', m.size, cor + (0,))
+            tinta = hachura(cor, m.size, x0, y0) if historia else Image.new('RGBA', m.size, cor + (0,))
             tinta.putalpha(m.point(lambda v, f=opac * alfa: int(v * f)))
+            if historia:
+                fio, creme, mg = self.borda_da_historia(tela, x0, y0, m.size, larg, de, raio)
+                q.alpha_composite(sombra_de(fio, int(150 * alfa)), (x0 - mg, y0 - mg))
+                q.alpha_composite(tinta, (x0, y0))
+                q.alpha_composite(sombra_de(creme, int(255 * alfa), BORDA_DA_HISTORIA), (x0 - mg, y0 - mg))
+                continue
             linhas = Image.new('RGBA', m.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(linhas)
             for anel in tela:
                 if len(anel) >= 3 and (max(x for x, _ in anel) - min(x for x, _ in anel) >= 1.5
@@ -3537,6 +3716,27 @@ class Pintar(Elemento):
             else:
                 q.alpha_composite(linhas, (x0, y0))
         self.desenhar_rotulos(t, q, cx, a)
+
+    def borda_da_historia(self, tela, x0, y0, tamanho, larg, de, raio):
+        """Tarefa 115b: as máscaras (L) do fio escuro e da borda creme, numa caixa com margem (a linha larga passa da
+        caixa do país), e a margem. Com "de", só o que a tinta já cobriu."""
+        grosso = larg + max(2, int(round(S(4))))
+        mg = grosso
+        tam = (tamanho[0] + 2 * mg, tamanho[1] + 2 * mg)
+        fio, creme = Image.new('L', tam, 0), Image.new('L', tam, 0)
+        df, dc = ImageDraw.Draw(fio), ImageDraw.Draw(creme)
+        for anel in tela:
+            if len(anel) >= 3 and (max(x for x, _ in anel) - min(x for x, _ in anel) >= 1.5
+                                   or max(y for _, y in anel) - min(y for _, y in anel) >= 1.5):
+                pts = [(x - x0 + mg, y - y0 + mg) for x, y in anel + anel[:1]]
+                df.line(pts, fill=255, width=grosso, joint='curve')
+                dc.line(pts, fill=255, width=larg, joint='curve')
+        if de is not None:
+            c = Image.new('L', tam, 0)
+            cx_, cy_ = de[0] - x0 + mg, de[1] - y0 + mg
+            ImageDraw.Draw(c).ellipse((cx_ - raio, cy_ - raio, cx_ + raio, cy_ + raio), fill=255)
+            fio, creme = ImageChops.multiply(fio, c), ImageChops.multiply(creme, c)
+        return fio, creme, mg
 
     def desenhar_rotulos(self, t, q, cx, a):
         """O nome por cima da tinta, em branco com contorno escuro, quando a tinta já cobriu o lugar."""
@@ -3587,6 +3787,16 @@ def recorte_com_contorno(im, b):
     sombra = grosso.filter(ImageFilter.GaussianBlur(b)).point(lambda v: int(v * 0.55))
     canvas.paste((20, 20, 20, 255), (int(b * 0.5), int(b * 1.1)), sombra)
     canvas.paste((255, 255, 255, 255), (0, 0), grosso)
+    canvas.alpha_composite(im, (2 * b, 2 * b))
+    return canvas
+
+def desenho_com_sombra(im, b):
+    """Tarefa 115f: o desenho de época do modo história, sem o contorno branco de figurinha: só a sombra suave embaixo
+    (os soldados e os navios do Isso Virou História). Mesmo tamanho do recorte com contorno (o lugar não muda)."""
+    b = max(2, int(b))
+    canvas = Image.new('RGBA', (im.width + 4 * b, im.height + 4 * b), (0, 0, 0, 0))
+    mm = Image.new('L', canvas.size, 0); mm.paste(im.getchannel('A'), (2 * b, 2 * b))
+    canvas.paste((15, 15, 15, 255), (int(b * 0.4), int(b * 0.9)), mm.filter(ImageFilter.GaussianBlur(b * 0.8)).point(lambda v: v * 115 // 255))
     canvas.alpha_composite(im, (2 * b, 2 * b))
     return canvas
 
@@ -3651,6 +3861,68 @@ def forma_do_retrato(lado, forma):
         r = lado / 2
         d.polygon([(r + r * math.sin(math.radians(a)), r - r * math.cos(math.radians(a))) for a in range(0, 360, 60)], fill=255)
     return m
+
+# Tarefa 115e: as fotos de época do Isso Virou História (medidas nos quadros deles): o retrato pintado num quadro em pé
+# (1 de largura por 1,27 de altura), com a moldura dourada de contas, ao lado do mapa; e o alfinete, a foto redonda com o
+# aro grosso na cor do lado da pessoa e a ponta clara embaixo, em pé no lugar do mapa.
+OURO_CLARO, OURO_ESCURO = (250, 226, 150), (120, 84, 30)
+
+def moldura_dourada(foto, largura):
+    """O quadro de época (RGBA, com a sombra; o meio da imagem é o meio do quadro)."""
+    w = max(24, int(largura)); h = int(round(w * 1.27)); b = max(6, int(round(w * 0.065)))
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    s = (xx / w + yy / h) / 2  # o brilho do ouro corre na diagonal, em faixas
+    brilho = 0.5 + 0.5 * np.cos((s * 3.2 + 0.15) * 2 * np.pi)
+    c0, c1 = np.array(OURO_ESCURO, np.float32), np.array(OURO_CLARO, np.float32)
+    ouro = Image.fromarray((c0 + (c1 - c0) * (0.35 + 0.65 * brilho)[..., None]).astype(np.uint8), 'RGB')
+    quadro = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    faixa = Image.new('L', (w, h), 0); df = ImageDraw.Draw(faixa)
+    df.rectangle((0, 0, w - 1, h - 1), fill=255); df.rectangle((b, b, w - 1 - b, h - 1 - b), fill=0)
+    quadro.paste(ouro, (0, 0), faixa)
+    pintura = ImageOps.fit(foto.convert('RGB'), (w - 2 * b, h - 2 * b), Image.LANCZOS, centering=(0.5, 0.3))
+    quadro.paste(pintura, (b, b))
+    d = ImageDraw.Draw(quadro)
+    fino = max(1, b // 6)
+    d.rectangle((0, 0, w - 1, h - 1), outline=OURO_ESCURO + (255,), width=fino)  # a quina de fora
+    d.rectangle((fino, fino, w - 1 - fino, h - 1 - fino), outline=OURO_CLARO + (255,), width=1)
+    d.rectangle((b - fino, b - fino, w - b + fino - 1, h - b + fino - 1), outline=OURO_ESCURO + (255,), width=fino)
+    d.rectangle((b, b, w - b - 1, h - b - 1), outline=(0, 0, 0, 90), width=max(1, b // 4))  # a pintura funda
+    meio, r, passo = b * 0.5, max(1.0, b * 0.14), max(3.0, b * 0.45)  # as contas no meio da moldura
+    for (xa, ya), (xb, yb) in (((meio, meio), (w - meio, meio)), ((w - meio, meio), (w - meio, h - meio)),
+                               ((w - meio, h - meio), (meio, h - meio)), ((meio, h - meio), (meio, meio))):
+        n = max(1, int(math.hypot(xb - xa, yb - ya) / passo))
+        for i in range(n):
+            x, y = lerp(xa, xb, i / n), lerp(ya, yb, i / n)
+            d.ellipse((x - r + 0.6, y - r + 0.8, x + r + 0.6, y + r + 0.8), fill=OURO_ESCURO + (200,))
+            d.ellipse((x - r, y - r, x + r, y + r), fill=OURO_CLARO + (255,))
+    mg = int(S(16))
+    im = Image.new('RGBA', (w + 2 * mg, h + 2 * mg), (0, 0, 0, 0))
+    sombra = Image.new('L', im.size, 0); ImageDraw.Draw(sombra).rectangle((mg, mg, mg + w, mg + h), fill=150)
+    im.paste((0, 0, 0, 255), (int(S(4)), int(S(8))), sombra.filter(ImageFilter.GaussianBlur(S(7))))
+    im.alpha_composite(quadro, (mg, mg))
+    return im
+
+def alfinete_redondo(foto, lado, cor_aro):
+    """O alfinete de época (RGBA, com a sombra) e quanto a ponta fica abaixo do meio da imagem."""
+    lado = max(16, int(lado))
+    aro, fio, ponta = max(3, round(lado * 0.075)), max(1, round(lado * 0.025)), max(6, round(lado * 0.2))
+    mg = int(S(12))
+    w, h = lado + 2 * mg, lado + ponta + 2 * mg
+    meio_x, base = mg + lado / 2, mg + lado
+    bico = [(meio_x - ponta * 0.55, base - aro * 1.5), (meio_x + ponta * 0.55, base - aro * 1.5), (meio_x, base + ponta)]
+    forma = Image.new('L', (w, h), 0); dfm = ImageDraw.Draw(forma)
+    dfm.ellipse((mg, mg, mg + lado, mg + lado), fill=255); dfm.polygon(bico, fill=255)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    im.paste((0, 0, 0, 255), (int(S(3)), int(S(6))), forma.filter(ImageFilter.GaussianBlur(S(5))).point(lambda v: v * 120 // 255))
+    d = ImageDraw.Draw(im)
+    d.polygon(bico, fill=(246, 244, 238, 255))
+    d.ellipse((mg, mg, mg + lado, mg + lado), fill=tuple(cor_aro) + (255,))
+    d.ellipse((mg + aro, mg + aro, mg + lado - aro, mg + lado - aro), fill=(246, 244, 238, 255))
+    miolo = lado - 2 * (aro + fio)
+    rosto = recorte_quadrado(foto.convert('RGB'), miolo).convert('RGBA')
+    rosto.putalpha(forma_do_retrato(miolo, 'circulo'))
+    im.alpha_composite(rosto, (mg + aro + fio, mg + aro + fio))
+    return im, base + ponta - h / 2
 
 def recorte_quadrado(im, lado):
     """O miolo quadrado da foto, do tamanho "lado" (o rosto costuma ficar no terço de cima)."""
@@ -3811,7 +4083,8 @@ class Figurinha(Elemento, ComFala):
         return idade, min(clamp(idade / 0.15), clamp((EMOCAO_DUR - idade) / 0.4))
 
     def imagem(self, altura):
-        k = ('figurinha', self.recorte, int(altura), bool(self.s.get('virar')), self.s.get('contorno', 8))
+        historia = getattr(self.mapa, 'historia', False)  # tarefa 115f: o desenho de época, sem o adesivo
+        k = ('figurinha', self.recorte, int(altura), bool(self.s.get('virar')), self.s.get('contorno', 8), historia)
         if k not in _cache:
             im = Image.open(self.recorte).convert('RGBA')
             caixa = im.getchannel('A').getbbox() or (0, 0, im.width, im.height)
@@ -3819,8 +4092,27 @@ class Figurinha(Elemento, ComFala):
             im = im.resize((max(1, round(im.width * altura / im.height)), max(1, int(altura))), Image.LANCZOS)
             if self.s.get('virar'):
                 im = ImageOps.mirror(im)
-            _cache[k] = recorte_com_contorno(im, S(self.s.get('contorno', 8)))
+            _cache[k] = (desenho_com_sombra(im, S(8)) if historia
+                         else recorte_com_contorno(im, S(self.s.get('contorno', 8))))
         return _cache[k]
+
+    def desenhar_fila(self, t, q, cx, a):
+        """Tarefa 115f: a fila de soldados do Isso Virou História: "fila" cópias lado a lado (a "espaco" px; sem ele,
+        quase encostadas), marchando para o lado de "marchar" ("direita", o padrão, ou "esquerda") a "velocidade" px por
+        segundo (padrão 70), cada uma no passo dela: sobe e desce e balança um pouco."""
+        n = max(1, int(self.s['fila']))
+        im = self.imagem(S(self.s.get('tam', 260)))
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(1100))))
+        passo = S(self.s['espaco']) if self.s.get('espaco') else im.width * 0.85
+        lado = -1 if self.s.get('marchar', 'direita') == 'esquerda' else 1
+        idade = t - self.t0
+        anda = lado * S(float(self.s.get('velocidade', 70))) * idade
+        alfa = a * clamp(self.k_in(t) * 1.5)
+        for i in range(n):
+            fase = idade * 2 * math.pi * 1.6 + i * 0.9
+            gira = 2.0 * math.sin(fase)
+            copia = im.rotate(gira, resample=Image.BICUBIC, expand=True) if abs(gira) > 0.05 else im
+            colar(q, copia, x + (i - (n - 1) / 2) * passo + anda, y - S(7) * abs(math.sin(fase)), 1.0, alfa)
 
     def tela_cheia(self, t, q, a):
         """A foto original na tela inteira e, no mesmo lugar, a pessoa recortada dela com o contorno branco."""
@@ -3845,6 +4137,8 @@ class Figurinha(Elemento, ComFala):
         a = self.k_out(t)
         if a <= 0.01 or t < self.t0:
             return
+        if self.s.get('fila') and not self.s.get('tela_cheia'):  # tarefa 115f
+            return self.desenhar_fila(t, q, cx, a)
         if self.s.get('tela_cheia') and self.original:
             topo = self.tela_cheia(t, q, a)
         else:
@@ -3861,7 +4155,8 @@ class Figurinha(Elemento, ComFala):
             else:
                 escala = 0.3 + 0.7 * ease_back(kin, 2.0)
             idade = t - self.t0
-            liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 1.0))
+            parado = getattr(self.mapa, 'historia', False)  # tarefa 115f: o desenho de época fica quieto (o tom é sério)
+            liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 0.0 if parado else 1.0))
             y += S(6) * liga * math.sin(idade * 2 * math.pi * self.RITMO_SOBE + self.fase)
             inclina = 2.5 * liga * math.sin(idade * 2 * math.pi * self.RITMO_INCLINA + self.fase * 1.7)
             emocao = self.em_emocao(t)
@@ -3899,12 +4194,34 @@ class Retrato(Elemento, ComFala):
 
     def preparar(self):
         self.recorte, self.original = figurinha_do_registro(self.L.pasta, self.s)
-        self.entra = float(self.s.get('entrada', 0.9 if self.s.get('grande', True) else 0.4))
+        self.historia = getattr(self.mapa, 'historia', False)  # tarefa 115e: as fotos de época do modo história
+        self.grande = self.s.get('grande', not self.historia)  # no deles, a foto aparece no lugar
+        self.entra = float(self.s.get('entrada', 0.9 if self.grande else 0.4))
         anda = self.s.get('andar') or {}
         self.t_anda = self.L.tempo(anda.get('em'), self.cena, self.t0 + self.entra) if self.s.get('caminho') else None
         self.dur_anda = float(anda.get('dur', 2.0))
         if self.s.get('som', 'pop'):
             self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+
+    def foto(self):
+        if self.original:
+            return Image.open(self.original).convert('RGB')
+        rec = Image.open(self.recorte).convert('RGBA')  # o recorte sobre um fundo claro
+        foto = Image.new('RGB', rec.size, (226, 232, 238)); foto.paste(rec, (0, 0), rec)
+        return foto
+
+    def imagem_da_historia(self, lado):
+        """Tarefa 115e: (a imagem, quanto o ponto do lugar fica abaixo do meio dela): o quadro dourado ("forma":
+        "quadro"; o ponto é o meio) ou o alfinete (o padrão; o ponto é a ponta)."""
+        forma = self.s.get('forma', 'alfinete')
+        aro = tuple(hexcor(self.s.get('borda', '#f6f4ee'))[:3])
+        k = ('retrato_historia', self.recorte, int(lado), forma, aro)
+        if k not in _cache:
+            if forma == 'quadro':
+                _cache[k] = (moldura_dourada(self.foto(), lado), 0.0)
+            else:
+                _cache[k] = alfinete_redondo(self.foto(), lado, aro)
+        return _cache[k]
 
     def imagem(self, lado):
         forma = self.s.get('forma', 'hexagono')
@@ -3941,9 +4258,17 @@ class Retrato(Elemento, ComFala):
         if a <= 0.01 or t < self.t0:
             return
         x, y = self.onde(t, cx)
+        if self.historia and self.s.get('forma') not in ('hexagono', 'circulo'):  # tarefa 115e
+            quadro = self.s.get('forma') == 'quadro'
+            im, abaixo = self.imagem_da_historia(S(self.s.get('tam', 300 if quadro else 130)))
+            k = self.k_in(t)
+            escala = 0.88 + 0.12 * ease_back(k)  # aparece no lugar, crescendo um pouco (o alfinete cresce da ponta)
+            colar(q, im, x, y - abaixo * escala, escala, a * clamp(k * 2))
+            self.desenhar_fala(t, q, (x + im.width * 0.35, y - abaixo - im.height * 0.4), a)
+            return
         lado = S(self.s.get('tam', 120))
         kin = ease_in_out(self.k_in(t))
-        if self.s.get('grande', True) and kin < 1:  # entra grande no meio da tela e encolhe até o lugar
+        if self.grande and kin < 1:  # entra grande no meio da tela e encolhe até o lugar
             grande = S(self.s.get('tam_grande', 420))
             x, y = lerp(q.width / 2, x, kin), lerp(q.height * 0.42, y, kin)
             im = self.imagem(lerp(grande, lado, kin))
@@ -4015,15 +4340,18 @@ class Contador(Elemento):
         return round(v, int(self.s.get('casas', 0)))
 
     def imagem(self, valor):
-        casas, tam = int(self.s.get('casas', 0)), self.s.get('tam', 76)
+        historia = getattr(self.mapa, 'historia', False)  # tarefa 115d: o "83.000" grande e creme do Isso Virou História
+        casas, tam = int(self.s.get('casas', 0)), self.s.get('tam', 118 if historia else 76)
         txt = f"{self.s.get('prefixo', '')}{numero_em_portugues(valor, casas)}{self.s.get('sufixo', '')}"
-        chave = ('contador', txt, self.s.get('legenda'), tam, self.s.get('cor', '#ffffff'))
+        cor = self.s.get('cor', '#fdf5d0' if historia else '#ffffff')
+        chave = ('contador', txt, self.s.get('legenda'), tam, cor)
         if chave not in _cache:
-            numero = texto_moderno(txt, fonte('legenda', tam), hexcor(self.s.get('cor', '#ffffff'))[:3], 3)
+            numero = texto_moderno(txt, fonte('legenda', tam), hexcor(cor)[:3], 3)
             if not self.s.get('legenda'):
                 _cache[chave] = numero
             else:
-                leg = texto_moderno(self.s['legenda'], fonte('texto', tam * 0.42), (235, 235, 235), 2)
+                leg = texto_moderno(self.s['legenda'], fonte('texto', tam * 0.42),
+                                    BRANCO_DA_HISTORIA if historia else (235, 235, 235), 2)
                 im = Image.new('RGBA', (max(numero.width, leg.width), int(numero.height + leg.height - S(30))), (0, 0, 0, 0))
                 im.alpha_composite(numero, ((im.width - numero.width) // 2, 0))
                 im.alpha_composite(leg, ((im.width - leg.width) // 2, int(numero.height - S(30))))
@@ -4037,6 +4365,185 @@ class Contador(Elemento):
         x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(760))))
         batida = 0.08 * math.sin(math.pi * clamp((t - self.t0 - self.dur) / 0.25))
         colar(q, self.imagem(self.valor_em(t)), x, y, (0.6 + 0.4 * k) * (1 + batida), a)
+
+# Tarefa 115d, o modo história: a linha do tempo do Isso Virou História, medida nos quadros deles (15/11): o ano grande
+# na EB Garamond creme (o meio em 248 px, 75 px de altura), a régua fina em 350 px (um traço a cada 9 px, o médio a cada
+# 45 e o grande a cada 90, sumindo nas pontas), o marcador dourado no meio e o nome do momento em maiúsculas espaçadas
+# (o meio em 405 px).
+CREME_DO_ANO, CREME_DO_NOME = (253, 248, 222), (253, 252, 236)
+COR_DA_REGUA, DOURADO_DA_REGUA = (205, 206, 192), (239, 196, 75)
+
+def texto_espacado(txt, f, cor, espaco_letra=0.0):
+    """Tarefa 115d: o texto numa linha, com as letras espaçadas (a fração da letra) e a sombra escura suave. Devolve
+    (imagem, quanto o meio das letras fica abaixo do meio da imagem), para pôr as letras no lugar medido."""
+    k = ('espacado', txt, id(f), tuple(cor), espaco_letra)
+    if k not in _cache:
+        trk = f.size * espaco_letra
+        larg = sum(f.getlength(ch) for ch in txt) + trk * max(0, len(txt) - 1)
+        sobe, desce = f.getmetrics()
+        m = int(S(16))
+        w, h = int(larg + 2 * m), int(sobe + desce + 2 * m)
+        letras, sombra = Image.new('L', (w, h), 0), Image.new('L', (w, h), 0)
+        dl, ds = ImageDraw.Draw(letras), ImageDraw.Draw(sombra)
+        x = m
+        for ch in txt:
+            dl.text((x, m), ch, font=f, fill=255)
+            ds.text((x + S(2), m + S(4)), ch, font=f, fill=190)
+            x += f.getlength(ch) + trk
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        im.paste((0, 0, 0, 255), (0, 0), sombra.filter(ImageFilter.GaussianBlur(S(5))))
+        im.paste(tuple(cor) + (255,), (0, 0), letras)
+        caixa = letras.getbbox() or (0, 0, w, h)
+        _cache[k] = (im, (caixa[1] + caixa[3]) / 2 - h / 2)
+    return _cache[k]
+
+class Ano(Elemento):
+    """Tarefa 115d, o modo história: a linha do tempo fixa no alto da tela ("1740", a régua e "O REI SOLDADO"). Cada ano
+    é um elemento (`ano`, `nome`), que entra e sai num fade curto; o seguinte entra no lugar. A régua anda devagar para a
+    esquerda, o tempo passando, e o passo dela vem do tempo do vídeo: de um ano para o outro, ela continua de onde
+    estava. Sem som."""
+    Z = 9
+    PASSO, ANDA = 9, 10        # px entre os traços da régua; px por segundo que ela anda
+    LARGURA, ALTURA = 760, 70  # a faixa da régua, centrada na tela, com o alto em 308 px
+    BASE, SOME = 42, 130       # a linha da régua na faixa; os px em que as pontas somem
+
+    def preparar(self):
+        self.entra = float(self.s.get('entrada', 0.25))
+        self.sai = float(self.s.get('saida', 0.25))
+
+    def regua(self, t):
+        w, h, p = int(S(self.LARGURA)), int(S(self.ALTURA)), S(self.PASSO)
+        k = ('pontas_da_regua', w, h)
+        if k not in _cache:
+            x = np.arange(w, dtype=np.float32)
+            rampa = np.clip(np.minimum(x, w - 1 - x) / S(self.SOME), 0, 1)
+            _cache[k] = Image.fromarray((np.broadcast_to(rampa[None, :], (h, w)) * 255).astype(np.uint8), 'L')
+        traco = Image.new('L', (w, h), 0)
+        d = ImageDraw.Draw(traco)
+        base, fino = S(self.BASE), max(1, round(S(2)))
+        d.line((0, base, w, base), fill=230, width=fino)
+        anda = t * S(self.ANDA)
+        g = math.ceil((anda - w / 2) / p)
+        while True:
+            x = w / 2 + g * p - anda
+            if x > w:
+                break
+            alto = S(20) if g % 10 == 0 else S(13) if g % 5 == 0 else S(8)
+            d.line((x, base - alto, x, base), fill=230, width=fino)
+            g += 1
+        im = Image.new('RGBA', (w, h), COR_DA_REGUA + (0,))
+        im.putalpha(ImageChops.multiply(traco, _cache[k]))
+        dm = ImageDraw.Draw(im)  # o marcador dourado: a haste e o triângulo embaixo da linha
+        meio = w / 2
+        dm.line((meio, S(7), meio, base), fill=DOURADO_DA_REGUA + (255,), width=max(1, round(S(3))))
+        dm.polygon([(meio, base + S(3)), (meio - S(8), base + S(15)), (meio + S(8), base + S(15))],
+                   fill=DOURADO_DA_REGUA + (255,))
+        return im
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = min(self.k_in(t), self.k_out(t))
+        if a <= 0.01:
+            return
+        ano, d_ano = texto_espacado(str(self.s['ano']), fonte('ano', self.s.get('tam', 110)), CREME_DO_ANO)
+        x = S(MEIO_X)
+        colar(q, ano, x, S(248) - d_ano, 1.0, a)
+        colar(q, self.regua(t), x, S(308 + self.ALTURA / 2), 1.0, a, registrar=False)
+        if self.s.get('nome'):
+            nome, d_nome = texto_espacado(str(self.s['nome']).upper(), fonte('texto', 36), CREME_DO_NOME, 0.15)
+            colar(q, nome, x, S(405) - d_nome, 1.0, a)
+
+class Documento(Elemento):
+    """Tarefa 115f, o modo história: o documento de época do Isso Virou História (a "LEI Nº 46"): a folha de papel
+    envelhecido, um pouco torta ("giro", padrão -2 graus), dobrada no meio, com o "cabecalho" em maiúsculas espaçadas, o
+    "titulo" serifado, o "subtitulo", a "data", o "artigo", as linhas do texto e as assinaturas ("assinaturas", padrão 4).
+    "larg" em px da tela (padrão 390). Entra subindo um pouco, com o som do papel."""
+    Z = 8
+    TINTA = (40, 34, 28)
+
+    def preparar(self):
+        self.entra = float(self.s.get('entrada', 0.35))
+        if self.s.get('som', 'faixa'):
+            self.sfx.append((self.t0, self.s.get('som', 'faixa'), self.s.get('volume', 0.5)))
+
+    def imagem(self):
+        k = ('documento', json.dumps(self.s, sort_keys=True, default=str), ESCALA)
+        if k in _cache:
+            return _cache[k]
+        wb = float(self.s.get('larg', 390)); w = int(S(wb)); h = int(w * 1.3)
+        rnd = np.random.default_rng(zlib.crc32(str(self.s.get('titulo', '')).encode()))
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        borda = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)) / (w * 0.12)
+        papel = np.array([233, 224, 198], np.float32) - 34 * (1 - np.clip(borda, 0, 1)[..., None]) ** 2
+        papel += rnd.normal(0, 4.0, (h, w, 1)).astype(np.float32)
+        dobra = int(h * 0.45)  # a dobra no meio: a sombra e o brilho
+        papel[dobra - 1:dobra + 1] -= 22; papel[dobra + 1:dobra + 4] += 10
+        folha = Image.fromarray(np.clip(papel, 0, 255).astype(np.uint8), 'RGB').convert('RGBA')
+        d = ImageDraw.Draw(folha)
+        tinta = self.TINTA + (255,)
+        y = h * 0.075
+        if self.s.get('cabecalho'):
+            f = fonte('texto', wb * 0.046)
+            txt = str(self.s['cabecalho']).upper()
+            trk = f.size * 0.08
+            lw = sum(f.getlength(c) for c in txt) + trk * (len(txt) - 1)
+            x = w / 2 - lw / 2
+            for c in txt:
+                d.text((x, y), c, font=f, fill=tinta, anchor='lm'); x += f.getlength(c) + trk
+            y += S(wb * 0.05)
+            for dy in (0, S(wb * 0.012)):
+                d.line((w * 0.08, y + dy, w * 0.92, y + dy), fill=tinta, width=max(1, round(S(wb * 0.006))))
+            y += S(wb * 0.06)
+        titulo, tam = str(self.s.get('titulo', '')).upper(), wb * 0.12
+        largura = fonte('ano', tam).getlength(titulo)
+        if largura > w * 0.84:  # o título comprido encolhe para caber na folha, com margem
+            tam *= w * 0.84 / largura
+        d.text((w / 2, y + S(wb * 0.05)), titulo, font=fonte('ano', tam), fill=tinta, anchor='mm')
+        y += S(wb * 0.12)
+        if self.s.get('subtitulo'):
+            d.text((w / 2, y + S(wb * 0.025)), str(self.s['subtitulo']), font=fonte('texto', wb * 0.05), fill=tinta, anchor='mm')
+            y += S(wb * 0.065)
+        if self.s.get('data'):
+            d.text((w / 2, y + S(wb * 0.018)), str(self.s['data']), font=fonte('leve', wb * 0.036), fill=tinta, anchor='mm')
+            y += S(wb * 0.05)
+        d.line((w * 0.38, y, w * 0.62, y), fill=tinta, width=max(1, round(S(1.5))))
+        y += S(wb * 0.045)
+        d.text((w / 2, y), str(self.s.get('artigo', 'Artigo I')), font=fonte('leve', wb * 0.033), fill=tinta, anchor='mm')
+        y += S(wb * 0.05)
+        cinza = (92, 86, 76, 230)
+        fim_do_texto = h * 0.78
+        while y < fim_do_texto:  # as linhas do texto, em dois parágrafos
+            for i in range(int(rnd.integers(3, 5))):
+                if y >= fim_do_texto:
+                    break
+                x0 = w * (0.18 if i == 0 else 0.1)
+                x1 = w * (0.9 if i < 3 else rnd.uniform(0.45, 0.8))
+                d.line((x0, y, x1, y), fill=cinza, width=max(1, round(S(wb * 0.009))))
+                y += S(wb * 0.04)
+            y += S(wb * 0.05)
+        n = int(self.s.get('assinaturas', 4))  # as assinaturas: rabiscos com um traço embaixo
+        for i in range(n):
+            cxs = w * (i + 0.5) / n; cy = h * 0.9; larg = w / n * 0.62
+            pts = [(cxs - larg / 2 + larg * j / 24, cy + S(wb * 0.03) * math.sin(j * rnd.uniform(0.9, 1.6) + rnd.uniform(0, 3))
+                    * rnd.uniform(0.3, 1.0)) for j in range(25)]
+            d.line(pts, fill=self.TINTA + (220,), width=max(1, round(S(wb * 0.006))), joint='curve')
+            d.line((cxs - larg / 2, cy + S(wb * 0.045), cxs + larg / 2, cy + S(wb * 0.045)), fill=self.TINTA + (200,),
+                   width=max(1, round(S(1))))
+        folha = folha.rotate(float(self.s.get('giro', -2.0)), resample=Image.BICUBIC, expand=True)
+        mg = int(S(18))
+        im = Image.new('RGBA', (folha.width + 2 * mg, folha.height + 2 * mg), (0, 0, 0, 0))
+        sombra = Image.new('L', im.size, 0); sombra.paste(folha.getchannel('A').point(lambda v: v * 150 // 255), (mg, mg))
+        im.paste((0, 0, 0, 255), (int(S(5)), int(S(10))), sombra.filter(ImageFilter.GaussianBlur(S(8))))
+        im.alpha_composite(folha, (mg, mg))
+        _cache[k] = im
+        return im
+
+    def desenhar(self, t, q, d, cx, cam):
+        a = self.k_out(t)
+        if a <= 0.01 or t < self.t0:
+            return
+        k = self.k_in(t)
+        x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(800))))
+        colar(q, self.imagem(), x, y + S(40) * (1 - ease_out(k)), 1.0, a * clamp(k * 1.5))
 
 class Selo(Elemento):
     """A bandeira redonda com aro branco e sombra (o selo do Short de referência), presa no país (no meio dele, ou em
@@ -4238,12 +4745,42 @@ class Miniatura(Elemento):
         colar(q, im, x, y, 0.5 + 0.5 * k, a)
 
 class Anel(Elemento):
-    """O anel que pulsa em volta de um ponto do mapa (o lago, a cidade): ondas que crescem e somem, sem som."""
+    """O anel que pulsa em volta de um ponto do mapa (o lago, a cidade): ondas que crescem e somem, sem som. Tarefa
+    115f: com "foco", o círculo de destaque do Isso Virou História: o aro claro parado em volta do lugar ("raio", padrão
+    120 px), fechando ao entrar, e o mapa em volta mais escuro."""
     Z = 3
+    def preparar(self):
+        if self.s.get('foco'):
+            self.entra = float(self.s.get('entrada', 0.5))
+            if 'z' not in self.s:
+                self.camada_z = 4.5  # por cima do país pintado (o escuro cobre o mapa todo em volta)
+
+    def desenhar_foco(self, t, q, cx, a):
+        x, y = self.pos(cx)
+        k = ease_out(self.k_in(t))
+        r = S(self.s.get('raio', 120)) * (1.6 - 0.6 * k)
+        chave = ('foco', q.size, round(x), round(y), round(r))
+        if getattr(self, '_foco', (None,))[0] != chave:  # a câmera parada reaproveita o escuro do quadro anterior
+            m = Image.new('L', q.size, int(255 * float(self.s.get('escuro', 0.45))))
+            ImageDraw.Draw(m).ellipse((x - r, y - r, x + r, y + r), fill=0)
+            self._foco = (chave, m.filter(ImageFilter.GaussianBlur(S(10))))
+        escuro = Image.new('RGBA', q.size, (8, 8, 16, 0))
+        escuro.putalpha(self._foco[1].point(lambda v, f=a * k: int(v * f)))
+        q.alpha_composite(escuro)
+        camada, (x0, y0) = _camada_local(q, [(x - r, y - r), (x + r, y + r)], S(16))
+        if camada is None:
+            return
+        dl = ImageDraw.Draw(camada)
+        cor = hexcor(self.s.get('cor', '#f6f1e2'))[:3]
+        dl.ellipse((x - x0 - r, y - y0 - r, x - x0 + r, y - y0 + r), outline=cor + (int(255 * a * k),), width=max(2, int(S(4))))
+        q.alpha_composite(camada, (x0, y0))
+
     def desenhar(self, t, q, d, cx, cam):
         a = self.k_out(t)
         if a <= 0 or t < self.t0:
             return
+        if self.s.get('foco'):  # tarefa 115f
+            return self.desenhar_foco(t, q, cx, a)
         periodo, ondas = float(self.s.get('periodo', 1.1)), int(self.s.get('ondas', 2))
         r0, r1 = S(self.s.get('raio', 60)), S(self.s.get('raio', 60) + self.s.get('cresce', 260))
         x, y = self.pos(cx)
@@ -4272,7 +4809,9 @@ TIPOS = {'titulo': Titulo, 'faixa': Faixa, 'rotulo': Rotulo, 'icone': Icone, 'se
          'etiqueta': Etiqueta,  # tarefa 60
          'figurinha': Figurinha, 'retrato': Retrato,  # tarefa 61
          'contador': Contador, 'selo': Selo, 'contorno': Contorno, 'carimbo': Carimbo, 'miniatura': Miniatura,
-         'anel': Anel}  # tarefa 89, só no Atlas 2.0
+         'anel': Anel,  # tarefa 89, só no Atlas 2.0
+         'ano': Ano,  # tarefa 115d, o modo história
+         'documento': Documento}  # tarefa 115f, o modo história
 
 # ----------------------------------------------------------------- globo (tarefa 38)
 try:  # tarefa 92: o OpenCV do painel acelera o globo do Atlas 2.0 (sem ele, o numpy faz a mesma conta)
@@ -4308,6 +4847,35 @@ def textura_do_mundo(tema='pergaminho'):
         arquivo = os.path.join(SATELITE, 'globo.jpg') if tema == 'satelite' else os.path.join(ASSETS, 'mundo.jpg')
         _TEXTURAS[tema] = np.asarray(Image.open(arquivo).convert('RGB'), dtype=np.float32)
     return _TEXTURAS[tema]
+
+# Tarefa 115b: os tons do Isso Virou História, medidos nos quadros deles (o mar no meio da tela: 21, 16, 60 no fundo,
+# 27, 21, 69 na maior parte e 47, 46, 126 no raso; o nosso, no Mar do Norte, em 28, 70, 128; a terra deles um pouco mais
+# escura que a nossa). O mar vai pela luz do satélite (do fundo ao raso) para a cor deles.
+LUZ_DO_MAR = np.array([10.0, 40.0, 62.0, 90.0], np.float32)
+COR_DO_MAR = np.array([[17, 12, 50], [25, 19, 65], [31, 25, 80], [50, 50, 130]], np.float32)
+TERRA_DA_HISTORIA = 0.82
+
+def tons_da_historia(rgb):
+    """O satélite (uint8, altura x largura x 3) nas cores do modo história: o mar azul-marinho, puxado para o violeta,
+    com a profundidade de antes (o raso mais claro, o fundo mais escuro), e a terra um pouco mais escura. Mar é o pixel
+    em que o azul passa do verde e do vermelho; a neve, as nuvens e o deserto ficam como terra. Feito uma vez, na
+    textura (nada a mais por quadro), em faixas (a textura do mundo inteiro é grande)."""
+    out = np.empty_like(rgb)
+    for i in range(0, rgb.shape[0], 512):
+        a = rgb[i:i + 512].astype(np.float32)
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        mar = np.clip((b - np.maximum(r, g) - 6.0) / 24.0, 0.0, 1.0)[..., None]
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        agua = np.stack([np.interp(lum, LUZ_DO_MAR, COR_DO_MAR[:, c]) for c in range(3)], axis=-1)
+        out[i:i + 512] = np.clip(a * TERRA_DA_HISTORIA * (1.0 - mar) + agua * mar, 0, 255).astype(np.uint8)
+    return out
+
+def textura_da_historia():
+    """Tarefa 115b: o globo do satélite nos tons do modo história (lido em uint8, sem a cópia em float da outra)."""
+    if 'historia' not in _TEXTURAS:
+        im = np.asarray(Image.open(os.path.join(SATELITE, 'globo.jpg')).convert('RGB'), dtype=np.uint8)
+        _TEXTURAS['historia'] = tons_da_historia(im)
+    return _TEXTURAS['historia']
 
 def lonlat_xyz(lon, lat):
     lo, la = math.radians(lon), math.radians(lat)
@@ -4367,10 +4935,12 @@ class Video:
         usar_formato(proj)  # tarefa 98: a tela em pé ou deitada, antes do mapa (que mede a área visível por ela)
         self.proj = proj; self.L = linha
         self.tema = proj.get('tema') or 'pergaminho'  # tarefa 53
-        usar_estilo(self.tema in ATLAS)  # tarefa 62: os painéis modernos do Atlas (e do Atlas 2.0, tarefa 87)
+        self.historia = bool(proj.get('historia')) and self.tema == 'atlas2'  # tarefa 115: o modo história
+        usar_estilo(self.tema in ATLAS, self.historia)  # tarefa 62: os painéis modernos do Atlas (e do 2.0, tarefa 87)
         self.mapa = (MapaGlobo(proj) if self.tema == 'atlas2' else MapaSatelite(proj) if self.tema in SATELITES
                      else Mapa())
         self.mapa.tema = self.tema  # tarefa 60: o elemento no Atlas usa o texto do GeoGlobeTales
+        self.mapa.historia = self.historia  # tarefa 115b: os tons do mapa e a tinta do Isso Virou História
         self.marca = marca_dagua.ler(linha.pasta)  # o @ do canal que o painel deixou na pasta (ou None)
         self._marca = None
         self.elems = []
@@ -4910,6 +5480,8 @@ class Video:
         fixas, fades = self.camadas_mapa(t)
         fundo, cx = self.mapa.render(cam, fixas, fades)
         q = self.luz(fundo, t).convert('RGBA')
+        if self.historia:  # tarefa 115b: o mapa escurece no pé e no alto da tela, por baixo do que vem por cima
+            q.alpha_composite(self.vinheta_da_historia(q.size))
         self.ambiente(q, t)
         d = ImageDraw.Draw(q)
         for e in self.elems:
@@ -4965,6 +5537,22 @@ class Video:
             Video._vin = v
         return Video._vin
 
+    _vin_historia = None
+    def vinheta_da_historia(self, size):
+        """Tarefa 115b: o escuro do mapa do Isso Virou História (a média de 134 quadros deles: o pé da tela com um
+        quarto da luz do meio, o alto com dois terços, os lados um pouco mais escuros), por cima da vinheta de sempre."""
+        if Video._vin_historia is None or Video._vin_historia.size != size:
+            w, h = size
+            y = (np.arange(h, dtype=np.float32) + 0.5) / h
+            x = (np.arange(w, dtype=np.float32) + 0.5) / w
+            pe = np.clip((y - 0.55) / 0.45, 0, 1) ** 1.3 * 0.66
+            alto = np.clip((0.16 - y) / 0.16, 0, 1) ** 1.6 * 0.38
+            lados = np.clip((np.abs(x - 0.5) - 0.3) / 0.2, 0, 1) ** 2 * 0.22
+            a = 1.0 - (1.0 - np.maximum(pe, alto)[:, None]) * (1.0 - lados[None, :])
+            v = Image.new('RGBA', size, (6, 6, 14, 0)); v.putalpha(Image.fromarray((a * 255).astype(np.uint8), 'L'))
+            Video._vin_historia = v
+        return Video._vin_historia
+
     def medir(self, t):
         """Revisão (tarefa 33): onde cada painel, ícone, rótulo e a legenda ocupam a tela no instante t, sem desenhar o
         mapa. Devolve [(elemento ou 'legenda', caixa em pixels da tela)], com uma caixa por elemento."""
@@ -5002,9 +5590,22 @@ class Video:
                 continue
             blocos = self.blocos(cid)
             for b in blocos:
+                if self.historia:  # tarefa 115c: a legenda não repete o título que a voz lê
+                    b = [w for w in b if not self.no_titulo(cid, w[1])]
+                    if not b:
+                        continue
                 if b[0][1] - 0.05 <= t <= b[-1][2] + 0.3 or (t < b[-1][2] + 0.3 and t >= b[0][1] - 0.05):
                     self.desenhar_bloco(q, b, t)
                     return
+
+    def no_titulo(self, cid, inicio):
+        """Tarefa 115c: se a palavra da cena que começa em "inicio" é do título que a voz lê (o modo história)."""
+        if not hasattr(self, '_falas_do_titulo'):
+            self._falas_do_titulo = {}
+            for e in self.elems:
+                if isinstance(e, Titulo) and e.fim_da_fala():
+                    self._falas_do_titulo.setdefault(e.cena, []).append(e.fim_da_fala())
+        return any(a - 0.01 <= inicio <= b + 0.01 for a, b in self._falas_do_titulo.get(cid, []))
 
     _blocos = {}
     def blocos(self, cid):
@@ -5071,10 +5672,13 @@ class Video:
         palavras = tuple(w.rstrip('.,;:') for w, _s, _e in bloco)  # a legenda deles não tem pontuação (só ? e !)
         atual = next((i for i, (_w, s_, e) in enumerate(bloco) if s_ - 0.03 <= t < e + 0.02), -1)
         chave = (palavras, atual)
+        historia = getattr(self, 'historia', False)  # tarefa 115b: a legenda do Isso Virou História
         if getattr(self, '_legenda_atlas', (None, None))[0] != chave:  # só a última: a memória do render não cresce
-            self._legenda_atlas = (chave, legenda_do_atlas(palavras, atual, self.proj.get('tam_legenda_atlas', 58)))
+            desenhar = legenda_da_historia if historia else legenda_do_atlas
+            self._legenda_atlas = (chave, desenhar(palavras, atual, self.proj.get('tam_legenda_atlas', 66 if historia else 58)))
         im = self._legenda_atlas[1]
-        x, y = S(MEIO_X), S(self.proj.get('y_legenda_atlas', Y_LEGENDA_DEITADA if deitado() else 1365))
+        x, y = S(MEIO_X), S(self.proj.get('y_legenda_atlas', Y_LEGENDA_DEITADA if deitado()
+                                          else Y_LEGENDA_DA_HISTORIA if historia else 1365))
         if _REG is not None:
             _REG.append(('legenda', (x - im.width / 2 + S(14), y - im.height / 2 + S(14), x + im.width / 2 - S(14),
                                      y + im.height / 2 - S(14))))
@@ -5480,7 +6084,8 @@ def desenhar_capa(proj, pasta, ref):
 
 # ----------------------------------------------------------------- revisão (tarefa 33)
 PAINEIS = ('titulo', 'faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'curtir', 'corte', 'lupa', 'foto',
-           'esquema', 'contador', 'carimbo', 'miniatura')  # tarefa 89: os três do Atlas 2.0 que ficam na tela
+           'esquema', 'contador', 'carimbo', 'miniatura',  # tarefa 89: os três do Atlas 2.0 que ficam na tela
+           'documento')  # tarefa 115f
 NO_MAPA = ('icone', 'rotulo', 'etiqueta', 'figurinha', 'retrato', 'selo')  # tarefa 89: o selo
 TELA = (0, 0, 1080, 1920)
 COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
@@ -5514,7 +6119,8 @@ def nome_do_elemento(e):
              'corte': 'o corte do relevo', 'lupa': 'a lupa', 'icone': 'o ícone', 'rotulo': 'o rótulo', 'regua': 'a régua',
              'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta', 'figurinha': 'a figurinha', 'retrato': 'o retrato',
              'contador': 'o contador', 'selo': 'o selo', 'contorno': 'o contorno', 'carimbo': 'o carimbo',
-             'miniatura': 'a miniatura', 'anel': 'o anel'}  # tarefa 89
+             'miniatura': 'a miniatura', 'anel': 'o anel', 'ano': 'a linha do tempo',
+             'documento': 'o documento'}  # tarefas 89, 115d e 115f
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):

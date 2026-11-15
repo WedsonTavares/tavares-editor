@@ -16,7 +16,8 @@ TIPOS = Literal["territorio", "frota", "zonas", "titulo", "faixa", "rotulo", "ic
                 "pintar",  # tarefa 59
                 "etiqueta",  # tarefa 60
                 "figurinha", "retrato",  # tarefa 61
-                "contador", "selo", "contorno", "carimbo", "miniatura", "anel"]  # tarefa 89, só no Atlas 2.0
+                "contador", "selo", "contorno", "carimbo", "miniatura", "anel",  # tarefa 89, só no Atlas 2.0
+                "ano", "documento"]  # tarefas 115d e 115f: a linha do tempo e o documento do modo história
 DENTRO_DA_LUPA = {"area", "linha", "icone", "rotulo", "seta", "regua"}
 # tarefa 56: o esquema (o mecanismo desenhado e animado), como o motor desenha
 FORMAS = ("elipse", "caixa", "poligono", "linha", "anel", "icone", "texto")
@@ -384,7 +385,7 @@ def _do_atlas(no: dict) -> str | None:
 
 
 ENTRADAS_DA_FIGURINHA = ("pulo", "desliza", "surge")
-FORMAS_DO_RETRATO = ("hexagono", "circulo")
+FORMAS_DO_RETRATO = ("hexagono", "circulo", "quadro", "alfinete")  # tarefa 115e: as duas do modo história
 _PORTUGUES = {"uma", "um", "de", "com", "para", "do", "da", "dos", "das", "em", "no", "na", "que", "fundo", "branco", "sobre"}
 
 
@@ -410,6 +411,8 @@ def _figurinha(no: dict, onde: str, tema: str | None) -> list[str]:
         problemas.append(f"{onde}: entrada_tipo '{no.get('entrada_tipo')}' (há: {', '.join(ENTRADAS_DA_FIGURINHA)})")
     if no.get("forma", "hexagono") not in FORMAS_DO_RETRATO:
         problemas.append(f"{onde}: forma '{no.get('forma')}' (há: {', '.join(FORMAS_DO_RETRATO)})")
+    if "borda" in no and not (isinstance(no["borda"], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", no["borda"])):
+        problemas.append(f"{onde}: \"borda\" é a cor do aro do alfinete, como \"#c8283f\"")
     if "caminho" in no and not (isinstance(no["caminho"], list) and len(no["caminho"]) >= 2
                                 and all(_numeros(p, 2) for p in no["caminho"])):
         problemas.append(f"{onde}: o caminho é uma lista de 2 ou mais [longitude, latitude]")
@@ -445,7 +448,8 @@ def _texto_do_atlas(no: dict, onde: str, tema: str | None, nome: str) -> list[st
 
 # Tarefa 89 (13/11): as animações do Short de referência, só no Atlas 2.0 (o Atlas e os outros visuais não mudam)
 ANIMACOES_DO_ATLAS2 = {"contador": "o contador", "selo": "o selo", "contorno": "o contorno", "carimbo": "o carimbo",
-                       "miniatura": "a miniatura", "anel": "o anel"}
+                       "miniatura": "a miniatura", "anel": "o anel", "ano": "a linha do tempo",  # 115d
+                       "documento": "o documento"}  # 115f
 MINIATURA_NO_MAXIMO = 4  # lugares lado a lado: mais que isso não se lê
 
 
@@ -489,6 +493,13 @@ def _animacao_do_atlas2(no: dict, onde: str, tema: str | None) -> list[str]:
             problemas.append(f"{onde}: dur '{no['dur']}' (os segundos que o contorno leva se desenhando, de 0,3 a 4)")
     if tipo == "carimbo" and not (isinstance(no.get("texto"), str) and no["texto"].strip()):
         problemas.append(f"{onde}: o carimbo precisa de \"texto\" (o que bate na tela, como \"DIA DO MAR\")")
+    if tipo == "ano" and not (isinstance(no.get("ano"), (str, int)) and not isinstance(no.get("ano"), bool)
+                              and str(no.get("ano")).strip()):
+        problemas.append(f"{onde}: a linha do tempo precisa de \"ano\" (o ano grande, como \"1740\")")
+    if tipo == "ano" and "nome" in no and not isinstance(no["nome"], str):
+        problemas.append(f"{onde}: \"nome\" é o nome do momento, em texto (como \"O rei soldado\")")
+    if tipo == "documento" and not (isinstance(no.get("titulo"), str) and no["titulo"].strip()):
+        problemas.append(f"{onde}: o documento precisa de \"titulo\" (como \"Lei nº 46\")")
     if tipo == "anel" and not _numeros(no.get("pos"), 2):
         problemas.append(f"{onde}: o anel precisa de \"pos\" [longitude, latitude] (o ponto do mapa em volta do qual ele pulsa)")
     return problemas
@@ -651,8 +662,32 @@ def _capitulos_do_take(bruto: dict, take: dict) -> list[str]:
     return problemas
 
 
+# Tarefa 115g: as pausas do Isso Virou História, medidas nas transcrições de 7 Shorts deles (de 6 a 13 pausas por vídeo, de
+# 0,36 a 1,2 s; os nossos tinham 2 ou 3): depois da data que abre a virada ("Em 1947,"), depois da pergunta, depois da
+# resposta curta ("Soldados.") e antes do "Mas". A voz é gravada cena a cena, então a pausa vai entre as cenas
+# ("pausa_depois", que o motor e a conferência da duração já contam).
+PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_ANTES_DA_VIRADA = 0.8, 0.6, 0.45, 0.4
+VIRADAS = ("mas ", "mas,", "só que ", "porém ")
+
+
+def pausas_da_historia(cenas: list) -> None:
+    """Põe a pausa do modo história depois de cada cena que pede (a que o Claude escreveu fica)."""
+    for cena, seguinte in zip(cenas, cenas[1:]):
+        if not isinstance(cena, dict) or not isinstance(seguinte, dict) or "pausa_depois" in cena:
+            continue
+        fala = str(cena.get("fala") or cena.get("texto") or "").strip()
+        proxima = str(seguinte.get("fala") or seguinte.get("texto") or "").strip().lower()
+        pausa = (PAUSA_DEPOIS_DA_DATA if fala.endswith(",") else
+                 PAUSA_DEPOIS_DA_PERGUNTA if fala.endswith("?") else
+                 PAUSA_DEPOIS_DA_RESPOSTA if len(fala.split()) <= 3 and fala.endswith((".", "!")) else
+                 PAUSA_ANTES_DA_VIRADA if proxima.startswith(VIRADAS) else 0.0)
+        if pausa:
+            cena["pausa_depois"] = pausa
+
+
 def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str | None = None, figurinhas=None,
-                        laco: bool | None = None, formato: str | None = None, take: dict | None = None) -> dict:
+                        laco: bool | None = None, formato: str | None = None, take: dict | None = None,
+                        historia: bool | None = None) -> dict:
     """Confere o projeto que o Claude escreveu e põe o que é do painel: a voz do canal, o nome do MP4 e o visual do mapa
     do canal (tarefa 53). Tarefa 61b: "figurinhas" (pasta, projeto) -> problemas prepara as figurinhas e os retratos do
     Atlas (Commons ou ComfyUI), só depois de o resto do projeto passar, para não ligar o ComfyUI à toa. 12/11: "laco"
@@ -700,6 +735,10 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         projeto.pop("laco")
     for chave in DO_TAKE:
         projeto.pop(chave, None)
+    projeto.pop("historia", None)  # tarefa 115: o modo história é do painel (o canal liga), só no Atlas 2.0
+    if historia and projeto.get("tema") == "atlas2":
+        projeto["historia"] = True
+        pausas_da_historia(projeto.get("cenas") or [])  # tarefa 115g
     if take is not None:  # tarefa 100d: o número e o nome do capítulo são os do roteiro; a cena é a que o Claude escolheu
         projeto["capitulos"] = [{"numero": c["numero"], "titulo": c["titulo"], "em": escrito["em"]}
                                 for c, escrito in zip(take["capitulos"], bruto["capitulos"])]

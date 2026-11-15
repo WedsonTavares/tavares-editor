@@ -26,12 +26,17 @@ GERADAS_NO_MAXIMO = 12
 # for usar ache um legal pra não ficar fora de faixa como o restante"): todo desenho do vídeo sai com o mesmo acabamento,
 # não importa como a IA escreveu o pedido
 ESTILO_DAS_FIGURINHAS = "cute 3D cartoon render, vibrant colors, soft studio lighting, plain white background"
+# Tarefa 115f (pedido do Wedson em 15/11: os desenhos de época no lugar dos bonecos fofos): no modo história do Atlas 2.0,
+# o acabamento dos soldados, dos navios e dos objetos do Isso Virou História, a ilustração 2D pintada à mão
+ESTILO_DA_HISTORIA = ("detailed historical illustration, hand-painted 2D strategy game art, period-accurate clothing and "
+                      "objects, muted natural colors, clean silhouette, full body, plain white background")
 
 
-def pedido_do_desenho(gerar: str) -> str:
-    """O pedido ao ComfyUI: o que a IA pediu, sem o fundo (que entra no estilo), mais o estilo de todas as figurinhas."""
+def pedido_do_desenho(gerar: str, historia: bool = False) -> str:
+    """O pedido ao ComfyUI: o que a IA pediu, sem o fundo (que entra no estilo), mais o estilo de todas as figurinhas (no
+    modo história, o da ilustração de época)."""
     base = re.sub(r",?\s*(?:on (?:a )?)?(?:plain |pure )?white background", "", gerar, flags=re.IGNORECASE).strip().rstrip(",")
-    return f"{base}, {ESTILO_DAS_FIGURINHAS}"
+    return f"{base}, {ESTILO_DA_HISTORIA if historia else ESTILO_DAS_FIGURINHAS}"
 LARGURA_DA_FOTO = 1920  # a figurinha em tela cheia ocupa a tela inteira
 TIPOS = ("figurinha", "retrato")
 
@@ -106,8 +111,9 @@ def _baixar_do_commons(no: dict):
     return im, credito
 
 
-def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None) -> list[str]:
-    """Deixa em figurinhas/ o que o projeto pede. Devolve os problemas, para a IA corrigir na mesma sessão."""
+def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, historia: bool = False) -> list[str]:
+    """Deixa em figurinhas/ o que o projeto pede. Devolve os problemas, para a IA corrigir na mesma sessão. "historia":
+    o canal no modo história do Atlas 2.0 (tarefa 115f: o desenho sai como ilustração de época)."""
     registro = ler_registro(pasta)
     faltam = [no for no in no_projeto(projeto) if not _pronta(pasta, registro.get(chave(no)), no)]
     if not faltam:
@@ -139,7 +145,7 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None) -> li
                 k = chave(no)
                 if no.get("gerar"):
                     registrar(f"Desenhando a figurinha \"{no['gerar'][:60]}\" no ComfyUI...")
-                    pedido = pedido_do_desenho(no["gerar"])
+                    pedido = pedido_do_desenho(no["gerar"], historia)
                     arquivo = _nome_local(k, ".png")
                     comfy.gerar(pedido, semente=zlib.crc32(k.encode())).save(pasta / PASTA / arquivo)
                     registro[k] = {"arquivo": arquivo, "pedido": no["gerar"], "modelo": "FLUX.1 schnell (Apache 2.0), recortado "

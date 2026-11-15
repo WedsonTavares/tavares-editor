@@ -74,13 +74,56 @@ FERRAMENTAS_DE_TEXTO = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "W
 PALAVRAS_DO_SHORT = 150
 # tarefa 58 (11/11): o canal pode escolher 1 minuto e meio (o Lupa no Mapa, que modela Shorts de 63 a 127 s), com a mesma
 # conta de palavras por segundo. Vazio é 1 minuto.
-DURACOES_DO_SHORT = {60: "1 minuto", 90: "1 minuto e meio"}
+DURACOES_DO_SHORT = {60: "1 minuto", 90: "1 minuto e meio", 100: "1 minuto e 40 segundos"}  # 100: tarefa 115
+
+
+# Tarefa 115 (pedido do Wedson em 15/11): o modo história do Atlas 2.0, o molde do Isso Virou História. Entra no fim do
+# pedido do quadro-chave do Atlas 2.0, só no canal com o modo ligado; o que ele diz vale por cima do que vem antes.
+HISTORIA_DO_ATLAS2 = (
+    " Este canal usa o modo história do Atlas 2.0, o molde do Isso Virou História: um documentário sério sobre o mapa, "
+    "com cara de livro de história. O que vale por cima do que vem antes:"
+    " (1) a cena da história já está pronta no primeiro quadro: na S01, os países de que a história trata entram pintados "
+    "nas cores de cada lado (\"pintar\" com \"em\" na primeira palavra), com os personagens e os objetos no mapa, sem "
+    "globo vazio; o mapa vazio esperando a fala é o que este molde não tem;"
+    " (2) nada de bonequinhos fofos, rostos nem emoções desenhadas: o tom é sério, e a graça vem do fato, não do desenho;"
+    " (3) a cor de cada lado fica a mesma do começo ao fim (o país da história numa cor só, o rival em outra);"
+    " (4) a câmera continua parada enquanto a informação entra, e anda entre uma revelação e outra;"
+    " (5) as cenas se dividem onde a voz deles respira: a pergunta termina a cena, a resposta curta é uma cena só dela, o"
+    " \"Mas\" começa cena e a data que abre uma virada fica numa cena só dela, terminando em vírgula (\"Em 1947,\"), com a"
+    " frase na cena seguinte; o painel põe a pausa entre elas;"
+    " (6) o gancho: o `titulo` é a pergunta da primeira fala em duas linhas (\"Por que a Espanha\\nnão entrou na II"
+    " Guerra?\"), com a palavra-chave em `destaque` ([\"Espanha\"]), saindo (\"ate\") na fala seguinte; a legenda espera o"
+    " título sair;"
+    " (7) a linha do tempo: um `ano` para cada data da fala (`ano` e `nome`, o nome curto do momento, como \"O rei"
+    " soldado\"), entrando na palavra da data, depois que o título saiu; cada um fica até o seguinte. Com ela na tela, a"
+    " faixa de cima (até y 440) fica livre;"
+    " (8) as pessoas: o `retrato` com \"forma\": \"quadro\" é a pintura de época na moldura dourada, ao lado do mapa (`pos`"
+    " {\"x\", \"y\"} na tela), para o rei, o líder, o personagem; sem a forma, é o alfinete redondo preso no lugar do mapa,"
+    " com \"borda\" na cor do lado dele;"
+    " (9) os desenhos: a `figurinha` com `gerar` sai como ilustração de época (soldados, navios, canhões, sacos de grãos),"
+    " sem \"emocao\"; \"fila\": 6 faz a fila de soldados marchando (\"marchar\": \"direita\" ou \"esquerda\");"
+    " (10) a lei, o tratado, o decreto: o `documento` (`cabecalho`, `titulo`, `subtitulo`, `data`) na palavra que o cita;"
+    " (11) o número grande: o `contador` no meio da tela, com a `legenda` curta embaixo (\"soldados em 1740\");"
+    " (12) o lugar pequeno: o `anel` com \"foco\": true (o aro claro e o mapa escuro em volta)."
+    " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
+)
+
+
+# Tarefa 115g: no modo história, as pausas do Isso Virou História somam uns 6 s no Short; a fala fica com o resto, para o
+# vídeo não passar da duração do canal (pedido do Wedson: "pode variar com no máximo 100s")
+PAUSAS_DA_HISTORIA_S = 6
 
 
 def limite_do_short(video: dict) -> tuple[int, str]:
     """As palavras de fala e o nome da duração do Short do canal do vídeo."""
     segundos = video.get("duracao_short") or 60
-    return round(PALAVRAS_DO_SHORT * segundos / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
+    fala = segundos - (PAUSAS_DA_HISTORIA_S if em_modo_historia(video) else 0)
+    return round(PALAVRAS_DO_SHORT * fala / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
+
+
+def em_modo_historia(video: dict) -> bool:
+    """Tarefa 115: o vídeo do canal com o modo história, no Atlas 2.0."""
+    return bool(video.get("historia")) and video.get("tema_mapa") == "atlas2" and video.get("estilo", "mapa") == "mapa"
 
 
 # 12/11 (pedido do Wedson, depois da análise dos canais pela IA do YouTube): os Shorts do Roma em Mapas que seguraram 64 a 70%
@@ -123,6 +166,43 @@ RITMO_DO_ATLAS2 = """
   Na releitura do fim, confira também isso: a frase-guia, as perguntas no meio e a régua nos números grandes."""
 
 
+# Tarefa 115g (pedido do Wedson em 15/11: "evoluir o nosso pra ficar praticamente idêntico a forma de editar, roteiro, a
+# ordem das cenas, gancho, e o final deixe o nosso como está"): o roteiro no molde do Isso Virou História, medido em 7
+# Shorts deles e nas transcrições (de 82 a 105 s, de 145 a 155 palavras por minuto, de 6 a 13 pausas). O fim continua o
+# nosso (o fecho e a ponte do laço).
+RITMO_DA_HISTORIA = """
+- Este canal está no modo história: o roteiro segue o molde do Isso Virou História, o modelo do canal. Por cima do que
+  vem antes:
+  - O tom é de documentário sério: sem gíria, sem piada e sem meme. A graça vem do fato. Use quase todo o limite de
+    palavras do Short.
+  - A primeira fala é a pergunta do título, inteira (ela entra escrita na tela, palavra por palavra), e a segunda já traz a
+    tensão: o fato que deixa a pergunta estranha ("Hitler queria muito a Espanha.").
+  - Depois, a história anda em ordem, com datas. Cada passo começa pelo ano ou pelo tempo ("Em 1701, ...", "Dois anos
+    depois, ..."): o ano vai para a linha do tempo, no alto da tela. Use de quatro a oito datas por vídeo.
+  - As viradas começam com "Mas" (duas ou três por vídeo): "Mas a Espanha não era neutra."
+  - Uma vez, no meio, a pergunta com a resposta de uma a três palavras, numa frase só dela: "Então, como ela ficou tão
+    grande? Soldados."
+  - Perto do fim, a pergunta do título volta ("Então, por que a Prússia sumiu?"), e a resposta vem em uma ou duas frases.
+  - O fecho, no molde deles, é o fato que responde com ironia ("Hoje, a cidade onde o primeiro rei foi coroado é russa.").
+    Depois dele vem a ponte do laço, como manda a regra do fim.
+  - A pausa faz parte da fala: o painel põe a pausa depois da pergunta, depois da resposta curta, antes do "Mas" e depois
+    da data que abre uma virada. Para essa última, escreva a data com vírgula e a frase em seguida ("Em 1947, eles a
+    aboliram por lei.").
+  Na releitura do fim, confira também isso: a pergunta no começo e de novo perto do fim, as datas em ordem, os "Mas" e a
+  pergunta com a resposta curta."""
+
+
+# Tarefa 115h (pedido do Wedson em 15/11: "o SEO no molde deles"): o pacote do Short no modo história, como os 78 vídeos do
+# Isso Virou História. Os créditos continuam: a licença das fotos do Commons e do mapa da NASA pede.
+SEO_DA_HISTORIA = (
+    "\n- Modo história (o SEO no molde do Isso Virou História), por cima das regras acima: o título e os alternativos são a"
+    " pergunta do vídeo, sem emoji, terminando em \" #Shorts\" (a única hashtag do título). A descrição é curta: uma ou duas"
+    " frases que provocam (até uns 300 caracteres), sem a frase do canal, a linha de inscrição e as fontes; depois, os"
+    " créditos que esta lista pede, e na última linha, sozinhas, de 4 a 5 hashtags, a primeira #shorts. Sem tags"
+    " (\"tags\": [])."
+)
+
+
 # Tarefa 100, o 3.0: o roteiro do vídeo longo deitado, em takes, no molde do longo do Isso Virou História ("Por que a
 # Rússia invadiu a Ucrânia?": 13 minutos, um capítulo com nome a cada minuto, abre na cena e vira contra o título).
 RITMO_DO_LONGO = """
@@ -147,9 +227,12 @@ def longo_em_takes(video: dict) -> bool:
 
 
 def ritmo_do_visual(video: dict) -> str:
-    """Tarefa 94: as regras de fala do Atlas 2.0 (vazio nos outros visuais, que não mudam). Tarefa 100: as do vídeo longo."""
+    """Tarefa 94: as regras de fala do Atlas 2.0 (vazio nos outros visuais, que não mudam). Tarefa 100: as do vídeo longo.
+    Tarefa 115g: no modo história, o molde do roteiro do Isso Virou História no lugar das do Atlas 2.0."""
     if longo_em_takes(video):
         return RITMO_DO_LONGO
+    if em_modo_historia(video):
+        return RITMO_DA_HISTORIA
     return RITMO_DO_ATLAS2 if video.get("tema_mapa") == "atlas2" and video.get("estilo") == "mapa" else ""
 
 
@@ -453,6 +536,7 @@ class Etapas:
             " c.voz_id, c.voz_nome, c.voz_idioma, c.tipo_imagem, n.nome AS nicho_nome,"
             # 12/11: o visual e a duração do vídeo, se ele tiver os dele; senão, os do canal (como sempre foi)
             " COALESCE(v.tema_proprio, c.tema_mapa) AS tema_mapa, COALESCE(v.duracao_propria, c.duracao_short) AS duracao_short,"
+            " c.historia,"  # tarefa 115: o modo história do Atlas 2.0
             " p.nome AS perfil_nome, p.pasta_estudio AS perfil_estudio"  # tarefa 103: a mídia comum do perfil
             " FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
@@ -1507,6 +1591,8 @@ class Etapas:
         extra = (f"\n- Formato Vertical: termine a descrição com #shorts e {hashtags}." if video["formato"] == "vertical"
                  else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos} e termine a descrição com "
                       f"{hashtags}.") + extra_do_gancho
+        if em_modo_historia(video) and video["formato"] == "vertical":  # tarefa 115h
+            extra += SEO_DA_HISTORIA
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
             extra += "\n- Use os capítulos e os créditos das imagens de descricao_final.txt (o motor mediu os tempos no vídeo)."
         if (medidos := takes.capitulos_para_a_descricao(pasta)):  # tarefa 100e: a junção mediu no vídeo longo inteiro
@@ -1585,7 +1671,8 @@ class Etapas:
                 dados = json.loads((pasta / pacote.ARQUIVO).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return []
-            return ficha_de_seo.problemas(dados, ficha, video["formato"] == "vertical") if isinstance(dados, dict) else []
+            return (ficha_de_seo.problemas(dados, ficha, video["formato"] == "vertical", historia=em_modo_historia(video))
+                    if isinstance(dados, dict) else [])
 
         if not (problemas := achar()):
             registrar("Pacote conferido pela ficha de SEO do canal.")
@@ -1794,7 +1881,8 @@ class Etapas:
                     "em inglês, que o painel desenha e recorta. O visual é moderno do começo ao fim: fotos em "
                     "cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem como cartão branco com letra "
                     "moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato). As \"zonas\" são só do "
-                    f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo)
+                    f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo
+                    + (HISTORIA_DO_ATLAS2 if video.get("historia") and video.get("tema_mapa") == "atlas2" else ""))
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
@@ -1832,14 +1920,15 @@ class Etapas:
                 linhas += [linha for linha in parte.splitlines() if linha]
         return "\n".join(dict.fromkeys(linhas))
 
-    def _figurinhas(self, registrar):
+    def _figurinhas(self, registrar, historia: bool = False):
         """Tarefa 61b: prepara as figurinhas e os retratos do Atlas (Commons ou ComfyUI) antes do motor. O problema da
-        máquina (ComfyUI ausente, sem memória) para a etapa com o aviso para o Wedson, sem voltar para a IA."""
+        máquina (ComfyUI ausente, sem memória) para a etapa com o aviso para o Wedson, sem voltar para a IA. Tarefa 115f:
+        no modo história, o desenho sai como ilustração de época."""
         from servidor import figurinhas
 
         def preparar(pasta, projeto):
             try:
-                return figurinhas.preparar(pasta, projeto, self.ctx.comfyui, registrar)
+                return figurinhas.preparar(pasta, projeto, self.ctx.comfyui, registrar, historia=historia)
             except figurinhas.SemComfyUI as e:
                 raise FalhaDaEtapa(str(e)) from e
         return preparar
@@ -2407,12 +2496,17 @@ class Etapas:
         projeto anterior ao ajuste (ele mantém a voz, o MP4, o visual, o laço e o formato que o vídeo já tinha)."""
         take = takes.do_projeto(Path(video["pasta"])) if video.get("relacao") == "take" else None
         if antes is not None:
-            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"), self._figurinhas(registrar),
-                                laco=bool(antes.get("laco")), formato=antes.get("formato"), take=take)
+            validar_e_completar(arquivo, antes["voz"], antes["arquivo_saida"], antes.get("tema"),
+                                self._figurinhas(registrar, historia=bool(antes.get("historia"))),
+                                laco=bool(antes.get("laco")), formato=antes.get("formato"), take=take,
+                                historia=bool(antes.get("historia")))  # tarefa 115: o ajuste mantém o modo
             return
         validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                            self._figurinhas(registrar), laco=video["formato"] == "vertical",  # 12/11: o Short em laço
-                            formato="deitado" if take is not None else None, take=take)
+                            self._figurinhas(registrar, historia=bool(video.get("historia"))
+                                             and video.get("tema_mapa") == "atlas2"),
+                            laco=video["formato"] == "vertical",  # 12/11: o Short em laço
+                            formato="deitado" if take is not None else None, take=take,
+                            historia=bool(video.get("historia")))  # tarefa 115
 
     def _projeto_aceito(self, video: dict, sessao: str | None, registrar) -> str | None:
         """Tarefa 55: o painel confere o projeto.json (os elementos e as fotos do Commons). O que ele recusa volta para a

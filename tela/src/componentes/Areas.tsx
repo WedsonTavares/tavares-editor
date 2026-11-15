@@ -178,7 +178,7 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
   });
 
   const criar = async (body: { titulo?: string; pauta?: number; comecar?: boolean; jeito?: "pauta" | "material"; ficha?: string;
-                               visual?: Visual | null; duracao?: 60 | 90 | null; formato?: "longo" },
+                               visual?: Visual | null; duracao?: 60 | 90 | 100 | null; formato?: "longo" },
                        qual: number | string) => {
     setEnviando(qual); setErro("");
     if (!body.ficha && body.jeito !== "material") {
@@ -800,6 +800,21 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
               </select>
               <span className="dica"> Vale do próximo quadro-chave em diante.</span>
             </dd>
+            {canal.tema_mapa === "atlas2" && (  /* tarefa 115: o modo história do Atlas 2.0, só no canal que liga */
+              <>
+                <dt>Modo história</dt>
+                <dd>
+                  <label>
+                    <input type="checkbox" checked={!!canal.historia} onChange={async (e) => {
+                      const { data, error } = await api.PUT("/api/canais/{canal_id}/historia", { params: { path: { canal_id: canal.id } }, body: { ligado: e.target.checked } });
+                      if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
+                    }} /> O molde do Isso Virou História: o título em duas linhas, a linha do tempo, os retratos de época, o mapa
+                    com hachura e os desenhos de época no lugar dos bonecos.
+                  </label>
+                  <span className="dica"> Só neste canal, do próximo quadro-chave em diante.</span>
+                </dd>
+              </>
+            )}
           </>
         )}
         {canal.formato === "vertical" && (
@@ -807,12 +822,13 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
             <dt>Duração do Short</dt>
             <dd>
               <select className="entrada" value={String(canal.duracao_short ?? 60)} aria-label="Duração do Short do canal" onChange={async (e) => {
-                const segundos = Number(e.target.value) as 60 | 90;
+                const segundos = Number(e.target.value) as 60 | 90 | 100;
                 const { data, error } = await api.PUT("/api/canais/{canal_id}/duracao-do-short", { params: { path: { canal_id: canal.id } }, body: { segundos } });
                 if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
               }}>
                 <option value="60">1 minuto (até 150 palavras de fala)</option>
                 <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
+                <option value="100">1 minuto e 40 (até 250 palavras de fala, o molde do Isso Virou História)</option>
               </select>
               <span className="dica"> Vale do próximo roteiro em diante.</span>
             </dd>
@@ -987,12 +1003,12 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
 /* 12/11, pedido do Wedson: o visual e a duração escolhidos só para um vídeo, na hora de criar ou de refazer. Vazio ("")
    é o padrão do canal, como sempre foi; o canal e os outros vídeos não mudam. */
 type Visual = "pergaminho" | "satelite" | "atlas" | "atlas2";
-type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90"; formato?: "" | "longo" };  // tarefa 100: o longo deitado
+type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90" | "100"; formato?: "" | "longo" };  // tarefa 100: o longo deitado
 const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "", formato: "" };
 const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)",
   atlas2: "Atlas 2.0 (num globo só)" };
 const temEscolha = (canal: Canal) => (canal.estilo === "mapa" || canal.formato === "vertical") && canal.estilo !== "dinamico";
-const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90) : null });
+const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90 | 100) : null });
 /** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */
 const refazComEscolha = (e: Etapa, canal: Canal) =>
   (e.chave === "roteiro" && temEscolha(canal)) || (e.chave === "quadro-chave" && canal.estilo === "mapa");
@@ -1033,6 +1049,7 @@ function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false, comFormat
             <option value="">Padrão do canal ({canal.duracao_short === 90 ? "1 minuto e meio" : "1 minuto"})</option>
             <option value="60">1 minuto (até 150 palavras de fala)</option>
             <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
+            <option value="100">1 minuto e 40 (até 250 palavras de fala)</option>
           </select>
         </label>
       )}

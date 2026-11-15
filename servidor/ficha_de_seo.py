@@ -25,6 +25,11 @@ from pydantic import BaseModel, ValidationError, field_validator
 ARQUIVO = "seo-do-canal.json"
 TAGS_MIN, TAGS_MAX, TAGS_CARACTERES = 8, 15, 500
 HASHTAGS_MIN, HASHTAGS_MAX = 3, 5
+# Tarefa 115h (pedido do Wedson em 15/11: "o SEO no molde deles"): o pacote do canal no modo história segue o do Isso Virou
+# História (os 78 vídeos deles): o título é a pergunta, terminando em #Shorts; a descrição é curta, com 4 ou 5 hashtags na
+# última linha; sem tags. Os créditos das fotos e do mapa continuam (a licença pede).
+HASHTAGS_DA_HISTORIA = (4, 5)
+SHORTS_NO_TITULO = "#Shorts"
 MODELO_DA_FRASE = ("No Lupa no Mapa, curiosidades do mundo explicadas em mapas: geografia, fronteiras, clima e curiosidades "
                    "inacreditáveis em menos de dois minutos.")
 
@@ -134,8 +139,11 @@ def caracteres_das_tags(tags: list[str]) -> int:
     return sum(len(t) + (2 if " " in t else 0) for t in tags) + max(len(tags) - 1, 0)
 
 
-def problemas(dados: dict, ficha: Ficha, vertical: bool) -> list[str]:
-    """O que o pacote tem fora da ficha e das regras do estudo de SEO (vazio: está certo)."""
+def problemas(dados: dict, ficha: Ficha, vertical: bool, historia: bool = False) -> list[str]:
+    """O que o pacote tem fora da ficha e das regras do estudo de SEO (vazio: está certo). "historia": o canal no modo
+    história (tarefa 115h), com o SEO do Isso Virou História no lugar da frase do canal, das fontes e das tags."""
+    if historia:
+        return _problemas_da_historia(dados, ficha, vertical)
     achados = []
     descricao = str(dados.get("descricao") or "")
     corrida = " ".join(descricao.split())
@@ -169,6 +177,33 @@ def problemas(dados: dict, ficha: Ficha, vertical: bool) -> list[str]:
         achados.append(f"as tags somam {total} caracteres contando as aspas das tags com espaço (até 500)")
     if "#" in str(dados.get("titulo") or ""):
         achados.append("o título tem hashtag (ela vai só na descrição)")
+    if ficha.pilares and str(dados.get("pilar") or "").strip().lower() not in {p.nome.lower() for p in ficha.pilares}:
+        achados.append(f'o "pilar" do vídeo é um destes: {", ".join(p.nome for p in ficha.pilares)}')
+    return achados
+
+
+def _problemas_da_historia(dados: dict, ficha: Ficha, vertical: bool) -> list[str]:
+    """Tarefa 115h: o pacote no molde do Isso Virou História."""
+    achados = []
+    titulo = " ".join(str(dados.get("titulo") or "").split())
+    marcas = re.findall(r"#[^\s#]+", titulo)
+    if vertical and (marcas != [SHORTS_NO_TITULO] or not titulo.endswith(" " + SHORTS_NO_TITULO)):
+        achados.append(f"o título termina em \"{SHORTS_NO_TITULO}\", a única hashtag dele (como no Isso Virou História)")
+    elif not vertical and marcas:
+        achados.append("o título do vídeo longo não tem hashtag")
+    linhas = [l.strip() for l in str(dados.get("descricao") or "").strip().splitlines() if l.strip()]
+    ultima = linhas[-1] if linhas else ""
+    hashtags = re.findall(r"#[^\s#]+", ultima)
+    minimo, maximo = HASHTAGS_DA_HISTORIA
+    if not hashtags or re.sub(r"#[^\s#]+", "", ultima).strip():
+        achados.append("as hashtags vão sozinhas na última linha da descrição, depois dos créditos")
+    else:
+        if not minimo <= len(hashtags) <= maximo:
+            achados.append(f"a última linha tem {len(hashtags)} hashtags (de {minimo} a {maximo})")
+        if vertical and hashtags[0].lower() != "#shorts":
+            achados.append("a primeira hashtag é #shorts")
+        if any(h != h.lower() or h != _sem_acento(h) for h in hashtags):
+            achados.append("as hashtags vão em minúsculas e sem acento (#prussia)")
     if ficha.pilares and str(dados.get("pilar") or "").strip().lower() not in {p.nome.lower() for p in ficha.pilares}:
         achados.append(f'o "pilar" do vídeo é um destes: {", ".join(p.nome for p in ficha.pilares)}')
     return achados

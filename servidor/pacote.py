@@ -214,6 +214,9 @@ def lembretes(pasta: Path, p: Pacote) -> list[str]:
                      "Brasília). O passo a passo está no bloco Post das 18h.")
     else:
         extra.append(f"Programe o vídeo para as {HORA_DO_VIDEO} (horário de Brasília).")
+    if p.titulo.endswith(ficha_de_seo.SHORTS_NO_TITULO):  # tarefa 115h: o SEO do modo história
+        return [LEMBRETES[0], LEMBRETES[1], "Publique o título como está: a pergunta do vídeo, com o #Shorts no fim (o molde do "
+                "Isso Virou História). Outra hashtag não vai no título: as do assunto ficam na descrição."] + extra
     return LEMBRETES + extra
 
 

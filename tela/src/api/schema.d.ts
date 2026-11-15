@@ -171,6 +171,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/historia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mudar Modo Historia
+         * @description Tarefa 115: o modo história do Atlas 2.0 (o molde do Isso Virou História). Vale do próximo quadro-chave em
+         *     diante, só nos vídeos do canal no Atlas 2.0; os vídeos já desenhados ficam como estão.
+         */
+        put: operations["mudar_modo_historia_api_canais__canal_id__historia_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canais/{canal_id}/duracao-do-short": {
         parameters: {
             query?: never;
@@ -1969,6 +1990,11 @@ export interface components {
             tema_mapa?: string | null;
             /** Duracao Short */
             duracao_short?: number | null;
+            /**
+             * Historia
+             * @default false
+             */
+            historia?: boolean;
         };
         /** CanalAchado */
         CanalAchado: {
@@ -2185,7 +2211,7 @@ export interface components {
              * Segundos
              * @enum {integer}
              */
-            segundos: 60 | 90;
+            segundos: 60 | 90 | 100;
         };
         /** Escolha */
         Escolha: {
@@ -2204,7 +2230,7 @@ export interface components {
             /** Visual */
             visual?: ("pergaminho" | "satelite" | "atlas" | "atlas2") | null;
             /** Duracao */
-            duracao?: (60 | 90) | null;
+            duracao?: (60 | 90 | 100) | null;
         };
         /** Escolhido */
         Escolhido: {
@@ -2648,6 +2674,11 @@ export interface components {
             proposta: string | null;
             uso_da_ia?: components["schemas"]["UsoDaIA"] | null;
             tempo_de_criacao?: components["schemas"]["TempoDeCriacao"] | null;
+        };
+        /** ModoHistoria */
+        ModoHistoria: {
+            /** Ligado */
+            ligado: boolean;
         };
         /** MudancaDasOpcoes */
         MudancaDasOpcoes: {
@@ -3531,7 +3562,7 @@ export interface components {
             /** Visual */
             visual?: ("pergaminho" | "satelite" | "atlas" | "atlas2") | null;
             /** Duracao */
-            duracao?: (60 | 90) | null;
+            duracao?: (60 | 90 | 100) | null;
             /** Pauta */
             pauta?: number | null;
             /**
@@ -3924,6 +3955,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TemaDoMapa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_modo_historia_api_canais__canal_id__historia_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModoHistoria"];
             };
         };
         responses: {

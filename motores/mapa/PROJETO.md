@@ -144,6 +144,67 @@ O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 9
 - De perto (a câmera bem descida), o preenchimento do país pintado some e o satélite aparece por dentro do contorno, como no "olhe por dentro" da referência; o contorno e o nome ficam, e na subida a pintura volta. Pinte o país na cena de longe; o close mostra o lugar de verdade.
 - O `titulo` que a fala não diz (o ano, o nome de um fato) aceita o `complemento`: o texto menor embaixo, entre duas linhas finas ("1879" e "GUERRA DO PACÍFICO").
 
+## O modo história
+
+Só no Atlas 2.0, no canal com o modo ligado (tarefa 115; o painel põe `"historia": true` no projeto). O vídeo sai no molde do Isso Virou História: um documentário sério sobre o mapa, com cara de livro de história. O motor muda sozinho:
+
+- o mar fica azul-marinho, a terra um pouco mais escura, o satélite sem as linhas das fronteiras e o pé da tela escuro;
+- o país pintado (`pintar`) fica liso, com a hachura fina e a borda creme, e a tinta entra em 0,3 s;
+- as letras são a Alegreya Sans (o título, a legenda, os números e os nomes) e a EB Garamond (o ano);
+- a legenda fica a 65% da tela e espera o título que a voz lê;
+- a `figurinha` não tem o contorno branco nem o balanço;
+- o `contador` sai grande e creme.
+
+O que o projeto usa no modo:
+
+- O gancho: o `titulo` é a pergunta da primeira fala, em duas linhas. A primeira linha, grande, tem a palavra-chave em dourado (`destaque`, as palavras; sem ele, a última da linha), e a segunda é menor, com as letras espaçadas. Cada palavra aparece quando a voz a diz.
+
+```json
+{"tipo": "titulo", "texto": "Por que a Espanha
+não entrou na II Guerra?", "destaque": ["Espanha"], "em": "S01", "ate": "S02"}
+```
+
+- A linha do tempo: o `ano` (a seção dele, abaixo).
+
+- As pessoas: o `retrato` com `"forma": "quadro"` é a pintura de época na moldura dourada, ao lado do mapa (`pos` {"x", "y"} na tela; `tam` é a largura, padrão 300). Sem a forma, é o alfinete: a foto redonda com o aro na cor de `borda` (padrão creme) e a ponta encostando no lugar do mapa (`pos` [longitude, latitude]; `tam` padrão 130). No modo, o retrato aparece no lugar, sem entrar grande no meio da tela.
+
+```json
+{"tipo": "retrato", "imagem": "Frederick I of Prussia.jpg", "forma": "quadro", "pos": {"x": 290, "y": 720}, "em": ":rei"}
+{"tipo": "retrato", "imagem": "Hitler portrait crop.jpg", "pos": [13.4, 52.5], "borda": "#c8283f", "em": ":Hitler"}
+```
+
+- Os desenhos: a `figurinha` com `gerar` sai como ilustração de época (o painel pede ao ComfyUI o desenho 2D pintado à mão, no lugar do boneco 3D). Peça a coisa da época ("a prussian grenadier in a blue uniform marching", "an 18th century warship"), sem `emocao`. Com `fila` (o número de cópias), ela vira a fila de soldados marchando para o lado de `marchar` (`"direita"`, o padrão, ou `"esquerda"`), a `velocidade` px por segundo (padrão 70).
+
+```json
+{"tipo": "figurinha", "gerar": "a prussian grenadier in a blue uniform marching", "fila": 6, "tam": 260, "pos": {"x": 540, "y": 1100}, "em": ":exército"}
+```
+
+- A lei, o tratado, o decreto: o `documento` (a seção dele, abaixo).
+
+- O lugar pequeno: o `anel` com `"foco": true` é o círculo de destaque, o aro claro parado em volta do lugar (`raio`, padrão 120 px) e o mapa em volta mais escuro (`escuro`, padrão 0,45).
+
+```json
+{"tipo": "anel", "pos": [20.5, 54.7], "foco": true, "raio": 110, "em": ":Königsberg"}
+```
+
+- As pausas: o painel põe a pausa entre as cenas (`pausa_depois`): depois da data que abre uma virada (a cena que termina em vírgula, como "Em 1947,"), depois da pergunta, depois da resposta curta e antes do "Mas". Divida as cenas onde a voz respira.
+
+### ano
+
+Só no modo história. A linha do tempo, fixa no alto da tela: o `ano` grande, a régua com o marcador dourado (que anda devagar, o tempo passando) e o `nome` do momento em maiúsculas. Ponha um por data da fala, depois que o título saiu; cada um fica até o seguinte. Com ela na tela, deixe livre a faixa de cima, até y 440. Não tem som.
+
+```json
+{"tipo": "ano", "ano": "1740", "nome": "O rei soldado", "em": ":1740", "ate": "S06"}
+```
+
+### documento
+
+Só no modo história. A lei, o tratado, o decreto: a folha de papel envelhecido, um pouco torta e dobrada no meio, com o `cabecalho`, o `titulo` serifado, o `subtitulo`, a `data`, o `artigo` (padrão "Artigo I"), as linhas do texto e as `assinaturas` (padrão 4). `larg` em px (padrão 390), `giro` em graus (padrão -2). Entra subindo um pouco, na palavra que o cita, com o som do papel.
+
+```json
+{"tipo": "documento", "cabecalho": "Conselho de Controle Aliado", "titulo": "Lei nº 46", "subtitulo": "Abolição do Estado da Prússia", "data": "Berlim, 25 de fevereiro de 1947", "pos": {"x": 300, "y": 760}, "em": ":lei"}
+```
+
 O formato deitado, o vídeo longo do 3.0 (tarefa 98): com `"formato": "deitado"` (o painel põe no projeto do vídeo longo; só no Atlas 2.0), a tela é 1920x1080, e tudo do Atlas 2.0 vale nela. O que muda:
 
 - As posições na tela (`pos` {"x", "y"} e `y`) são em 1920x1080: o meio é x 960. O título fica perto de y 210, a legenda perto do pé (y 940; deixe a faixa de y 880 a 1000 livre) e o like, na lateral direita (x acima de 1650).

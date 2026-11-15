@@ -19,7 +19,7 @@ from servidor.projeto_mapa import saidas_do_video
 
 
 Visual = Literal["pergaminho", "satelite", "atlas", "atlas2"]  # 12/11: os visuais do mapa, os mesmos do canal (tarefas 53 e 59)
-Duracao = Literal[60, 90]                             # 12/11: as durações do Short, as mesmas do canal (tarefa 58)
+Duracao = Literal[60, 90, 100]                             # 12/11: as durações do Short, as mesmas do canal (tarefa 58)
 
 
 class VideoNovo(BaseModel):

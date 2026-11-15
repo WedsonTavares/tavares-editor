@@ -312,6 +312,23 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
          - a 106: o primeiro Short, com o nome do canal e a conta da Dini no perfil;
          - a 107: o vídeo longo em 4 blocos de 3 minutos, com aprovação;
          - a 108: a busca do dia vira a ficha de gravação, com a sabatina (o grill-me adaptado) antes.
+     - 15/11, **o modo história do Atlas 2.0** (tarefa 115): "evoluir o nosso pra ficar praticamente idêntico a forma de editar, roteiro, a ordem das cenas, gancho, e o final deixe o nosso como está"; "muito cuidado pra n mexer onde n precisa":
+       - a análise: 7 Shorts do Isso Virou História, quadro a quadro, com o som medido e as falas transcritas pelo VoiceStudio. Os vídeos estão em `Curiosidades do mundo em mapas\melhorias`;
+       - o modo é uma chave do canal (no Inspetor, "Modo história"), só no Atlas 2.0. O Roma em Mapas e o Atlas 2.0 sem o modo saem iguais (a rede de segurança dos quadros de controle passou);
+       - no motor:
+         - o mar azul-marinho, a terra mais escura, o satélite sem as fronteiras e o pé da tela escuro;
+         - o país pintado com a hachura fina e a borda creme;
+         - as letras deles, de licença OFL: a Alegreya Sans e a EB Garamond;
+         - a legenda a 65% da tela, que espera o título acabar;
+         - o título em duas linhas, com a palavra-chave em dourado;
+         - a linha do tempo (o elemento `ano`);
+         - o retrato em moldura dourada e o alfinete redondo;
+         - o desenho de época sem o adesivo branco, a fila de soldados que marcha, o `documento` e o `anel` com foco;
+       - o roteiro segue o molde deles: a pergunta, a tensão, as datas em ordem, os "Mas", a pergunta com resposta curta e a pergunta de volta perto do fim. O nosso fecho e a ponte do laço continuam. O painel põe as pausas entre as cenas: depois da pergunta, da resposta curta e da data com vírgula, e antes do "Mas". O Short vai até 100 s, com 235 palavras no modo (o resto do tempo são as pausas);
+       - a música não mudou: medida, a deles fica uns 8 dB abaixo da voz nas pausas, como a nossa;
+       - no pacote do modo vai o SEO deles: o título com #Shorts no fim, a descrição curta com 4 ou 5 hashtags e sem tags. Os créditos das fotos e do mapa continuam;
+       - o desenho que o ComfyUI gera sai como ilustração de época, no lugar do boneco 3D;
+       - falta ligar o modo e os 100 s no Lupa no Mapa e fazer o primeiro Short no molde.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

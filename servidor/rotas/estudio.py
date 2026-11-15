@@ -94,8 +94,12 @@ class TemaDoMapa(BaseModel):  # tarefa 53
     tema: Literal["pergaminho", "satelite", "atlas", "atlas2"]  # tarefa 59: o Atlas; tarefa 87: o Atlas 2.0, num globo só
 
 
-class DuracaoDoShort(BaseModel):  # tarefa 58
-    segundos: Literal[60, 90]
+class DuracaoDoShort(BaseModel):  # tarefa 58 (tarefa 115: até 100 s, no molde do Isso Virou História)
+    segundos: Literal[60, 90, 100]
+
+
+class ModoHistoria(BaseModel):  # tarefa 115
+    ligado: bool
 
 
 class Canal(BaseModel):
@@ -110,6 +114,7 @@ class Canal(BaseModel):
     tipo_imagem: TipoDeImagem | None = None  # só no documentário: o tipo único das imagens
     tema_mapa: str | None = None  # tarefa 53: no mapa, o visual (pergaminho ou satélite; vazio é pergaminho)
     duracao_short: int | None = None  # tarefa 58: no vertical, 60 ou 90 segundos (vazio é 60)
+    historia: bool = False  # tarefa 115: o modo história do Atlas 2.0
 
 
 class Nicho(BaseModel):
@@ -128,7 +133,8 @@ def _canal(linha) -> Canal:
     d = dict(linha)
     return Canal(id=d["id"], numero=d["numero"], nome=d["nome"], pasta=d["pasta"], canal_modelo=d["canal_modelo"],
                  formato=d["formato"], estilo=d["estilo"], voz=Voz(id=d["voz_id"], nome=d["voz_nome"], idioma=d["voz_idioma"]),
-                 tipo_imagem=d.get("tipo_imagem"), tema_mapa=d.get("tema_mapa"), duracao_short=d.get("duracao_short"))
+                 tipo_imagem=d.get("tipo_imagem"), tema_mapa=d.get("tema_mapa"), duracao_short=d.get("duracao_short"),
+                 historia=bool(d.get("historia")))
 
 
 def conferir_estilo(novo: "CanalNovo") -> None:
@@ -224,6 +230,20 @@ def rotas(ctx) -> APIRouter:
             if linha["estilo"] != "mapa":
                 raise HTTPException(400, "O visual do mapa é só do estilo mapa ilustrado.")
             con.execute("UPDATE canal SET tema_mapa = ? WHERE id = ?", (pedido.tema, canal_id))
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+        return _canal(linha)
+
+    @r.put("/canais/{canal_id}/historia", response_model=Canal)
+    def mudar_modo_historia(canal_id: int, pedido: ModoHistoria):
+        """Tarefa 115: o modo história do Atlas 2.0 (o molde do Isso Virou História). Vale do próximo quadro-chave em
+        diante, só nos vídeos do canal no Atlas 2.0; os vídeos já desenhados ficam como estão."""
+        with ctx.banco.conexao() as con:
+            linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
+            if not linha:
+                raise HTTPException(404, "Canal não encontrado.")
+            if linha["estilo"] != "mapa":
+                raise HTTPException(400, "O modo história é do estilo mapa ilustrado, no Atlas 2.0.")
+            con.execute("UPDATE canal SET historia = ? WHERE id = ?", (1 if pedido.ligado else 0, canal_id))
             linha = con.execute("SELECT * FROM canal WHERE id = ?", (canal_id,)).fetchone()
         return _canal(linha)
 

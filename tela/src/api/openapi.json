@@ -495,6 +495,59 @@
         }
       }
     },
+    "/api/canais/{canal_id}/historia": {
+      "put": {
+        "tags": [
+          "estudio"
+        ],
+        "summary": "Mudar Modo Historia",
+        "description": "Tarefa 115: o modo história do Atlas 2.0 (o molde do Isso Virou História). Vale do próximo quadro-chave em\ndiante, só nos vídeos do canal no Atlas 2.0; os vídeos já desenhados ficam como estão.",
+        "operationId": "mudar_modo_historia_api_canais__canal_id__historia_put",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModoHistoria"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/canais/{canal_id}/duracao-do-short": {
       "put": {
         "tags": [
@@ -5566,6 +5619,11 @@
               }
             ],
             "title": "Duracao Short"
+          },
+          "historia": {
+            "type": "boolean",
+            "title": "Historia",
+            "default": false
           }
         },
         "type": "object",
@@ -6243,7 +6301,8 @@
             "type": "integer",
             "enum": [
               60,
-              90
+              90,
+              100
             ],
             "title": "Segundos"
           }
@@ -6314,7 +6373,8 @@
                 "type": "integer",
                 "enum": [
                   60,
-                  90
+                  90,
+                  100
                 ]
               },
               {
@@ -7843,6 +7903,19 @@
           "proposta"
         ],
         "title": "MetricasDoVideo"
+      },
+      "ModoHistoria": {
+        "properties": {
+          "ligado": {
+            "type": "boolean",
+            "title": "Ligado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ligado"
+        ],
+        "title": "ModoHistoria"
       },
       "MudancaDasOpcoes": {
         "properties": {
@@ -10252,7 +10325,8 @@
                 "type": "integer",
                 "enum": [
                   60,
-                  90
+                  90,
+                  100
                 ]
               },
               {
