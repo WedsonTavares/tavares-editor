@@ -409,7 +409,11 @@ class Linha:
         self.inicio = {}; self.dur = {}; self.palavras = {}
         t = float(proj.get('respiro_inicial', 0.0 if proj.get('tema') == 'atlas2' else 0.25))  # tarefa 91
         gap = float(proj.get('pausa_entre_cenas', 0.12))
-        for c in self.cenas:
+        # tarefa 116a: no Atlas novo, o buraco entre as falas é contado da última palavra de uma cena à primeira da
+        # seguinte (o "pausa_depois" da cena é esse tempo total); fora dele, as cenas seguem uma depois da outra, como antes
+        historia = bool(proj.get('historia')) and proj.get('tema') == 'atlas2'
+        ultima_palavra, fim_da_fala = None, t
+        for i_cena, c in enumerate(self.cenas):
             cid = c['id']
             wav = os.path.join(pasta, 'audio', cid + '.wav')
             if teste and not os.path.exists(wav):
@@ -424,10 +428,19 @@ class Linha:
             tj = os.path.join(pasta, 'audio', cid + '.json')
             if os.path.exists(tj):
                 trans = json.load(open(tj, encoding='utf-8'))
+            relativas = alinhar(c['texto'], d, trans)
+            if historia and ultima_palavra is not None and relativas:
+                buraco = float(self.cenas[i_cena - 1].get('pausa_depois', BURACO_DA_HISTORIA))
+                t = ultima_palavra + buraco - relativas[0][1]
             self.inicio[cid] = t; self.dur[cid] = d
-            self.palavras[cid] = [(w, t + s, t + e) for (w, s, e) in alinhar(c['texto'], d, trans)]
-            t += d + gap + float(c.get('pausa_depois', 0))
-        self.total = t + float(proj.get('respiro_final', 0.9))
+            self.palavras[cid] = [(w, t + s, t + e) for (w, s, e) in relativas]
+            if historia:
+                ultima_palavra = self.palavras[cid][-1][2] if relativas else t + d
+                fim_da_fala = t + d
+                t += d
+            else:
+                t += d + gap + float(c.get('pausa_depois', 0))
+        self.total = (fim_da_fala if historia else t) + float(proj.get('respiro_final', 0.9))
         ultima = self.palavras[self.cenas[-1]['id']] if self.cenas else []
         if proj.get('laco') and ultima:  # 12/11: no laço, o vídeo acaba logo depois da última palavra falada
             self.total = min(self.total, ultima[-1][2] + RESPIRO_DO_LACO)
@@ -1200,7 +1213,8 @@ def legenda_do_atlas(palavras, atual, tam):
     return im
 
 AMARELO_DA_HISTORIA, BRANCO_DA_HISTORIA = (251, 225, 61), (255, 250, 243)  # tarefa 115b, medidos nos quadros deles
-Y_LEGENDA_DA_HISTORIA = 1253  # o meio da legenda deles (65% da tela; a nossa fica em 1365)
+Y_LEGENDA_DA_HISTORIA = 1320  # 116c (15/11): 69% da tela; a deles fica a 65% (1253), que no nosso cobria o meio do mapa,
+                               # e o YouTube cobre a tela de uns 1550 px para baixo
 
 def legenda_da_historia(palavras, atual, tam):
     """Tarefa 115b: a legenda do Isso Virou História, palavra por palavra (medida nos quadros deles: "um exército
@@ -2741,8 +2755,26 @@ class Area(Elemento):
         estilo = ESTILOS_DE_AREA.get(self.s.get('estilo', 'agua'), ESTILOS_DE_AREA['agua'])
         cor = self.s.get('cor', estilo[0])
         regiao = self.s.get('estilo') == 'regiao'
+        if getattr(self.mapa, 'historia', False) and self.s.get('estilo') in ('campo', 'regiao'):
+            # tarefa 116b: o território desenhado à mão sai igual ao país pintado do Atlas novo (as listras escuras do
+            # campo cruzavam com as do país e quadriculavam; a água e a lama continuam com o desenho delas)
+            return self.desenhar_historia(q, pts, hexcor(cor)[:3], a * alfa * (0.55 if regiao else 1.0))
         poligono(q, pts, cor, self.s.get('contorno', estilo[1]), S(self.s.get('larg', 4)),
                  a * alfa * (0.45 if regiao else 1.0), padrao=estilo[2], brilho=self.s.get('estilo', 'agua') == 'agua')
+
+    def desenhar_historia(self, q, pts, cor, alfa):
+        """Tarefa 116b: a tinta com a listrinha fina e a borda creme com o fio escuro, como o `pintar` no Atlas novo."""
+        achado = mascara_par_impar([pts], q.width, q.height)
+        if achado is None:
+            return
+        m, x0, y0 = achado
+        larg = max(1, round(S(5)))  # a mesma borda do país pintado
+        tinta = hachura(cor, m.size, x0, y0)
+        tinta.putalpha(m.point(lambda v, f=alfa: int(v * f)))
+        fio, creme, mg = Pintar.borda_da_historia([pts], x0, y0, m.size, larg, None, 0.0)
+        q.alpha_composite(sombra_de(fio, int(150 * alfa)), (x0 - mg, y0 - mg))
+        q.alpha_composite(tinta, (x0, y0))
+        q.alpha_composite(sombra_de(creme, int(255 * alfa), BORDA_DA_HISTORIA), (x0 - mg, y0 - mg))
 
 class Traco(Elemento):
     """Túnel, canal, aqueduto, estrada ou rota ("linha"), desenhada aos poucos pelos "pontos" (do mapa ou da tela).
@@ -3717,7 +3749,8 @@ class Pintar(Elemento):
                 q.alpha_composite(linhas, (x0, y0))
         self.desenhar_rotulos(t, q, cx, a)
 
-    def borda_da_historia(self, tela, x0, y0, tamanho, larg, de, raio):
+    @staticmethod
+    def borda_da_historia(tela, x0, y0, tamanho, larg, de, raio):
         """Tarefa 115b: as máscaras (L) do fio escuro e da borda creme, numa caixa com margem (a linha larga passa da
         caixa do país), e a margem. Com "de", só o que a tinta já cobriu."""
         grosso = larg + max(2, int(round(S(4))))
@@ -4156,8 +4189,9 @@ class Figurinha(Elemento, ComFala):
             else:
                 escala = 0.3 + 0.7 * ease_back(kin, 2.0)
             idade = t - self.t0
-            parado = getattr(self.mapa, 'historia', False)  # tarefa 115f: o desenho de época fica quieto (o tom é sério)
-            liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 0.0 if parado else 1.0))
+            # tarefa 116f (15/11: "os ícones animados também, ele não fez"): o desenho de época balança, mais de leve
+            calmo = getattr(self.mapa, 'historia', False)
+            liga = clamp((idade - self.entra) / 0.4) * float(self.s.get('movimento', 0.6 if calmo else 1.0))
             y += S(6) * liga * math.sin(idade * 2 * math.pi * self.RITMO_SOBE + self.fase)
             inclina = 2.5 * liga * math.sin(idade * 2 * math.pi * self.RITMO_INCLINA + self.fase * 1.7)
             emocao = self.em_emocao(t)
@@ -4372,7 +4406,6 @@ class Contador(Elemento):
 # 45 e o grande a cada 90, sumindo nas pontas), o marcador dourado no meio e o nome do momento em maiúsculas espaçadas
 # (o meio em 405 px).
 CREME_DO_ANO, CREME_DO_NOME = (253, 248, 222), (253, 252, 236)
-COR_DA_REGUA, DOURADO_DA_REGUA = (205, 206, 192), (239, 196, 75)
 
 def texto_espacado(txt, f, cor, espaco_letra=0.0):
     """Tarefa 115d: o texto numa linha, com as letras espaçadas (a fração da letra) e a sombra escura suave. Devolve
@@ -4398,60 +4431,106 @@ def texto_espacado(txt, f, cor, espaco_letra=0.0):
         _cache[k] = (im, (caixa[1] + caixa[3]) / 2 - h / 2)
     return _cache[k]
 
+# Tarefa 116d (15/11, a escolha do Wedson: "talvez uma ampulheta ali com um ano na frente"): a ampulheta de época, desenhada
+# aqui (madeira, vidro e areia dourada), no lugar da régua do Isso Virou História.
+MADEIRA, MADEIRA_CLARA, MADEIRA_ESCURA = (122, 80, 42), (170, 118, 64), (72, 46, 24)
+AREIA_DA_AMPULHETA, VIDRO_DA_AMPULHETA = (226, 184, 96), (225, 232, 236)
+
+def ampulheta(alto, nivel):
+    """A ampulheta (RGBA, com a sombra) de "alto" px; "nivel" vai de 0 (a areia toda em cima) a 1 (toda embaixo)."""
+    h = max(24, int(alto)); nivel = round(clamp(nivel), 2)
+    k = ('ampulheta', h, nivel)
+    if k in _cache:
+        return _cache[k]
+    w = int(h * 0.6); mg = max(4, int(h * 0.1))
+    largura, altura = w + 2 * mg, h + 2 * mg
+    tampa = max(3, int(h * 0.085))
+    topo, pe = mg + tampa, mg + h - tampa  # o vidro, entre as tampas
+    meio, cx = (topo + pe) / 2, largura / 2
+    alto_bojo, larg_max = meio - topo, w * 0.40
+
+    def meia(f):  # a meia largura do bojo: f = 0 na tampa, 1 no gargalo
+        return larg_max * (0.12 + 0.88 * math.cos(f * math.pi / 2) ** 0.7)
+
+    n = 24
+    cima = ([(cx - meia(i / n), topo + alto_bojo * i / n) for i in range(n + 1)]
+            + [(cx + meia(i / n), topo + alto_bojo * i / n) for i in range(n, -1, -1)])
+    baixo = [(x, 2 * meio - y) for x, y in cima]
+    vidro = Image.new('L', (largura, altura), 0); dv = ImageDraw.Draw(vidro)
+    dv.polygon(cima, fill=255); dv.polygon(baixo, fill=255)
+    areia = Image.new('L', (largura, altura), 0); da = ImageDraw.Draw(areia)
+    em_cima = (1 - nivel) ** 0.8 * alto_bojo * 0.85
+    if em_cima > 0.5:
+        da.rectangle((0, meio - em_cima, largura, meio), fill=255)
+    em_baixo = nivel ** 0.8 * alto_bojo * 0.85
+    if em_baixo > 0.5:  # o monte embaixo, com o topo em ponta
+        da.polygon([(0, pe), (largura, pe), (largura, pe - em_baixo * 0.8), (cx, pe - em_baixo), (0, pe - em_baixo * 0.8)],
+                   fill=255)
+    areia = ImageChops.multiply(areia, vidro)
+    if 0 < nivel < 1:  # o fio de areia caindo
+        ImageDraw.Draw(areia).line((cx, meio, cx, pe - em_baixo), fill=255, width=max(1, int(h * 0.02)))
+    im = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+    forma = vidro.copy(); df = ImageDraw.Draw(forma)
+    df.rectangle((mg, mg, mg + w, mg + tampa), fill=255); df.rectangle((mg, pe, mg + w, mg + h), fill=255)
+    im.paste((0, 0, 0, 255), (int(S(2)), int(S(4))), forma.filter(ImageFilter.GaussianBlur(max(2, h * 0.04))).point(lambda v: v * 140 // 255))
+    im.paste(VIDRO_DA_AMPULHETA + (255,), (0, 0), vidro.point(lambda v: v * 45 // 255))
+    im.paste(AREIA_DA_AMPULHETA + (255,), (0, 0), areia)
+    d = ImageDraw.Draw(im)
+    fio = max(1, int(h * 0.018))
+    d.line(cima + cima[:1], fill=VIDRO_DA_AMPULHETA + (210,), width=fio)
+    d.line(baixo + baixo[:1], fill=VIDRO_DA_AMPULHETA + (210,), width=fio)
+    coluna = max(2, int(w * 0.07))
+    for x in (mg + w * 0.05, mg + w * 0.95 - coluna):
+        d.rectangle((x, topo, x + coluna, pe), fill=MADEIRA_ESCURA + (255,))
+    for y0 in (mg, pe):
+        d.rounded_rectangle((mg, y0, mg + w, y0 + tampa), radius=max(1, tampa // 3), fill=MADEIRA + (255,),
+                            outline=MADEIRA_ESCURA + (255,), width=max(1, tampa // 6))
+        d.line((mg + tampa * 0.5, y0 + tampa * 0.3, mg + w - tampa * 0.5, y0 + tampa * 0.3), fill=MADEIRA_CLARA + (255,),
+               width=max(1, tampa // 5))
+    _cache[k] = im
+    return im
+
 class Ano(Elemento):
-    """Tarefa 115d, o modo história: a linha do tempo fixa no alto da tela ("1740", a régua e "O REI SOLDADO"). Cada ano
-    é um elemento (`ano`, `nome`), que entra e sai num fade curto; o seguinte entra no lugar. A régua anda devagar para a
-    esquerda, o tempo passando, e o passo dela vem do tempo do vídeo: de um ano para o outro, ela continua de onde
-    estava. Sem som."""
+    """Tarefa 115d, o modo história: o ano fixo no alto da tela, com o nome do momento embaixo ("1740", "O REI SOLDADO").
+    Tarefa 116d: ao lado do ano, a ampulheta de época, que vira quando o ano entra e deixa a areia escorrer enquanto o
+    momento dura. Cada ano é um elemento (`ano`, `nome`); o ano novo tira o anterior da tela na hora (um não aparece por
+    cima do outro) e desce no lugar. O Video desenha o ano depois do borrão do movimento da câmera. Sem som."""
     Z = 9
-    PASSO, ANDA = 9, 10        # px entre os traços da régua; px por segundo que ela anda
-    LARGURA, ALTURA = 760, 70  # a faixa da régua, centrada na tela, com o alto em 308 px
-    BASE, SOME = 42, 130       # a linha da régua na faixa; os px em que as pontas somem
+    Y, Y_NOME = 245, 323       # o meio do ano e o do nome
+    VIRA, ENTRA_ANO = 0.5, 0.35  # s: a ampulheta vira; o ano novo desce no lugar
 
     def preparar(self):
         self.entra = float(self.s.get('entrada', 0.25))
         self.sai = float(self.s.get('saida', 0.25))
+        self.anos = [self]  # o Video põe aqui todos os anos do vídeo
 
-    def regua(self, t):
-        w, h, p = int(S(self.LARGURA)), int(S(self.ALTURA)), S(self.PASSO)
-        k = ('pontas_da_regua', w, h)
-        if k not in _cache:
-            x = np.arange(w, dtype=np.float32)
-            rampa = np.clip(np.minimum(x, w - 1 - x) / S(self.SOME), 0, 1)
-            _cache[k] = Image.fromarray((np.broadcast_to(rampa[None, :], (h, w)) * 255).astype(np.uint8), 'L')
-        traco = Image.new('L', (w, h), 0)
-        d = ImageDraw.Draw(traco)
-        base, fino = S(self.BASE), max(1, round(S(2)))
-        d.line((0, base, w, base), fill=230, width=fino)
-        anda = t * S(self.ANDA)
-        g = math.ceil((anda - w / 2) / p)
-        while True:
-            x = w / 2 + g * p - anda
-            if x > w:
-                break
-            alto = S(20) if g % 10 == 0 else S(13) if g % 5 == 0 else S(8)
-            d.line((x, base - alto, x, base), fill=230, width=fino)
-            g += 1
-        im = Image.new('RGBA', (w, h), COR_DA_REGUA + (0,))
-        im.putalpha(ImageChops.multiply(traco, _cache[k]))
-        dm = ImageDraw.Draw(im)  # o marcador dourado: a haste e o triângulo embaixo da linha
-        meio = w / 2
-        dm.line((meio, S(7), meio, base), fill=DOURADO_DA_REGUA + (255,), width=max(1, round(S(3))))
-        dm.polygon([(meio, base + S(3)), (meio - S(8), base + S(15)), (meio + S(8), base + S(15))],
-                   fill=DOURADO_DA_REGUA + (255,))
-        return im
+    def substituido(self, t):
+        return any(o is not self and self.t0 < o.t0 <= t for o in self.anos)
 
     def desenhar(self, t, q, d, cx, cam):
         a = min(self.k_in(t), self.k_out(t))
-        if a <= 0.01:
+        if a <= 0.01 or t < self.t0 or self.substituido(t):
             return
-        ano, d_ano = texto_espacado(str(self.s['ano']), fonte('ano', self.s.get('tam', 110)), CREME_DO_ANO)
-        x = S(MEIO_X)
-        colar(q, ano, x, S(248) - d_ano, 1.0, a)
-        colar(q, self.regua(t), x, S(308 + self.ALTURA / 2), 1.0, a, registrar=False)
+        idade, tam = t - self.t0, self.s.get('tam', 110)
+        ano, d_ano = texto_espacado(str(self.s['ano']), fonte('ano', tam), CREME_DO_ANO)
+        larg_ano = ano.width - 2 * int(S(16))  # sem a margem do texto
+        vira = clamp(idade / self.VIRA)
+        nivel = 1.0 if vira < 1 else clamp((idade - self.VIRA) / max(0.5, self.t1 - self.t0 - self.VIRA))
+        amp = ampulheta(S(tam * 1.05), nivel)
+        if vira < 1:  # vira de cabeça para baixo no lugar, como uma carta (a largura não muda): a areia passa para cima
+            e = ease_in_out(vira)
+            amp = amp if e < 0.5 else amp.transpose(Image.FLIP_TOP_BOTTOM)
+            amp = amp.resize((amp.width, max(1, int(amp.height * abs(math.cos(math.pi * e))))), Image.BILINEAR)
+        largura_amp = ampulheta(S(tam * 1.05), 0.0).width
+        espaco = S(10)
+        x0 = S(MEIO_X) - (largura_amp + espaco + larg_ano) / 2
+        y = S(self.Y)
+        colar(q, amp, x0 + largura_amp / 2, y, 1.0, a, registrar=False)
+        k = ease_out(clamp(idade / self.ENTRA_ANO))
+        colar(q, ano, x0 + largura_amp + espaco + larg_ano / 2, y - d_ano - S(18) * (1 - k), 1.0, a * k)
         if self.s.get('nome'):
             nome, d_nome = texto_espacado(str(self.s['nome']).upper(), fonte('texto', 36), CREME_DO_NOME, 0.15)
-            colar(q, nome, x, S(405) - d_nome, 1.0, a)
+            colar(q, nome, S(MEIO_X), S(self.Y_NOME) - d_nome, 1.0, a * k)
 
 class Documento(Elemento):
     """Tarefa 115f, o modo história: o documento de época do Isso Virou História (a "LEI Nº 46"): a folha de papel
@@ -4955,6 +5034,9 @@ class Video:
         for n, cap in enumerate(proj.get('capitulos') or []):  # tarefa 99: o título de cada capítulo do vídeo longo
             self.elems.append(Capitulo(cap, n, linha, self.mapa))
         self.elems.sort(key=lambda e: e.camada_z)
+        anos = [e for e in self.elems if isinstance(e, Ano)]  # tarefa 116d: o ano novo tira o anterior da tela
+        for e in anos:
+            e.anos = anos
         if proj.get('fim_limpo'):  # tarefa 99: o take que não é o último termina com o mapa limpo (a emenda não aparece)
             for e in self.elems:
                 e.t1 = min(e.t1, max(e.t0 + 0.2, linha.total - 0.15 - e.sai))
@@ -5517,11 +5599,14 @@ class Video:
         self.ambiente(q, t)
         d = ImageDraw.Draw(q)
         for e in self.elems:
-            if not isinstance(e, Territorio) and e.ativo(t):
+            if not isinstance(e, (Territorio, Ano)) and e.ativo(t):
                 e.desenhar(t, q, d, cx, cam)
                 d = ImageDraw.Draw(q)
         if self.tema in ATLAS:  # tarefa 62: o mergulho e o cartão 3D; a legenda continua reta por cima
             q = cartao_3d(desfoque_de_zoom(q, self.forca_do_mergulho(t)), self.inclinacao(t))
+        for e in self.elems:  # tarefa 116d: o ano vem depois do borrão do movimento (fica nítido, como a legenda)
+            if isinstance(e, Ano) and e.ativo(t):
+                e.desenhar(t, q, ImageDraw.Draw(q), cx, cam)
         self.legenda(t, q)
         q.alpha_composite(self.vinheta(q.size))
         self.carimbar(q)
@@ -5954,6 +6039,9 @@ ALVO_DA_MUSICA = -30.0  # LUFS, antes de abaixar sob a voz
 # 12/11, o laço (pedido do Wedson: "o frame deve ficar tão bem sincronizado que a pessoa nem perceba que o vídeo reiniciou"):
 # a folga depois da última palavra e o tempo em que o fim se funde no primeiro quadro (e a música no começo da faixa)
 RESPIRO_DO_LACO = 0.35
+# Tarefa 116a: o buraco entre as falas no Atlas novo, da última palavra de uma cena à primeira da seguinte (medido nos
+# Shorts do Isso Virou História: 0,22 s depois de ponto e 0,14 depois de vírgula, na mediana)
+BURACO_DA_HISTORIA = 0.2
 FUSAO_DO_LACO = 0.4
 VOLTA_DO_LACO = 2.2  # s: a volta ao planeta, durante a ponte, quando a abertura é no globo
 VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar
@@ -6163,6 +6251,11 @@ VISIVEL_MINIMO = 0.6   # o que mostra menos que isso da própria caixa saiu da t
 REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
 CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
+# Tarefa 116e (15/11, o Chile: "as informações acontecendo na tela junto com a legenda, não gostei"): no Atlas novo, como
+# no Isso Virou História, é um painel por vez (além da legenda e do ano), e o título fica sozinho na tela
+PAINEIS_DA_HISTORIA = 2
+JUNTO_DO_TITULO = ('faixa', 'cartao', 'grafico', 'medalhao', 'pergaminho', 'barras', 'corte', 'lupa', 'foto', 'esquema',
+                   'contador', 'carimbo', 'miniatura', 'documento', 'etiqueta', 'rotulo')
 PASSO_DA_MEDIDA = 0.5  # s
 SINCRONIA_DO_TEXTO_S = 0.35  # 12/11: o rótulo que entra mais longe que isso da palavra que nomeia volta para a IA
 ABERTURA_S = 3.0       # o gancho tem de aparecer na tela até aqui
@@ -6287,7 +6380,17 @@ def checar_instante(video, t):
             achados.append((('fora', id(a)), 'fora_da_tela', a.cena,
                             f'{nome_do_elemento(a)} está fora do enquadramento da câmera nesta cena.' if visivel <= 0.01 else
                             f'{nome_do_elemento(a)} sai da tela (só {int(visivel * 100)}% aparece).', [ba], None))
-    if len(paineis) >= PAINEIS_DEMAIS:
+    historia = getattr(video, 'historia', False)
+    if historia:  # tarefa 116e: o título sozinho na tela
+        titulos = [e for e, _b in paineis if e.s['tipo'] == 'titulo']
+        junto = [e for e in video.elems if e.ativo(t) and t >= e.t0 and e.s['tipo'] != 'titulo'
+                 and (e.s['tipo'] in JUNTO_DO_TITULO or (e.s['tipo'] == 'linha' and e.s.get('texto')))]
+        if titulos and junto:
+            achados.append((('titulo', id(titulos[0])), 'titulo', titulos[0].cena,
+                            'O título fica sozinho na tela, como no Isso Virou História: {nomes} entra junto dele. Ponha o '
+                            'que entra depois do título sair ("ate" do título), ou tire.', [],
+                            {id(e): nome_do_elemento(e) for e in junto}))
+    if len(paineis) >= (PAINEIS_DA_HISTORIA if historia else PAINEIS_DEMAIS):
         cena = cena_em(video.L, t)
         achados.append((('lotado', cena), 'lotado', cena,
                         'Painéis demais na tela ao mesmo tempo na cena ' + cena + ': {nomes}. Deixe um de cada vez.',

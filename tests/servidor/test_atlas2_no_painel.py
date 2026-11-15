@@ -122,9 +122,9 @@ def test_o_pedido_do_atlas_2_ensina_o_titulo_palavra_por_palavra():
 def test_o_roteiro_do_atlas_2_ganha_o_ritmo_da_referencia_e_os_outros_nao():
     from servidor.etapas import PEDIDOS, ritmo_do_visual
 
+    # tarefa 116g (15/11): o Atlas único; o Short do Atlas 2.0 segue o molde do Isso Virou História (o modo história)
     atlas2 = ritmo_do_visual({"tema_mapa": "atlas2", "estilo": "mapa"})
-    assert "frase-guia" in atlas2 and "religa" in atlas2 and "régua brasileira" in atlas2
-    assert "continuam" in atlas2 and "nunca no lugar da virada nem no fim" in atlas2  # complementa, sem trocar as regras
+    assert "Isso Virou História" in atlas2 and "\"Mas\"" in atlas2
     for video in ({"tema_mapa": "atlas", "estilo": "mapa"}, {"tema_mapa": "satelite", "estilo": "mapa"},
                   {"tema_mapa": None, "estilo": "documentario"}):
         assert ritmo_do_visual(video) == ""

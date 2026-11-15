@@ -666,7 +666,10 @@ def _capitulos_do_take(bruto: dict, take: dict) -> list[str]:
 # 0,36 a 1,2 s; os nossos tinham 2 ou 3): depois da data que abre a virada ("Em 1947,"), depois da pergunta, depois da
 # resposta curta ("Soldados.") e antes do "Mas". A voz é gravada cena a cena, então a pausa vai entre as cenas
 # ("pausa_depois", que o motor e a conferência da duração já contam).
-PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_ANTES_DA_VIRADA = 0.8, 0.6, 0.45, 0.4
+# Tarefa 116a: é o tempo total entre as falas (o motor conta da última palavra de uma cena à primeira da seguinte),
+# como nos Shorts deles: depois da data que abre a virada ~0,85 s; da pergunta ~0,6; da resposta curta ~0,5; antes do
+# "Mas" ~0,45 (o buraco comum é de 0,2 s).
+PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_ANTES_DA_VIRADA = 0.85, 0.6, 0.5, 0.45
 VIRADAS = ("mas ", "mas,", "só que ", "porém ")
 
 

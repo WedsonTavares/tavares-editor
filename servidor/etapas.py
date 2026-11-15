@@ -96,8 +96,8 @@ HISTORIA_DO_ATLAS2 = (
     " Guerra?\"), com a palavra-chave em `destaque` ([\"Espanha\"]), saindo (\"ate\") na fala seguinte; a legenda espera o"
     " título sair;"
     " (7) a linha do tempo: um `ano` para cada data da fala (`ano` e `nome`, o nome curto do momento, como \"O rei"
-    " soldado\"), entrando na palavra da data, depois que o título saiu; cada um fica até o seguinte. Com ela na tela, a"
-    " faixa de cima (até y 440) fica livre;"
+    " soldado\"), entrando na palavra da data, depois que o título saiu; cada um fica até o seguinte (o ano vem com a"
+    " ampulheta). Com ela na tela, a faixa de cima (até y 360) fica livre;"
     " (8) as pessoas: o `retrato` com \"forma\": \"quadro\" é a pintura de época na moldura dourada, ao lado do mapa (`pos`"
     " {\"x\", \"y\"} na tela), para o rei, o líder, o personagem; sem a forma, é o alfinete redondo preso no lugar do mapa,"
     " com \"borda\" na cor do lado dele;"
@@ -109,7 +109,11 @@ HISTORIA_DO_ATLAS2 = (
     " (13) os sons: no modo, o que entra não faz clique; o som vem da coisa. Quando aparece dinheiro (moedas, ouro, o"
     " preço), ponha \"som\": \"moedas\" no elemento; a espada ou a batalha, \"som\": \"espada\". A fila de soldados já"
     " marcha, o documento já faz o barulho do papel, e o impacto (o `carimbo`, o `impacto`) continua o boom. Use pouco:"
-    " de 5 a 15 sons no vídeo inteiro, nos momentos grandes."
+    " de 5 a 15 sons no vídeo inteiro, nos momentos grandes;"
+    " (14) uma informação por vez, como no Isso Virou História: um painel na tela por vez (o número, o carimbo, o"
+    " documento, a lupa, o corte), além da legenda e do ano; o título fica sozinho, sem texto, número ou carimbo junto, e"
+    " o que entra depois dele espera ele sair; e a faixa da legenda (de y 1240 a 1400) fica livre. A conferência do"
+    " desenho acusa o que passar disso."
     " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
 )
 
@@ -127,8 +131,11 @@ def limite_do_short(video: dict) -> tuple[int, str]:
 
 
 def em_modo_historia(video: dict) -> bool:
-    """Tarefa 115: o vídeo do canal com o modo história, no Atlas 2.0."""
-    return bool(video.get("historia")) and video.get("tema_mapa") == "atlas2" and video.get("estilo", "mapa") == "mapa"
+    """Tarefa 115: o vídeo no modo história. Tarefa 116g (15/11, "ative o modo historia no atlas ok, sem precisar marcar"):
+    o Atlas único; o Short do Atlas 2.0 sai sempre no modo história. O vídeo longo (o 3.0, em takes) continua como está
+    até o primeiro longo de verdade."""
+    return (video.get("tema_mapa") == "atlas2" and video.get("estilo", "mapa") == "mapa"
+            and video.get("relacao") != "take" and video.get("formato") != "longo")
 
 
 # 12/11 (pedido do Wedson, depois da análise dos canais pela IA do YouTube): os Shorts do Roma em Mapas que seguraram 64 a 70%
@@ -1896,7 +1903,7 @@ class Etapas:
                     "cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem como cartão branco com letra "
                     "moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato). As \"zonas\" são só do "
                     f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo
-                    + (HISTORIA_DO_ATLAS2 if video.get("historia") and video.get("tema_mapa") == "atlas2" else ""))
+                    + (HISTORIA_DO_ATLAS2 if em_modo_historia(video) else ""))  # 116g: o Atlas único
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
@@ -2549,11 +2556,10 @@ class Etapas:
                                 historia=bool(antes.get("historia")))  # tarefa 115: o ajuste mantém o modo
             return
         validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
-                            self._figurinhas(registrar, historia=bool(video.get("historia"))
-                                             and video.get("tema_mapa") == "atlas2"),
+                            self._figurinhas(registrar, historia=em_modo_historia(video)),
                             laco=video["formato"] == "vertical",  # 12/11: o Short em laço
                             formato="deitado" if take is not None else None, take=take,
-                            historia=bool(video.get("historia")))  # tarefa 115
+                            historia=em_modo_historia(video))  # tarefa 115
 
     def _projeto_aceito(self, video: dict, sessao: str | None, registrar) -> str | None:
         """Tarefa 55: o painel confere o projeto.json (os elementos e as fotos do Commons). O que ele recusa volta para a

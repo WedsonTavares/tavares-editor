@@ -146,7 +146,7 @@ O que mais o Atlas 2.0 faz sozinho, como no Short de referência (tarefas 88 a 9
 
 ## O modo história
 
-Só no Atlas 2.0, no canal com o modo ligado (tarefa 115; o painel põe `"historia": true` no projeto). O vídeo sai no molde do Isso Virou História: um documentário sério sobre o mapa, com cara de livro de história. O motor muda sozinho:
+No Short do Atlas 2.0, sempre (tarefa 116g: o Atlas único da tela é o Atlas 2.0 com o modo história; o painel põe `"historia": true` no projeto). O vídeo longo deitado continua sem ele. O vídeo sai no molde do Isso Virou História: um documentário sério sobre o mapa, com cara de livro de história. O motor muda sozinho:
 
 - o mar fica azul-marinho, a terra um pouco mais escura, o satélite sem as linhas das fronteiras e o pé da tela escuro;
 - o país pintado (`pintar`) fica liso, com a hachura fina e a borda creme, e a tinta entra em 0,3 s;
@@ -164,7 +164,8 @@ O que o projeto usa no modo:
 não entrou na II Guerra?", "destaque": ["Espanha"], "em": "S01", "ate": "S02"}
 ```
 
-- A linha do tempo: o `ano` (a seção dele, abaixo).
+- A linha do tempo: o `ano` (a seção dele, abaixo), com a ampulheta.
+- Uma informação por vez: um painel na tela por vez (o número, o carimbo, o documento, a lupa, o corte), além da legenda e do ano. O título fica sozinho, e o que entra depois dele espera ele sair. A faixa da legenda (de y 1240 a 1400) fica livre. A conferência do desenho acusa o que passar disso.
 
 - As pessoas: o `retrato` com `"forma": "quadro"` é a pintura de época na moldura dourada, ao lado do mapa (`pos` {"x", "y"} na tela; `tam` é a largura, padrão 300). Sem a forma, é o alfinete: a foto redonda com o aro na cor de `borda` (padrão creme) e a ponta encostando no lugar do mapa (`pos` [longitude, latitude]; `tam` padrão 130). No modo, o retrato aparece no lugar, sem entrar grande no meio da tela.
 
@@ -193,7 +194,7 @@ não entrou na II Guerra?", "destaque": ["Espanha"], "em": "S01", "ate": "S02"}
 
 ### ano
 
-Só no modo história. A linha do tempo, fixa no alto da tela: o `ano` grande, a régua com o marcador dourado (que anda devagar, o tempo passando) e o `nome` do momento em maiúsculas. Ponha um por data da fala, depois que o título saiu; cada um fica até o seguinte. Com ela na tela, deixe livre a faixa de cima, até y 440. Não tem som.
+Só no modo história. A linha do tempo, fixa no alto da tela: a ampulheta de época ao lado do `ano` grande (ela vira quando o ano entra e a areia escorre enquanto o momento dura) e o `nome` do momento em maiúsculas, embaixo. Ponha um por data da fala, depois que o título saiu; cada um fica até o seguinte, e o novo tira o anterior da tela. Com ela na tela, deixe livre a faixa de cima, até y 360. Não tem som.
 
 ```json
 {"tipo": "ano", "ano": "1740", "nome": "O rei soldado", "em": ":1740", "ate": "S06"}

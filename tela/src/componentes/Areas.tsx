@@ -246,14 +246,6 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
         </div>
       </section>
 
-      {temEscolha(canal) && (
-        <section className="secao-canal">
-          <h4>Próximo vídeo</h4>
-          <SeletoresDoVideo canal={canal} escolha={escolha} aoMudar={setEscolha} comFormato />
-          <span className="dica">Vale para o próximo vídeo criado aqui (pela pauta ou pelo título). O padrão do canal fica como está.</span>
-        </section>
-      )}
-
       {paraAprovar.length > 0 && (
         <section className="secao-canal">
           <h4>Pautas para aprovar ({paraAprovar.length})</h4>
@@ -388,6 +380,20 @@ function VideosDoCanal({ canal, aoEscolher }: { canal: Canal; aoEscolher: (v: Vi
             <span><strong>Com o meu material</strong> você manda as gravações, áudios e fotos, e o painel monta (etapas 6M a 9M)</span>
           </label>
         </div>
+        {canal.estilo === "mapa" && jeito === "pauta" && (  /* tarefa 116g: Short ou Longo, na hora de criar */
+          <div className="escolha-jeito" role="radiogroup" aria-label="Formato do vídeo novo">
+            <label>
+              <input type="radio" name={`formato-mapa-${canal.id}`} checked={escolha.formato !== "longo"}
+                     onChange={() => setEscolha({ ...escolha, formato: "" })} />
+              <span><strong>Short</strong> em pé, no visual e na duração do canal</span>
+            </label>
+            <label>
+              <input type="radio" name={`formato-mapa-${canal.id}`} checked={escolha.formato === "longo"}
+                     onChange={() => setEscolha({ ...escolha, formato: "longo" })} />
+              <span><strong>Vídeo longo</strong> deitado, feito em takes de uns 3 minutos, cada um com a sua aprovação</span>
+            </label>
+          </div>
+        )}
         <form className="linha" onSubmit={(e) => { e.preventDefault(); criar({ titulo, jeito }, jeito === "material" ? "material" : "titulo"); }}>
           <input className="entrada" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120}
                  placeholder={jeito === "material" ? "Título do vídeo (ex.: Minha viagem a Roma)"
@@ -793,28 +799,10 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
                 const { data, error } = await api.PUT("/api/canais/{canal_id}/tema-do-mapa", { params: { path: { canal_id: canal.id } }, body: { tema } });
                 if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
               }}>
-                <option value="pergaminho">Pergaminho (ilustrado)</option>
-                <option value="satelite">Satélite (realista, o mundo inteiro)</option>
-                <option value="atlas">Atlas (satélite com os países pintados, como o GeoGlobeTales)</option>
-                <option value="atlas2">Atlas 2.0 (o Atlas num globo só, com pausas, animações novas e 60 qps; a montagem leva mais tempo)</option>
+                {opcoesDeVisual(canal.tema_mapa).map((v) => <option key={v} value={v}>{DESCRICAO_DO_VISUAL[v]}</option>)}
               </select>
               <span className="dica"> Vale do próximo quadro-chave em diante.</span>
             </dd>
-            {canal.tema_mapa === "atlas2" && (  /* tarefa 115: o modo história do Atlas 2.0, só no canal que liga */
-              <>
-                <dt>Modo história</dt>
-                <dd>
-                  <label>
-                    <input type="checkbox" checked={!!canal.historia} onChange={async (e) => {
-                      const { data, error } = await api.PUT("/api/canais/{canal_id}/historia", { params: { path: { canal_id: canal.id } }, body: { ligado: e.target.checked } });
-                      if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
-                    }} /> O molde do Isso Virou História: o título em duas linhas, a linha do tempo, os retratos de época, o mapa
-                    com hachura e os desenhos de época no lugar dos bonecos.
-                  </label>
-                  <span className="dica"> Só neste canal, do próximo quadro-chave em diante.</span>
-                </dd>
-              </>
-            )}
           </>
         )}
         {canal.formato === "vertical" && (
@@ -828,7 +816,7 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
               }}>
                 <option value="60">1 minuto (até 150 palavras de fala)</option>
                 <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
-                <option value="100">1 minuto e 40 (até 250 palavras de fala, o molde do Isso Virou História)</option>
+                <option value="100">{nomeDaDuracao(100, canal.tema_mapa)}</option>
               </select>
               <span className="dica"> Vale do próximo roteiro em diante.</span>
             </dd>
@@ -1005,8 +993,23 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
 type Visual = "pergaminho" | "satelite" | "atlas" | "atlas2";
 type Escolha = { visual: Visual | ""; duracao: "" | "60" | "90" | "100"; formato?: "" | "longo" };  // tarefa 100: o longo deitado
 const ESCOLHA_DO_CANAL: Escolha = { visual: "", duracao: "", formato: "" };
-const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)", atlas: "Atlas (países pintados)",
-  atlas2: "Atlas 2.0 (num globo só)" };
+const NOME_DO_VISUAL: Record<Visual, string> = { pergaminho: "Pergaminho (ilustrado)", satelite: "Satélite (realista)",
+  atlas: "Atlas antigo (mapa plano)", atlas2: "Atlas" };
+/* Tarefa 116g (15/11, pedido do Wedson: "pergaminho eu sei qual que é, satélite eu também. Mas os atlas, junte todos em um
+   só"): três visuais na tela. O Atlas é o Atlas 2.0 com o modo história; o Atlas antigo só aparece no canal que ainda usa. */
+const DESCRICAO_DO_VISUAL: Record<Visual, string> = {
+  pergaminho: "Pergaminho (ilustrado)",
+  satelite: "Satélite (realista, o mundo inteiro)",
+  atlas: "Atlas antigo (mapa plano, o de antes)",
+  atlas2: "Atlas (países pintados num globo, no molde do Isso Virou História; a montagem leva mais tempo)",
+};
+const opcoesDeVisual = (atual?: string | null): Visual[] =>
+  atual === "atlas" ? ["pergaminho", "satelite", "atlas2", "atlas"] : ["pergaminho", "satelite", "atlas2"];
+/** O nome da duração do Short; no Atlas, a fala é um pouco menor, porque as pausas do molde ocupam uns 6 segundos. */
+const nomeDaDuracao = (segundos?: number | null, visual?: string | null) =>
+  segundos === 90 ? "1 minuto e meio (até 225 palavras de fala)"
+    : segundos === 100 ? `1 minuto e 40 (até ${visual === "atlas2" ? "235 palavras de fala, com as pausas" : "250 palavras de fala"})`
+      : "1 minuto (até 150 palavras de fala)";
 const temEscolha = (canal: Canal) => (canal.estilo === "mapa" || canal.formato === "vertical") && canal.estilo !== "dinamico";
 const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90 | 100) : null });
 /** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */
@@ -1038,7 +1041,7 @@ function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false, comFormat
           <select className="entrada" value={escolha.visual} aria-label="Visual do mapa deste vídeo"
                   onChange={(e) => aoMudar({ ...escolha, visual: e.target.value as Escolha["visual"] })}>
             <option value="">Padrão do canal ({doCanal})</option>
-            {(Object.keys(NOME_DO_VISUAL) as Visual[]).map((v) => <option key={v} value={v}>{NOME_DO_VISUAL[v]}</option>)}
+            {opcoesDeVisual(canal.tema_mapa).map((v) => <option key={v} value={v}>{DESCRICAO_DO_VISUAL[v]}</option>)}
           </select>
         </label>
       )}
@@ -1046,10 +1049,10 @@ function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false, comFormat
         <label>Duração{" "}
           <select className="entrada" value={escolha.duracao} aria-label="Duração deste vídeo"
                   onChange={(e) => aoMudar({ ...escolha, duracao: e.target.value as Escolha["duracao"] })}>
-            <option value="">Padrão do canal ({canal.duracao_short === 90 ? "1 minuto e meio" : "1 minuto"})</option>
-            <option value="60">1 minuto (até 150 palavras de fala)</option>
-            <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
-            <option value="100">1 minuto e 40 (até 250 palavras de fala)</option>
+            <option value="">Padrão do canal ({nomeDaDuracao(canal.duracao_short, escolha.visual || canal.tema_mapa)})</option>
+            <option value="60">{nomeDaDuracao(60)}</option>
+            <option value="90">{nomeDaDuracao(90)}</option>
+            <option value="100">{nomeDaDuracao(100, escolha.visual || canal.tema_mapa)}</option>
           </select>
         </label>
       )}

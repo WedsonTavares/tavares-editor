@@ -74,12 +74,14 @@ def test_o_short_pode_ir_ate_100_segundos(tmp_path):
     assert limite_do_short({"duracao_short": 90}) == (225, "1 minuto e meio")  # os de antes ficam como estão
 
 
-def test_o_pedido_do_atlas_2_so_muda_com_o_modo():
-    sem = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
-    com = Etapas._visual_do_mapa({"tema_mapa": "atlas2", "historia": 1})
-
-    assert com.startswith(sem) and "modo história" in com.lower()
-    assert "modo história" not in sem.lower()
+def test_o_atlas_2_sempre_leva_o_modo_historia():
+    """116g (15/11, "ative o modo historia no atlas ok, sem precisar marcar"): o Atlas único. O Short do Atlas 2.0 sai
+    sempre no modo história, sem a caixa do canal; o vídeo longo (os takes) e os outros visuais não mudam."""
+    atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    assert "modo história" in atlas2.lower()
+    for video in ({"tema_mapa": "atlas"}, {"tema_mapa": "satelite"},
+                  {"tema_mapa": "atlas2", "relacao": "take"}, {"tema_mapa": "atlas2", "formato": "longo"}):
+        assert "modo história" not in Etapas._visual_do_mapa(video).lower(), video
 
 
 # ----------------------------------------------------------------- 115f e 115g
@@ -110,7 +112,8 @@ def test_o_modo_historia_poe_as_pausas_do_isso_virou_historia(tmp_path):
     p = validar_e_completar(arquivo, VOZ, "01_Prussia.mp4", "atlas2", historia=True)
 
     pausas = [c.get("pausa_depois", 0) for c in p["cenas"]]
-    assert pausas == [0.6, 0, 0.6, 0.45, 0.4, 0, 0.8, 0]  # pergunta, pergunta, resposta curta, antes do "Mas", data
+    # o tempo total entre as falas (tarefa 116a): pergunta, pergunta, resposta curta, antes do "Mas", data
+    assert pausas == [0.6, 0, 0.6, 0.5, 0.45, 0, 0.85, 0]
 
 
 def test_sem_o_modo_as_cenas_ficam_sem_pausa(tmp_path):
@@ -124,11 +127,10 @@ def test_sem_o_modo_as_cenas_ficam_sem_pausa(tmp_path):
 
 
 def test_o_roteiro_do_modo_historia_segue_o_molde_deles():
-    from servidor.etapas import RITMO_DO_ATLAS2, ritmo_do_visual
+    from servidor.etapas import ritmo_do_visual
     video = {"tema_mapa": "atlas2", "estilo": "mapa", "formato": "vertical"}
 
-    assert ritmo_do_visual(video) == RITMO_DO_ATLAS2  # sem o modo, o de sempre
-    historia = ritmo_do_visual({**video, "historia": 1})
+    historia = ritmo_do_visual(video)  # 116g: sem precisar do modo no canal
     assert "Isso Virou História" in historia and "\"Mas\"" in historia and "datas" in historia
     assert ritmo_do_visual({**video, "tema_mapa": "atlas", "historia": 1}) == ""  # só no Atlas 2.0
 
@@ -136,8 +138,8 @@ def test_o_roteiro_do_modo_historia_segue_o_molde_deles():
 def test_no_modo_historia_a_fala_deixa_lugar_para_as_pausas():
     video = {"duracao_short": 100, "tema_mapa": "atlas2", "estilo": "mapa"}
 
-    assert limite_do_short(video) == (250, "1 minuto e 40 segundos")
-    assert limite_do_short({**video, "historia": 1}) == (235, "1 minuto e 40 segundos")  # 6 s de pausas
+    assert limite_do_short(video) == (235, "1 minuto e 40 segundos")  # 6 s de pausas (116g: o Atlas é sempre o modo)
+    assert limite_do_short({**video, "tema_mapa": "satelite"}) == (250, "1 minuto e 40 segundos")
 
 
 def test_o_painel_confere_a_linha_do_tempo_e_o_documento(tmp_path):
@@ -222,3 +224,30 @@ def test_o_desenho_guardado_com_outro_estilo_e_refeito(tmp_path):
     assert desenhos() == 2  # no modo: outro estilo, refaz
     figurinhas.preparar(tmp_path, projeto, comfy, historia=True)
     assert desenhos() == 2  # e depois reaproveita o de época
+
+
+# ----------------------------------------------------------------- 116a: a duração que a conferência espera
+def test_a_conferencia_conta_a_duracao_como_o_atlas_novo_monta(tmp_path):
+    """A conferência do vídeo final compara a duração do MP4 com a da narração. No Atlas novo, o buraco entre as falas
+    é contado da última palavra de uma cena à primeira da seguinte; a conta do painel é a mesma do motor."""
+    import struct
+    import wave
+    from servidor import conferencia
+
+    (tmp_path / "audio").mkdir()
+    cenas = []
+    for i, (dur, ini, fim) in enumerate([(2.0, 0.1, 1.9), (3.0, 0.15, 2.8), (1.5, 0.1, 1.4)]):
+        cid = f"S{i + 1:02d}"
+        with wave.open(str(tmp_path / "audio" / f"{cid}.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes(struct.pack("<h", 0) * int(16000 * dur))
+        (tmp_path / "audio" / f"{cid}.json").write_text(json.dumps(
+            {"words": [{"word": "um", "start": ini, "end": ini + 0.3}, {"word": "dois", "start": fim - 0.3, "end": fim}]}),
+            encoding="utf-8")
+        cenas.append({"id": cid, "texto": "um dois"})
+    cenas[0]["pausa_depois"] = 0.85
+    projeto = {"tema": "atlas2", "historia": True, "laco": True, "respiro_inicial": 0.0, "cenas": cenas}
+
+    # S01 fala até 1,9; S02 começa a falar 0,85 depois (2,75) e vai até 2,75 + 2,65 = 5,4; S03 começa 0,2 depois (5,6)
+    # e fala até 5,6 + 1,3 = 6,9; no laço, o vídeo acaba 0,35 s depois da última palavra
+    assert conferencia.duracao_da_narracao(tmp_path, projeto) == pytest.approx(6.9 + 0.35, abs=0.01)

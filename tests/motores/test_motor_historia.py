@@ -9,6 +9,7 @@ Sem o modo, nada muda (a rede de segurança dos quadros de controle confere o At
 import importlib.util
 
 import numpy as np
+from PIL import Image
 import pytest
 
 from tests.motores.conftest import MOTOR_MAPA, VOZ
@@ -116,7 +117,7 @@ def test_a_legenda_vem_na_letra_deles_e_mais_alta(m, tmp_path):
         return ys.mean()
 
     assert abs(amarelo(sem) - 1365) < 40
-    assert abs(amarelo(com) - 1253) < 40
+    assert abs(amarelo(com) - 1320) < 40  # 116c: a 69% da tela (a deles fica a 65%; no nosso, cobria o meio do mapa)
     assert "Alegreya" in m.ARQUIVOS_DAS_FONTES["texto"]
     video(m, tmp_path, False, nome="de_volta")  # o vídeo seguinte, sem o modo, volta para as letras de antes
     assert "Montserrat" in m.ARQUIVOS_DAS_FONTES["texto"]
@@ -211,40 +212,66 @@ def video_com_ano(m, tmp_path):
     return m.Video(p, m.Linha(p, str(pasta), teste=True))
 
 
-def test_a_linha_do_tempo_fica_no_alto_com_o_ano_a_regua_e_o_nome(m, tmp_path):
+def ampulheta_e_ano(a):
+    """(pixels de madeira, de areia, do ano creme) na faixa do alto da tela, e a coluna do meio do ano."""
+    faixa = a[150:350]
+    madeira = (faixa[..., 0] > 80) & (faixa[..., 0] < 200) & (faixa[..., 2] < 90) & (faixa[..., 0] - faixa[..., 2] > 45)         & (faixa[..., 1] < faixa[..., 0] - 15)
+    areia = (faixa[..., 0] > 190) & (faixa[..., 1] > 140) & (faixa[..., 2] < 120)
+    creme = (faixa[..., 0] > 235) & (faixa[..., 1] > 228) & (faixa[..., 2] > 190)
+    return madeira, areia, creme
+
+
+def test_o_ano_vem_com_a_ampulheta_e_o_nome(m, tmp_path):
+    """116d (15/11, a escolha do Wedson): no lugar da régua, a ampulheta de época ao lado do ano serifado, com o nome do
+    momento embaixo."""
     v = video_com_ano(m, tmp_path)
-    t = v.L.inicio["S01"] + 1.5
+    a = np.asarray(v.quadro(v.L.inicio["S01"] + 1.5).convert("RGB"), dtype=int)
+    madeira, areia, creme = ampulheta_e_ano(a)
+
+    assert madeira.sum() > 150 and areia.sum() > 60  # a ampulheta
+    _, xm = np.nonzero(madeira)
+    ys, xs = np.nonzero(creme[:130])  # o ano
+    assert len(ys) > 1500 and xm.mean() < xs.min()  # a ampulheta à esquerda do ano
+    assert abs((xm.min() + xs.max()) / 2 - m.W / 2) < 40  # o conjunto no meio da tela
+    nome = creme[150:200]
+    assert nome.sum() > 300  # o nome do momento embaixo
+
+
+def test_a_areia_escorre_enquanto_o_momento_dura(m, tmp_path):
+    v = video_com_ano(m, tmp_path)
+
+    def areia_em_cima(t):
+        a = np.asarray(v.quadro(t).convert("RGB"), dtype=int)
+        madeira, areia, _ = ampulheta_e_ano(a)
+        ys, _ = np.nonzero(madeira)
+        meio = (ys.min() + ys.max()) / 2
+        yr, _ = np.nonzero(areia)
+        return int((yr < meio).sum())
+
+    comeco, fim = areia_em_cima(v.L.inicio["S01"] + 1.0), areia_em_cima(v.L.inicio["S02"] - 0.2)
+    assert comeco > fim + 20
+
+
+def test_o_ano_novo_entra_no_lugar_sem_sobrepor(m, tmp_path):
+    """No Chile, a troca de "Século XV" para "1541" mostrou os dois anos um por cima do outro ("Sé1541XV")."""
+    v = video_com_ano(m, tmp_path)
+    t = v.L.inicio["S02"] + 0.6
     a = np.asarray(v.quadro(t).convert("RGB"), dtype=int)
+    p = dict(v.proj); p["cenas"] = [dict(p["cenas"][0], elementos=[]), p["cenas"][1]]
+    (tmp_path / "so_o_novo").mkdir()
+    b = np.asarray(m.Video(p, m.Linha(p, str(tmp_path / "so_o_novo"), teste=True)).quadro(t).convert("RGB"), dtype=int)
 
-    creme = (a[..., 0] > 235) & (a[..., 1] > 228) & (a[..., 2] > 190)
-    ys, xs = np.nonzero(creme[:500])
-    ano = ys[(ys > 200) & (ys < 300)]
-    xa = xs[(ys > 200) & (ys < 300)]
-    assert len(ano) > 2000 and abs((xa.min() + xa.max()) / 2 - m.W / 2) < 20  # o ano, no meio
-    assert ((ys > 390) & (ys < 420)).sum() > 600  # o nome do momento
-    marcador = a[310:370, 530:551]
-    dourado = (marcador[..., 0] > 200) & (marcador[..., 1] > 160) & (marcador[..., 2] < 130)
-    assert dourado.sum() > 40  # o marcador dourado da régua
+    assert np.abs(a[150:350] - b[150:350]).mean() < 1.0  # só o ano novo, igual ao vídeo que só tem ele
 
 
-def test_a_regua_anda_devagar(m, tmp_path):
+def test_o_ano_nao_borra_quando_a_camera_anda(m, tmp_path, monkeypatch):
+    """No Chile, na viagem da câmera, o borrão do movimento passava por cima do ano."""
     v = video_com_ano(m, tmp_path)
-    t = v.L.inicio["S01"] + 1.0
-    a = np.asarray(v.quadro(t).convert("L"), dtype=float)[330:352, 250:500]
-    b = np.asarray(v.quadro(t + 0.5).convert("L"), dtype=float)[330:352, 250:500]
-    assert np.abs(a - b).mean() > 1.0
+    monkeypatch.setattr(m, "desfoque_de_zoom", lambda q, forca: Image.new("RGBA", q.size, (0, 0, 0, 255)))
+    a = np.asarray(v.quadro(v.L.inicio["S01"] + 1.5).convert("RGB"), dtype=int)
+    _, _, creme = ampulheta_e_ano(a)
 
-
-def test_o_ano_troca_com_a_historia(m, tmp_path):
-    v = video_com_ano(m, tmp_path)
-
-    def ano(t):
-        return np.asarray(v.quadro(t).convert("L"), dtype=float)[205:295, 380:700]
-
-    um, outro = ano(v.L.inicio["S01"] + 1.5), ano(v.L.inicio["S02"] + 1.5)
-    assert np.abs(um - outro).mean() > 3.0  # 1740 virou 1742
-    inicio = ano(v.L.inicio["S01"] + 0.02)
-    assert inicio.mean() < um.mean()  # entra num fade curto
+    assert creme.sum() > 1500  # o ano vem depois do borrão
 
 
 # ----------------------------------------------------------------- 115e: as fotos de época
@@ -507,3 +534,124 @@ def test_a_viagem_sai_de_onde_a_aproximacao_parou(m, tmp_path):
     passos = [v.camera(v.L.inicio["S04"] - 0.6 + i / 60)[2] for i in range(120)]
 
     assert max(abs(b / a - 1) for a, b in zip(passos, passos[1:])) < 0.03  # a viagem começa sem pulo de zoom
+
+
+# ----------------------------------------------------------------- 116a: as pausas da fala
+def linha_de(m, tmp_path, historia, pausas=None):
+    falas = ["Em mil oitocentos e dezoito,", "o Chile declarou a independência.", "Mas na prática era pouco.",
+             "Então, para onde crescer?", "Para o sul."]
+    cenas = [{"id": f"S{i + 1:02d}", "texto": f, "camera": [-70.0, -30.0, 1.4], "elementos": []} for i, f in enumerate(falas)]
+    for i, pausa in (pausas or {}).items():
+        cenas[i]["pausa_depois"] = pausa
+    p = {"titulo": "Pausas", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": False, "tema": "atlas2", "cenas": cenas, **({"historia": True} if historia else {})}
+    pasta = tmp_path / f"pausas_{historia}_{bool(pausas)}"
+    pasta.mkdir(exist_ok=True)
+    return m.Linha(p, str(pasta), teste=True)
+
+
+def buracos(L):
+    return [round(L.palavras[b][0][1] - L.palavras[a][-1][2], 3) for a, b in zip(L.ordem, L.ordem[1:])]
+
+
+def test_no_atlas_o_buraco_entre_as_falas_e_o_deles(m, tmp_path):
+    """15/11, o Chile no molde novo: o buraco entre as falas ficou em 0,50 s na mediana (20 de 27 acima de 0,35 s, até
+    1,6 s depois das datas), porque a folga fixa entre as cenas, o silêncio das pontas de cada WAV e a pausa do modo se
+    somavam. No Isso Virou História: 0,22 s depois de ponto. Agora o buraco é contado da última palavra de uma cena à
+    primeira da seguinte, e a pausa do modo é o tempo total."""
+    L = linha_de(m, tmp_path, True)
+    assert buracos(L) == [m.BURACO_DA_HISTORIA] * 4
+
+    com_pausas = linha_de(m, tmp_path, True, {0: 0.85, 3: 0.6})
+    assert buracos(com_pausas) == [0.85, m.BURACO_DA_HISTORIA, m.BURACO_DA_HISTORIA, 0.6]
+
+
+def test_fora_do_atlas_novo_as_cenas_continuam_como_antes(m, tmp_path):
+    L = linha_de(m, tmp_path, False, {0: 0.8})
+    for i, (a, b) in enumerate(zip(L.ordem, L.ordem[1:])):
+        extra = 0.8 if i == 0 else 0.0
+        assert abs(L.inicio[b] - (L.inicio[a] + L.dur[a] + 0.12 + extra)) < 1e-9
+
+
+# ----------------------------------------------------------------- 116b: a pintura sem quadriculado
+def video_com_area(m, tmp_path, historia):
+    p = {"titulo": "Área", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": False, "tema": "atlas2", "cenas": [
+             {"id": "S01", "texto": "No século quinze, o sul era mapuche e o norte era inca.", "camera": [-68.0, -32.0, 1.2],
+              "elementos": [{"tipo": "area", "estilo": "campo", "cor": "#4caf50", "em": "S01",
+                             "pontos": [[-74.0, -38.0], [-64.0, -38.0], [-64.0, -48.0], [-74.0, -48.0]]}]}]}
+    if historia:
+        p["historia"] = True
+    pasta = tmp_path / f"area_{historia}"
+    pasta.mkdir(exist_ok=True)
+    return m.Video(p, m.Linha(p, str(pasta), teste=True))
+
+
+def test_o_territorio_desenhado_sai_igual_ao_pais_pintado(m, tmp_path):
+    """15/11, o Chile: o território desenhado à mão (a `area` de campo) tinha listras escuras e grossas na outra diagonal;
+    junto do país pintado, as listras se cruzavam e quadriculavam. No Isso Virou História, todo território tem a mesma
+    listrinha fina e clara. No Atlas novo, a área de campo e de região sai igual ao país pintado."""
+    def miolo(v):
+        cx = v.mapa.caixa(v.camera(2.0))
+        x, y = (int(c) for c in v.mapa.para_tela(cx, -69.0, -43.0))
+        return np.asarray(v.quadro(2.0).convert("L"), dtype=float)[y - 40:y + 40, x - 40:x + 40]
+
+    sem, com = miolo(video_com_area(m, tmp_path, False)), miolo(video_com_area(m, tmp_path, True))
+    assert sem.max() - sem.min() > 40  # hoje: as listras escuras do campo
+    assert com.max() - com.min() < 30 and com.std() > 1.0  # no Atlas novo: a listrinha fina e clara, como no país
+
+
+# ----------------------------------------------------------------- 116e: uma informação por vez
+def video_lotado(m, tmp_path, historia, elementos):
+    p = {"titulo": "Lotado", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": True, "tema": "atlas2", "cenas": [
+             {"id": "S01", "texto": "Como o Chile ficou vinte e quatro vezes mais comprido que largo? São quatro mil e trezentos "
+                                    "quilômetros de norte a sul.", "camera": [-70.0, -30.0, 1.2], "elementos": elementos}]}
+    if historia:
+        p["historia"] = True
+    pasta = tmp_path / f"lotado_{historia}_{len(elementos)}"
+    pasta.mkdir(exist_ok=True)
+    return m.Video(p, m.Linha(p, str(pasta), teste=True))
+
+
+def tipos_de_problema(m, v, t):
+    return {a[1] for a in m.checar_instante(v, t)}
+
+
+def test_no_atlas_novo_e_um_painel_por_vez(m, tmp_path):
+    """15/11, o Chile: o número, a lupa e a legenda ao mesmo tempo deixavam a tela confusa. No Isso Virou História, entra
+    uma informação por vez."""
+    dois = [{"tipo": "contador", "valor": 4300, "sufixo": " km", "em": "S01", "pos": {"x": 760, "y": 500}},
+            {"tipo": "carimbo", "texto": "O MAIS ESTREITO", "em": "S01", "pos": {"x": 300, "y": 900}}]
+    com, sem = video_lotado(m, tmp_path, True, dois), video_lotado(m, tmp_path, False, dois)
+
+    assert "lotado" in tipos_de_problema(m, com, 2.5)
+    assert "lotado" not in tipos_de_problema(m, sem, 2.5)  # fora do Atlas novo, o limite de sempre (3)
+
+
+def test_no_atlas_novo_o_titulo_fica_sozinho(m, tmp_path):
+    """No Chile, a palavra "COMPRIDO" descia na vertical, letra por letra, junto do título."""
+    elementos = [{"tipo": "titulo", "texto": "Como o Chile ficou\nvinte e quatro vezes mais comprido?", "em": "S01",
+                  "ate": "S01:quatro+0.5"},
+                 {"tipo": "carimbo", "texto": "O MAIS ESTREITO", "em": "S01", "pos": {"x": 540, "y": 900}}]
+    v = video_lotado(m, tmp_path, True, elementos)
+
+    assert "titulo" in tipos_de_problema(m, v, 1.0)
+
+
+# ----------------------------------------------------------------- 116f: as animações combinadas
+def test_o_desenho_de_epoca_se_mexe_de_leve(m, tmp_path):
+    """15/11, o Chile: "os ícones animados também, ele não fez". Os bonecos de antes balançavam; o desenho de época
+    tinha ficado parado. Ele volta a se mexer, mais de leve, sem a emoção."""
+    v = video_com_desenhos(m, tmp_path, [{"tipo": "figurinha", "gerar": "a prussian grenadier", "tam": 400,
+                                          "pos": {"x": 540, "y": 1000}, "em": "S01"}])
+
+    def centro(t):
+        a = np.asarray(v.quadro(t).convert("RGB"), dtype=int)[700:1300, 300:780]
+        ys, xs = np.nonzero((a[..., 2] > 160) & (a[..., 0] < 90))
+        return ys.mean(), xs.mean()
+
+    t = v.L.inicio["S01"] + 1.2
+    (y0, x0), (y1, x1) = centro(t), centro(t + 0.5)
+    assert abs(y1 - y0) + abs(x1 - x0) > 0.5  # se mexe
+    assert abs(y1 - y0) < 12  # de leve

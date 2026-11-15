@@ -43,7 +43,7 @@ def test_o_pedido_do_roteiro_longo_explica_os_takes_e_nao_e_short():
     short = ritmo_do_visual({"tema_mapa": "atlas2", "estilo": "mapa", "formato": "vertical"})
 
     assert "### Take 1" in longo and "#### Capítulo" in longo and "não é um Short" in longo
-    assert "### Take" not in short and "frase-guia" in short  # o Short do 2.0 continua com as regras dele
+    assert "### Take" not in short and "Isso Virou História" in short  # o Short do Atlas segue o molde dele (116g)
 
 
 def test_a_etapa_do_roteiro_longo_confere_os_takes_e_pede_a_correcao_uma_vez(tmp_path):

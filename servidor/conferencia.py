@@ -324,11 +324,42 @@ def registrar_audio(pasta: Path, projeto: dict) -> None:
                                               encoding="utf-8")
 
 
+# Tarefa 116a: no Atlas novo, o buraco entre as falas, da última palavra de uma cena à primeira da seguinte, e a folga
+# depois da última palavra no laço (iguais a BURACO_DA_HISTORIA e RESPIRO_DO_LACO, em motores/mapa/mapa_shorts.py)
+BURACO_DA_HISTORIA, RESPIRO_DO_LACO = 0.2, 0.35
+
+
+def _palavras_da_cena(pasta: Path, cid: str) -> list[tuple[float, float]]:
+    try:
+        trans = json.loads((pasta / "audio" / f"{cid}.json").read_text(encoding="utf-8"))
+        return [(float(w["start"]), float(w["end"])) for w in trans.get("words") or []]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _duracao_no_atlas_novo(pasta: Path, projeto: dict, medidas: list) -> float:
+    """A mesma conta da Linha do motor no Atlas novo (tarefa 116a)."""
+    cenas = projeto.get("cenas", [])
+    t, ultima, fim = float(projeto.get("respiro_inicial", 0.0)), None, 0.0
+    for i, (c, m) in enumerate(zip(cenas, medidas)):
+        dur = m[0]
+        palavras = _palavras_da_cena(pasta, c["id"])
+        primeira, final = (palavras[0][0], palavras[-1][1]) if palavras else (0.08, max(0.3, dur - 0.12))
+        if ultima is not None:
+            t = ultima + float(cenas[i - 1].get("pausa_depois", BURACO_DA_HISTORIA)) - primeira
+        ultima, fim = t + final, t + dur
+        t += dur
+    total = fim + float(projeto.get("respiro_final", 0.9))
+    return min(total, ultima + RESPIRO_DO_LACO) if projeto.get("laco") and ultima is not None else total
+
+
 def duracao_da_narracao(pasta: Path, projeto: dict) -> float | None:
     """Quanto o vídeo deve durar pela narração: as partes, as pausas entre cenas e os respiros do começo e do fim."""
     medidas = [medir_wav(pasta / "audio" / f"{c['id']}.wav") for c in projeto.get("cenas", [])]
     if not medidas or any(m is None for m in medidas):
         return None
+    if projeto.get("historia") and projeto.get("tema") == "atlas2":  # tarefa 116a
+        return _duracao_no_atlas_novo(pasta, projeto, medidas)
     pausas = float(projeto.get("pausa_entre_cenas", 0.12)) * len(medidas)
     pausas += sum(float(c.get("pausa_depois", 0)) for c in projeto.get("cenas", []))
     return sum(m[0] for m in medidas) + float(projeto.get("respiro_inicial", 0.3)) + pausas + float(projeto.get("respiro_final", 1.2))

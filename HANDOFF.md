@@ -332,6 +332,13 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a câmera deles (medida nos 7 Shorts): parada uns 49% do tempo, aproximando devagar uns 36% (2% de zoom por segundo) e quase sem corte seco (um por vídeo);
        - o ComfyUI (115j): liga sem a memória travada, depois do erro 1450 do Windows no vídeo 04; o quadro-chave que falhou só no desenho reaproveita o projeto do Claude ao rodar de novo; o estilo de época pede só o assunto, e o desenho guardado com outro estilo é refeito;
        - o Wedson ligou o modo e os 100 s no Lupa no Mapa em 15/11 e refez o roteiro e o quadro-chave do vídeo 04 no molde.
+     - 15/11, **o Atlas único** (tarefa 116), depois da análise quadro a quadro do Chile (vídeo 06 do Lupa): "esse vídeo ficou bem confuso [...] Os quadriculados não gostei [...] umas pausas"; "faça um padrão global de Atlas aí, com a perfeição"; "os atlas, junte todos em um só":
+       - a tela tem três visuais: Pergaminho, Satélite e Atlas. O Atlas é o Atlas 2.0 com o modo história, sempre (sem a caixa do modo), no Lupa e no Roma. O padrão fica no Inspetor do canal; o Refazer escolhe o visual e a duração só de um vídeo; a caixa "Próximo vídeo" saiu, e o Short ou o Longo se escolhe ao criar o vídeo. O vídeo longo deitado continua como estava;
+       - as pausas: o buraco entre as falas é contado da última palavra de uma cena à primeira da seguinte (0,2 s, como neles), e a pausa do modo é o tempo total. O Chile cairia de 90,5 s para uns 83 s;
+       - a pintura sem quadriculado: o território desenhado à mão sai igual ao país pintado (a listrinha fina);
+       - a legenda a 69% da tela; o ano com a ampulheta (vira quando o ano muda, a areia escorre, sem um ano por cima do outro e nítido no movimento da câmera);
+       - uma informação por vez: um painel por vez e o título sozinho (o pedido e a conferência do desenho);
+       - os desenhos de época voltam a balançar de leve.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.
