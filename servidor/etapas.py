@@ -8,6 +8,7 @@ apagam-se a prévia, os quadros e os vídeos guardados mais velhos que o último
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import re
 import shutil
 import sys
@@ -104,7 +105,11 @@ HISTORIA_DO_ATLAS2 = (
     " sem \"emocao\"; \"fila\": 6 faz a fila de soldados marchando (\"marchar\": \"direita\" ou \"esquerda\");"
     " (10) a lei, o tratado, o decreto: o `documento` (`cabecalho`, `titulo`, `subtitulo`, `data`) na palavra que o cita;"
     " (11) o número grande: o `contador` no meio da tela, com a `legenda` curta embaixo (\"soldados em 1740\");"
-    " (12) o lugar pequeno: o `anel` com \"foco\": true (o aro claro e o mapa escuro em volta)."
+    " (12) o lugar pequeno: o `anel` com \"foco\": true (o aro claro e o mapa escuro em volta);"
+    " (13) os sons: no modo, o que entra não faz clique; o som vem da coisa. Quando aparece dinheiro (moedas, ouro, o"
+    " preço), ponha \"som\": \"moedas\" no elemento; a espada ou a batalha, \"som\": \"espada\". A fila de soldados já"
+    " marcha, o documento já faz o barulho do papel, e o impacto (o `carimbo`, o `impacto`) continua o boom. Use pouco:"
+    " de 5 a 15 sons no vídeo inteiro, nos momentos grandes."
     " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
 )
 
@@ -366,6 +371,15 @@ def tirar_marca_de_refeita(pasta: Path) -> dict | None:
         return None
     arquivo.unlink(missing_ok=True)
     return dados
+
+
+class FaltaramOsDesenhos(FalhaDaEtapa):
+    """Tarefa 115j: o ComfyUI não preparou as figurinhas do quadro-chave; o projeto do Claude estava pronto."""
+
+
+# Tarefa 115j (15/11, o quadro-chave do vídeo 04 do Lupa: o projeto ficou pronto e o ComfyUI falhou no primeiro desenho):
+# o projeto fica guardado aqui, com a marca do roteiro, e a próxima rodada da etapa refaz só os desenhos
+PROJETO_SEM_DESENHOS = "projeto-sem-desenhos.json"
 
 
 class PrecisaOuvir(Exception):
@@ -1930,7 +1944,7 @@ class Etapas:
             try:
                 return figurinhas.preparar(pasta, projeto, self.ctx.comfyui, registrar, historia=historia)
             except figurinhas.SemComfyUI as e:
-                raise FalhaDaEtapa(str(e)) from e
+                raise FaltaramOsDesenhos(str(e)) from e
         return preparar
 
     def _conta_do_youtube(self, video: dict):
@@ -2453,11 +2467,27 @@ class Etapas:
             comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
             referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual,
             tema=self._visual_do_mapa(video), tela=tela, take=nota_do_take)
-        antes = contexto.marca(pasta)
-        resultado = self._rodar_claude(etapa, video, texto, registrar)
-        if contexto.marca(pasta) == antes:
-            raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
-        sessao = self._projeto_aceito(video, resultado.sessao, registrar)
+        marca_do_roteiro = hashlib.sha1(roteiro.read_bytes()).hexdigest()
+        guardado = self._projeto_sem_desenhos(pasta, marca_do_roteiro, etapa)
+        if guardado is not None:  # tarefa 115j
+            registrar("O projeto da rodada anterior ficou pronto e faltaram só os desenhos do ComfyUI: refazendo os desenhos, "
+                      "sem pedir o projeto ao Claude de novo.")
+            (pasta / "projeto.json").write_text(json.dumps(guardado["projeto"], ensure_ascii=False, indent=2) + "\n",
+                                                encoding="utf-8")
+            sessao = guardado.get("sessao")
+        else:
+            antes = contexto.marca(pasta)
+            resultado = self._rodar_claude(etapa, video, texto, registrar)
+            if contexto.marca(pasta) == antes:
+                raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
+            sessao = resultado.sessao
+        try:
+            sessao = self._projeto_aceito(video, sessao, registrar)
+        except FaltaramOsDesenhos:
+            projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+            (pasta / PROJETO_SEM_DESENHOS).write_text(json.dumps(
+                {"roteiro": marca_do_roteiro, "sessao": sessao, "projeto": projeto}, ensure_ascii=False), encoding="utf-8")
+            raise
         sessao, restam = self._revisar_o_desenho(video, sessao, registrar)
         registrar("Projeto de cenas conferido. Desenhando os quadros do começo, do meio e do fim...")
         motor = self.ctx.motores.rodar("mapa", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE],
@@ -2478,6 +2508,23 @@ class Etapas:
             raise PrecisaOuvir("Quadro-chave pronto, mas " + " Além disso, ".join(avisos), sessao=sessao)
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
         return sessao
+
+    @staticmethod
+    def _projeto_sem_desenhos(pasta: Path, marca_do_roteiro: str, etapa: dict) -> dict | None:
+        """Tarefa 115j: o projeto que a rodada anterior deixou pronto quando só o desenho falhou, ou None. Vale uma vez, com
+        o mesmo roteiro e sem reprovação com comentário (aí o Claude faz o projeto de novo)."""
+        arquivo = pasta / PROJETO_SEM_DESENHOS
+        if not arquivo.exists():
+            return None
+        try:
+            guardado = json.loads(arquivo.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            guardado = None
+        arquivo.unlink(missing_ok=True)
+        if (etapa["comentario"] or not isinstance(guardado, dict) or guardado.get("roteiro") != marca_do_roteiro
+                or not isinstance(guardado.get("projeto"), dict)):
+            return None
+        return guardado
 
     @staticmethod
     def _tela_do_quadro_chave(video: dict) -> tuple[str, str]:

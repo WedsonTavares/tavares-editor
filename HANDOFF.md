@@ -328,7 +328,10 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a música não mudou: medida, a deles fica uns 8 dB abaixo da voz nas pausas, como a nossa;
        - no pacote do modo vai o SEO deles: o título com #Shorts no fim, a descrição curta com 4 ou 5 hashtags e sem tags. Os créditos das fotos e do mapa continuam;
        - o desenho que o ComfyUI gera sai como ilustração de época, no lugar do boneco 3D;
-       - falta ligar o modo e os 100 s no Lupa no Mapa e fazer o primeiro Short no molde.
+       - os sons do modo (115i): o Demucs separou a voz dos Shorts deles, e eles têm de 2 a 16 efeitos no vídeo inteiro (o nosso Atlas 2.0, uns 35 por minuto). No modo, sai o clique de cada coisa e o ding; entram os sons de época da Kenney (moedas, marcha, papel e espada), que o elemento pede com `"som"`;
+       - a câmera deles (medida nos 7 Shorts): parada uns 49% do tempo, aproximando devagar uns 36% (2% de zoom por segundo) e quase sem corte seco (um por vídeo);
+       - o ComfyUI (115j): liga sem a memória travada, depois do erro 1450 do Windows no vídeo 04; o quadro-chave que falhou só no desenho reaproveita o projeto do Claude ao rodar de novo; o estilo de época pede só o assunto, e o desenho guardado com outro estilo é refeito;
+       - o Wedson ligou o modo e os 100 s no Lupa no Mapa em 15/11 e refez o roteiro e o quadro-chave do vídeo 04 no molde.
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

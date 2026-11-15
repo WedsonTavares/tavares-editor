@@ -180,3 +180,45 @@ def test_o_lembrete_do_titulo_acompanha_o_shorts_no_titulo(tmp_path):
 
     assert any("#Shorts" in l for l in lembretes)
     assert not any("Hashtag não vai no título" in l for l in lembretes)
+
+
+def test_a_aproximacao_lenta_vale_do_proximo_quadro_chave_em_diante(tmp_path):
+    """15/11, depois da comparação: "pode dar push, aplico no próximo vídeo". O painel põe a aproximação no projeto do
+    modo história quando faz o quadro-chave; o vídeo que já tem o projeto pronto monta como estava (o motor, sozinho,
+    deixa a câmera parada). O que o Claude escrever não vale: a aproximação é do painel."""
+    from servidor.projeto_mapa import APROXIMACAO_DA_HISTORIA
+    arquivo = projeto(tmp_path, aproximacao=0.5)
+
+    com = validar_e_completar(arquivo, VOZ, "01_Prussia.mp4", "atlas2", historia=True)
+    assert com["aproximacao"] == APROXIMACAO_DA_HISTORIA == 0.012
+    sem = validar_e_completar(projeto(tmp_path, aproximacao=0.5), VOZ, "01_Prussia.mp4", "atlas2", historia=False)
+    assert "aproximacao" not in sem
+
+
+def test_o_desenho_guardado_com_outro_estilo_e_refeito(tmp_path):
+    """15/11: o painel guarda cada desenho pelo pedido. Os do vídeo 04 (e os do Chile, se o quadro-chave antigo chegar a
+    desenhar) saíram com o estilo de antes do ajuste, com gente sobrando. Com o estilo anotado no registro, o desenho de
+    outro estilo é refeito, em vez de reaproveitado. Fora do modo, o desenho de sempre (o registro antigo, sem o estilo
+    anotado, é o 3D de sempre) continua valendo."""
+    from servidor import figurinhas
+    from tests.servidor.apoio import ComfyUIFalso
+    from tests.servidor.test_figurinhas_preparo import projeto_com
+    comfy = ComfyUIFalso()
+    projeto = projeto_com({"tipo": "figurinha", "gerar": "a blazing tropical sun"})
+
+    def desenhos():
+        return sum(c[0] == "gerar" for c in comfy.chamadas)
+
+    figurinhas.preparar(tmp_path, projeto, comfy)
+    figurinhas.preparar(tmp_path, projeto, comfy)
+    assert desenhos() == 1  # sem o modo: reaproveita
+    registro = figurinhas.ler_registro(tmp_path)
+    for item in registro.values():
+        item.pop("estilo", None)  # como o registro de antes deste ajuste
+    (tmp_path / figurinhas.PASTA / figurinhas.REGISTRO).write_text(json.dumps(registro), encoding="utf-8")
+    figurinhas.preparar(tmp_path, projeto, comfy)
+    assert desenhos() == 1  # o registro antigo conta como o 3D de sempre
+    figurinhas.preparar(tmp_path, projeto, comfy, historia=True)
+    assert desenhos() == 2  # no modo: outro estilo, refaz
+    figurinhas.preparar(tmp_path, projeto, comfy, historia=True)
+    assert desenhos() == 2  # e depois reaproveita o de época

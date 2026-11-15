@@ -187,6 +187,8 @@ não entrou na II Guerra?", "destaque": ["Espanha"], "em": "S01", "ate": "S02"}
 {"tipo": "anel", "pos": [20.5, 54.7], "foco": true, "raio": 110, "em": ":Königsberg"}
 ```
 
+- Os sons: no modo, o que entra não faz o clique nem o ding (os Shorts deles têm de 2 a 16 efeitos no vídeo inteiro). O som vem da coisa que aparece: `"som": "moedas"` (o dinheiro, o ouro, o preço) ou `"som": "espada"` (a batalha) no elemento. A `figurinha` com `fila` já marcha, o `documento` já faz o barulho do papel, o `carimbo` e o `impacto` continuam o boom, e o país que muda de lugar, o whoosh. Use pouco: de 5 a 15 sons no vídeo inteiro, nos momentos grandes.
+
 - As pausas: o painel põe a pausa entre as cenas (`pausa_depois`): depois da data que abre uma virada (a cena que termina em vírgula, como "Em 1947,"), depois da pergunta, depois da resposta curta e antes do "Mas". Divida as cenas onde a voz respira.
 
 ### ano

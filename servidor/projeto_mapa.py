@@ -670,6 +670,12 @@ PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_
 VIRADAS = ("mas ", "mas,", "só que ", "porém ")
 
 
+# Tarefa 115k (15/11, depois da comparação: "pode dar push, aplico no próximo vídeo"): a câmera do modo história aproxima
+# 1,2% por segundo enquanto fica no mesmo lugar (o motor mede a tomada). O painel põe no projeto do quadro-chave novo; o
+# vídeo que já tem o projeto pronto monta como estava. Igual a APROXIMACAO_MEDIDA, em motores/mapa/mapa_shorts.py.
+APROXIMACAO_DA_HISTORIA = 0.012
+
+
 def pausas_da_historia(cenas: list) -> None:
     """Põe a pausa do modo história depois de cada cena que pede (a que o Claude escreveu fica)."""
     for cena, seguinte in zip(cenas, cenas[1:]):
@@ -736,8 +742,10 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
     for chave in DO_TAKE:
         projeto.pop(chave, None)
     projeto.pop("historia", None)  # tarefa 115: o modo história é do painel (o canal liga), só no Atlas 2.0
+    projeto.pop("aproximacao", None)  # tarefa 115k: a aproximação também é do painel
     if historia and projeto.get("tema") == "atlas2":
         projeto["historia"] = True
+        projeto["aproximacao"] = APROXIMACAO_DA_HISTORIA
         pausas_da_historia(projeto.get("cenas") or [])  # tarefa 115g
     if take is not None:  # tarefa 100d: o número e o nome do capítulo são os do roteiro; a cena é a que o Claude escolheu
         projeto["capitulos"] = [{"numero": c["numero"], "titulo": c["titulo"], "em": escrito["em"]}

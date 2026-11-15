@@ -41,4 +41,14 @@ A análise usou 7 Shorts baixados em `Curiosidades do mundo em mapas/melhorias`:
   - as pausas entre as cenas (depois da pergunta, da resposta curta e da data com vírgula, e antes do "Mas");
   - a música ficou como está: medida, a deles fica uns 8 dB abaixo da voz nas pausas, igual à nossa;
   - o nosso final fica.
+- [x] **115i. Os sons do modo história** (15/11, "vi que eles tem sons de dinheiro, quando aparece umas moedas"):
+  - medido com a voz separada pelo Demucs: os Shorts deles têm de 2 a 16 efeitos no vídeo inteiro, contra uns 35 por minuto no Atlas 2.0;
+  - no modo, sai o clique de cada coisa que entra e o ding; ficam o boom no impacto, o whoosh quando o país muda de lugar ou a câmera viaja longe, e o nosso final;
+  - entram os sons de época, da Kenney (CC0): as moedas, a marcha (na fila de soldados), o papel (no documento) e a espada.
+- [x] **115j. O ComfyUI mais firme** (15/11, o quadro-chave do vídeo 04 do Lupa falhou no primeiro desenho, com o erro 1450 do Windows):
+  - o ComfyUI liga sem a memória travada (`--disable-pinned-memory`);
+  - rodar de novo o quadro-chave que falhou no desenho reaproveita o projeto do Claude (o mesmo roteiro, sem reprovação) e refaz só os desenhos;
+  - o estilo do desenho de época pede só o assunto (o primeiro teste pôs gente em tudo: o sol virou uma tropa);
+  - o registro das figurinhas anota o estilo de cada desenho, e o de outro estilo é refeito em vez de reaproveitado (o
+    registro antigo, sem o estilo anotado, conta como o 3D de sempre: fora do modo, nada muda).
 - [x] **115h. O SEO do Lupa** no molde deles: título com #Shorts no fim, descrição curta e 4 ou 5 hashtags, sem tags. Os créditos continuam. As pautas a partir dos vídeos deles que mais deram resultado vão para o Wedson escolher (a lista está na conversa de 15/11).

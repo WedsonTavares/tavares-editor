@@ -124,6 +124,12 @@ class ComfyUILocal:
                 and (modelos / "checkpoints" / MODELO).is_file() and (modelos / "background_removal" / RECORTE).is_file())
 
     # ------------------------------------------------------------------ ligar e desligar
+    def comando(self) -> list[str]:
+        """Como o painel liga o ComfyUI. 15/11 (o quadro-chave do vídeo 04 do Lupa): o FLUX não carregou porque o Windows
+        recusou travar 13 GB de memória (erro 1450); sem a memória travada, ele carrega uns segundos mais devagar."""
+        return [str(self.pasta / "python_embeded" / "python.exe"), "-s", "ComfyUI/main.py", "--listen", "127.0.0.1",
+                "--port", str(self.porta), "--disable-auto-launch", "--disable-pinned-memory"]
+
     def _vivo(self) -> bool:
         try:
             with self._abridor.open(self.url + "/system_stats", timeout=2) as r:
@@ -143,9 +149,8 @@ class ComfyUILocal:
             registrar("Ligando o ComfyUI no D: para as figurinhas (uns 30 segundos)...")
             log = open(self.pasta / "tavares-comfyui.log", "a", encoding="utf-8", errors="replace")
             sem_janela = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-            proc = subprocess.Popen([str(self.pasta / "python_embeded" / "python.exe"), "-s", "ComfyUI/main.py", "--listen",
-                                     "127.0.0.1", "--port", str(self.porta), "--disable-auto-launch"], cwd=self.pasta,
-                                    stdout=log, stderr=subprocess.STDOUT, creationflags=sem_janela)
+            proc = subprocess.Popen(self.comando(), cwd=self.pasta, stdout=log, stderr=subprocess.STDOUT,
+                                    creationflags=sem_janela)
             fim = time.monotonic() + LIGAR_EM_S
             while not self._vivo():
                 if proc.poll() is not None or time.monotonic() > fim:

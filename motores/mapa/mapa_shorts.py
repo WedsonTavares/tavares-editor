@@ -4062,8 +4062,9 @@ class Figurinha(Elemento, ComFala):
         self.entra = float(self.s.get('entrada', 0.45))
         semente = zlib.crc32(json.dumps([chave_da_figurinha(self.s), self.cena], default=str).encode())
         self.fase = (semente % 6283) / 1000.0
-        if self.s.get('som', 'pop'):
-            self.sfx.append((self.t0, self.s.get('som', 'pop'), self.s.get('volume', 0.45)))
+        padrao = 'marcha' if getattr(self.mapa, 'historia', False) and self.s.get('fila') else 'pop'  # tarefa 115i
+        if self.s.get('som', padrao):
+            self.sfx.append((self.t0, self.s.get('som', padrao), self.s.get('volume', 0.45)))
         # 13/11 (pedido do Wedson: "raiva, choro, joinha, alegria [...] sem exagero, o suficiente para dar emoção")
         self.emocao = self.s.get('emocao') if self.s.get('emocao') in EMOCOES else None
         self.t_emocao = None
@@ -4462,8 +4463,9 @@ class Documento(Elemento):
 
     def preparar(self):
         self.entra = float(self.s.get('entrada', 0.35))
-        if self.s.get('som', 'faixa'):
-            self.sfx.append((self.t0, self.s.get('som', 'faixa'), self.s.get('volume', 0.5)))
+        padrao = 'papel' if getattr(self.mapa, 'historia', False) else 'faixa'  # tarefa 115i: o barulho do papel
+        if self.s.get('som', padrao):
+            self.sfx.append((self.t0, self.s.get('som', padrao), self.s.get('volume', 0.5)))
 
     def imagem(self):
         k = ('documento', json.dumps(self.s, sort_keys=True, default=str), ESCALA)
@@ -4972,6 +4974,9 @@ class Video:
             die('A primeira cena precisa de "camera": [lon, lat, zoom].')
         # tarefa 88: no Atlas 2.0, a câmera chega e fica (sem o avanço lento), como no Short de referência
         self.empurrao = float(proj.get('empurrao_camera', 0.0 if self.tema == 'atlas2' else 0.035))
+        # tarefa 115k: no modo história, a aproximação lenta da tomada (as cenas seguidas no mesmo lugar), como nos Shorts
+        # do Isso Virou História; "aproximacao" no projeto (por segundo) muda, e 0 desliga
+        self.aproximacao_por_s = float(proj.get('aproximacao', APROXIMACAO_DA_HISTORIA if self.historia else 0.0))
         # tarefa 93: no Atlas 2.0 o globo não tem borda, e a câmera vai até o zoom que o painel aceita (0,95), o mesmo do
         # globo da viagem; no mapa plano, abaixo de 1 apareceria a borda do mapa
         self.zoom_minimo = 0.95 if self.tema == 'atlas2' else 1.0
@@ -5003,7 +5008,8 @@ class Video:
                 origem, plano = (float(g['de'][0]), float(g['de'][1]), None), False
             elif i > 0:
                 anterior = self.cams[i - 1]
-                origem, plano = (anterior[0], anterior[1], anterior[2] * (1 + self.empurrao)), True
+                origem, plano = (anterior[0], anterior[1], anterior[2] * (1 + self.empurrao)
+                                 * self.aproximacao(i - 1, linha.inicio[cid])), True
             else:  # abertura sem "de": a Terra vista um pouco a oeste e mais perto do equador, para girar até o lugar
                 origem, plano = (alvo[0] - 70.0, alvo[1] * 0.35, None), False
             t0 = linha.inicio[cid]
@@ -5164,7 +5170,31 @@ class Video:
 
     def fim_da_cena(self, j):
         lon, lat, z = self.cams[j]
-        return (lon, lat, z * (1 + self.empurrao))
+        return (lon, lat, z * (1 + self.empurrao) * self.aproximacao(j, self.L.fim_cena(self.L.ordem[j])))
+
+    def inicio_da_tomada(self, i):
+        """Tarefa 115k: quando a câmera chega ao lugar da cena i e para (o começo da tomada: a primeira das cenas seguidas
+        com a mesma câmera, depois da viagem ou do globo dela)."""
+        ordem, j = self.L.ordem, i
+        while j > 0 and self.cams[j - 1] == self.cams[i] and ordem[j] not in self.globos:
+            j -= 1
+        cid = ordem[j]
+        g = self.globos.get(cid)
+        if g:
+            return g['t0'] + g['dur']
+        T0 = self.partida.get(j, self.L.inicio[cid])
+        if j == 0:
+            return T0
+        viagem = self.viagens.get(j)
+        return T0 + (viagem['dur'] if viagem else float(self.proj['cenas'][j].get('transicao', 0.9)))
+
+    def aproximacao(self, i, t):
+        """Tarefa 115k: o quanto a câmera da cena i já aproximou no instante t (1 = nada), devagar e sempre para a frente,
+        da chegada ao lugar até a câmera sair dele (no máximo APROXIMACAO_MAXIMA)."""
+        if not self.aproximacao_por_s:
+            return 1.0
+        passou = clamp(t - self.inicio_da_tomada(i), 0.0, 1e9)
+        return 1.0 + min(APROXIMACAO_MAXIMA, self.aproximacao_por_s * passou)
 
     def inicio_da_viagem(self, i):
         """De onde sai a viagem da cena i: o fim da linha seguida, o fim da cena anterior ou, na primeira cena de um take
@@ -5371,7 +5401,7 @@ class Video:
                 i = j
         def fim(j):  # estado no fim da cena j
             lon, lat, z = self.cams[j]
-            return (lon, lat, z * (1 + self.empurrao))
+            return (lon, lat, z * (1 + self.empurrao) * self.aproximacao(j, L.fim_cena(ordem[j])))  # tarefa 115k
         alvo = self.cams[i]
         T0 = self.partida.get(i, L.inicio[ordem[i]]); T1 = L.fim_cena(ordem[i])  # tarefa 65: a viagem sai quando a linha acaba
         viagem = self.viagens.get(i)
@@ -5382,6 +5412,8 @@ class Video:
             ini = self.camera_inicial  # tarefa 99: o take começa onde o anterior parou
         else:
             ini = self.ini_forcado.get(i) or fim(i - 1)  # tarefa 62: depois da linha seguida, a viagem sai do fim dela
+            if self.aproximacao_por_s and self.cams[i - 1] == alvo and i not in self.ini_forcado:
+                ini = alvo  # tarefa 115k: a cena no mesmo lugar continua a aproximação da tomada, sem viagem
         if t < T0 + dur_tr and ini != alvo:
             k = ease_in_out((t - T0) / dur_tr)
             # zoom em escala log, afastando no meio da viagem (no Atlas, mais, conforme a distância)
@@ -5391,7 +5423,7 @@ class Video:
             return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(self.zoom_minimo, z))
         base_t = T0 + (dur_tr if ini != alvo else 0)
         k = clamp((t - base_t) / max(0.1, T1 - base_t))
-        return (alvo[0], alvo[1], max(self.zoom_minimo, alvo[2] * (1 + self.empurrao * k)))
+        return (alvo[0], alvo[1], max(self.zoom_minimo, alvo[2] * (1 + self.empurrao * k) * self.aproximacao(i, t)))
 
     def camadas_mapa(self, t):
         fixas, fades = [], []
@@ -5698,8 +5730,15 @@ class Video:
 # várias versões de cada que se revezam. Os efeitos colados (menos de 0,12 s) viram um só, o mais importante, e o mesmo
 # tipo não repete em menos de 0,3 s (o vídeo do Karl tinha cinco whooshes juntos aos 16,2 s, que somavam e estouravam).
 SONS_DO_ATLAS = os.path.join(ASSETS, 'sfx', 'atlas')
-GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8, 'curtir': 0.55}
-PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'curtir': 2, 'ding': 2, 'clique': 1, 'velho': 0}
+GANHO_DO_ATLAS = {'clique': 0.55, 'ding': 0.45, 'whoosh': 0.5, 'riser': 0.5, 'boom': 0.8, 'curtir': 0.55,
+                  'moedas': 0.55, 'marcha': 0.5, 'papel': 0.55, 'espada': 0.5}  # tarefa 115i: os sons de época
+PRIORIDADE_DO_SOM = {'boom': 5, 'riser': 4, 'whoosh': 3, 'curtir': 2, 'ding': 2, 'clique': 1, 'velho': 0,
+                     'moedas': 3, 'marcha': 3, 'papel': 3, 'espada': 3}
+# Tarefa 115i (pedido do Wedson em 15/11: "vi que eles tem sons de dinheiro, quando aparece umas moedas"): no modo
+# história, o som é o do Isso Virou História. Medido nos Shorts deles, com a voz separada pelo Demucs: de 2 a 16 efeitos no
+# vídeo inteiro, nos momentos grandes (a passagem de cena, o impacto) e no som da coisa que aparece; o Atlas 2.0 põe uns 35
+# por minuto (o clique em tudo o que entra). Os sons de época são do pacote RPG Audio da Kenney (CC0; ver LICENCA.txt).
+SONS_DE_EPOCA = ('moedas', 'marcha', 'papel', 'espada')
 COLADO_S, MESMO_SOM_S = 0.12, 0.3
 CLIQUE_A_CADA_S = 1.2     # tarefa 91: no Atlas 2.0, o clique só toca a esse tanto do som anterior (poucos efeitos)
 BOOM_A_CADA_S, DING_NO_MAXIMO, DING_A_CADA_S = 6.0, 2, 8.0
@@ -5717,6 +5756,14 @@ def duracao_do_som(nome):
         with wave.open(os.path.join(ASSETS, 'sfx', nome + '.wav')) as w:
             _DURACOES[nome] = w.getnframes() / w.getframerate()
     return _DURACOES[nome]
+
+# Tarefa 115k (pedido do Wedson em 15/11: "sim se vc me garantir antes que melhora a qualidade final"): a câmera dos Shorts
+# do Isso Virou História, medida nos 7 baixados (pontos do mapa casados entre um quadro e o seguinte): parada uns 49% do
+# tempo, aproximando devagar uns 36% (2% de zoom por segundo, na mediana) e quase sem corte seco. No modo história, a
+# câmera pode aproximar 1,2% por segundo enquanto fica no mesmo lugar, até 25% a mais; a viagem seguinte sai de onde ela
+# parou. Fica desligada (0) até o Wedson aprovar a comparação; o projeto com "aproximacao" já usa.
+APROXIMACAO_DA_HISTORIA, APROXIMACAO_MAXIMA = 0.0, 0.25
+APROXIMACAO_MEDIDA = 0.012  # a taxa proposta, por segundo
 
 def sons_de(tipo):
     """As versões de um tipo de som do Atlas ('atlas/clique/01', ...), com a duração de cada."""
@@ -5762,20 +5809,41 @@ def tipo_do_som(e, t, nome):
         return 'clique' if nome == 'pop' else 'whoosh'
     return 'boom' if perigo(e.s) else 'clique'
 
+def som_da_historia(e, t, nome, primeiro):
+    """Tarefa 115i: o som do modo história para um efeito que o elemento pediu, ou None. Sem o clique de cada coisa que
+    entra nem o ding: o som de época da coisa ("som": "moedas", "marcha", "papel" ou "espada", na entrada dela), o boom
+    no impacto e no perigo, o whoosh quando o país muda de lugar e o nosso final (o like e o sino)."""
+    tipo, pedido = e.s['tipo'], e.s.get('som')
+    if nome in SONS_DE_EPOCA:
+        return nome
+    if pedido in SONS_DE_EPOCA:
+        return pedido if primeiro else None
+    if tipo == 'curtir' and nome == 'tique':
+        return 'curtir'
+    if nome in ('tique', 'mar', 'sino'):
+        return 'velho'
+    if tipo in ('carimbo', 'impacto'):
+        return 'boom'
+    if tipo == 'pintar' and abs(t - e.t0) >= 1e-6:
+        evento = next((ev for ev, te in e.eventos if abs(te - t) < 1e-6), {})
+        return 'whoosh' if evento.get('tipo') == 'mover' else None
+    return 'boom' if perigo(e.s) else None
+
 def sons_do_mapa(v):
     ev = []  # (instante, tipo, detalhes)
+    historia = getattr(v, 'historia', False)  # tarefa 115i
     for e in v.elems:
-        for t, nome, ganho in e.sfx:
+        for n_som, (t, nome, ganho) in enumerate(e.sfx):
             if t is None:
                 continue
-            tipo = tipo_do_som(e, t, nome)
+            tipo = som_da_historia(e, t, nome, n_som == 0) if historia else tipo_do_som(e, t, nome)
             if tipo:
                 det = {'nome': nome, 'ganho': ganho}
                 if tipo == 'whoosh':  # o painel que entra é rápido; o país que muda de lugar dura o que o movimento dura
                     movimento = next((ev for ev, te in e.eventos if abs(te - t) < 1e-6), None) if e.s['tipo'] == 'pintar' else None
                     det['dur'] = float(movimento.get('dur', 1.6)) if movimento else 0.6
                 ev.append((t, tipo, det))
-        if e.s['tipo'] == 'rotulo':  # o rótulo (o nome do lugar) entrava mudo; no GeoGlobeTales, ele entra com o clique
+        if e.s['tipo'] == 'rotulo' and not historia:  # o rótulo entrava mudo; no GeoGlobeTales, entra com o clique
             ev.append((e.t0, 'ding' if e.s.get('bandeira') or e.s.get('alfinete') else 'clique', {}))
     for i, viagem in v.viagens.items():
         cid = v.L.ordem[i]

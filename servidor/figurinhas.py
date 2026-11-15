@@ -28,8 +28,11 @@ GERADAS_NO_MAXIMO = 12
 ESTILO_DAS_FIGURINHAS = "cute 3D cartoon render, vibrant colors, soft studio lighting, plain white background"
 # Tarefa 115f (pedido do Wedson em 15/11: os desenhos de época no lugar dos bonecos fofos): no modo história do Atlas 2.0,
 # o acabamento dos soldados, dos navios e dos objetos do Isso Virou História, a ilustração 2D pintada à mão
-ESTILO_DA_HISTORIA = ("detailed historical illustration, hand-painted 2D strategy game art, period-accurate clothing and "
-                      "objects, muted natural colors, clean silhouette, full body, plain white background")
+# 15/11, o primeiro teste (o quadro-chave do vídeo 04 do Lupa): "roupas de época" e "corpo inteiro" no estilo faziam o FLUX
+# pôr gente em tudo (o sol virou uma tropa; a ampulheta veio com dois monges). O estilo pede só o assunto descrito.
+ESTILO_DA_HISTORIA = ("detailed historical illustration, hand-painted 2D strategy game art, period-accurate, muted natural "
+                      "colors, clean silhouette, only the described subject and nothing else, no extra people, "
+                      "plain white background")
 
 
 def pedido_do_desenho(gerar: str, historia: bool = False) -> str:
@@ -83,9 +86,12 @@ def _nome_local(k: str, extensao: str) -> str:
     return f"{base}-{zlib.crc32(k.encode()):08x}{extensao}"
 
 
-def _pronta(pasta: Path, item: dict | None, no: dict) -> bool:
-    """Já preparada: o arquivo existe e, na figurinha da foto, o recorte também."""
+def _pronta(pasta: Path, item: dict | None, no: dict, estilo: str = ESTILO_DAS_FIGURINHAS) -> bool:
+    """Já preparada: o arquivo existe e, na figurinha da foto, o recorte também. O desenho de outro estilo não vale
+    (15/11: o registro antigo, sem o estilo anotado, é o 3D de sempre)."""
     if not item or not (pasta / PASTA / item.get("arquivo", "-")).is_file():
+        return False
+    if no.get("gerar") and item.get("estilo", ESTILO_DAS_FIGURINHAS) != estilo:
         return False
     return not (no.get("tipo") == "figurinha" and not no.get("gerar") and item.get("arquivo") == item.get("original"))
 
@@ -115,7 +121,8 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, histo
     """Deixa em figurinhas/ o que o projeto pede. Devolve os problemas, para a IA corrigir na mesma sessão. "historia":
     o canal no modo história do Atlas 2.0 (tarefa 115f: o desenho sai como ilustração de época)."""
     registro = ler_registro(pasta)
-    faltam = [no for no in no_projeto(projeto) if not _pronta(pasta, registro.get(chave(no)), no)]
+    estilo = ESTILO_DA_HISTORIA if historia else ESTILO_DAS_FIGURINHAS
+    faltam = [no for no in no_projeto(projeto) if not _pronta(pasta, registro.get(chave(no)), no, estilo)]
     if not faltam:
         return []
     desenhos = {chave(no) for no in no_projeto(projeto) if no.get("gerar")}
@@ -148,8 +155,8 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, histo
                     pedido = pedido_do_desenho(no["gerar"], historia)
                     arquivo = _nome_local(k, ".png")
                     comfy.gerar(pedido, semente=zlib.crc32(k.encode())).save(pasta / PASTA / arquivo)
-                    registro[k] = {"arquivo": arquivo, "pedido": no["gerar"], "modelo": "FLUX.1 schnell (Apache 2.0), recortado "
-                                   "pelo BiRefNet (MIT)"}
+                    registro[k] = {"arquivo": arquivo, "pedido": no["gerar"], "estilo": estilo,
+                                   "modelo": "FLUX.1 schnell (Apache 2.0), recortado pelo BiRefNet (MIT)"}
                 else:
                     foto, credito = fotos[k]
                     original = _nome_local(k, ".jpg")

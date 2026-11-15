@@ -408,3 +408,102 @@ def test_o_titulo_comprido_do_documento_cabe_na_folha(m, tmp_path):
     _, xt = np.nonzero(tinta)
 
     assert xt.min() > x0 + (x1 - x0) * 0.04 and xt.max() < x1 - (x1 - x0) * 0.04  # a margem do papel fica livre
+
+
+# ----------------------------------------------------------------- 115i: os sons do modo história
+def video_com_sons(m, tmp_path, historia):
+    """Um Short com o que dá som no Atlas 2.0: o país pintado, o rótulo, o contador, a fila de soldados, o documento, as
+    moedas, o carimbo e duas viagens da câmera."""
+    elementos = [
+        {"tipo": "pintar", "paises": ["Espanha"], "cor": "#e8b92e", "em": "S01", "fica": True},
+        {"tipo": "rotulo", "texto": "Madri", "pos": [-3.7, 40.4], "em": "S01"},
+        {"tipo": "contador", "valor": 100000, "legenda": "toneladas de grãos", "em": "S01"},
+        {"tipo": "figurinha", "gerar": "a prussian grenadier", "fila": 5, "pos": {"x": 540, "y": 1100}, "em": "S01"}]
+    v = video_com_desenhos(m, tmp_path, elementos, nome=f"sons_{historia}")
+    p = dict(v.proj)
+    p["cenas"] = [dict(p["cenas"][0], elementos=elementos),
+                  {"id": "S02", "texto": "Franco cobrou caro: grãos, combustível e armas.", "camera": [-3.5, 40.0, 2.4],
+                   "elementos": [{"tipo": "figurinha", "gerar": "a prussian grenadier", "som": "moedas",
+                                  "pos": {"x": 540, "y": 900}, "em": "S02"},
+                                 {"tipo": "documento", "titulo": "Lei nº 46", "pos": {"x": 300, "y": 760},
+                                  "em": "S02:combustível"}]},
+                  {"id": "S03", "texto": "Mas Hitler não aceitou o preço.", "camera": [10.0, 51.0, 1.4],
+                   "elementos": [{"tipo": "carimbo", "texto": "RECUSADO", "em": "S03"}]}]
+    if not historia:
+        p.pop("historia", None)
+    return m.Video(p, m.Linha(p, v.L.pasta, teste=True))
+
+
+def sons(v):
+    return [s[1] for s in v.sfx()]
+
+
+def test_o_modo_historia_tira_o_clique_de_cada_coisa_e_o_ding(m, tmp_path):
+    """Medido nos Shorts deles (a voz separada pelo Demucs): de 2 a 16 efeitos no vídeo inteiro, nos momentos grandes;
+    o Atlas 2.0 põe uns 35 por minuto (o clique em tudo o que entra)."""
+    sem, com = video_com_sons(m, tmp_path, False), video_com_sons(m, tmp_path, True)
+
+    assert any("/clique/" in s for s in sons(sem))
+    assert not any("/clique/" in s or "/ding/" in s for s in sons(com))
+    assert len(sons(com)) < len(sons(sem))
+
+
+def test_a_coisa_que_entra_tem_o_som_dela(m, tmp_path):
+    """As moedas que aparecem tilintam, a fila marcha, o documento faz o barulho do papel; o impacto continua o boom."""
+    com = sons(video_com_sons(m, tmp_path, True))
+
+    for som in ("/moedas/", "/marcha/", "/papel/", "/boom/"):
+        assert any(som in s for s in com), (som, com)
+
+
+def test_o_som_de_epoca_so_vale_no_modo(m, tmp_path):
+    sem = sons(video_com_sons(m, tmp_path, False))
+
+    assert not any(s for s in sem if any(x in s for x in ("/moedas/", "/marcha/", "/papel/", "/espada/")))
+
+
+# ----------------------------------------------------------------- 115k: a câmera que aproxima devagar
+def video_de_tomadas(m, tmp_path, historia):
+    """Três cenas no mesmo enquadramento (uma tomada) e uma quarta em outro lugar."""
+    cenas = [{"id": "S01", "texto": "Em 1940, a França caiu, e Hitler olhou para o sul.", "camera": [-3.5, 40.0, 1.9]},
+             {"id": "S02", "texto": "Franco se ofereceu para entrar na guerra.", "elementos": []},
+             {"id": "S03", "texto": "Mas cobrou um preço alto pelo apoio.", "elementos": []},
+             {"id": "S04", "texto": "Em Berlim, ninguém gostou da conta.", "camera": [13.4, 52.5, 2.2], "elementos": []}]
+    for c in cenas:
+        c.setdefault("elementos", [])
+    p = {"titulo": "Tomadas", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": False, "tema": "atlas2", "cenas": cenas}
+    if historia:
+        p.update(historia=True, aproximacao=m.APROXIMACAO_MEDIDA)
+    pasta = tmp_path / f"tomadas_{historia}"
+    pasta.mkdir(exist_ok=True)
+    return m.Video(p, m.Linha(p, str(pasta), teste=True))
+
+
+def test_a_camera_aproxima_devagar_e_nao_volta_entre_as_cenas(m, tmp_path):
+    """Medido nos 7 Shorts deles: a câmera aproxima devagar (uns 2% de zoom por segundo) em boa parte do tempo, e quase
+    não corta. A aproximação é da tomada inteira (as cenas seguidas no mesmo lugar): o empurrão antigo, cena a cena,
+    voltava para trás no começo de cada cena (o vai e vem que a demonstração de 15/11 mostrou)."""
+    v = video_de_tomadas(m, tmp_path, True)
+    fim = v.L.inicio["S04"] - 0.05
+    tempos = [i * 0.05 for i in range(int(fim / 0.05))]
+    zooms = [v.camera(t)[2] for t in tempos]
+
+    assert all(b >= a - 1e-9 for a, b in zip(zooms, zooms[1:]))  # nunca volta
+    assert zooms[-1] / zooms[0] > 1 + 0.008 * fim  # aproximou de verdade (perto de 1,2% por segundo)
+    assert max(b / a for a, b in zip(zooms, zooms[1:])) < 1.002  # devagar, sem salto
+
+
+def test_sem_o_modo_a_camera_do_atlas_2_fica_parada(m, tmp_path):
+    assert m.APROXIMACAO_DA_HISTORIA == 0.0  # desligada até o Wedson aprovar a comparação (15/11)
+    v = video_de_tomadas(m, tmp_path, False)
+    zooms = {round(v.camera(t)[2], 6) for t in (0.5, 2.0, 4.0, v.L.inicio["S03"] + 0.5)}
+
+    assert len(zooms) == 1
+
+
+def test_a_viagem_sai_de_onde_a_aproximacao_parou(m, tmp_path):
+    v = video_de_tomadas(m, tmp_path, True)
+    passos = [v.camera(v.L.inicio["S04"] - 0.6 + i / 60)[2] for i in range(120)]
+
+    assert max(abs(b / a - 1) for a, b in zip(passos, passos[1:])) < 0.03  # a viagem começa sem pulo de zoom

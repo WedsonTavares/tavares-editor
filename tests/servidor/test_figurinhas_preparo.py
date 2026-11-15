@@ -155,3 +155,76 @@ def test_a_memoria_conta_o_que_a_paginacao_ainda_pode_crescer():
     assert folga_da_paginacao(no_c, 16 * GB, lambda d: 10 * GB) == 8 * GB    # o disco quase cheio limita
     assert folga_da_paginacao([r"?:\pagefile.sys"], 16 * GB, lambda d: 124 * GB) == 0  # a do Windows: incerta, não conta
     assert folga_da_paginacao([r"C:\pagefile.sys 0 0"], 16 * GB, lambda d: 124 * GB) == 0
+
+
+def test_o_comfyui_liga_sem_travar_a_memoria(tmp_path):
+    """15/11, o quadro-chave do vídeo 04 do Lupa: o FLUX não carregou, porque o Windows recusou travar 13 GB de memória
+    (erro 1450, "recursos insuficientes"). Sem a memória travada, o modelo carrega uns segundos mais devagar e não
+    depende dela."""
+    from servidor.comfyui import ComfyUILocal
+
+    comando = ComfyUILocal(tmp_path).comando()
+
+    assert "--disable-pinned-memory" in comando and "--disable-auto-launch" in comando
+    assert comando[-2:] != ["--port", "8188"] or "--listen" in comando  # o resto continua igual
+
+
+PEDIDO_DO_QUADRO_CHAVE = "Você está na pasta de um vídeo do painel Tavares Editor (Fábrica de Vídeos Dark), estilo mapa."
+
+
+def test_rodar_de_novo_depois_da_falha_do_comfyui_reaproveita_o_projeto(tmp_path):
+    """15/11, o mesmo quadro-chave: o projeto do Claude ficou pronto e o ComfyUI falhou no primeiro desenho. Rodar de novo
+    pedia o projeto inteiro ao Claude outra vez (mais uns minutos do limite da conta). Com o mesmo roteiro e sem
+    reprovação, o painel reaproveita o projeto e refaz só os desenhos."""
+    projeto = projeto_com({"tipo": "figurinha", "gerar": PIMENTA, "pos": {"x": 540, "y": 900}})
+    claude = ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto)
+    comfy = ComfyUIFalso(sem_memoria=True)
+    app, *_ = montar(tmp_path, claude=claude, motores=MotorFalso(), comfyui=comfy)
+    with cliente(app) as c:
+        perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio")}).json()
+        nicho = c.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": "Geografia"}).json()
+        from tests.servidor.test_fila_e_roteiro import CANAL, criar_video, rodar_roteiro
+        canal = c.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+        c.put(f"/api/canais/{canal['id']}/tema-do-mapa", json={"tema": "atlas"})
+        video = criar_video(c, canal)
+        rodar_roteiro(c, video)
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        falha = esperar(c, video, 7, "falhou")
+        pedidos_antes = sum(PEDIDO_DO_QUADRO_CHAVE in ch.texto for ch in claude.chamadas)
+        comfy.sem_memoria = False  # o Wedson liberou memória
+        c.post(f"/api/etapas/{falha['id']}/rodar")
+        esperar(c, video, 7, "esperando_aprovacao")
+
+    assert pedidos_antes == 1
+    assert sum(PEDIDO_DO_QUADRO_CHAVE in ch.texto for ch in claude.chamadas) == 1  # o projeto não foi pedido de novo
+    assert [ch[0] for ch in comfy.chamadas] == ["liga", "gerar", "desliga"]  # e o desenho saiu desta vez
+
+
+def test_com_o_roteiro_novo_o_projeto_guardado_nao_vale(tmp_path):
+    """O projeto guardado é do roteiro de antes: se o roteiro mudou (ou o quadro-chave foi reprovado com comentário),
+    o Claude faz o projeto de novo."""
+    from servidor.etapas import PROJETO_SEM_DESENHOS
+    projeto = projeto_com({"tipo": "figurinha", "gerar": PIMENTA, "pos": {"x": 540, "y": 900}})
+    claude = ClaudeFalso(cenarios=["escreve", "projeto"], projeto=projeto)
+    comfy = ComfyUIFalso(sem_memoria=True)
+    app, *_ = montar(tmp_path, claude=claude, motores=MotorFalso(), comfyui=comfy)
+    with cliente(app) as c:
+        perfil = c.post("/api/perfis", json={"nome": "Wedson", "pasta_estudio": str(tmp_path / "estudio")}).json()
+        nicho = c.post(f"/api/perfis/{perfil['id']}/nichos", json={"nome": "Geografia"}).json()
+        from tests.servidor.test_fila_e_roteiro import CANAL, criar_video, rodar_roteiro
+        canal = c.post(f"/api/nichos/{nicho['id']}/canais", json=CANAL).json()
+        c.put(f"/api/canais/{canal['id']}/tema-do-mapa", json={"tema": "atlas"})
+        video = criar_video(c, canal)
+        rodar_roteiro(c, video)
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        falha = esperar(c, video, 7, "falhou")
+        pasta = Path(video["pasta"])
+        assert (pasta / PROJETO_SEM_DESENHOS).exists()
+        roteiro = pasta / "roteiro.md"
+        roteiro.write_text(roteiro.read_text(encoding="utf-8") + "\nUma fala nova no fim.\n", encoding="utf-8")
+        comfy.sem_memoria = False
+        c.post(f"/api/etapas/{falha['id']}/rodar")
+        esperar(c, video, 7, "esperando_aprovacao")
+
+    assert sum(PEDIDO_DO_QUADRO_CHAVE in ch.texto for ch in claude.chamadas) == 2
+    assert not (pasta / PROJETO_SEM_DESENHOS).exists()
