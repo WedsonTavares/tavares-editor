@@ -135,13 +135,35 @@ class VoiceStudioFalso:
         lido = arquivo.with_suffix(".lido.txt")
         return lido.read_text(encoding="utf-8") if lido.exists() else ""
 
-    def transcrever_palavras(self, arquivo: Path) -> dict:
-        """Tarefa 20: as falas do meu material, com o tempo de cada palavra (sempre a mesma frase de mentira)."""
+    idiomas_transcritos: list = field(default_factory=list)  # tarefa 119: o idioma de cada transcrição do material
+    sinteses: list = field(default_factory=list)             # tarefa 119: (voz, texto, idioma) de cada fala narrada
+
+    def transcrever_palavras(self, arquivo: Path, idioma: str = "pt") -> dict:
+        """Tarefa 20: as falas do meu material, com o tempo de cada palavra (sempre a mesma frase de mentira; em inglês,
+        a da versão em inglês, tarefa 119)."""
         from servidor.voicestudio import VoiceStudioFechado
         if not self.ligado:
             raise VoiceStudioFechado()
+        self.idiomas_transcritos.append(idioma)
+        if idioma == "en":
+            palavras = [("I", 0.3, 0.4), ("just", 0.4, 0.6), ("landed", 0.6, 1.0), ("in", 1.0, 1.1), ("Rome.", 1.1, 1.6)]
+            return {"texto": "I just landed in Rome.", "palavras": [{"palavra": p, "inicio": i, "fim": f} for p, i, f in palavras]}
         palavras = [("Cheguei", 0.2, 0.6), ("em", 0.6, 0.7), ("Roma", 0.7, 1.1), ("hoje.", 1.1, 1.5)]
         return {"texto": "Cheguei em Roma hoje.", "palavras": [{"palavra": p, "inicio": i, "fim": f} for p, i, f in palavras]}
+
+    def sintetizar(self, voz_id: str, texto: str, idioma: str) -> bytes:
+        """Tarefa 119: a fala narrada (um WAV mudo de 2 s: a transcrição de mentira diz as palavras e o tempo)."""
+        import io
+        import wave
+        from servidor.voicestudio import VoiceStudioFechado
+        if not self.ligado:
+            raise VoiceStudioFechado()
+        self.sinteses.append((voz_id, texto, idioma))
+        saida = io.BytesIO()
+        with wave.open(saida, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(b"\x00\x00" * 16000)
+        return saida.getvalue()
 
 
 PERGUNTAS = {"perguntas": [
@@ -568,6 +590,28 @@ class ClaudeFalso:
             with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
                 f.write("\n- Decupagem feita.\n")
             return ResultadoClaude(ok=True, sessao="sessao-decupagem")
+        if cenario.startswith("versao_em_ingles"):  # tarefa 119: o roteirista americano adapta cada trecho
+            original = json.loads((pedido.pasta / "roteiro-de-edicao-do-original.json").read_text(encoding="utf-8"))
+            fala = "I just touched down in Rome." if cenario == "versao_em_ingles_corrige" else "I just landed in Rome."
+            trechos = [{"id": t["id"], "fala": fala if t["arquivo"].startswith("audios/") else "",
+                        "em_portugues": "Acabei de chegar em Roma." if t["arquivo"].startswith("audios/") else "",
+                        "por_que": "\"hoje\" sai: o americano conta a chegada no presente",
+                        "textos": [{"texto": "ROME, DAY 1", "destaque": "DAY 1"} for _ in t.get("textos", [])]}
+                       for t in original["trechos"]]
+            dados = {"titulo": "My trip to Rome", "serve": cenario != "versao_em_ingles_nao_serve",
+                     "por_que_nao": "o vídeo compara o preço com o salário mínimo do Brasil", "trechos": trechos}
+            if cenario == "versao_em_ingles_pula":
+                dados["trechos"] = trechos[1:]
+            (pedido.pasta / "versao-em-ingles.json").write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+            with open(pedido.pasta / "CONTEXTO.md", "a", encoding="utf-8") as f:
+                f.write("\n- Versão em inglês escrita.\n")
+            return ResultadoClaude(ok=True, sessao="sessao-versao")
+        if cenario in ("revisao_aprovada", "revisao_reprova"):  # tarefa 119: o revisor americano, numa conversa à parte
+            pontos = [] if cenario == "revisao_aprovada" else [
+                {"trecho": "T01", "problema": "soa traduzido: o americano diz que chegou de avião", "sugestao": "I just touched down in Rome."}]
+            (pedido.pasta / "revisao-americana.json").write_text(json.dumps(
+                {"aprovado": cenario == "revisao_aprovada", "pontos": pontos}, ensure_ascii=False), encoding="utf-8")
+            return ResultadoClaude(ok=True, sessao="sessao-revisor")
         if cenario == "responde":  # a Conversa: responde lendo os arquivos, sem mudar nada
             return ResultadoClaude(ok=True, sessao="sessao-conversa",
                                    texto=self.resposta or "O gancho usa o número 1.000 navios no primeiro segundo.")

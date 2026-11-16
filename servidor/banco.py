@@ -132,7 +132,9 @@ class Banco:
                            ("tipo_imagem", "TEXT"),  # tarefa 14: pintura, gravura ou foto (a trava do documentário)
                            ("tema_mapa", "TEXT"),    # tarefa 53: pergaminho (o padrão) ou satélite
                            ("duracao_short", "INTEGER"),  # tarefa 58: 60 (o padrão) ou 90 segundos
-                           ("historia", "INTEGER")],  # tarefa 115: o modo história do Atlas 2.0 (o molde do Isso Virou História)
+                           ("historia", "INTEGER"),  # tarefa 115: o modo história do Atlas 2.0 (o molde do Isso Virou História)
+                           # tarefa 119: o canal irmão em inglês ("en"; vazio: o português de sempre) e o canal brasileiro dele
+                           ("idioma", "TEXT"), ("irmao_id", "INTEGER")],
                  "etapa": [("retomar", "INTEGER NOT NULL DEFAULT 0")], "pesquisa": [("nicho_id", "INTEGER")],
                  "nicho": [("adotada", "INTEGER NOT NULL DEFAULT 0")],
                  # tarefa 24: o corte vertical filho e a versão de gancho. O filho vertical de um Longo tem formato próprio.

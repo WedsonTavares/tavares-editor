@@ -24,7 +24,7 @@ from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contex
                       marca_dagua, material, mensagens,
                       metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
-                      sobras, takes, tempo_de_fala, troca_de_fala, uso_da_ia)
+                      sobras, takes, tempo_de_fala, troca_de_fala, uso_da_ia, versao_em_ingles)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -1709,7 +1709,7 @@ class Etapas:
         hashtags = "três hashtags do assunto, a primeira com a palavra-chave (junta e sem acento, como #panteao)"  # tarefa 51
         extra = (f"\n- Formato Vertical: termine a descrição com #shorts e {hashtags}." if video["formato"] == "vertical"
                  else f"\n- Formato Longo: inclua os capítulos (00:00 Título) a partir d{capitulos} e termine a descrição com "
-                      f"{hashtags}.") + extra_do_gancho
+                      f"{hashtags}.") + extra_do_gancho + versao_em_ingles.extra_do_pacote(video)  # tarefa 119
         if em_modo_historia(video) and video["formato"] == "vertical":  # tarefa 115h
             extra += SEO_DA_HISTORIA
         if (pasta / "descricao_final.txt").exists():  # o motor do documentário já mediu os capítulos no vídeo
@@ -1839,6 +1839,8 @@ class Etapas:
     def _pesquisar_seo(self, video: dict, registrar) -> dict:
         """A pesquisa de palavras-chave, a partir dos nomes da pauta e do roteiro (o assunto), e não só do título de
         trabalho: no vídeo 15, "Panteão" estava na pauta e fora do título, e a pesquisa nunca buscou o nome."""
+        if versao_em_ingles.e_versao(video):  # tarefa 119: a versão em inglês pesquisa no YouTube dos EUA
+            return versao_em_ingles.pesquisar_seo(self, video, registrar)
         pasta = Path(video["pasta"])
         assunto = "\n".join(arq.read_text(encoding="utf-8", errors="replace")
                             for arq in (pasta / pautas.PAUTA_DO_VIDEO, pasta / "roteiro.md") if arq.is_file())
@@ -2183,6 +2185,8 @@ class Etapas:
     def _executar_decupagem(self, etapa: dict, video: dict, registrar) -> str | None:
         """O Claude lê as transcrições da 6M e a skill do canal e escreve o roteiro de edição: o que fica, o que sai e por
         quê, a ordem e as cenas de apoio. O painel confere pelo esquema do motor de edição e pelo formato do canal."""
+        if versao_em_ingles.e_versao(video):  # tarefa 119: na versão em inglês, a 7M é a adaptação da decupagem do original
+            return versao_em_ingles.executar_adaptacao(self, etapa, video, registrar)
         pasta = Path(video["pasta"])
         itens = material.listar(pasta)
         if not itens or not all(i["medido"] for i in itens):
@@ -2361,6 +2365,7 @@ class Etapas:
         texto = (PEDIDOS / "ajustes-material.md").read_text(encoding="utf-8").format(
             quem=video["perfil_nome"], canal=video["canal_nome"], titulo=video["titulo"], comentario=etapa["comentario"],
             momento=momento, contexto_canal=self._contexto_do_canal(video), referencia=REFERENCIA_DA_EDICAO.read_text(encoding="utf-8"))
+        texto += versao_em_ingles.regra_dos_ajustes(video)  # tarefa 119: na versão em inglês, os cartões ficam em inglês
         marca = contexto.marca(pasta)
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:

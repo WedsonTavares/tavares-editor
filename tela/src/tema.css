@@ -572,6 +572,17 @@ details summary { cursor: pointer; color: var(--texto-2); font-size: 12px; paddi
 .versoes-de-gancho .linha { align-items: flex-start; }
 .versoes-de-gancho .dica { flex: 1 1 260px; margin: 0; }
 
+/* tarefa 119: o canal em inglês e a versão em inglês do vídeo */
+.versao-em-ingles { display: grid; gap: 8px; margin-top: 12px; }
+.versao-em-ingles h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 600; color: var(--texto-2); }
+.versao-em-ingles .linha { align-items: flex-start; }
+.versao-em-ingles .linha > .dica { flex: 1 1 260px; margin: 0; }
+.versao-em-ingles .formulario-ingles { display: grid; gap: 8px; max-width: 420px; }
+.versao-em-ingles .formulario-ingles label { display: grid; gap: 4px; }
+.versao-em-ingles .lado-a-lado td { vertical-align: top; }
+.versao-em-ingles .pontos-em-aberto { border: 1px solid var(--borda); border-radius: var(--raio); padding: 8px 10px; }
+.versao-em-ingles .pontos-em-aberto ul { margin: 4px 0 0; padding-left: 18px; }
+
 /* tarefa 25: o banco de assets do perfil */
 .banco { display: grid; gap: 10px; min-height: 0; }
 .busca-banco { display: flex; align-items: center; gap: 6px; flex: 1 1 240px; }

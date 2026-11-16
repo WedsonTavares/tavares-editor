@@ -5351,6 +5351,182 @@
           }
         }
       }
+    },
+    "/api/canais/{canal_id}/canal-em-ingles": {
+      "get": {
+        "tags": [
+          "versao-em-ingles"
+        ],
+        "summary": "Ver Canal Em Ingles",
+        "operationId": "ver_canal_em_ingles_api_canais__canal_id__canal_em_ingles_get",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanalIrmao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "versao-em-ingles"
+        ],
+        "summary": "Criar Canal Em Ingles",
+        "description": "O irmão no mesmo nicho, com o formato, o estilo e o canal modelo do brasileiro. O brasileiro não muda.",
+        "operationId": "criar_canal_em_ingles_api_canais__canal_id__canal_em_ingles_post",
+        "parameters": [
+          {
+            "name": "canal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Canal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanalEmInglesNovo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Canal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/versao-em-ingles": {
+      "get": {
+        "tags": [
+          "versao-em-ingles"
+        ],
+        "summary": "Ver Versao Em Ingles",
+        "operationId": "ver_versao_em_ingles_api_videos__video_id__versao_em_ingles_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersaoEmIngles"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "versao-em-ingles"
+        ],
+        "summary": "Criar Versao Em Ingles",
+        "description": "Cria a versão no canal irmão em segundo plano; a adaptação (7M) entra na fila.",
+        "operationId": "criar_versao_em_ingles_api_videos__video_id__versao_em_ingles_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CriandoAVersao"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5657,6 +5833,71 @@
         ],
         "title": "CanalAchado"
       },
+      "CanalCurto": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "CanalCurto"
+      },
+      "CanalEmInglesNovo": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "voz": {
+            "$ref": "#/components/schemas/Voz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "voz"
+        ],
+        "title": "CanalEmInglesNovo"
+      },
+      "CanalIrmao": {
+        "properties": {
+          "canal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Canal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "e_o_irmao_de": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Canal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "canal",
+          "e_o_irmao_de"
+        ],
+        "title": "CanalIrmao"
+      },
       "CanalNoYouTube": {
         "properties": {
           "link": {
@@ -5916,6 +6157,24 @@
         ],
         "title": "CapaAlternativa"
       },
+      "CartaoDaVersao": {
+        "properties": {
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "ingles": {
+            "type": "string",
+            "title": "Ingles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "ingles"
+        ],
+        "title": "CartaoDaVersao"
+      },
       "ChaveNova": {
         "properties": {
           "chave": {
@@ -6145,6 +6404,19 @@
           "zera_em"
         ],
         "title": "Cota"
+      },
+      "CriandoAVersao": {
+        "properties": {
+          "mensagem": {
+            "type": "string",
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensagem"
+        ],
+        "title": "CriandoAVersao"
       },
       "CriandoAsVersoes": {
         "properties": {
@@ -9003,6 +9275,27 @@
         ],
         "title": "Placar"
       },
+      "PontoEmAberto": {
+        "properties": {
+          "trecho": {
+            "type": "string",
+            "title": "Trecho",
+            "default": ""
+          },
+          "problema": {
+            "type": "string",
+            "title": "Problema",
+            "default": ""
+          },
+          "sugestao": {
+            "type": "string",
+            "title": "Sugestao",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "PontoEmAberto"
+      },
       "PostDaNoite": {
         "properties": {
           "tipo": {
@@ -9745,6 +10038,47 @@
         ],
         "title": "TrechoDaDecupagem"
       },
+      "TrechoDaVersao": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "original": {
+            "type": "string",
+            "title": "Original"
+          },
+          "fala": {
+            "type": "string",
+            "title": "Fala"
+          },
+          "em_portugues": {
+            "type": "string",
+            "title": "Em Portugues"
+          },
+          "por_que": {
+            "type": "string",
+            "title": "Por Que"
+          },
+          "cartoes": {
+            "items": {
+              "$ref": "#/components/schemas/CartaoDaVersao"
+            },
+            "type": "array",
+            "title": "Cartoes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "original",
+          "fala",
+          "em_portugues",
+          "por_que",
+          "cartoes"
+        ],
+        "title": "TrechoDaVersao"
+      },
       "UltimaBusca": {
         "properties": {
           "quando": {
@@ -10052,6 +10386,85 @@
         ],
         "title": "VersaoDeGancho"
       },
+      "VersaoEmIngles": {
+        "properties": {
+          "e_versao": {
+            "type": "boolean",
+            "title": "E Versao"
+          },
+          "pode_criar": {
+            "type": "boolean",
+            "title": "Pode Criar"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "canal_irmao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanalCurto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoDaVersao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoDaVersao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trechos": {
+            "items": {
+              "$ref": "#/components/schemas/TrechoDaVersao"
+            },
+            "type": "array",
+            "title": "Trechos"
+          },
+          "pontos_em_aberto": {
+            "items": {
+              "$ref": "#/components/schemas/PontoEmAberto"
+            },
+            "type": "array",
+            "title": "Pontos Em Aberto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "e_versao",
+          "pode_criar",
+          "motivo",
+          "canal_irmao",
+          "versao",
+          "original",
+          "trechos",
+          "pontos_em_aberto"
+        ],
+        "title": "VersaoEmIngles"
+      },
       "VersoesDeGancho": {
         "properties": {
           "pode_criar": {
@@ -10236,6 +10649,51 @@
           "jeito"
         ],
         "title": "Video"
+      },
+      "VideoDaVersao": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "etapa_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Atual"
+          },
+          "estado_atual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Atual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "titulo"
+        ],
+        "title": "VideoDaVersao"
       },
       "VideoDeSucesso": {
         "properties": {

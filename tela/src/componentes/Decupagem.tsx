@@ -5,6 +5,7 @@ import { api, mensagemDeErro, urlDeMidia, type Decupagem, type MaterialDoVideo, 
 type OpcoesDoMaterial = MaterialDoVideo["opcoes"];
 import { useAoVivo } from "../aoVivo";
 import { NOME_DO_FORMATO, tempo } from "./Basicos";
+import { VersaoEmIngles } from "./VersaoEmIngles";
 
 
 /** O endereço do arquivo do material, com o pedaço a tocar (o navegador para sozinho no fim do "#t="). */
@@ -88,6 +89,7 @@ export function DecupagemDoVideo({ video }: { video: Video }) {
       </p>
       {caixa}
       {aviso && <p className="erro-texto">{aviso}</p>}
+      <VersaoEmIngles video={video} onde="decupagem" />{/* tarefa 119: o lado a lado da adaptação, só na versão */}
       {tocando && (
         <div className="decupagem-player">
           {tocando.foto ? <img key={tocando.vez} src={tocando.url} alt="Foto do trecho" />

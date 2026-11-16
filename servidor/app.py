@@ -163,6 +163,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     from servidor.rotas import pesquisas as rotas_pesquisas
     from servidor.rotas import programas as rotas_programas
     from servidor.rotas import sistema as rotas_sistema
+    from servidor.rotas import versao_em_ingles as rotas_versao_em_ingles  # tarefa 119
 
     if voicestudio is None:
         from servidor.voicestudio import VoiceStudioLocal
@@ -283,6 +284,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
     app.include_router(rotas_busca_do_dia.rotas(ctx))
     app.include_router(rotas_conversa.rotas(ctx))
     app.include_router(rotas_sistema.rotas(ctx, ciclo))
+    app.include_router(rotas_versao_em_ingles.rotas(ctx))
 
     if cfg.pasta_tela and (cfg.pasta_tela / "index.html").exists():
         app.mount("/", StaticFiles(directory=cfg.pasta_tela, html=True), name="tela")

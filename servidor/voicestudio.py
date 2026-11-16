@@ -82,11 +82,25 @@ class VoiceStudioLocal:
                     for w in bruto.get("words") or [] if (w.get("word") or "").strip()]
         return bruto, palavras
 
-    def transcrever_palavras(self, arquivo) -> dict:
+    def transcrever_palavras(self, arquivo, idioma: str = IDIOMA_DA_NARRACAO) -> dict:
         """A transcrição com o tempo de cada palavra (tarefa 20: as falas do meu material, para a decupagem).
-        Devolve {"texto": ..., "palavras": [{"palavra", "inicio", "fim"}]}."""
-        bruto, palavras = self._transcrever_com_tempos(arquivo.read_bytes(), "material.wav", "audio/wav", timeout=3600)
+        Devolve {"texto": ..., "palavras": [{"palavra", "inicio", "fim"}]}. O idioma é o português de sempre; a versão em
+        inglês (tarefa 119) transcreve a narração dela em inglês."""
+        bruto, palavras = self._transcrever_com_tempos(arquivo.read_bytes(), "material.wav", "audio/wav", timeout=3600,
+                                                       idioma=idioma)
         return {"texto": bruto.get("text", ""), "palavras": palavras}
+
+    def sintetizar(self, voz_id: str, texto: str, idioma: str) -> bytes:
+        """Tarefa 119: a fala narrada pela voz do perfil, no idioma pedido (a versão em inglês), em WAV. O mesmo pedido que
+        o motor do mapa faz (o modelo, a velocidade e os passos de sempre)."""
+        corpo = json.dumps({"model": "omnivoice", "input": texto, "voice": voz_id, "response_format": "wav", "language": idioma,
+                            "speed": 1.0, "num_step": 32}).encode("utf-8")
+        pedido = urllib.request.Request(self.url + "/v1/audio/speech", data=corpo, headers={"Content-Type": "application/json"})
+        try:
+            with self._abridor.open(pedido, timeout=600) as r:
+                return r.read()
+        except (urllib.error.URLError, OSError) as e:  # fechado, com o motor carregando, ou passou de 10 minutos
+            raise VoiceStudioFechado() from e
 
     def texto_da_amostra(self, voz_id: str) -> str:
         """O texto que o VoiceStudio passa ao modelo como "o que a amostra fala" (o ref_text do perfil); "" sem texto."""

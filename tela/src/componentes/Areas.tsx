@@ -16,6 +16,7 @@ import { BuscaDoDia, SeloDoDia } from "./BuscaDoDia";
 import { ConversaDoItem } from "./Conversa";
 import { DecupagemDoVideo } from "./Decupagem";
 import { VersoesDeGancho } from "./Ganchos";
+import { CanalEmIngles, VersaoEmIngles } from "./VersaoEmIngles";
 import { tempo } from "./Basicos";
 import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
@@ -615,6 +616,7 @@ function PlayerDoVideo({ video }: { video: Video }) {
         {qual === "final" && <ConferenciaDoVideo video={video} versao={versao} />}
       </div>
       {qual === "final" && <VersoesDeGancho video={video} />}
+      {qual === "final" && <VersaoEmIngles video={video} onde="final" />}
     </div>
   );
 }
@@ -849,6 +851,7 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
         }}><SquareTerminal size={14} /> Abrir no terminal</button>
       </div>
       {erro && <p className="erro-texto">{erro}</p>}
+      <CanalEmIngles canal={canal} />
     </div>
   );
 }

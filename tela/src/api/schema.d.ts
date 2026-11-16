@@ -1891,6 +1891,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canais/{canal_id}/canal-em-ingles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Canal Em Ingles */
+        get: operations["ver_canal_em_ingles_api_canais__canal_id__canal_em_ingles_get"];
+        put?: never;
+        /**
+         * Criar Canal Em Ingles
+         * @description O irmão no mesmo nicho, com o formato, o estilo e o canal modelo do brasileiro. O brasileiro não muda.
+         */
+        post: operations["criar_canal_em_ingles_api_canais__canal_id__canal_em_ingles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/versao-em-ingles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Versao Em Ingles */
+        get: operations["ver_versao_em_ingles_api_videos__video_id__versao_em_ingles_get"];
+        put?: never;
+        /**
+         * Criar Versao Em Ingles
+         * @description Cria a versão no canal irmão em segundo plano; a adaptação (7M) entra na fila.
+         */
+        post: operations["criar_versao_em_ingles_api_videos__video_id__versao_em_ingles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2003,6 +2045,24 @@ export interface components {
             /** Titulo */
             titulo: string;
         };
+        /** CanalCurto */
+        CanalCurto: {
+            /** Id */
+            id: number;
+            /** Nome */
+            nome: string;
+        };
+        /** CanalEmInglesNovo */
+        CanalEmInglesNovo: {
+            /** Nome */
+            nome: string;
+            voz: components["schemas"]["Voz"];
+        };
+        /** CanalIrmao */
+        CanalIrmao: {
+            canal: components["schemas"]["Canal"] | null;
+            e_o_irmao_de: components["schemas"]["Canal"] | null;
+        };
         /** CanalNoYouTube */
         CanalNoYouTube: {
             /** Link */
@@ -2083,6 +2143,13 @@ export interface components {
             /** Escolhida */
             escolhida: boolean;
         };
+        /** CartaoDaVersao */
+        CartaoDaVersao: {
+            /** Original */
+            original: string;
+            /** Ingles */
+            ingles: string;
+        };
         /** ChaveNova */
         ChaveNova: {
             /** Chave */
@@ -2156,6 +2223,11 @@ export interface components {
             limite: number;
             /** Zera Em */
             zera_em: string;
+        };
+        /** CriandoAVersao */
+        CriandoAVersao: {
+            /** Mensagem */
+            mensagem: string;
         };
         /** CriandoAsVersoes */
         CriandoAsVersoes: {
@@ -3093,6 +3165,24 @@ export interface components {
             /** Fora Do Painel */
             fora_do_painel: components["schemas"]["SoNoYouTube"][];
         };
+        /** PontoEmAberto */
+        PontoEmAberto: {
+            /**
+             * Trecho
+             * @default
+             */
+            trecho?: string;
+            /**
+             * Problema
+             * @default
+             */
+            problema?: string;
+            /**
+             * Sugestao
+             * @default
+             */
+            sugestao?: string;
+        };
         /**
          * PostDaNoite
          * @description O post das 18h: o "teste" (o quiz, com a resposta certa e a explicação que aparece depois do voto) ou a "enquete"
@@ -3373,6 +3463,21 @@ export interface components {
             /** Zooms */
             zooms: number;
         };
+        /** TrechoDaVersao */
+        TrechoDaVersao: {
+            /** Id */
+            id: string;
+            /** Original */
+            original: string;
+            /** Fala */
+            fala: string;
+            /** Em Portugues */
+            em_portugues: string;
+            /** Por Que */
+            por_que: string;
+            /** Cartoes */
+            cartoes: components["schemas"]["CartaoDaVersao"][];
+        };
         /** UltimaBusca */
         UltimaBusca: {
             /** Quando */
@@ -3477,6 +3582,22 @@ export interface components {
             /** Decisao */
             decisao?: string | null;
         };
+        /** VersaoEmIngles */
+        VersaoEmIngles: {
+            /** E Versao */
+            e_versao: boolean;
+            /** Pode Criar */
+            pode_criar: boolean;
+            /** Motivo */
+            motivo: string | null;
+            canal_irmao: components["schemas"]["CanalCurto"] | null;
+            versao: components["schemas"]["VideoDaVersao"] | null;
+            original: components["schemas"]["VideoDaVersao"] | null;
+            /** Trechos */
+            trechos: components["schemas"]["TrechoDaVersao"][];
+            /** Pontos Em Aberto */
+            pontos_em_aberto: components["schemas"]["PontoEmAberto"][];
+        };
         /** VersoesDeGancho */
         VersoesDeGancho: {
             /** Pode Criar */
@@ -3528,6 +3649,19 @@ export interface components {
             duracao_propria?: number | null;
             /** Formato Proprio */
             formato_proprio?: string | null;
+        };
+        /** VideoDaVersao */
+        VideoDaVersao: {
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Titulo */
+            titulo: string;
+            /** Etapa Atual */
+            etapa_atual?: string | null;
+            /** Estado Atual */
+            estado_atual?: string | null;
         };
         /** VideoDeSucesso */
         VideoDeSucesso: {
@@ -7343,6 +7477,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["servidor__rotas__sistema__Ok"];
+                };
+            };
+        };
+    };
+    ver_canal_em_ingles_api_canais__canal_id__canal_em_ingles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanalIrmao"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_canal_em_ingles_api_canais__canal_id__canal_em_ingles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                canal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanalEmInglesNovo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Canal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_versao_em_ingles_api_videos__video_id__versao_em_ingles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersaoEmIngles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_versao_em_ingles_api_videos__video_id__versao_em_ingles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriandoAVersao"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
