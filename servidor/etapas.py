@@ -120,8 +120,16 @@ HISTORIA_DO_ATLAS2 = (
     " documento, a lupa, o corte), além da legenda e do ano; o título fica sozinho, sem texto, número ou carimbo junto, e"
     " o que entra depois dele espera ele sair; e a faixa da legenda (de y 1240 a 1400) fica livre. A conferência do"
     " desenho acusa o que passar disso."
+    " Se a skill do canal pedir algo do visual antigo (o medalhão, o pergaminho, o ícone do game-icons.net, o bonequinho,"
+    " a emoção, a piada de imagem), vale este molde (tarefa 116j)."
     " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
 )
+
+
+def regras_do_molde_no_ajuste(projeto: dict) -> str:
+    """Tarefa 116j: o pedido de ajuste do vídeo no Atlas novo leva as regras do molde. Sem elas, o Claude do ajuste só via
+    o PROJETO.md, e o ícone que a trava recusa derrubava a etapa, sem a chance de corrigir."""
+    return ("\n\nEste vídeo está no Atlas novo; no ajuste, vale o molde dele:" + HISTORIA_DO_ATLAS2) if projeto.get("historia") else ""
 
 
 # Tarefa 115g: no modo história, as pausas do Isso Virou História somam uns 6 s no Short; a fala fica com o resto, para o
@@ -134,6 +142,49 @@ def limite_do_short(video: dict) -> tuple[int, str]:
     segundos = video.get("duracao_short") or 60
     fala = segundos - (PAUSAS_DA_HISTORIA_S if em_modo_historia(video) else 0)
     return round(PALAVRAS_DO_SHORT * fala / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
+
+
+# Tarefa 116j (15/11, pedido do Wedson: "procure mais vestígios aí dos vídeos mais antigos que a gente fazia para não
+# deixar acontecer na nova versão [...] A nova versão deve passar lisa"): o pedido do Atlas traz frases do Atlas antigo (o
+# bonequinho com emoção, o balão de fala, o desenho de piada, o navio de ícone, "nada de gravura", a etiqueta vermelha e as
+# duas coisas lado a lado) que brigam com o molde do Isso Virou História; o bloco do modo só dizia que "vale por cima", e
+# foi assim que o navio de ícone passou no Chile. No Atlas novo, cada uma sai ou vira a regra do molde. Cada frase antiga
+# está uma vez no pedido (o teste confere, para a troca não se perder calada se o pedido mudar).
+FORA_DO_MOLDE = (
+    ('e o título vira o ano grande em letra moderna; para o número que surpreende, use a "etiqueta" ("27 anos" na caixa '
+     'vermelha e "andando" embaixo); ', 'e a data vem no "ano", com a ampulheta; para o número que surpreende, o "contador"; '),
+    ('O navio é o ícone de barco ("caravel", "cargo-ship", "fishing-boat" ou "sailboat"), que aqui vira um navio desenhado; '
+     'quando ele viaja, use o "mover", e ele anda virado para o lado certo, deixando espuma. ',
+     'O navio é a "figurinha" de época com "gerar"; quando ele viaja, use o "mover". '),
+    ('no "pintar", no "icone" ou na "linha"', 'no "pintar" ou na "linha"'),
+    ('a pessoa real vira "figurinha" (recortada com contorno branco, com "nome" e seta, e "fala" no balão; "tela_cheia" '
+     'destaca a pessoa na própria foto) ou "retrato" (a foto no hexágono, que entra grande e encolhe até o lugar e anda '
+     'pelo "caminho"); ', 'a pessoa real vira "retrato" (a pintura de época na moldura dourada, ou o alfinete redondo preso '
+     'no lugar do mapa); '),
+    ('vira "figurinha" com "gerar", no mesmo estilo dos bonequinhos, e', 'vira "figurinha" com "gerar", desenho de época, e'),
+    ('O bonequinho mostra o que sente só onde a fala pede (o povo que reclama, quem perde tudo, quem comemora): a cara vai '
+     'no "gerar" (o mesmo pedido do bonequinho, mudando só a expressão, como "angry", "crying", "happy", "giving a thumbs '
+     'up", "surprised" ou "confused"), e "emocao" (raiva, choro, alegria, joinha, susto ou duvida) com "emocao_em" na '
+     'palavra faz o motor mexer o bonequinho de leve, com um efeito pequeno que some sozinho; no máximo uma emoção por '
+     'cena, sem exagero. O objeto ou o desenho para a piada (a pimenta deitada sobre o Chile, o país com olhos) vira '
+     '"figurinha" com "gerar", o pedido em inglês, que o painel desenha e recorta. ',
+     'O pedido do desenho vai em inglês, e o painel desenha e recorta. '),
+    ('O visual é moderno do começo ao fim: fotos em cor, nada de gravura; os painéis',
+     'As fotos e as pinturas podem ser as da época; os painéis'),
+    ('O roteiro do 2.0 traz três coisas que o desenho mostra: na frase-guia ("Comece pelo mapa."), o "contorno" se desenha '
+     'em volta do lugar; na pergunta que religa ("E a Marinha?"), a tela fica limpa (o que veio antes sai com "ate") e '
+     'entra uma coisa só, como a figurinha com "emocao": "duvida"; e o número com a régua brasileira vai com o "contador" '
+     'e a "miniatura" lado a lado. ', ''),
+    ('escreva-o com as mesmas palavras que a fala diz ("POR QUE A BOLÍVIA TEM MARINHA?"), e o nome do país sai com a '
+     'bandeira dentro das letras.', 'escreva-o com as mesmas palavras que a fala diz.'),
+)
+
+
+def no_molde_da_historia(pedido: str) -> str:
+    """Tarefa 116j: o pedido do Atlas sem as frases do Atlas antigo, para o Atlas novo."""
+    for antigo, novo in FORA_DO_MOLDE:
+        pedido = pedido.replace(antigo, novo)
+    return pedido
 
 
 def em_modo_historia(video: dict) -> bool:
@@ -1870,7 +1921,7 @@ class Etapas:
                      "com as mesmas palavras que a fala diz (\"POR QUE A BOLÍVIA TEM MARINHA?\"), e o nome do país sai com "
                      "a bandeira dentro das letras."
                      if video.get("tema_mapa") == "atlas2" else "")
-            return ("\n- Visual do mapa deste canal: Atlas, o satélite com os países pintados (o mundo como a NASA fotografou, com "
+            pedido = ("\n- Visual do mapa deste canal: Atlas, o satélite com os países pintados (o mundo como a NASA fotografou, com "
                     "as fronteiras finas dos países e dos estados; o globo da abertura também é de satélite, no espaço). O mapa é o "
                     "mundo inteiro: a câmera vai de -180 a 180 de longitude e de -85 a 85 de latitude. O recurso principal deste "
                     "visual é o país pintado: o país ou o estado de que a fala trata entra pintado com o \"pintar\" (cor sólida e o "
@@ -1908,8 +1959,10 @@ class Etapas:
                     "em inglês, que o painel desenha e recorta. O visual é moderno do começo ao fim: fotos em "
                     "cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem como cartão branco com letra "
                     "moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato). As \"zonas\" são só do "
-                    f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo
-                    + (HISTORIA_DO_ATLAS2 if em_modo_historia(video) else ""))  # 116g: o Atlas único
+                    f"pergaminho. O painel põe \"tema\": \"{video.get('tema_mapa')}\" no projeto." + globo)
+            if em_modo_historia(video):  # 116g: o Atlas único; 116j: sem as frases do Atlas antigo
+                return no_molde_da_historia(pedido) + HISTORIA_DO_ATLAS2
+            return pedido
         if video.get("tema_mapa") != "satelite":
             return ""
         return ("\n- Visual do mapa deste canal: satélite (o mundo como a NASA fotografou, com as fronteiras finas dos países e "
@@ -2359,6 +2412,7 @@ class Etapas:
         texto = (PEDIDOS / "ajustes-mapa.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video),
             quem=video["perfil_nome"], comentario=etapa["comentario"], referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"))
+        texto += regras_do_molde_no_ajuste(antes)  # tarefa 116j
         marca = contexto.marca(pasta)
         sessao = self._rodar_claude(etapa, video, texto, registrar).sessao
         try:

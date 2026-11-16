@@ -117,6 +117,28 @@ def _baixar_do_commons(no: dict):
     return im, credito
 
 
+# Tarefa 116i (15/11, as espadas do Chile vieram com um pedaço de lâmina solto no canto): no desenho de época, a parte
+# solta menor que isso da maior é sobra do recorte
+PEDACO_SOLTO = 0.1
+
+
+def sem_pedacos_soltos(im):
+    """O desenho recortado sem as partes soltas pequenas que o recorte deixou (as grandes, como a segunda espada, ficam)."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(im.convert("RGBA")).copy()
+    n, rotulos, stats, _ = cv2.connectedComponentsWithStats((a[..., 3] > 20).astype(np.uint8), connectivity=8)
+    if n <= 2:
+        return im
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    pequenos = [i + 1 for i, area in enumerate(areas) if area < PEDACO_SOLTO * areas.max()]
+    if not pequenos:
+        return im
+    a[np.isin(rotulos, pequenos), 3] = 0
+    return Image.fromarray(a, "RGBA")
+
+
 def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, historia: bool = False) -> list[str]:
     """Deixa em figurinhas/ o que o projeto pede. Devolve os problemas, para a IA corrigir na mesma sessão. "historia":
     o canal no modo história do Atlas 2.0 (tarefa 115f: o desenho sai como ilustração de época)."""
@@ -154,7 +176,8 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, histo
                     registrar(f"Desenhando a figurinha \"{no['gerar'][:60]}\" no ComfyUI...")
                     pedido = pedido_do_desenho(no["gerar"], historia)
                     arquivo = _nome_local(k, ".png")
-                    comfy.gerar(pedido, semente=zlib.crc32(k.encode())).save(pasta / PASTA / arquivo)
+                    desenho = comfy.gerar(pedido, semente=zlib.crc32(k.encode()))
+                    (sem_pedacos_soltos(desenho) if historia else desenho).save(pasta / PASTA / arquivo)  # tarefa 116i
                     registro[k] = {"arquivo": arquivo, "pedido": no["gerar"], "estilo": estilo,
                                    "modelo": "FLUX.1 schnell (Apache 2.0), recortado pelo BiRefNet (MIT)"}
                 else:

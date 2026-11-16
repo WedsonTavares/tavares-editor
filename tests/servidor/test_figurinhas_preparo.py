@@ -228,3 +228,30 @@ def test_com_o_roteiro_novo_o_projeto_guardado_nao_vale(tmp_path):
 
     assert sum(PEDIDO_DO_QUADRO_CHAVE in ch.texto for ch in claude.chamadas) == 2
     assert not (pasta / PROJETO_SEM_DESENHOS).exists()
+
+
+# ----------------------------------------------------------------- 116i: o desenho de época sem o pedaço solto
+class ComPedacoSolto(ComfyUIFalso):
+    """O ComfyUI que devolve o desenho com um pedaço solto no canto, como as espadas do Chile (15/11)."""
+    def gerar(self, pedido: str, semente: int = 0):
+        from PIL import ImageDraw
+        self.chamadas.append(("gerar", pedido))
+        im = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((40, 20, 110, 140), fill=(150, 150, 150, 255))   # uma espada
+        d.rectangle((120, 20, 180, 140), fill=(150, 150, 150, 255))  # a outra, separada: é do assunto
+        d.rectangle((10, 170, 22, 190), fill=(150, 150, 150, 255))   # o pedaço de lâmina solto
+        return im
+
+
+def test_no_modo_historia_o_desenho_perde_o_pedaco_solto(tmp_path):
+    """15/11, o Chile: as espadas cruzadas vieram do ComfyUI com um pedaço de lâmina solto no canto de baixo."""
+    for historia in (True, False):
+        pasta = tmp_path / str(historia)
+        projeto = projeto_com({"tipo": "figurinha", "gerar": "two crossed swords"})
+        figurinhas.preparar(pasta, projeto, ComPedacoSolto(), historia=historia)
+        item = figurinhas.ler_registro(pasta)["gerar:two crossed swords"]
+        alfa = Image.open(pasta / "figurinhas" / item["arquivo"]).getchannel("A")
+
+        assert alfa.getpixel((75, 80)) == 255 and alfa.getpixel((150, 80)) == 255  # as duas espadas ficam
+        assert alfa.getpixel((16, 180)) == (0 if historia else 255)  # o pedaço solto sai (no modo história)

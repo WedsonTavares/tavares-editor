@@ -517,6 +517,41 @@ NAVIOS_DO_ATLAS = ("caravel", "galleon", "cargo-ship", "fishing-boat", "sailboat
 MARCAS_DA_HISTORIA = ("cross-mark", "arrow-down")
 
 
+# Tarefa 116j: o desenho de piada do Atlas antigo (os exemplos antigos do PROJETO.md ainda ensinam "a cartoon red chili
+# pepper, 3D render" e "a cartoon French flag character with eyes")
+DESENHO_DE_PIADA = re.compile(r"\b(cartoon|3d|render|cute|chibi|kawaii|emoji|mascot|with eyes|smiling|thumbs up|funny)\b",
+                              re.IGNORECASE)
+
+
+def _restos_do_atlas_antigo(projeto: dict) -> list[str]:
+    """Tarefa 116j: o que é do Atlas antigo e não entra no Atlas novo: a emoção desenhada, o balão de fala e o desenho de
+    piada."""
+    problemas: list[str] = []
+
+    def olhar(no, onde: str) -> None:
+        if isinstance(no, list):
+            for i, x in enumerate(no):
+                olhar(x, f"{onde}[{i}]")
+            return
+        if not isinstance(no, dict):
+            return
+        if "emocao" in no:
+            problemas.append(f"{onde}: no Atlas, sem emoção desenhada (o tom é sério, e a graça vem do fato): tire \"emocao\"")
+        if "fala" in no and no.get("tipo") in ("figurinha", "retrato"):
+            problemas.append(f"{onde}: o balão de fala é do Atlas antigo; aqui a fala fica na legenda: tire \"fala\"")
+        if isinstance(no.get("gerar"), str) and (piada := DESENHO_DE_PIADA.search(no["gerar"])):
+            problemas.append(f"{onde}: o \"gerar\" pede desenho de piada (\"{piada.group(0)}\"); no Atlas, é desenho de época: "
+                             "descreva só a coisa, como \"a 16th-century Spanish galleon with full sails\"")
+        for chave, valor in no.items():
+            if isinstance(valor, (dict, list)):
+                olhar(valor, f"{onde}.{chave}")
+
+    for cena in projeto.get("cenas") or []:
+        if isinstance(cena, dict):
+            olhar(cena.get("elementos") or [], f"{cena.get('id')}.elementos")
+    return problemas
+
+
 def _icones_da_historia(projeto: dict) -> list[str]:
     """Os elementos ícone do Atlas novo que não são marca do mapa (o X e a seta)."""
     problemas = []
@@ -753,7 +788,7 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         fotos = fotos_da_internet.trazer(arquivo.parent, bruto)  # tarefa 48: e a foto do Wikimedia Commons
     problemas = fotos + _conferir_elementos(bruto, arquivo.parent)
     if historia and isinstance(bruto, dict) and bruto.get("tema") == "atlas2":  # tarefa 116i
-        problemas += _icones_da_historia(bruto)
+        problemas += _icones_da_historia(bruto) + _restos_do_atlas_antigo(bruto)  # tarefa 116j
     if take is not None and isinstance(bruto, dict):
         problemas += _capitulos_do_take(bruto, take)
     if not problemas and figurinhas is not None and isinstance(bruto, dict):

@@ -39,8 +39,13 @@ def test_o_que_vale_no_atlas_vale_no_atlas_2(tmp_path):
     assert [e["tipo"] for e in pintado["cenas"][0]["elementos"]] == ["pintar", "etiqueta"]
 
 
+# 116j (15/11): no Short do Atlas novo (o modo história), as frases do Atlas antigo saem do pedido (test_modo_historia); as
+# regras de antes continuam no Atlas 2.0 fora do modo, o vídeo longo
+ATLAS2_FORA_DO_MODO = {"tema_mapa": "atlas2", "formato": "longo"}
+
+
 def test_o_pedido_do_atlas_2_tem_o_atlas_inteiro_e_a_nota_do_globo():
-    atlas, atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas"}), Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    atlas, atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas"}), Etapas._visual_do_mapa(ATLAS2_FORA_DO_MODO)
 
     corpo = atlas.split(' O painel põe "tema"')[0]
     assert atlas2.startswith(corpo)  # as mesmas regras, palavra por palavra
@@ -132,6 +137,6 @@ def test_o_roteiro_do_atlas_2_ganha_o_ritmo_da_referencia_e_os_outros_nao():
 
 
 def test_o_pedido_do_quadro_chave_do_atlas_2_liga_a_fala_ao_desenho():
-    atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    atlas2 = Etapas._visual_do_mapa(ATLAS2_FORA_DO_MODO)
 
     assert "frase-guia" in atlas2 and "pergunta que religa" in atlas2 and "\"duvida\"" in atlas2

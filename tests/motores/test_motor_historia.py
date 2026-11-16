@@ -237,6 +237,16 @@ def test_o_ano_vem_com_a_ampulheta_e_o_nome(m, tmp_path):
     assert nome.sum() > 300  # o nome do momento embaixo
 
 
+def test_a_ampulheta_e_30_por_cento_menor_que_a_primeira(m, tmp_path):
+    """15/11, o Chile refeito: "a ampulheta, ela tá muito grande. Se puder dar uma diminuída dela uns 30%". A primeira
+    tinha 1,05 vez o tamanho da letra do ano (115 px no ano de 110)."""
+    v = video_com_ano(m, tmp_path)
+    madeira, _, _ = ampulheta_e_ano(np.asarray(v.quadro(v.L.inicio["S01"] + 1.5).convert("RGB"), dtype=int))
+    ys, _ = np.nonzero(madeira)
+
+    assert 0.6 * 115 < ys.max() - ys.min() < 0.8 * 115
+
+
 def test_a_areia_escorre_enquanto_o_momento_dura(m, tmp_path):
     v = video_com_ano(m, tmp_path)
 

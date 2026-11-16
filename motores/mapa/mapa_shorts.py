@@ -4505,6 +4505,8 @@ class Ano(Elemento):
     Z = 9
     Y, Y_NOME = 245, 323       # o meio do ano e o do nome
     VIRA, ENTRA_ANO = 0.5, 0.35  # s: a ampulheta vira; o ano novo desce no lugar
+    # 15/11 (o Chile refeito: "a ampulheta, ela tá muito grande [...] uns 30%"): 0,7 da primeira (1,05 da letra do ano)
+    AMPULHETA = 1.05 * 0.7
 
     def preparar(self):
         self.entra = float(self.s.get('entrada', 0.25))
@@ -4523,12 +4525,12 @@ class Ano(Elemento):
         larg_ano = ano.width - 2 * int(S(16))  # sem a margem do texto
         vira = clamp(idade / self.VIRA)
         nivel = 1.0 if vira < 1 else clamp((idade - self.VIRA) / max(0.5, self.t1 - self.t0 - self.VIRA))
-        amp = ampulheta(S(tam * 1.05), nivel)
+        amp = ampulheta(S(tam * self.AMPULHETA), nivel)
         if vira < 1:  # vira de cabeça para baixo no lugar, como uma carta (a largura não muda): a areia passa para cima
             e = ease_in_out(vira)
             amp = amp if e < 0.5 else amp.transpose(Image.FLIP_TOP_BOTTOM)
             amp = amp.resize((amp.width, max(1, int(amp.height * abs(math.cos(math.pi * e))))), Image.BILINEAR)
-        largura_amp = ampulheta(S(tam * 1.05), 0.0).width
+        largura_amp = ampulheta(S(tam * self.AMPULHETA), 0.0).width
         espaco = S(10)
         x0 = S(MEIO_X) - (largura_amp + espaco + larg_ano) / 2
         y = S(self.Y)

@@ -300,3 +300,71 @@ def test_a_figurinha_que_anda_precisa_de_em_e_para(tmp_path):
                                historia=True)
     with pytest.raises(ProjetoInvalido, match="mover"):
         validar_e_completar(com({"para": [-75.6, -52.5]}), VOZ, "06.mp4", "atlas2", historia=True)
+
+
+# ----------------------------------------------------------------- 116j: os restos do Atlas antigo
+ATLAS_NOVO = {"tema_mapa": "atlas2", "estilo": "mapa", "formato": "vertical"}
+ATLAS_LONGO = {"tema_mapa": "atlas2", "estilo": "mapa", "formato": "longo"}  # o longo continua como estava
+
+
+def test_no_atlas_novo_o_pedido_sai_sem_as_frases_do_atlas_antigo():
+    """15/11, pedido do Wedson: "procure mais vestígios aí dos vídeos mais antigos [...] A nova versão deve passar lisa".
+    O pedido do Atlas ainda mandava o bonequinho com emoção, o balão, a piada, o navio de ícone e "nada de gravura", e o
+    bloco do modo história só dizia que "vale por cima" (foi assim que o navio de ícone passou no Chile)."""
+    novo = Etapas._visual_do_mapa(ATLAS_NOVO)
+    base = novo[:novo.index(" Este canal usa o modo história")]
+
+    for resto in ("bonequinho", "emocao", "balão", "piada", "pimenta", "com olhos", "ícone de barco", "nada de gravura",
+                  "\"etiqueta\"", "bandeira dentro das letras", "frase-guia", "lado a lado"):
+        assert resto not in base, resto
+    assert "\"contador\"" in base and "\"retrato\"" in base and "\"mover\"" in base and "desenho de época" in base
+
+
+def test_cada_frase_antiga_esta_uma_vez_no_pedido_dos_outros_visuais():
+    """Se o pedido do Atlas mudar, a troca do Atlas novo não pode se perder calada."""
+    from servidor.etapas import FORA_DO_MOLDE
+
+    antigo = Etapas._visual_do_mapa(ATLAS_LONGO)
+    for frase, _troca in FORA_DO_MOLDE:
+        assert antigo.count(frase) == 1, frase[:60]
+
+
+def projeto_com_elemento(tmp_path, elemento):
+    arquivo = tmp_path / "resto.json"
+    arquivo.write_text(json.dumps({"titulo": "Chile", "cenas": [
+        {"id": "S01", "texto": "Mas os mapuches resistiram.", "camera": [-72.0, -37.0, 2.0],
+         "elementos": [{"pos": {"x": 540, "y": 900}, "em": ":resistiram", **elemento}]}]}), encoding="utf-8")
+    return arquivo
+
+
+@pytest.mark.parametrize("elemento, motivo", [
+    ({"tipo": "figurinha", "gerar": "a mapuche warrior", "emocao": "raiva"}, "emocao"),
+    ({"tipo": "figurinha", "gerar": "a mapuche warrior", "fala": "Daqui não passam!"}, "balão"),
+    ({"tipo": "figurinha", "gerar": "a cartoon red chili pepper, 3D render"}, "desenho de época"),
+    ({"tipo": "figurinha", "gerar": "a cute Chile flag character with eyes"}, "desenho de época"),
+])
+def test_no_atlas_novo_o_painel_recusa_o_resto_do_atlas_antigo(tmp_path, elemento, motivo):
+    from servidor.projeto_mapa import ProjetoInvalido
+
+    with pytest.raises(ProjetoInvalido, match=motivo):
+        validar_e_completar(projeto_com_elemento(tmp_path, elemento), VOZ, "06.mp4", "atlas2", historia=True,
+                            figurinhas=lambda pasta, projeto: [])
+    assert validar_e_completar(projeto_com_elemento(tmp_path, elemento), VOZ, "06.mp4", "atlas2", historia=False,
+                               figurinhas=lambda pasta, projeto: [])  # fora do Atlas novo, como antes
+
+
+def test_o_ajuste_do_atlas_novo_leva_as_regras_do_molde():
+    """116j: o pedido da etapa Ajustes não levava as regras do modo; o ícone que o Claude pusesse no ajuste era recusado e
+    derrubava a etapa, sem a chance de corrigir."""
+    from servidor.etapas import regras_do_molde_no_ajuste
+
+    assert "nada de ícone para objeto" in regras_do_molde_no_ajuste({"historia": True})
+    assert regras_do_molde_no_ajuste({"tema": "atlas2"}) == ""
+
+
+def test_a_skill_antiga_do_canal_nao_traz_o_visual_antigo():
+    """116j: as skills do Lupa (v4, do GeoGlobeTales: a piada da pimenta) e do Roma (v5, do pergaminho: o medalhão e os
+    ícones do game-icons.net) entram no pedido; no Atlas novo, vale o molde."""
+    from servidor.etapas import HISTORIA_DO_ATLAS2
+
+    assert "skill do canal" in HISTORIA_DO_ATLAS2 and "medalhão" in HISTORIA_DO_ATLAS2

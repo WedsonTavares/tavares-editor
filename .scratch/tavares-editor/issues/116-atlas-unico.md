@@ -31,6 +31,13 @@ Decisões (15/11): o Atlas novo vale para o Lupa e o Roma; o padrão fica no can
   - o painel recusa o outro ícone e devolve o projeto ao Claude, que troca na mesma sessão;
   - a figurinha anda com `mover`, como o ícone (o navio que viaja);
   - a conferência do desenho acusa o painel parado que passa mais de 6 px da borda (o contador do Chile saía 24 px pela direita, com o "s" cortado).
+- [x] **116j. Os restos do Atlas antigo** (15/11, pedido do Wedson: "procure mais vestígios aí dos vídeos mais antigos que a gente fazia para não deixar acontecer na nova versão [...] A nova versão deve passar lisa"):
+  - no Atlas novo, o pedido sai sem as frases do Atlas antigo (o bonequinho com emoção, o balão, a piada, o navio de ícone, "nada de gravura", a etiqueta vermelha, duas coisas lado a lado); um teste confere que cada frase antiga ainda está no pedido dos outros visuais;
+  - a trava recusa a emoção, o balão de fala e o desenho de piada ("cartoon", "3D", "cute", "with eyes");
+  - o pedido da etapa Ajustes leva as regras do molde (sem elas, o ícone recusado derrubava o ajuste);
+  - o desenho de época perde os pedacinhos soltos que o recorte deixa;
+  - o pedido diz que, se a skill do canal pedir o visual antigo (o medalhão, os ícones, o bonequinho, a piada), vale o molde;
+  - a ampulheta ficou 30% menor (pedido do Wedson no Chile refeito).
 - [ ] **116h.** A suíte completa (com a telinha), o commit e o push; a prévia do Chile no Atlas novo para o Wedson conferir.
 
 O vídeo longo deitado (o 3.0) continua como está até o primeiro longo de verdade (tarefa 101): ele ainda não foi testado no molde novo.
