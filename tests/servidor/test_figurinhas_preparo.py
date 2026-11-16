@@ -255,3 +255,19 @@ def test_no_modo_historia_o_desenho_perde_o_pedaco_solto(tmp_path):
 
         assert alfa.getpixel((75, 80)) == 255 and alfa.getpixel((150, 80)) == 255  # as duas espadas ficam
         assert alfa.getpixel((16, 180)) == (0 if historia else 255)  # o pedaço solto sai (no modo história)
+
+
+
+def test_o_desenho_que_anda_e_pedido_de_lado_olhando_para_a_direita(tmp_path):
+    """16/11, o vídeo 10: o avião andava de ré. O desenho com "mover" é pedido de lado, olhando para a direita; o motor
+    vira o desenho para o lado em que ele anda."""
+    comfy = ComfyUIFalso()
+    projeto = projeto_com({"tipo": "figurinha", "gerar": "a small passenger airplane", "pos": [-60.0, -1.0],
+                           "mover": {"em": ":avião", "para": [-56.0, -0.5]}},
+                          {"tipo": "figurinha", "gerar": "a wooden riverboat", "pos": [-60.0, -3.0]})
+
+    figurinhas.preparar(tmp_path, projeto, comfy, historia=True)
+
+    pedidos = [c[1] for c in comfy.chamadas if c[0] == "gerar"]
+    assert any("airplane" in p and "facing right" in p for p in pedidos)
+    assert any("riverboat" in p and "facing right" not in p for p in pedidos)  # o que fica parado, como foi pedido

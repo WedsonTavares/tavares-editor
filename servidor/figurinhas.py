@@ -174,7 +174,10 @@ def preparar(pasta: Path, projeto: dict, comfy, registrar=lambda _m: None, histo
                 k = chave(no)
                 if no.get("gerar"):
                     registrar(f"Desenhando a figurinha \"{no['gerar'][:60]}\" no ComfyUI...")
-                    pedido = pedido_do_desenho(no["gerar"], historia)
+                    gerar = no["gerar"]
+                    if no.get("mover") and "facing" not in gerar.lower():  # tarefa 118d: o motor vira para onde ele vai
+                        gerar += ", side view, facing right"
+                    pedido = pedido_do_desenho(gerar, historia)
                     arquivo = _nome_local(k, ".png")
                     desenho = comfy.gerar(pedido, semente=zlib.crc32(k.encode()))
                     (sem_pedacos_soltos(desenho) if historia else desenho).save(pasta / PASTA / arquivo)  # tarefa 116i

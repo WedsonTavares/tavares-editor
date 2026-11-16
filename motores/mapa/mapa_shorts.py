@@ -400,6 +400,38 @@ def alinhar(texto, dur, trans):
             tempos[i] = [lerp(t0, t1, k), lerp(t0, t1, k2)]
     return [(w, s, e) for w, (s, e) in zip(pal, tempos)]
 
+# Tarefa 118a (16/11, o vídeo 10, aos 1:13: "as falas se misturaram"): o reconhecedor resumiu "quilômetro quadrado" como
+# "km²" e marcou o fim da fala 0,38 s antes do real; a cena seguinte entrou em cima. No Atlas novo, o começo e o fim da
+# fala vêm do som de verdade: o primeiro e o último trecho de 10 ms acima de VOZ_ABAIXO_DO_PICO dB do pico da fala.
+VOZ_ABAIXO_DO_PICO = 35.0
+_voz_no_wav = {}
+
+def voz_no_wav(caminho):
+    """(começo, fim) da voz no WAV, em segundos, ou None se o arquivo não der para ler."""
+    if caminho in _voz_no_wav:
+        return _voz_no_wav[caminho]
+    res = None
+    try:
+        with wave.open(caminho) as w:
+            taxa, canais, larg = w.getframerate(), w.getnchannels(), w.getsampwidth()
+            bruto = w.readframes(w.getnframes())
+        tipo = {2: np.int16, 4: np.int32}.get(larg)
+        if tipo is not None:
+            x = np.frombuffer(bruto, tipo).astype(np.float64)
+            if canais > 1:
+                x = x[: len(x) // canais * canais].reshape(-1, canais).mean(axis=1)
+            passo = max(1, taxa // 100)
+            n = len(x) // passo
+            if n:
+                db = 20 * np.log10(np.sqrt((x[: n * passo].reshape(n, passo) ** 2).mean(axis=1)) + 1e-9)
+                acima = np.nonzero(db > db.max() - VOZ_ABAIXO_DO_PICO)[0]
+                if len(acima) and db.max() > 20:  # o WAV mudo não tem voz para medir
+                    res = (acima[0] * passo / taxa, (acima[-1] + 1) * passo / taxa)
+    except (OSError, EOFError, wave.Error, ValueError):
+        res = None
+    _voz_no_wav[caminho] = res
+    return res
+
 # ----------------------------------------------------------------- linha do tempo
 class Linha:
     def __init__(self, proj, pasta, teste=False):
@@ -429,13 +461,16 @@ class Linha:
             if os.path.exists(tj):
                 trans = json.load(open(tj, encoding='utf-8'))
             relativas = alinhar(c['texto'], d, trans)
+            voz = voz_no_wav(wav) if historia and os.path.exists(wav) else None  # tarefa 118a
+            comeco = min(relativas[0][1], voz[0]) if voz and relativas else (relativas[0][1] if relativas else 0.0)
             if historia and ultima_palavra is not None and relativas:
                 buraco = buraco_da_historia(self.cenas[i_cena - 1])
-                t = ultima_palavra + buraco - relativas[0][1]
+                t = ultima_palavra + buraco - comeco
             self.inicio[cid] = t; self.dur[cid] = d
             self.palavras[cid] = [(w, t + s, t + e) for (w, s, e) in relativas]
             if historia:
-                ultima_palavra = self.palavras[cid][-1][2] if relativas else t + d
+                fim = max(relativas[-1][2], voz[1]) if voz and relativas else (relativas[-1][2] if relativas else d)
+                ultima_palavra = t + fim
                 fim_da_fala = t + d
                 t += d
             else:
@@ -443,7 +478,8 @@ class Linha:
         self.total = (fim_da_fala if historia else t) + float(proj.get('respiro_final', 0.9))
         ultima = self.palavras[self.cenas[-1]['id']] if self.cenas else []
         if proj.get('laco') and ultima:  # 12/11: no laço, o vídeo acaba logo depois da última palavra falada
-            self.total = min(self.total, ultima[-1][2] + RESPIRO_DO_LACO)
+            fim_da_voz = ultima_palavra if historia and ultima_palavra is not None else ultima[-1][2]  # 118a
+            self.total = min(self.total, fim_da_voz + RESPIRO_DO_LACO)
         self.ordem = [c['id'] for c in self.cenas]
 
     def fim_cena(self, cid):
@@ -1891,7 +1927,10 @@ class Icone(Elemento):
             if navio and t > ta:
                 esteira = (x, y, tb)
             x, y = lerp(x, x2, kk), lerp(y, y2, kk)
-        im = imagem_do_navio(navio, S(tam * 0.9), esquerda) if navio else adesivo(self.s['icone'], S(tam), self.s.get('cor', '#2e2219'))
+        cor = self.s.get('cor', '#2e2219')
+        if self.s['icone'] == 'cross-mark' and getattr(self.mapa, 'historia', False):
+            cor = VERMELHO_DO_X  # tarefa 118c: no Atlas novo, o X é sempre o vermelho (o branco sumia no contorno)
+        im = imagem_do_navio(navio, S(tam * 0.9), esquerda) if navio else adesivo(self.s['icone'], S(tam), cor)
         if esteira:  # a espuma atrás da popa, na linha da água, e que some depois da chegada
             xa, ya, tb = esteira
             comp = math.hypot(x - xa, y - ya)
@@ -4082,6 +4121,9 @@ def efeito_da_emocao(q, nome, idade, k, caixa, alfa):
         camada.putalpha(camada.getchannel('A').point(lambda v: int(v * a)))
     q.alpha_composite(camada)
 
+# Tarefa 118c (16/11, o vídeo 10: os 5 X saíram brancos, com "cor": "#ffffff"): o vermelho do X, o mesmo do "riscar"
+VERMELHO_DO_X = '#c0281e'
+
 class Figurinha(Elemento, ComFala):
     """Tarefa 61, só no Atlas: a figurinha do GeoGlobeTales. O recorte (foto do Commons ou desenho do ComfyUI, recortado pelo
     BiRefNet) com o contorno branco, no mapa ou na tela, entrando pulando ou deslizando e balançando de leve. Com
@@ -4116,15 +4158,18 @@ class Figurinha(Elemento, ComFala):
             return None
         return idade, min(clamp(idade / 0.15), clamp((EMOCAO_DUR - idade) / 0.4))
 
-    def imagem(self, altura):
+    def imagem(self, altura, espelhar=False):
+        """Tarefa 118d: "espelhar" vira o desenho que anda para a esquerda (ele é pedido olhando para a direita); "virar"
+        inverte, para o desenho que saiu do outro jeito."""
         historia = getattr(self.mapa, 'historia', False)  # tarefa 115f: o desenho de época, sem o adesivo
-        k = ('figurinha', self.recorte, int(altura), bool(self.s.get('virar')), self.s.get('contorno', 8), historia)
+        virar = bool(self.s.get('virar')) != bool(espelhar)
+        k = ('figurinha', self.recorte, int(altura), virar, self.s.get('contorno', 8), historia)
         if k not in _cache:
             im = Image.open(self.recorte).convert('RGBA')
             caixa = im.getchannel('A').getbbox() or (0, 0, im.width, im.height)
             im = im.crop(caixa)
             im = im.resize((max(1, round(im.width * altura / im.height)), max(1, int(altura))), Image.LANCZOS)
-            if self.s.get('virar'):
+            if virar:
                 im = ImageOps.mirror(im)
             _cache[k] = (desenho_com_sombra(im, S(8)) if historia
                          else recorte_com_contorno(im, S(self.s.get('contorno', 8))))
@@ -4176,15 +4221,17 @@ class Figurinha(Elemento, ComFala):
         if self.s.get('tela_cheia') and self.original:
             topo = self.tela_cheia(t, q, a)
         else:
-            im = self.imagem(S(self.s.get('tam', 520)))
             x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(1100))))
+            espelhar = False
             if 'mover' in self.s:  # tarefa 116i: o desenho anda como o navio de ícone (de "pos" até "para", em "dur")
                 mv = self.s['mover']
                 ta = self.L.tempo(mv['em'], self.cena); tb = ta + float(mv.get('dur', 1.5))
                 p2 = mv['para']
                 x2, y2 = (S(p2['x']), S(p2['y'])) if isinstance(p2, dict) else self.mapa.para_tela(cx, p2[0], p2[1])
+                espelhar = x2 < x - 1  # tarefa 118d: indo para a esquerda, o desenho vira para lá
                 kk = ease_in_out((t - ta) / (tb - ta)) if tb > ta else 1
                 x, y = lerp(x, x2, kk), lerp(y, y2, kk)
+            im = self.imagem(S(self.s.get('tam', 520)), espelhar)
             kin = self.k_in(t)
             jeito = self.s.get('entrada_tipo', 'pulo')
             escala, alfa = 1.0, a

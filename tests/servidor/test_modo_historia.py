@@ -380,3 +380,27 @@ def test_a_skill_antiga_do_canal_nao_traz_o_visual_antigo():
     from servidor.etapas import HISTORIA_DO_ATLAS2
 
     assert "skill do canal" in HISTORIA_DO_ATLAS2 and "medalhão" in HISTORIA_DO_ATLAS2
+
+
+# ----------------------------------------------------------------- 118: o que o vídeo 10 (Rio Amazonas) mostrou
+@pytest.mark.parametrize("tipo", ["esquema", "corte", "lupa", "cartao", "grafico", "barras"])
+def test_no_atlas_o_quadro_de_cartao_do_atlas_antigo_volta(tmp_path, tipo):
+    """16/11, o vídeo 10: "A cheia em Manaus", "A largura do rio" e "A margem do rio" eram os quadros de cartão do Atlas
+    antigo ("ele está fazendo um quadradinho com as ilustrações [...] estranha"); no Atlas, a explicação acontece no mapa
+    e nos desenhos de época."""
+    from servidor.projeto_mapa import ProjetoInvalido
+
+    with pytest.raises(ProjetoInvalido, match="desenho de época"):
+        validar_e_completar(projeto_com_elemento(tmp_path, {"tipo": tipo, "titulo": "A MARGEM DO RIO"}), VOZ, "10.mp4",
+                            "atlas2", historia=True, figurinhas=lambda pasta, projeto: [])
+
+
+def test_o_pedido_do_atlas_diz_que_o_que_a_fala_nega_nao_aparece():
+    """16/11, o vídeo 10: na fala "quase não há gente", o desenho mostrava uma casa."""
+    from servidor.etapas import HISTORIA_DO_ATLAS2
+
+    assert "o que ela nega não aparece" in HISTORIA_DO_ATLAS2 and "riscar" in HISTORIA_DO_ATLAS2
+    novo = Etapas._visual_do_mapa(ATLAS_NOVO)
+    base = novo[:novo.index(" Este canal usa o modo história")]
+    assert "\"lupa\"" not in base or "não entram" in base
+    assert "o X sai sempre vermelho" in HISTORIA_DO_ATLAS2

@@ -346,6 +346,38 @@ def _palavras_da_cena(pasta: Path, cid: str) -> list[tuple[float, float]]:
         return []
 
 
+# Tarefa 118a: o começo e o fim da voz no WAV, como o motor mede (mapa_shorts.voz_no_wav)
+VOZ_ABAIXO_DO_PICO = 35.0
+
+
+def voz_no_wav(arquivo: Path) -> tuple[float, float] | None:
+    """(começo, fim) da voz em segundos: o primeiro e o último trecho de 10 ms acima de VOZ_ABAIXO_DO_PICO dB do pico."""
+    import wave
+
+    import numpy as np
+    try:
+        with wave.open(str(arquivo)) as w:
+            taxa, canais, larg = w.getframerate(), w.getnchannels(), w.getsampwidth()
+            bruto = w.readframes(w.getnframes())
+    except (OSError, EOFError, wave.Error):
+        return None
+    tipo = {2: np.int16, 4: np.int32}.get(larg)
+    if tipo is None:
+        return None
+    x = np.frombuffer(bruto, tipo).astype(np.float64)
+    if canais > 1:
+        x = x[: len(x) // canais * canais].reshape(-1, canais).mean(axis=1)
+    passo = max(1, taxa // 100)
+    n = len(x) // passo
+    if not n:
+        return None
+    db = 20 * np.log10(np.sqrt((x[: n * passo].reshape(n, passo) ** 2).mean(axis=1)) + 1e-9)
+    acima = np.nonzero(db > db.max() - VOZ_ABAIXO_DO_PICO)[0]
+    if not len(acima) or db.max() <= 20:  # o WAV mudo não tem voz para medir
+        return None
+    return acima[0] * passo / taxa, (acima[-1] + 1) * passo / taxa
+
+
 def _duracao_no_atlas_novo(pasta: Path, projeto: dict, medidas: list) -> float:
     """A mesma conta da Linha do motor no Atlas novo (tarefa 116a)."""
     cenas = projeto.get("cenas", [])
@@ -354,6 +386,8 @@ def _duracao_no_atlas_novo(pasta: Path, projeto: dict, medidas: list) -> float:
         dur = m[0]
         palavras = _palavras_da_cena(pasta, c["id"])
         primeira, final = (palavras[0][0], palavras[-1][1]) if palavras else (0.08, max(0.3, dur - 0.12))
+        if palavras and (voz := voz_no_wav(pasta / "audio" / f"{c['id']}.wav")):  # tarefa 118a
+            primeira, final = min(primeira, voz[0]), max(final, voz[1])
         if ultima is not None:
             t = ultima + buraco_da_historia(cenas[i - 1]) - primeira
         ultima, fim = t + final, t + dur

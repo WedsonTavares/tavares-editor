@@ -523,6 +523,11 @@ DESENHO_DE_PIADA = re.compile(r"\b(cartoon|3d|render|cute|chibi|kawaii|emoji|mas
                               re.IGNORECASE)
 
 
+# Tarefa 118b (16/11, o vídeo 10: "ele está fazendo um quadradinho com as ilustrações [...] estranha"): os quadros de
+# cartão do Atlas antigo, que o Isso Virou História não usa
+QUADROS_DO_ATLAS_ANTIGO = ("esquema", "corte", "lupa", "cartao", "grafico", "barras")
+
+
 def _restos_do_atlas_antigo(projeto: dict) -> list[str]:
     """Tarefa 116j: o que é do Atlas antigo e não entra no Atlas novo: a emoção desenhada, o balão de fala e o desenho de
     piada."""
@@ -535,6 +540,10 @@ def _restos_do_atlas_antigo(projeto: dict) -> list[str]:
             return
         if not isinstance(no, dict):
             return
+        if no.get("tipo") in QUADROS_DO_ATLAS_ANTIGO:  # tarefa 118b
+            problemas.append(f"{onde}: o quadro de cartão (\"{no['tipo']}\") é do Atlas antigo; no Atlas, a explicação "
+                             "acontece no próprio mapa (o rio que alarga com a \"area\", a \"linha\", o \"anel\", o "
+                             "\"contador\") ou num desenho de época (a \"figurinha\" com \"gerar\")")
         if "emocao" in no:
             problemas.append(f"{onde}: no Atlas, sem emoção desenhada (o tom é sério, e a graça vem do fato): tire \"emocao\"")
         if "fala" in no and no.get("tipo") in ("figurinha", "retrato"):

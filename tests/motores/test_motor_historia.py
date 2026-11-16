@@ -705,3 +705,84 @@ def test_o_desenho_de_epoca_anda_como_o_navio_de_icone(m, tmp_path):
     parte = v.L.tempo("S01:exército", "S01")
     assert abs(x_do_desenho(parte - 0.1) - 300) < 15  # parado no "pos" até a hora de andar
     assert abs(x_do_desenho(parte + 1.5) - 780) < 15  # chegou no "para"
+
+
+# ----------------------------------------------------------------- 118: o que o vídeo 10 (Rio Amazonas) mostrou
+def test_a_fala_seguinte_espera_o_fim_real_da_voz(m, tmp_path, monkeypatch):
+    """16/11, o vídeo 10, aos 1:13: o reconhecedor resumiu "quilômetro quadrado" como "km²" e marcou o fim da fala 0,38 s
+    antes do real; a cena seguinte entrou em cima ("as falas se misturaram"). O fim da fala vem do som de verdade."""
+    import json
+    import wave
+    from pathlib import Path
+    pasta = tmp_path / "voz"
+    (pasta / "audio").mkdir(parents=True)
+    taxa = 16000
+
+    def gravar(cid, dur, voz_ate, fim_marcado):
+        x = np.zeros(int(taxa * dur))
+        i0, i1 = int(0.1 * taxa), int(voz_ate * taxa)
+        x[i0:i1] = 0.3 * np.sin(2 * np.pi * 220 * np.arange(i1 - i0) / taxa)
+        with wave.open(str(pasta / "audio" / f"{cid}.wav"), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa)
+            w.writeframes((x * 32767).astype("<i2").tobytes())
+        (pasta / "audio" / f"{cid}.json").write_text(json.dumps({"words": [
+            {"word": "por", "start": 0.1, "end": 0.5}, {"word": "km²", "start": 0.5, "end": fim_marcado}]}), encoding="utf-8")
+        return dur
+
+    duracoes = {"S01": gravar("S01", 2.2, 2.0, 1.6), "S02": gravar("S02", 1.4, 1.2, 1.2)}
+    monkeypatch.setattr(m, "ffmpeg_bin", lambda: "ffmpeg")
+    monkeypatch.setattr(m, "ffprobe_dur", lambda ff, wav: duracoes[Path(wav).stem])
+    p = {"titulo": "Voz", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "legendas": False, "tema": "atlas2",
+         "historia": True, "respiro_inicial": 0.0, "cenas": [
+             {"id": "S01", "texto": "por km².", "fala": "por quilômetro quadrado.", "camera": [-60.0, -3.0, 2.0],
+              "elementos": []},
+             {"id": "S02", "texto": "Lá, a viagem.", "camera": [-60.0, -3.0, 2.0], "elementos": []}]}
+    L = m.Linha(p, str(pasta))
+
+    voz_da_s02 = L.inicio["S02"] + 0.1
+    assert voz_da_s02 == pytest.approx(L.inicio["S01"] + 2.0 + m.BURACO_DEPOIS_DO_PONTO, abs=0.03)
+
+
+def test_no_atlas_o_x_sai_sempre_vermelho(m, tmp_path):
+    """16/11, o vídeo 10: o Claude pintou os 5 X de branco ("cor": "#ffffff"), o mesmo erro das espadas do Chile."""
+    v = video_com_desenhos(m, tmp_path, [{"tipo": "icone", "icone": "cross-mark", "cor": "#ffffff", "tam": 200,
+                                          "pos": {"x": 540, "y": 1000}, "em": "S01"}])
+    a = np.asarray(v.quadro(v.L.inicio["S01"] + 1.5).convert("RGB"), dtype=int)[900:1100, 440:640]
+    vermelho = (a[..., 0] > 150) & (a[..., 1] < 90) & (a[..., 2] < 90)
+
+    assert vermelho.sum() > 800
+
+
+def test_o_desenho_que_anda_olha_para_onde_vai(m, tmp_path):
+    """16/11, o vídeo 10: o avião andava de ré. O desenho que anda é pedido de lado, olhando para a direita; indo para a
+    esquerda, o painel o vira; "virar" inverte, para o desenho que saiu do outro jeito."""
+    import json
+    from PIL import ImageDraw
+
+    def nariz(elemento, nome):
+        pasta = tmp_path / nome
+        (pasta / "figurinhas").mkdir(parents=True)
+        aviao = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+        d = ImageDraw.Draw(aviao)
+        d.rectangle((20, 60, 380, 140), fill=AZUL_DA_FOTO + (255,))
+        d.rectangle((330, 60, 380, 140), fill=(220, 30, 30, 255))  # o nariz, à direita
+        aviao.save(pasta / "figurinhas" / "aviao.png")
+        (pasta / "figurinhas" / "registro.json").write_text(json.dumps({"gerar:a plane": {"arquivo": "aviao.png"}}),
+                                                             encoding="utf-8")
+        p = {"titulo": "Avião", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+             "legendas": False, "tema": "atlas2", "historia": True, "cenas": [
+                 {"id": "S01", "texto": "Lá, a viagem é de barco ou de avião, e uma ponte não compensa.",
+                  "camera": [16.0, 53.0, 1.5], "elementos": [elemento]}]}
+        v = m.Video(p, m.Linha(p, str(pasta), teste=True))
+        a = np.asarray(v.quadro(v.L.inicio["S01"] + 0.6).convert("RGB"), dtype=int)
+        ys, xs = np.nonzero((a[..., 0] > 180) & (a[..., 1] < 70) & (a[..., 2] < 70))
+        yb, xb = np.nonzero((a[..., 2] > 160) & (a[..., 0] < 90))
+        return "direita" if xs.mean() > xb.mean() else "esquerda"
+
+    base = {"tipo": "figurinha", "gerar": "a plane", "tam": 150, "movimento": 0, "pos": {"x": 540, "y": 900}, "em": "S01"}
+    para_a_esquerda = {**base, "mover": {"em": "S01", "para": {"x": 200, "y": 900}, "dur": 4.0}}
+    para_a_direita = {**base, "mover": {"em": "S01", "para": {"x": 900, "y": 900}, "dur": 4.0}}
+
+    assert nariz(para_a_esquerda, "esq") == "esquerda"
+    assert nariz(para_a_direita, "dir") == "direita"
+    assert nariz({**para_a_direita, "virar": True}, "virado") == "esquerda"  # o desenho que saiu do outro jeito

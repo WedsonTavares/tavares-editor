@@ -107,8 +107,9 @@ HISTORIA_DO_ATLAS2 = (
     " \"two crossed steel cavalry sabers\" ou \"18th-century Spanish galleon with full sails\"); o ícone de silhueta sai"
     " como uma mancha branca e o navio de ícone sai como desenho de criança. Isso vale por cima do que vem antes sobre o"
     " navio ser o ícone de barco: aqui o navio é sempre a figurinha, e o que viaja anda com \"mover\" (\"em\", \"para\","
-    " \"dur\"), como o ícone; peça o navio \"side view, facing right\" e use \"virar\": true quando ele for para a"
-    " esquerda. O ícone fica só para marcar o mapa: o X (\"cross-mark\") e a seta (\"arrow-down\");"
+    " \"dur\"), como o ícone. O painel pede o desenho que anda de lado, olhando para a direita, e o vira para o lado em"
+    " que ele vai; se na folha da revisão ele ainda andar de ré (a frente para trás), ponha \"virar\": true. O ícone"
+    " fica só para marcar o mapa: o X (\"cross-mark\", e o X sai sempre vermelho) e a seta (\"arrow-down\");"
     " (10) a lei, o tratado, o decreto: o `documento` (`cabecalho`, `titulo`, `subtitulo`, `data`) na palavra que o cita;"
     " (11) o número grande: o `contador` no meio da tela, com a `legenda` curta embaixo (\"soldados em 1740\");"
     " (12) o lugar pequeno: o `anel` com \"foco\": true (o aro claro e o mapa escuro em volta);"
@@ -117,9 +118,15 @@ HISTORIA_DO_ATLAS2 = (
     " marcha, o documento já faz o barulho do papel, e o impacto (o `carimbo`, o `impacto`) continua o boom. Use pouco:"
     " de 5 a 15 sons no vídeo inteiro, nos momentos grandes;"
     " (14) uma informação por vez, como no Isso Virou História: um painel na tela por vez (o número, o carimbo, o"
-    " documento, a lupa, o corte), além da legenda e do ano; o título fica sozinho, sem texto, número ou carimbo junto, e"
+    " documento, a foto), além da legenda e do ano; o título fica sozinho, sem texto, número ou carimbo junto, e"
     " o que entra depois dele espera ele sair; e a faixa da legenda (de y 1240 a 1400) fica livre. A conferência do"
-    " desenho acusa o que passar disso."
+    " desenho acusa o que passar disso;"
+    " (15) o desenho mostra o que a fala afirma: o que ela nega não aparece como se existisse. Se a fala diz que quase não"
+    " há gente, nada de casa nem de pessoa: mostre o vazio (o \"anel\" no mapa vazio, o número) ou risque a coisa"
+    " (\"riscar\"). Os quadros de cartão (o esquema, o corte, a lupa, o cartão, o gráfico, as barras) não entram: o"
+    " painel recusa. Para explicar, use o próprio mapa (o rio que alarga com a \"area\", a \"linha\", o \"anel\") e o"
+    " desenho de época com \"gerar\", que pode ser a cena inteira (\"a muddy Amazon riverbank collapsing into the river,"
+    " trees falling\")."
     " Se a skill do canal pedir algo do visual antigo (o medalhão, o pergaminho, o ícone do game-icons.net, o bonequinho,"
     " a emoção, a piada de imagem), vale este molde (tarefa 116j)."
     " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
@@ -176,8 +183,12 @@ FORA_DO_MOLDE = (
      'cena, sem exagero. O objeto ou o desenho para a piada (a pimenta deitada sobre o Chile, o país com olhos) vira '
      '"figurinha" com "gerar", o pedido em inglês, que o painel desenha e recorta. ',
      'O pedido do desenho vai em inglês, e o painel desenha e recorta. '),
-    ('O visual é moderno do começo ao fim: fotos em cor, nada de gravura; os painéis',
-     'As fotos e as pinturas podem ser as da época; os painéis'),
+    ('O visual é moderno do começo ao fim: fotos em cor, nada de gravura; os painéis (cartão, gráfico, barras, esquema) saem '
+     'como cartão branco com letra moderna, e o pergaminho e o medalhão não existem aqui (use o cartão e o retrato).',
+     'As fotos e as pinturas podem ser as da época. Os quadros de cartão do Atlas antigo (o cartão, o gráfico, as barras, '
+     'o esquema, o corte e a lupa), o pergaminho e o medalhão não entram: a explicação acontece no próprio mapa (o rio '
+     'que alarga com a "area", a "linha", o "anel", o "contador") ou num desenho de época (a "figurinha" com "gerar"), e '
+     'a pessoa é o "retrato".'),
     ('O roteiro do 2.0 traz três coisas que o desenho mostra: na frase-guia ("Comece pelo mapa."), o "contorno" se desenha '
      'em volta do lugar; na pergunta que religa ("E a Marinha?"), a tela fica limpa (o que veio antes sai com "ate") e '
      'entra uma coisa só, como a figurinha com "emocao": "duvida"; e o número com a régua brasileira vai com o "contador" '
