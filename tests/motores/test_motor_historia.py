@@ -570,10 +570,15 @@ def test_no_atlas_o_buraco_entre_as_falas_e_o_deles(m, tmp_path):
     somavam. No Isso Virou História: 0,22 s depois de ponto. Agora o buraco é contado da última palavra de uma cena à
     primeira da seguinte, e a pausa do modo é o tempo total."""
     L = linha_de(m, tmp_path, True)
-    assert buracos(L) == [m.BURACO_DA_HISTORIA] * 4
+    # 117a (15/11, o Wedson no Chile refeito: "as frases tá engatando muito rápido uma na outra [...] tava lento, tava
+    # dando uma paradinha [...] não dá para ter um meio termo"): depois do ponto, o meio-termo entre os 0,2 s e os 0,5 s
+    # de antes; a cena que corta no meio da frase (a data com vírgula) continua emendada
+    assert buracos(L) == [m.BURACO_DA_HISTORIA, m.BURACO_DEPOIS_DO_PONTO, m.BURACO_DEPOIS_DO_PONTO,
+                          m.BURACO_DEPOIS_DO_PONTO]
+    assert m.BURACO_DA_HISTORIA == 0.2 and m.BURACO_DEPOIS_DO_PONTO == 0.35
 
-    com_pausas = linha_de(m, tmp_path, True, {0: 0.85, 3: 0.6})
-    assert buracos(com_pausas) == [0.85, m.BURACO_DA_HISTORIA, m.BURACO_DA_HISTORIA, 0.6]
+    com_pausas = linha_de(m, tmp_path, True, {0: 0.85, 3: 0.6})  # a pausa do modo continua sendo o tempo total
+    assert buracos(com_pausas) == [0.85, m.BURACO_DEPOIS_DO_PONTO, m.BURACO_DEPOIS_DO_PONTO, 0.6]
 
 
 def test_fora_do_atlas_novo_as_cenas_continuam_como_antes(m, tmp_path):

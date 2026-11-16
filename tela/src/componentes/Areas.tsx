@@ -814,8 +814,8 @@ function DetalhesDoCanal({ canal, estilos, aoMudar }: { canal: Canal; estilos: E
                 const { data, error } = await api.PUT("/api/canais/{canal_id}/duracao-do-short", { params: { path: { canal_id: canal.id } }, body: { segundos } });
                 if (error || !data) setErro(mensagemDeErro(error)); else { setErro(""); aoMudar?.(data); }
               }}>
-                <option value="60">1 minuto (até 150 palavras de fala)</option>
-                <option value="90">1 minuto e meio (até 225 palavras de fala)</option>
+                <option value="60">{nomeDaDuracao(60, canal.tema_mapa)}</option>
+                <option value="90">{nomeDaDuracao(90, canal.tema_mapa)}</option>
                 <option value="100">{nomeDaDuracao(100, canal.tema_mapa)}</option>
               </select>
               <span className="dica"> Vale do próximo roteiro em diante.</span>
@@ -1005,11 +1005,13 @@ const DESCRICAO_DO_VISUAL: Record<Visual, string> = {
 };
 const opcoesDeVisual = (atual?: string | null): Visual[] =>
   atual === "atlas" ? ["pergaminho", "satelite", "atlas2", "atlas"] : ["pergaminho", "satelite", "atlas2"];
-/** O nome da duração do Short; no Atlas, a fala é um pouco menor, porque as pausas do molde ocupam uns 6 segundos. */
-const nomeDaDuracao = (segundos?: number | null, visual?: string | null) =>
-  segundos === 90 ? "1 minuto e meio (até 225 palavras de fala)"
-    : segundos === 100 ? `1 minuto e 40 (até ${visual === "atlas2" ? "235 palavras de fala, com as pausas" : "250 palavras de fala"})`
-      : "1 minuto (até 150 palavras de fala)";
+/** O nome da duração do Short. Tarefa 117b: no Atlas, o painel mede o roteiro em tempo (as sílabas e as pausas do molde),
+ *  e não em palavras; nos outros visuais, o limite continua em palavras. */
+const nomeDaDuracao = (segundos?: number | null, visual?: string | null) => {
+  const nome = segundos === 90 ? "1 minuto e meio" : segundos === 100 ? "1 minuto e 40" : "1 minuto";
+  if (visual === "atlas2") return `${nome} (medido em tempo de fala, com as pausas)`;
+  return `${nome} (até ${segundos === 90 ? 225 : segundos === 100 ? 250 : 150} palavras de fala)`;
+};
 const temEscolha = (canal: Canal) => (canal.estilo === "mapa" || canal.formato === "vertical") && canal.estilo !== "dinamico";
 const corpoDaEscolha = (e: Escolha) => ({ visual: e.visual || null, duracao: e.duracao ? (Number(e.duracao) as 60 | 90 | 100) : null });
 /** O Refazer que pergunta: o roteiro (visual e duração) e o quadro-chave (visual) de um vídeo de mapa ou vertical. */
@@ -1050,8 +1052,8 @@ function SeletoresDoVideo({ canal, escolha, aoMudar, soVisual = false, comFormat
           <select className="entrada" value={escolha.duracao} aria-label="Duração deste vídeo"
                   onChange={(e) => aoMudar({ ...escolha, duracao: e.target.value as Escolha["duracao"] })}>
             <option value="">Padrão do canal ({nomeDaDuracao(canal.duracao_short, escolha.visual || canal.tema_mapa)})</option>
-            <option value="60">{nomeDaDuracao(60)}</option>
-            <option value="90">{nomeDaDuracao(90)}</option>
+            <option value="60">{nomeDaDuracao(60, escolha.visual || canal.tema_mapa)}</option>
+            <option value="90">{nomeDaDuracao(90, escolha.visual || canal.tema_mapa)}</option>
             <option value="100">{nomeDaDuracao(100, escolha.visual || canal.tema_mapa)}</option>
           </select>
         </label>

@@ -24,7 +24,7 @@ from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contex
                       marca_dagua, material, mensagens,
                       metricas, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
-                      sobras, takes, troca_de_fala, uso_da_ia)
+                      sobras, takes, tempo_de_fala, troca_de_fala, uso_da_ia)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -132,16 +132,23 @@ def regras_do_molde_no_ajuste(projeto: dict) -> str:
     return ("\n\nEste vídeo está no Atlas novo; no ajuste, vale o molde dele:" + HISTORIA_DO_ATLAS2) if projeto.get("historia") else ""
 
 
-# Tarefa 115g: no modo história, as pausas do Isso Virou História somam uns 6 s no Short; a fala fica com o resto, para o
-# vídeo não passar da duração do canal (pedido do Wedson: "pode variar com no máximo 100s")
-PAUSAS_DA_HISTORIA_S = 6
-
-
 def limite_do_short(video: dict) -> tuple[int, str]:
-    """As palavras de fala e o nome da duração do Short do canal do vídeo."""
+    """As palavras de fala e o nome da duração do Short do canal do vídeo. No Atlas novo, o limite é o tempo (117b)."""
     segundos = video.get("duracao_short") or 60
-    fala = segundos - (PAUSAS_DA_HISTORIA_S if em_modo_historia(video) else 0)
-    return round(PALAVRAS_DO_SHORT * fala / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
+    return round(PALAVRAS_DO_SHORT * segundos / 60), DURACOES_DO_SHORT.get(segundos, f"{segundos} segundos")
+
+
+def limite_da_fala(video: dict) -> str:
+    """Tarefa 117b (15/11, pedido do Wedson: "não limitar essas palavras, e sim o tempo [...] porém as palavras não ficar
+    tão regrada"): como o pedido do roteiro diz o limite do Short. No Atlas novo, em tempo (servidor/tempo_de_fala.py);
+    nos outros visuais, em palavras, como antes."""
+    palavras, nome = limite_do_short(video)
+    if not em_modo_historia(video):
+        return f"no máximo {nome}, ou seja, até {palavras} palavras de fala (o limite é do canal)"
+    return (f"no máximo {nome}, medido em tempo: o painel mede a fala pelas sílabas, na velocidade da voz do canal, e soma "
+            "as pausas do molde, então não há conta fixa de palavras (a data por extenso tem palavras curtas; o nome "
+            "comprido pesa mais). Os Shorts do Isso Virou História têm de 230 a 250 palavras, em 82 a 105 segundos. Use "
+            "quase todo o tempo, sem passar; se passar, o painel pede o corte em segundos")
 
 
 # Tarefa 116j (15/11, pedido do Wedson: "procure mais vestígios aí dos vídeos mais antigos que a gente fazia para não
@@ -240,25 +247,48 @@ RITMO_DO_ATLAS2 = """
 # Shorts deles e nas transcrições (de 82 a 105 s, de 145 a 155 palavras por minuto, de 6 a 13 pausas). O fim continua o
 # nosso (o fecho e a ponte do laço).
 RITMO_DA_HISTORIA = """
-- Este canal está no modo história: o roteiro segue o molde do Isso Virou História, o modelo do canal. Por cima do que
-  vem antes:
-  - O tom é de documentário sério: sem gíria, sem piada e sem meme. A graça vem do fato. Use quase todo o limite de
-    palavras do Short.
-  - A primeira fala é a pergunta do título, inteira (ela entra escrita na tela, palavra por palavra), e a segunda já traz a
-    tensão: o fato que deixa a pergunta estranha ("Hitler queria muito a Espanha.").
-  - Depois, a história anda em ordem, com datas. Cada passo começa pelo ano ou pelo tempo ("Em 1701, ...", "Dois anos
-    depois, ..."): o ano vai para a linha do tempo, no alto da tela. Use de quatro a oito datas por vídeo.
-  - As viradas começam com "Mas" (duas ou três por vídeo): "Mas a Espanha não era neutra."
-  - Uma vez, no meio, a pergunta com a resposta de uma a três palavras, numa frase só dela: "Então, como ela ficou tão
-    grande? Soldados."
-  - Perto do fim, a pergunta do título volta ("Então, por que a Prússia sumiu?"), e a resposta vem em uma ou duas frases.
-  - O fecho, no molde deles, é o fato que responde com ironia ("Hoje, a cidade onde o primeiro rei foi coroado é russa.").
-    Depois dele vem a ponte do laço, como manda a regra do fim.
-  - A pausa faz parte da fala: o painel põe a pausa depois da pergunta, depois da resposta curta, antes do "Mas" e depois
-    da data que abre uma virada. Para essa última, escreva a data com vírgula e a frase em seguida ("Em 1947, eles a
-    aboliram por lei.").
-  Na releitura do fim, confira também isso: a pergunta no começo e de novo perto do fim, as datas em ordem, os "Mas" e a
-  pergunta com a resposta curta."""
+- Este canal está no modo história: o roteiro segue o molde do Isso Virou História, o modelo do canal (medido nos 7
+  Shorts deles). Por cima do que vem antes, a história tem quatro partes, e cada uma tem a sua regra. O tom é de
+  documentário sério: sem gíria, sem piada e sem meme; a graça vem do fato. Use quase todo o tempo do Short.
+  - O gancho (as duas primeiras falas): a primeira é a pergunta do título, inteira (ela entra escrita na tela, palavra
+    por palavra); a segunda já traz o fato concreto que deixa a pergunta estranha, com nome, lugar ou número ("Hitler
+    queria muito a Espanha."; "Nos mapas de voo, a Ásia está cheia de aviões. Menos aqui, o planalto tibetano."). Nada
+    de contexto antes disso.
+  - O meio (o desenrolar): a história anda em ordem, com datas. Cada passo começa pelo ano ou pelo tempo ("Em 1701,
+    ...", "Dois anos depois, ..."); o ano vai para a linha do tempo, no alto da tela. Use de quatro a oito datas.
+    - Cada passo diz o que aconteceu e por quê, numa frase, ligado ao anterior: "E o líder da Espanha, Franco, tinha uma
+      dívida com ele."; "As duas metades não se tocavam, por isso, em 1866, foi a guerra." A guerra, o tratado ou a
+      conquista não "estoura" sem motivo: a causa vem junto.
+    - Toda frase anda na direção da resposta da pergunta do título. A frase sobre outro assunto (o resto do continente,
+      um vizinho que não volta mais à história) sai.
+    - Um detalhe humano ou uma frase da época dá vida ("Diziam que a Prússia era um exército com um estado.").
+    - As viradas começam com "Mas" (duas ou três por vídeo): "Mas a Espanha não era neutra."
+    - Uma vez, no meio, a pergunta com a resposta de uma a três palavras, numa frase só dela: "Então, como ela ficou
+      tão grande? Soldados."
+    - Todo fio aberto fecha: cada povo, país, pessoa ou pedaço de terra que entra na história tem o seu destino contado
+      antes do fim. Se a fala diz que os mapuches resistiram e o sul continuou deles, ela conta depois quando e como isso
+      mudou. Se a pergunta é sobre a forma de um país, cada lado da forma ganha a sua explicação (o norte, o sul, o
+      leste, o oeste).
+  - A resposta: perto do fim (entre 70% e 85% da fala), a pergunta do título volta ("Então, por que a Prússia sumiu?"),
+    e a resposta vem em uma ou duas frases com a causa, um fato que quem assiste ainda não ouviu ("Os vencedores a viam
+    como a raiz do militarismo alemão. Em 1947, eles a aboliram por lei."). Um resumo do que já foi mostrado não é
+    resposta.
+  - O fecho (a amarração): o último fato é sobre o assunto do título, muda o jeito de ver tudo o que veio antes e termina
+    num nome ou num número concreto. Nos 7 Shorts deles, ele retoma um detalhe plantado antes (a coroação em Königsberg
+    volta em "Hoje é russa e se chama Kaliningrado"; o MIT do meio volta em "Ele aprendeu nos Estados Unidos, no MIT";
+    as pazes de 2018 voltam no Nobel da Paz) ou leva a consequência até hoje ("Em 1790, o centro da população ficava
+    perto de Baltimore. Hoje, está no Missouri."). Se o fecho usa um detalhe, ele foi dito antes, na fala. Um fato de
+    outro assunto, ou a repetição de uma fala anterior, não é fecho.
+  - Só depois, com a história terminada, vem a ponte do laço (a regra do fim), a pergunta que encaixa no começo do
+    vídeo. A ponte não termina a história: se um fio ficou aberto ou a resposta ainda é um resumo, conserte a história,
+    não a ponte.
+  - A pausa faz parte da fala: o painel põe a pausa depois da pergunta, depois da resposta curta, antes do "Mas" e
+    depois da data que abre uma virada. Para essa última, escreva a data com vírgula e a frase em seguida ("Em 1947,
+    eles a aboliram por lei.").
+  Na releitura do fim, confira também isto e anote no CONTEXTO.md: (1) o gancho nas duas primeiras falas; (2) a causa de
+  cada passo; (3) a lista dos fios abertos e a fala em que cada um fecha; (4) a pergunta do título relida e a resposta
+  nova; (5) o fecho e a fala em que o detalhe dele foi plantado; (6) a ponte, lida junto com a primeira fala. Conserte o
+  que falhar antes de terminar."""
 
 
 # Tarefa 115h (pedido do Wedson em 15/11: "o SEO no molde deles"): o pacote do Short no modo história, como os 78 vídeos do
@@ -2817,10 +2847,9 @@ class Etapas:
         pauta = ("\nEste vídeo nasceu de uma pauta aprovada do canal, em pauta.md nesta pasta: siga os fatos dela e confira em "
                  "fonte, antes de escrever, tudo o que ela marca como \"a conferir\". O que não der para confirmar fica fora da fala.\n"
                  if (Path(video["pasta"]) / pautas.PAUTA_DO_VIDEO).exists() else "")
-        palavras_do_short, duracao_do_short = limite_do_short(video)  # tarefa 58
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
-            palavras_do_short=palavras_do_short, duracao_do_short=duracao_do_short, fim_do_video=fim_do_video(video["formato"]),
+            limite_da_fala=limite_da_fala(video), fim_do_video=fim_do_video(video["formato"]),  # tarefas 58 e 117b
             ritmo_do_visual=ritmo_do_visual(video),
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
@@ -2913,6 +2942,8 @@ class Etapas:
         """Tarefa 46: a fala do Short passou do limite do canal (1 minuto, ou 1 minuto e meio pela tarefa 58)? Uma rodada de
         corte, na mesma sessão do Claude. Se continuar longa, a etapa para com o aviso (você corta na aba Roteiro ou aprova
         assim)."""
+        if em_modo_historia(video):  # tarefa 117b: no Atlas novo, o limite é o tempo
+            return self._roteiro_no_tempo(video, roteiro, sessao, registrar)
         limite, duracao = limite_do_short(video)
         palavras = self._palavras_da_fala(roteiro)
         if palavras <= limite:
@@ -2932,4 +2963,30 @@ class Etapas:
                                f" passa de {duracao} (o limite é {limite} palavras). Corte na aba Roteiro (Editar), peça "
                                "correção ou aprove assim.", sessao=sessao)
         registrar(f"Roteiro cortado para {depois} palavras de fala (cabe em {duracao}).")
+        return sessao
+
+    def _roteiro_no_tempo(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
+        """Tarefa 117b: no Atlas novo, o painel mede o roteiro em segundos (as sílabas na velocidade da voz e as pausas do
+        molde). Passou da duração do canal? Uma rodada de corte, na mesma sessão, que não desamarra a história; se ainda
+        passar, a etapa para com o aviso."""
+        limite = video.get("duracao_short") or 60
+        duracao = DURACOES_DO_SHORT.get(limite, f"{limite} segundos")
+        segundos = tempo_de_fala.segundos_do_roteiro(roteiro.read_text(encoding="utf-8"))
+        if segundos <= limite:
+            registrar(f"O roteiro dá uns {round(segundos)} segundos de narração, com as pausas (cabe em {duracao}).")
+            return sessao
+        registrar(f"O roteiro dá uns {round(segundos)} segundos de narração, com as pausas: pedindo ao Claude para cortar "
+                  f"até {duracao}...")
+        texto = (PEDIDOS / "roteiro-no-tempo.md").read_text(encoding="utf-8").format(
+            segundos=round(segundos), limite=limite, duracao=duracao, sobra=max(1, round(segundos - limite + 0.5)))
+        resultado = self.rodar_no_rodizio(PedidoClaude(pasta=Path(video["pasta"]), texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                       sessao=sessao), video["perfil_id"], registrar)
+        sessao = resultado.sessao or sessao
+        if resultado.ok:
+            sessao = self._garantir_humanizer(video, resultado, "as falas que você cortou no roteiro.md", registrar) or sessao
+        depois = tempo_de_fala.segundos_do_roteiro(roteiro.read_text(encoding="utf-8"))
+        if depois > limite:
+            raise PrecisaOuvir(f"Roteiro pronto, mas com uns {round(depois)} segundos de narração: passa de {duracao}. Corte "
+                               "na aba Roteiro (Editar), peça correção ou aprove assim.", sessao=sessao)
+        registrar(f"Roteiro cortado para uns {round(depois)} segundos de narração (cabe em {duracao}).")
         return sessao

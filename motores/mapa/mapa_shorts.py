@@ -430,7 +430,7 @@ class Linha:
                 trans = json.load(open(tj, encoding='utf-8'))
             relativas = alinhar(c['texto'], d, trans)
             if historia and ultima_palavra is not None and relativas:
-                buraco = float(self.cenas[i_cena - 1].get('pausa_depois', BURACO_DA_HISTORIA))
+                buraco = buraco_da_historia(self.cenas[i_cena - 1])
                 t = ultima_palavra + buraco - relativas[0][1]
             self.inicio[cid] = t; self.dur[cid] = d
             self.palavras[cid] = [(w, t + s, t + e) for (w, s, e) in relativas]
@@ -6051,6 +6051,20 @@ RESPIRO_DO_LACO = 0.35
 # Tarefa 116a: o buraco entre as falas no Atlas novo, da última palavra de uma cena à primeira da seguinte (medido nos
 # Shorts do Isso Virou História: 0,22 s depois de ponto e 0,14 depois de vírgula, na mediana)
 BURACO_DA_HISTORIA = 0.2
+# Tarefa 117a (15/11, o Wedson no Chile refeito: "as frases tá engatando muito rápido uma na outra [...] tava lento, tava
+# dando uma paradinha [...] não dá para ter um meio termo"): a nossa voz fala uns 190 por minuto, e a deles, de 145 a 155;
+# com 0,2 s depois do ponto, as frases engatavam. Depois do ponto, o meio-termo entre os 0,2 s e os 0,5 s de antes; a cena
+# que corta no meio da frase (a data com vírgula, que tem a pausa dela) continua emendada.
+BURACO_DEPOIS_DO_PONTO = 0.35
+
+
+def buraco_da_historia(cena):
+    """No Atlas novo, o tempo entre a última palavra da cena e a primeira da seguinte: a pausa do modo (o tempo total),
+    ou o meio-termo depois do ponto, ou o buraco curto quando a cena corta no meio da frase."""
+    if 'pausa_depois' in cena:
+        return float(cena['pausa_depois'])
+    fala = str(cena.get('fala') or cena.get('texto') or '').rstrip()
+    return BURACO_DEPOIS_DO_PONTO if fala.endswith(('.', '!', '?', '…')) else BURACO_DA_HISTORIA
 FUSAO_DO_LACO = 0.4
 VOLTA_DO_LACO = 2.2  # s: a volta ao planeta, durante a ponte, quando a abertura é no globo
 VOLUME_DA_MUSICA_SEM_MEDIDA = 0.09  # o de antes, se a medição falhar

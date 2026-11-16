@@ -132,14 +132,25 @@ def test_o_roteiro_do_modo_historia_segue_o_molde_deles():
 
     historia = ritmo_do_visual(video)  # 116g: sem precisar do modo no canal
     assert "Isso Virou História" in historia and "\"Mas\"" in historia and "datas" in historia
+    # 117c (15/11, pedido do Wedson: "a gente encaixa a história certinho, e quando terminar a história, a gente faz a
+    # pergunta que encaixa com o início do vídeo [...] tem que ficar amarrado"): o gancho, o meio com a causa de cada
+    # passo, os fios que fecham, a resposta nova, o fecho que amarra e a ponte só depois
+    for regra in ("O gancho", "a causa vem junto", "Todo fio aberto fecha", "Um resumo do que já foi mostrado não é",
+                  "O fecho (a amarração)", "Só depois, com a história terminada, vem a ponte"):
+        assert regra in historia, regra
     assert ritmo_do_visual({**video, "tema_mapa": "atlas", "historia": 1}) == ""  # só no Atlas 2.0
 
 
-def test_no_modo_historia_a_fala_deixa_lugar_para_as_pausas():
+def test_no_modo_historia_o_limite_e_o_tempo_e_nao_as_palavras():
+    """117b (15/11): o limite de 235 palavras (os 100 s menos 6 s de pausas) virou o tempo medido
+    (tests/servidor/test_tempo_de_fala.py); fora do Atlas novo, o limite continua em palavras."""
+    from servidor.etapas import limite_da_fala
     video = {"duracao_short": 100, "tema_mapa": "atlas2", "estilo": "mapa"}
 
-    assert limite_do_short(video) == (235, "1 minuto e 40 segundos")  # 6 s de pausas (116g: o Atlas é sempre o modo)
+    assert "medido em tempo" in limite_da_fala(video) and "palavras de fala" not in limite_da_fala(video)
     assert limite_do_short({**video, "tema_mapa": "satelite"}) == (250, "1 minuto e 40 segundos")
+    assert limite_da_fala({**video, "tema_mapa": "satelite"}) == ("no máximo 1 minuto e 40 segundos, ou seja, até 250 "
+                                                                  "palavras de fala (o limite é do canal)")
 
 
 def test_o_painel_confere_a_linha_do_tempo_e_o_documento(tmp_path):
@@ -246,11 +257,12 @@ def test_a_conferencia_conta_a_duracao_como_o_atlas_novo_monta(tmp_path):
             encoding="utf-8")
         cenas.append({"id": cid, "texto": "um dois"})
     cenas[0]["pausa_depois"] = 0.85
+    cenas[1]["texto"] = "um dois."  # 117a: depois do ponto, 0,35 s
     projeto = {"tema": "atlas2", "historia": True, "laco": True, "respiro_inicial": 0.0, "cenas": cenas}
 
-    # S01 fala até 1,9; S02 começa a falar 0,85 depois (2,75) e vai até 2,75 + 2,65 = 5,4; S03 começa 0,2 depois (5,6)
-    # e fala até 5,6 + 1,3 = 6,9; no laço, o vídeo acaba 0,35 s depois da última palavra
-    assert conferencia.duracao_da_narracao(tmp_path, projeto) == pytest.approx(6.9 + 0.35, abs=0.01)
+    # S01 fala até 1,9; S02 começa a falar 0,85 depois (2,75) e vai até 2,75 + 2,65 = 5,4; S03 começa 0,35 depois
+    # (5,75) e fala até 5,75 + 1,3 = 7,05; no laço, o vídeo acaba 0,35 s depois da última palavra
+    assert conferencia.duracao_da_narracao(tmp_path, projeto) == pytest.approx(7.05 + 0.35, abs=0.01)
 
 
 # ----------------------------------------------------------------- 116i: no Atlas, desenho de época, não ícone

@@ -325,8 +325,17 @@ def registrar_audio(pasta: Path, projeto: dict) -> None:
 
 
 # Tarefa 116a: no Atlas novo, o buraco entre as falas, da última palavra de uma cena à primeira da seguinte, e a folga
-# depois da última palavra no laço (iguais a BURACO_DA_HISTORIA e RESPIRO_DO_LACO, em motores/mapa/mapa_shorts.py)
-BURACO_DA_HISTORIA, RESPIRO_DO_LACO = 0.2, 0.35
+# depois da última palavra no laço (iguais a BURACO_DA_HISTORIA e RESPIRO_DO_LACO, em motores/mapa/mapa_shorts.py).
+# Tarefa 117a: depois do ponto, o meio-termo (BURACO_DEPOIS_DO_PONTO, igual ao do motor)
+BURACO_DA_HISTORIA, BURACO_DEPOIS_DO_PONTO, RESPIRO_DO_LACO = 0.2, 0.35, 0.35
+
+
+def buraco_da_historia(cena: dict) -> float:
+    """A mesma conta do motor (mapa_shorts.buraco_da_historia)."""
+    if "pausa_depois" in cena:
+        return float(cena["pausa_depois"])
+    fala = str(cena.get("fala") or cena.get("texto") or "").rstrip()
+    return BURACO_DEPOIS_DO_PONTO if fala.endswith((".", "!", "?", "…")) else BURACO_DA_HISTORIA
 
 
 def _palavras_da_cena(pasta: Path, cid: str) -> list[tuple[float, float]]:
@@ -346,7 +355,7 @@ def _duracao_no_atlas_novo(pasta: Path, projeto: dict, medidas: list) -> float:
         palavras = _palavras_da_cena(pasta, c["id"])
         primeira, final = (palavras[0][0], palavras[-1][1]) if palavras else (0.08, max(0.3, dur - 0.12))
         if ultima is not None:
-            t = ultima + float(cenas[i - 1].get("pausa_depois", BURACO_DA_HISTORIA)) - primeira
+            t = ultima + buraco_da_historia(cenas[i - 1]) - primeira
         ultima, fim = t + final, t + dur
         t += dur
     total = fim + float(projeto.get("respiro_final", 0.9))
