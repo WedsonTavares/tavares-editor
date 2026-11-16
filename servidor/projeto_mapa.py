@@ -416,6 +416,10 @@ def _figurinha(no: dict, onde: str, tema: str | None) -> list[str]:
     if "caminho" in no and not (isinstance(no["caminho"], list) and len(no["caminho"]) >= 2
                                 and all(_numeros(p, 2) for p in no["caminho"])):
         problemas.append(f"{onde}: o caminho é uma lista de 2 ou mais [longitude, latitude]")
+    if "mover" in no and not (isinstance(mv := no["mover"], dict) and isinstance(mv.get("em"), str)  # tarefa 116i
+                              and _posicao(mv.get("para"), True)):
+        problemas.append(f"{onde}: \"mover\" leva \"em\" (a palavra em que ela parte), \"para\" ([longitude, latitude] ou "
+                         "{\"x\", \"y\"}) e, se precisar, \"dur\" em segundos")
     for campo in ("fala", "nome"):
         if campo in no and not (isinstance(no[campo], str) and no[campo].strip()):
             problemas.append(f"{onde}: \"{campo}\" é um texto curto")
@@ -508,6 +512,26 @@ def _animacao_do_atlas2(no: dict, onde: str, tema: str | None) -> list[str]:
 # Tarefa 68: no Atlas, o ícone de barco vira um navio desenhado pelo motor (assets/navios_atlas); o cargueiro e o veleiro
 # não existem como ícone, mas existem como navio
 NAVIOS_DO_ATLAS = ("caravel", "galleon", "cargo-ship", "fishing-boat", "sailboat")
+# Tarefa 116i (15/11, o Chile no Atlas novo: as espadas e o navio saíram como uma mancha branca): no Atlas, o objeto é o
+# desenho de época (a figurinha com "gerar"); o ícone fica só para marcar o mapa
+MARCAS_DA_HISTORIA = ("cross-mark", "arrow-down")
+
+
+def _icones_da_historia(projeto: dict) -> list[str]:
+    """Os elementos ícone do Atlas novo que não são marca do mapa (o X e a seta)."""
+    problemas = []
+    for cena in projeto.get("cenas") or []:
+        if not isinstance(cena, dict):
+            continue
+        for i, no in enumerate(cena.get("elementos") or []):
+            if isinstance(no, dict) and no.get("tipo") == "icone" and no.get("icone") not in MARCAS_DA_HISTORIA:
+                problemas.append(
+                    f"{cena.get('id')}.elementos[{i}]: o ícone '{no.get('icone')}' sai como uma mancha branca no Atlas; o "
+                    "objeto aqui é desenho de época: troque por uma \"figurinha\" com \"gerar\" (em inglês, como \"two "
+                    "crossed steel cavalry sabers\" ou \"18th-century Spanish galleon with full sails, side view, facing right\"), "
+                    "com o mesmo \"pos\", \"em\", \"som\" e \"mover\" (a figurinha anda como o ícone). Ícone, só o X "
+                    "(\"cross-mark\") e a seta (\"arrow-down\")")
+    return problemas
 
 
 def _conferir_elementos(projeto: dict, pasta: Path | None = None) -> list[str]:
@@ -728,6 +752,8 @@ def validar_e_completar(arquivo: Path, voz: dict, arquivo_saida: str, tema: str 
         icones_da_internet.trazer(arquivo.parent, bruto)
         fotos = fotos_da_internet.trazer(arquivo.parent, bruto)  # tarefa 48: e a foto do Wikimedia Commons
     problemas = fotos + _conferir_elementos(bruto, arquivo.parent)
+    if historia and isinstance(bruto, dict) and bruto.get("tema") == "atlas2":  # tarefa 116i
+        problemas += _icones_da_historia(bruto)
     if take is not None and isinstance(bruto, dict):
         problemas += _capitulos_do_take(bruto, take)
     if not problemas and figurinhas is not None and isinstance(bruto, dict):

@@ -639,6 +639,23 @@ def test_no_atlas_novo_o_titulo_fica_sozinho(m, tmp_path):
     assert "titulo" in tipos_de_problema(m, v, 1.0)
 
 
+def test_no_atlas_novo_o_painel_parado_nao_passa_da_borda(m, tmp_path):
+    """15/11, o Chile refeito: o contador "< 100 km / nos trechos mais estreitos" (no x 840) saía 24 px pela direita, e o
+    "s" final ficava cortado; a conferência só acusava o painel com menos de 60% na tela."""
+    def contador(x):
+        return [{"tipo": "contador", "valor": 100, "prefixo": "< ", "sufixo": " km", "legenda": "nos trechos mais estreitos",
+                 "em": "S01", "pos": {"x": x, "y": 660}}]
+
+    (tmp_path / "b").mkdir()
+    perto, dentro = video_lotado(m, tmp_path, True, contador(840)), video_lotado(m, tmp_path / "b", True, contador(700))
+    antes = video_lotado(m, tmp_path, False, contador(840))
+    t = perto.L.inicio["S01"] + 2.0
+
+    assert "fora_da_tela" in tipos_de_problema(m, perto, t)
+    assert "fora_da_tela" not in tipos_de_problema(m, dentro, t)
+    assert "fora_da_tela" not in tipos_de_problema(m, antes, t)  # fora do Atlas novo, a régua de sempre (60%)
+
+
 # ----------------------------------------------------------------- 116f: as animações combinadas
 def test_o_desenho_de_epoca_se_mexe_de_leve(m, tmp_path):
     """15/11, o Chile: "os ícones animados também, ele não fez". Os bonecos de antes balançavam; o desenho de época
@@ -655,3 +672,21 @@ def test_o_desenho_de_epoca_se_mexe_de_leve(m, tmp_path):
     (y0, x0), (y1, x1) = centro(t), centro(t + 0.5)
     assert abs(y1 - y0) + abs(x1 - x0) > 0.5  # se mexe
     assert abs(y1 - y0) < 12  # de leve
+
+
+# ----------------------------------------------------------------- 116i: o desenho de época no lugar do ícone
+def test_o_desenho_de_epoca_anda_como_o_navio_de_icone(m, tmp_path):
+    """15/11, o Chile refeito: o veleiro era um ícone que navegava até o Estreito ("mover") e saiu como um barquinho
+    branco. No Atlas, o navio vira desenho de época, e o desenho anda do mesmo jeito: de "pos" até "para", em "dur"."""
+    v = video_com_desenhos(m, tmp_path, [{"tipo": "figurinha", "gerar": "a prussian grenadier", "tam": 300, "movimento": 0,
+                                          "pos": {"x": 300, "y": 1000}, "em": "S01",
+                                          "mover": {"em": "S01:exército", "para": {"x": 780, "y": 1000}, "dur": 1.0}}])
+
+    def x_do_desenho(t):
+        a = np.asarray(v.quadro(t).convert("RGB"), dtype=int)[850:1150]
+        _ys, xs = np.nonzero((a[..., 2] > 160) & (a[..., 0] < 90))
+        return xs.mean()
+
+    parte = v.L.tempo("S01:exército", "S01")
+    assert abs(x_do_desenho(parte - 0.1) - 300) < 15  # parado no "pos" até a hora de andar
+    assert abs(x_do_desenho(parte + 1.5) - 780) < 15  # chegou no "para"

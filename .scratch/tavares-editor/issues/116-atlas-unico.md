@@ -26,6 +26,11 @@ Decisões (15/11): o Atlas novo vale para o Lupa e o Roma; o padrão fica no can
   - o padrão fica no Inspetor do canal; o Refazer escolhe o visual e a duração só daquele vídeo;
   - some a caixa "Próximo vídeo" do Monitor; Short ou Longo se escolhe ao criar o vídeo;
   - o rótulo da duração do canal mostra o 1 minuto e 40 certo.
+- [x] **116i. O desenho de época no lugar do ícone** (o Chile refeito, 15/11: as espadas e o navio saíram como uma mancha branca; o pedido do Atlas mandava usar o ícone de barco, e as espadas vieram com a cor branca em cima do contorno branco):
+  - no Atlas, o objeto (as espadas, o navio, o canhão, as moedas, a coroa) é a figurinha com `gerar`; o ícone fica para o X e a seta;
+  - o painel recusa o outro ícone e devolve o projeto ao Claude, que troca na mesma sessão;
+  - a figurinha anda com `mover`, como o ícone (o navio que viaja);
+  - a conferência do desenho acusa o painel parado que passa mais de 6 px da borda (o contador do Chile saía 24 px pela direita, com o "s" cortado).
 - [ ] **116h.** A suíte completa (com a telinha), o commit e o push; a prévia do Chile no Atlas novo para o Wedson conferir.
 
 O vídeo longo deitado (o 3.0) continua como está até o primeiro longo de verdade (tarefa 101): ele ainda não foi testado no molde novo.

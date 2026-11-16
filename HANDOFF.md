@@ -338,7 +338,8 @@ Próximo foco: **construir o painel Tavares Editor**, tarefa por tarefa (`.scrat
        - a pintura sem quadriculado: o território desenhado à mão sai igual ao país pintado (a listrinha fina);
        - a legenda a 69% da tela; o ano com a ampulheta (vira quando o ano muda, a areia escorre, sem um ano por cima do outro e nítido no movimento da câmera);
        - uma informação por vez: um painel por vez e o título sozinho (o pedido e a conferência do desenho);
-       - os desenhos de época voltam a balançar de leve.
+       - os desenhos de época voltam a balançar de leve;
+       - 15/11, o Chile refeito (116i: "as espadas [...] está ficando um borrão branco. É, o navio está ficando um borrão branco"): o Claude pôs as espadas como ícone `crossed-swords` com `"cor": "#ffffff"` (o branco em cima do contorno branco do adesivo) e o navio como ícone `sailboat`, porque o pedido do Atlas mandava usar o ícone de barco e nada barrava. No Atlas, o objeto agora é desenho de época (a figurinha com `gerar`, que também anda com `mover`); o painel recusa o ícone que não é o X ou a seta e devolve o projeto ao Claude na mesma sessão. A conferência do desenho também passou a acusar o painel parado que sai da borda (o contador "nos trechos mais estreitos" saía 24 px pela direita).
    - Próximo: a tarefa 19, no pcprincipal com o Wedson: instalar pelo INSTALAR.bat, trazer o Roma em Mapas e fazer o Short 02 inteiro pelo painel. Depois, as tarefas 11 a 14 (métricas, mineração, pautas, documentário), 18 e 20 a 25.
    - Pedido do Wedson em 07/11: "a voz e a edição têm de sair perfeitas". A conferência da voz e a do vídeo nasceram desse pedido. O lançador do Windows ainda não foi conferido no pcprincipal; isso fica na tarefa 19.
    - Cuidado nos testes pela tela: pôr um `claude` de mentira no PATH (o de verdade gasta a assinatura) e a pasta do estúdio na área temporária.

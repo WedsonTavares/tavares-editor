@@ -251,3 +251,52 @@ def test_a_conferencia_conta_a_duracao_como_o_atlas_novo_monta(tmp_path):
     # S01 fala até 1,9; S02 começa a falar 0,85 depois (2,75) e vai até 2,75 + 2,65 = 5,4; S03 começa 0,2 depois (5,6)
     # e fala até 5,6 + 1,3 = 6,9; no laço, o vídeo acaba 0,35 s depois da última palavra
     assert conferencia.duracao_da_narracao(tmp_path, projeto) == pytest.approx(6.9 + 0.35, abs=0.01)
+
+
+# ----------------------------------------------------------------- 116i: no Atlas, desenho de época, não ícone
+def projeto_com_icone(tmp_path, icone):
+    arquivo = tmp_path / f"projeto_{icone}.json"
+    arquivo.write_text(json.dumps({"titulo": "Chile", "cenas": [
+        {"id": "S01", "texto": "Mas os mapuches resistiram.", "camera": [-72.0, -37.0, 2.0], "elementos": [
+            {"tipo": "icone", "icone": icone, "pos": [-72.6, -36.4], "tam": 90, "em": ":resistiram"}]}]}), encoding="utf-8")
+    return arquivo
+
+
+def test_no_atlas_o_icone_de_silhueta_volta_para_virar_desenho_de_epoca(tmp_path):
+    """15/11, o Chile no Atlas novo: as espadas ("crossed-swords") e o navio ("sailboat") entraram como ícone e saíram
+    como uma mancha branca (a silhueta branca com o contorno branco). O pedido do Atlas ainda mandava usar o ícone de
+    barco, e nada barrava. No Atlas, o que aparece é desenho de época; só o X vermelho e a seta continuam ícone."""
+    from servidor.projeto_mapa import ProjetoInvalido
+
+    for icone in ("crossed-swords", "sailboat"):
+        with pytest.raises(ProjetoInvalido) as erro:
+            validar_e_completar(projeto_com_icone(tmp_path, icone), VOZ, "06_Chile.mp4", "atlas2", historia=True)
+        assert "desenho de época" in str(erro.value) and "figurinha" in str(erro.value), icone
+    assert validar_e_completar(projeto_com_icone(tmp_path, "cross-mark"), VOZ, "06_Chile.mp4", "atlas2", historia=True)
+    # fora do Atlas novo (o vídeo longo, os outros visuais), o ícone continua valendo
+    assert validar_e_completar(projeto_com_icone(tmp_path, "crossed-swords"), VOZ, "06_Chile.mp4", "atlas2", historia=False)
+
+
+def test_o_pedido_do_atlas_troca_o_icone_pelo_desenho_de_epoca():
+    atlas2 = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    regra = atlas2[atlas2.index("modo história"):]
+
+    assert "nada de ícone" in regra and "\"cross-mark\"" in regra and "navio" in regra and "\"gerar\"" in regra
+
+
+def test_a_figurinha_que_anda_precisa_de_em_e_para(tmp_path):
+    """116i: o navio de época anda com "mover" (como o ícone); o "mover" sem "em" ou sem "para" volta para a IA."""
+    from servidor.projeto_mapa import ProjetoInvalido
+
+    def com(mover):
+        arquivo = tmp_path / "navio.json"
+        arquivo.write_text(json.dumps({"titulo": "Chile", "cenas": [
+            {"id": "S01", "texto": "Em 1843, o Chile ocupou o Estreito.", "camera": [-72.0, -45.0, 2.0], "elementos": [
+                {"tipo": "figurinha", "gerar": "an 18th-century Spanish galleon with full sails, side view",
+                 "pos": [-76.3, -43.5], "em": ":1843", "mover": mover}]}]}), encoding="utf-8")
+        return arquivo
+
+    assert validar_e_completar(com({"em": ":ocupou", "para": [-75.6, -52.5], "dur": 1.6}), VOZ, "06.mp4", "atlas2",
+                               historia=True)
+    with pytest.raises(ProjetoInvalido, match="mover"):
+        validar_e_completar(com({"para": [-75.6, -52.5]}), VOZ, "06.mp4", "atlas2", historia=True)

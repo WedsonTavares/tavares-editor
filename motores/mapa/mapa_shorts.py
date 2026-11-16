@@ -4178,6 +4178,13 @@ class Figurinha(Elemento, ComFala):
         else:
             im = self.imagem(S(self.s.get('tam', 520)))
             x, y = self.pos(cx) if 'pos' in self.s else (S(MEIO_X), S(self.s.get('y', Y(1100))))
+            if 'mover' in self.s:  # tarefa 116i: o desenho anda como o navio de ícone (de "pos" até "para", em "dur")
+                mv = self.s['mover']
+                ta = self.L.tempo(mv['em'], self.cena); tb = ta + float(mv.get('dur', 1.5))
+                p2 = mv['para']
+                x2, y2 = (S(p2['x']), S(p2['y'])) if isinstance(p2, dict) else self.mapa.para_tela(cx, p2[0], p2[1])
+                kk = ease_in_out((t - ta) / (tb - ta)) if tb > ta else 1
+                x, y = lerp(x, x2, kk), lerp(y, y2, kk)
             kin = self.k_in(t)
             jeito = self.s.get('entrada_tipo', 'pulo')
             escala, alfa = 1.0, a
@@ -6248,6 +6255,9 @@ COBRE_PAINEL = 0.12    # um painel cobre outro: mais que isso da caixa menor
 COBRE_NO_MAPA = 0.35   # ícone ou rótulo embaixo (ou em cima) de outro elemento
 COBRE_LEGENDA = 0.08   # da caixa da legenda
 VISIVEL_MINIMO = 0.6   # o que mostra menos que isso da própria caixa saiu da tela
+# Tarefa 116i (15/11, o Chile refeito: o contador "nos trechos mais estreitos" saía 24 px pela direita, com o "s" cortado):
+# no Atlas novo, o painel parado na tela não passa disso da borda
+MARGEM_DA_BORDA = 6    # px
 REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
 CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
@@ -6381,6 +6391,13 @@ def checar_instante(video, t):
                             f'{nome_do_elemento(a)} está fora do enquadramento da câmera nesta cena.' if visivel <= 0.01 else
                             f'{nome_do_elemento(a)} sai da tela (só {int(visivel * 100)}% aparece).', [ba], None))
     historia = getattr(video, 'historia', False)
+    for a, ba in paineis if historia else []:  # tarefa 116i: o painel parado não passa da borda
+        fora = max(TELA[0] - ba[0], ba[2] - TELA[2], TELA[1] - ba[1], ba[3] - TELA[3])
+        if (a.s['tipo'] != 'curtir' and fora > MARGEM_DA_BORDA and a.t0 + a.entra <= t <= a.t1
+                and _inter(ba, TELA) / _area(ba) >= VISIVEL_MINIMO):
+            achados.append((('fora', id(a)), 'fora_da_tela', a.cena,
+                            f'{nome_do_elemento(a)} passa {int(fora)} px da borda da tela, e o texto fica cortado: traga o '
+                            '"x" (ou o "y") para dentro.', [ba], None))
     if historia:  # tarefa 116e: o título sozinho na tela
         titulos = [e for e, _b in paineis if e.s['tipo'] == 'titulo']
         junto = [e for e in video.elems if e.ativo(t) and t >= e.t0 and e.s['tipo'] != 'titulo'

@@ -175,6 +175,7 @@ não entrou na II Guerra?", "destaque": ["Espanha"], "em": "S01", "ate": "S02"}
 ```
 
 - Os desenhos: a `figurinha` com `gerar` sai como ilustração de época (o painel pede ao ComfyUI o desenho 2D pintado à mão, no lugar do boneco 3D). Peça a coisa da época ("a prussian grenadier in a blue uniform marching", "an 18th century warship"), sem `emocao`. Com `fila` (o número de cópias), ela vira a fila de soldados marchando para o lado de `marchar` (`"direita"`, o padrão, ou `"esquerda"`), a `velocidade` px por segundo (padrão 70).
+- Nada de ícone para objeto (tarefa 116i): as espadas, o navio, o canhão, as moedas e a coroa são `figurinha` com `gerar` ("two crossed steel cavalry sabers", "18th-century Spanish galleon with full sails"), com o `som` da coisa. O ícone de silhueta sai como uma mancha branca, e o navio de ícone sai como desenho de criança; por isso, no modo, o navio nunca é o ícone de barco. O desenho que viaja anda com `mover` (`em`, `para` e `dur`, como o ícone): peça o navio "side view, facing right" e use `"virar": true` quando ele for para a esquerda. O ícone fica só para marcar o mapa: o X (`cross-mark`) e a seta (`arrow-down`). O painel recusa o outro ícone e devolve o projeto para a troca.
 
 ```json
 {"tipo": "figurinha", "gerar": "a prussian grenadier in a blue uniform marching", "fila": 6, "tam": 260, "pos": {"x": 540, "y": 1100}, "em": ":exército"}
@@ -462,7 +463,7 @@ Só no visual Atlas, o alfinete do GeoGlobeTales: com `bandeira` (o país, pelo 
 
 ### icone
 
-Ícone (adesivo) num ponto do mapa. `cor` em hexadecimal; aceita `mover`, `pulsar`, `riscar` e `som`. No visual Atlas, o ícone de barco (`caravel` ou `galleon`, `cargo-ship`, `fishing-boat`, `sailboat`) vira um navio desenhado (caravela, cargueiro, pesqueiro ou veleiro), no estilo das figurinhas: com `mover`, ele anda virado para o lado em que vai e deixa espuma atrás; parado, joga de leve na água (`"virar": true` o vira para a esquerda). Depois de entrar, ele balança de leve sozinho (sobe e desce uns pixels e inclina um pouco, cada um no seu ritmo, como os navios na água); `movimento` muda a força: `0` deixa parado, `0.5` mais calmo, `2` o dobro.
+Ícone (adesivo) num ponto do mapa. `cor` em hexadecimal; aceita `mover`, `pulsar`, `riscar` e `som`. No visual Atlas (fora do modo história, em que o navio é a figurinha), o ícone de barco (`caravel` ou `galleon`, `cargo-ship`, `fishing-boat`, `sailboat`) vira um navio desenhado (caravela, cargueiro, pesqueiro ou veleiro), no estilo das figurinhas: com `mover`, ele anda virado para o lado em que vai e deixa espuma atrás; parado, joga de leve na água (`"virar": true` o vira para a esquerda). Depois de entrar, ele balança de leve sozinho (sobe e desce uns pixels e inclina um pouco, cada um no seu ritmo, como os navios na água); `movimento` muda a força: `0` deixa parado, `0.5` mais calmo, `2` o dobro.
 
 ```json
 {"tipo": "icone", "icone": "greek-temple", "pos": [12.48, 41.89], "tam": 120, "cor": "#a8261f", "em": ":roma"}
