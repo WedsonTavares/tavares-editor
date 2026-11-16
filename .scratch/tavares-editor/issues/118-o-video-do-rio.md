@@ -19,6 +19,8 @@ O que a análise achou:
 - [x] **118c. O X vermelho:** no Atlas novo, o X sai sempre vermelho.
 - [x] **118d. O desenho que anda olha para onde vai:** o painel pede de lado, olhando para a direita; o motor vira para o lado do movimento; "virar" inverte; a revisão confere.
 - [x] **118e. O que a fala nega não aparece** (o pedido do quadro-chave).
+- [x] **118g. As skills no molde:** o Lupa no Mapa na versão 5 e o Roma em Mapas na versão 6 (pedido do Wedson, 16/11).
+- [x] **118h. O globo não quebra:** a medida da voz devolvia o número do numpy, que chegava ao filtro do globo do PIL e derrubava a montagem do vídeo 10; agora devolve número do Python (o teste confere o tipo).
 - [ ] **118f.** A suíte, o commit e o push; o vídeo 10 refeito.
 
 A régua do Isso Virou História (os 7 Shorts medidos quadro a quadro) também mostrou, no vídeo 10: a música 33 dB abaixo da voz (a deles, ~13) e subindo 17 dB nas pausas (a deles, ~3); 27 efeitos sonoros fortes (os deles, ~8); 35 entradas por minuto em 0,22 s (as deles, 16 em 0,38 s); a viagem da câmera em 0,32 s (a deles, 0,76 s). Isso muda o som e o ritmo de todos os vídeos do Atlas e espera a decisão do Wedson.

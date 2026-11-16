@@ -426,7 +426,8 @@ def voz_no_wav(caminho):
                 db = 20 * np.log10(np.sqrt((x[: n * passo].reshape(n, passo) ** 2).mean(axis=1)) + 1e-9)
                 acima = np.nonzero(db > db.max() - VOZ_ABAIXO_DO_PICO)[0]
                 if len(acima) and db.max() > 20:  # o WAV mudo não tem voz para medir
-                    res = (acima[0] * passo / taxa, (acima[-1] + 1) * passo / taxa)
+                    # números do Python: o numpy chegava ao filtro do globo do PIL, que compara o raio com (0, 0)
+                    res = (float(acima[0] * passo / taxa), float((acima[-1] + 1) * passo / taxa))
     except (OSError, EOFError, wave.Error, ValueError):
         res = None
     _voz_no_wav[caminho] = res

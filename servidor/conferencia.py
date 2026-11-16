@@ -375,7 +375,7 @@ def voz_no_wav(arquivo: Path) -> tuple[float, float] | None:
     acima = np.nonzero(db > db.max() - VOZ_ABAIXO_DO_PICO)[0]
     if not len(acima) or db.max() <= 20:  # o WAV mudo não tem voz para medir
         return None
-    return acima[0] * passo / taxa, (acima[-1] + 1) * passo / taxa
+    return float(acima[0] * passo / taxa), float((acima[-1] + 1) * passo / taxa)
 
 
 def _duracao_no_atlas_novo(pasta: Path, projeto: dict, medidas: list) -> float:

@@ -741,6 +741,10 @@ def test_a_fala_seguinte_espera_o_fim_real_da_voz(m, tmp_path, monkeypatch):
 
     voz_da_s02 = L.inicio["S02"] + 0.1
     assert voz_da_s02 == pytest.approx(L.inicio["S01"] + 2.0 + m.BURACO_DEPOIS_DO_PONTO, abs=0.03)
+    # o tempo é número do Python, e não do numpy: o numpy chegava ao filtro do globo (o GaussianBlur do PIL compara o raio
+    # com (0, 0)) e o vídeo 10 quebrava na montagem
+    assert type(L.inicio["S02"]) is float and type(L.total) is float
+    assert all(type(x) is float for x in m.voz_no_wav(str(pasta / "audio" / "S01.wav")))
 
 
 def test_no_atlas_o_x_sai_sempre_vermelho(m, tmp_path):
