@@ -211,6 +211,29 @@ def energia(dados, params, t0, t1, janela=0.01):
         out.append((i / taxa + janela / 2, sum(v * v for v in trecho) / max(1, len(trecho))))
     return out
 
+# Tarefa 118i (16/11, o vídeo 10, aos 0:42: "cortou o fim da caídas e sobrou na S10"): o reconhecedor marcou o fim de
+# "caídas" cedo, e o ponto mais quieto entre as marcações caiu na pausinha entre "caí" e "das". O corte vai para o meio do
+# primeiro silêncio de verdade (pelo menos SILENCIO_DO_CORTE_S abaixo de SILENCIO_DO_CORTE_DB do pico do bloco) que
+# começa até PROCURA_DO_CORTE_S depois do fim marcado da palavra; sem ele, vale o ponto mais quieto, como antes.
+SILENCIO_DO_CORTE_DB, SILENCIO_DO_CORTE_S, PROCURA_DO_CORTE_S = 40.0, 0.06, 0.8
+
+def silencio_depois(dados, params, a, pico):
+    """O meio do primeiro silêncio de verdade depois do instante a, ou None."""
+    if pico <= 0:
+        return None
+    limiar = pico * 10 ** (-SILENCIO_DO_CORTE_DB / 10)
+    corrida = []
+    for t, e in energia(dados, params, max(0.0, a - 0.05), a + PROCURA_DO_CORTE_S + 1.0):
+        if e < limiar:
+            corrida.append(t)
+            continue
+        if corrida and len(corrida) * 0.01 >= SILENCIO_DO_CORTE_S and corrida[0] <= a + PROCURA_DO_CORTE_S:
+            return (corrida[0] + corrida[-1]) / 2
+        if corrida and corrida[0] > a + PROCURA_DO_CORTE_S:
+            return None
+        corrida = []
+    return None
+
 def pontos_de_corte(falas, palavras, dados, params):
     """Os instantes de corte entre as cenas de um bloco: no ponto mais silencioso entre a última palavra de uma cena e a
     primeira da seguinte. None se a emenda não for segura (a palavra da emenda não apareceu na transcrição)."""
@@ -225,14 +248,18 @@ def pontos_de_corte(falas, palavras, dados, params):
         for k in range(bl.size):
             casa[bl.a + k] = ouvidas[bl.b + k]
     cortes = []
+    pico = max((e for _t, e in energia(dados, params, 0.0, params.nframes / params.framerate)), default=0.0)
     for i in range(len(falas) - 1):
         ultima = max(j for j, q in enumerate(de_qual) if q == i)
         primeira = min(j for j, q in enumerate(de_qual) if q == i + 1)
         if ultima not in casa or primeira not in casa or casa[primeira][1] < casa[ultima][2]:
             return None
         a, b = casa[ultima][2], casa[primeira][1]
-        vale = energia(dados, params, a - 0.05, b + 0.05)
-        cortes.append(min(vale, key=lambda e: e[1])[0] if vale else (a + b) / 2)
+        corte = silencio_depois(dados, params, a, pico)  # tarefa 118i
+        if corte is None:
+            vale = energia(dados, params, a - 0.05, b + 0.05)
+            corte = min(vale, key=lambda e: e[1])[0] if vale else (a + b) / 2
+        cortes.append(corte)
     return cortes
 
 COMECO_SOLTO_ATE_S = 1.6  # s: o começo da fala que passa disso não é som solto, é a transcrição que errou
