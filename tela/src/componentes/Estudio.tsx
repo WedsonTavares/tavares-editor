@@ -8,9 +8,10 @@ import { ListaDePesquisas, PesquisaDeNichos } from "./PesquisaDeNichos";
 import { Area, IconeDoFormato, Janela, NOME_DO_FORMATO, type Formato } from "./Basicos";
 import { TrazerRomaEmMapas } from "./TrazerRomaEmMapas";
 
-type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; video?: Video | null; aoSelecionar: (c: Canal | null) => void };
+type Props = { perfil: Perfil; estilos: Estilo[]; selecionado: Canal | null; video?: Video | null; aoSelecionar: (c: Canal | null) => void;
+                aoAbrirVideo?: (canalId: number, videoId: number) => void };  // tarefa 120: o vídeo que nasceu de um vídeo de sucesso
 
-export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecionar }: Props) {
+export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecionar, aoAbrirVideo }: Props) {
   const [nichos, setNichos] = useState<Nicho[] | null>(null);
   const [erro, setErro] = useState("");
   const [novoNicho, setNovoNicho] = useState(false);
@@ -113,7 +114,7 @@ export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecion
       {pesquisa !== null && (
         <PesquisaDeNichos pesquisaId={pesquisa} nichos={nichos ?? []} aoFechar={() => setPesquisa(null)}
                           aoEscolhido={(nicho, s) => { setPesquisa(null); carregar(); setSugestao(s); setNovoCanalEm(nicho); }}
-                          aoCriado={(canal) => { setPesquisa(null); carregar(); aoSelecionar(canal); }}
+                          aoCriado={(canal, v) => { setPesquisa(null); carregar(); if (aoAbrirVideo) aoAbrirVideo(canal.id, v.id); else aoSelecionar(canal); }}
                           aoPesquisarDeNovo={async (antiga) => {
                             const body = { tema: antiga.tema, janela_dias: antiga.janela_dias };
                             const { data } = antiga.nicho_id

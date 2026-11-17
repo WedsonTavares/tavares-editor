@@ -178,6 +178,26 @@ def test_fazer_este_video_anota_o_modelo_no_contexto_do_video(tmp_path):
         sem = c.post(f"/api/canais/{canal['id']}/videos", json={"titulo": "Piratas"}).json()
 
         contexto = (Path(r.json()["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
-        assert "https://www.youtube.com/shorts/h1" in contexto and "Hiperfocando" in contexto and "2.080.646" in contexto
+        # 17/11, o vídeo 11 do Lupa no Mapa: saía "do canal Mapa Verso. com 16.343.189 views" (o ponto do milhar trocava a vírgula)
+        assert "do canal Hiperfocando, com 2.080.646 views: https://www.youtube.com/shorts/h1" in contexto
         assert "sem copiar" in contexto
         assert "shorts/h1" not in (Path(sem["pasta"]) / "CONTEXTO.md").read_text(encoding="utf-8")
+
+
+def test_o_mesmo_video_de_sucesso_nao_vira_dois_videos_no_canal(tmp_path):
+    """17/11: "Fazer este vídeo" só criava, sem pôr o roteiro na fila; nada aparecia no Monitor, e o segundo clique criou
+    o mesmo vídeo de novo (o 11 e o 12 do Lupa no Mapa, os dois do "E se o Brasil invadisse a Noruega?")."""
+    app, *_ = montar(tmp_path)
+    with cliente(app) as c:
+        canal = criar_canal(c, tmp_path)
+        pedido = {"titulo": "E se o Brasil invadisse a Noruega?", "comecar": True,
+                  "modelo": {"titulo": "E Se o Brasil Invadisse a Noruega?", "link": "https://www.youtube.com/shorts/PeK9bymW0E8",
+                             "views": 16_343_189, "canal": "Mapa Verso"}}
+        primeiro = c.post(f"/api/canais/{canal['id']}/videos", json=pedido)
+        assert primeiro.status_code == 201, primeiro.text
+
+        de_novo = c.post(f"/api/canais/{canal['id']}/videos", json={**pedido, "titulo": "Outro título"})
+
+        assert de_novo.status_code == 409
+        assert f"vídeo {primeiro.json()['numero']:02d}" in de_novo.json()["detail"]
+        assert len(c.get(f"/api/canais/{canal['id']}/videos").json()) == 1

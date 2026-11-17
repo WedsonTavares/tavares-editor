@@ -1,6 +1,6 @@
 import { CircleCheck, CircleX, ExternalLink, History, RefreshCw, Search, Trophy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, formatarNumero as numero, mensagemDeErro, type Canal, type Candidato, type Nicho, type NichoDaPesquisa, type Perfil,
+import { api, formatarNumero as numero, mensagemDeErro, type Canal, type Candidato, type Nicho, type NichoDaPesquisa, type Perfil, type Video,
          type Pesquisa, type SugestaoDeCanal } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Janela } from "./Basicos";
@@ -70,7 +70,7 @@ function CartaoDoNicho({ n, canais, aoVerVideos }: { n: NichoDaPesquisa; canais:
 export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, aoPesquisarDeNovo, aoCriado }: {
   pesquisaId: number; nichos: Nicho[]; aoFechar: () => void;
   aoEscolhido: (nicho: Nicho, sugestao: SugestaoDeCanal) => void; aoPesquisarDeNovo: (p: Pesquisa) => void;
-  aoCriado: (canal: Canal) => void;  // tarefa 120: o vídeo que nasceu de um vídeo de sucesso
+  aoCriado: (canal: Canal, video: Video) => void;  // tarefa 120: o vídeo que nasceu de um vídeo de sucesso
 }) {
   const [p, setP] = useState<Pesquisa | null>(null);
   const [escolhendo, setEscolhendo] = useState<Candidato | null>(null);

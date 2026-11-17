@@ -22,6 +22,9 @@ Visual = Literal["pergaminho", "satelite", "atlas", "atlas2"]  # 12/11: os visua
 Duracao = Literal[60, 90, 100]                             # 12/11: as durações do Short, as mesmas do canal (tarefa 58)
 
 
+SECAO_DO_MODELO = "Vídeo modelo (dos vídeos de sucesso do nicho)"  # tarefa 120: a seção do CONTEXTO.md do vídeo
+
+
 class ModeloDoVideo(BaseModel):
     """Tarefa 120: o vídeo de sucesso que este vídeo modela (dos vídeos de sucesso do nicho, na pesquisa de nichos)."""
     titulo: str = Field(max_length=300)
@@ -274,6 +277,18 @@ def rotas(ctx) -> APIRouter:
                                                  " FROM video v LEFT JOIN video p ON p.id = v.pai_id WHERE v.canal_id = ?"
                                                  " ORDER BY v.numero", (canal_id,))]
 
+    def video_do_modelo(canal_id: int, link: str) -> dict | None:
+        """Tarefa 120: o vídeo do canal que já modela este vídeo de sucesso (o link anotado no CONTEXTO.md dele)."""
+        for v in videos_do_canal(canal_id):
+            try:
+                texto = (Path(v["pasta"]) / contexto.ARQUIVO).read_text(encoding="utf-8")
+            except OSError:
+                continue
+            secao = texto.partition(f"## {SECAO_DO_MODELO}")[2].partition("\n## ")[0]
+            if link in secao:
+                return v
+        return None
+
     def pauta_do_canal(canal: dict, numero: int) -> dict:
         try:
             return pautas.pauta_livre(Path(canal["pasta"]), numero, {v["id"]: v["pasta"] for v in videos_do_canal(canal["id"])})
@@ -326,6 +341,9 @@ def rotas(ctx) -> APIRouter:
             pauta = pauta_do_canal(canal, novo.pauta) if novo.pauta is not None else None
             ficha = ficha_livre(canal, novo.ficha) if novo.ficha else None
             titulo = novo.titulo or (pauta["titulo"] if pauta else ficha[1]["titulo"])
+            if novo.modelo and (feito := video_do_modelo(canal_id, novo.modelo.link)):  # tarefa 120: um vídeo por modelo
+                raise HTTPException(409, f"Este vídeo de sucesso já virou o vídeo {feito['numero']:02d} do canal "
+                                         f"({feito['titulo']}). Abra esse vídeo, ou escolha outro modelo.")
             with ctx.banco.conexao() as con:
                 try:
                     video_id, numero, pasta = novo_video(con, canal["id"], Path(canal["pasta"]), titulo, novo.jeito,
@@ -353,8 +371,8 @@ def rotas(ctx) -> APIRouter:
                                            "conferir antes de gravar estão em pauta.md.")
                 if novo.modelo:  # tarefa 120: o vídeo de sucesso que ele modela
                     m = novo.modelo
-                    views = f", com {m.views:,} views".replace(",", ".") if m.views is not None else ""
-                    contexto.acrescentar_secao(pasta, "Vídeo modelo (dos vídeos de sucesso do nicho)", "\n".join([
+                    views = ", com " + f"{m.views:,}".replace(",", ".") + " views" if m.views is not None else ""
+                    contexto.acrescentar_secao(pasta, SECAO_DO_MODELO, "\n".join([
                         f"- \"{m.titulo}\"{f', do canal {m.canal}' if m.canal else ''}{views}: {m.link}",
                         "- Este vídeo conta o mesmo assunto do jeito deste canal, com os fatos conferidos, sem copiar o "
                         "título nem o roteiro do modelo."]))

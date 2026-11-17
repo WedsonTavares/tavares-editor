@@ -1,6 +1,6 @@
-import { ArrowLeft, ExternalLink, Flame, LoaderCircle, RefreshCw, Trophy, Video as IconeDeVideo } from "lucide-react";
+import { ArrowLeft, ExternalLink, Flame, LoaderCircle, Play, RefreshCw, Trophy, Video as IconeDeVideo } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, doisDigitos, formatarNumero as numero, mensagemDeErro, type Canal } from "../api/cliente";
+import { api, doisDigitos, formatarNumero as numero, mensagemDeErro, type Canal, type Video } from "../api/cliente";
 import type { components } from "../api/schema";
 
 type Coleta = components["schemas"]["VideosDoNicho"];
@@ -11,7 +11,7 @@ const ha = (dias: number) => (dias < 1 ? "hoje" : `há ${Math.round(dias)} ${Mat
 /** Tarefa 120: os vídeos de sucesso de um nicho da pesquisa, em duas listas (os que mais deram certo e os quentes agora).
  *  "Fazer este vídeo" cria o vídeo no canal que você escolher, com o original anotado como modelo. */
 export function VideosDeSucesso({ pesquisaId, indice, nome, canais, aoVoltar, aoCriado }: {
-  pesquisaId: number; indice: number; nome: string; canais: Canal[]; aoVoltar: () => void; aoCriado: (canal: Canal) => void;
+  pesquisaId: number; indice: number; nome: string; canais: Canal[]; aoVoltar: () => void; aoCriado: (canal: Canal, video: Video) => void;
 }) {
   const [coleta, setColeta] = useState<Coleta | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -92,7 +92,7 @@ export function VideosDeSucesso({ pesquisaId, indice, nome, canais, aoVoltar, ao
 
 /** O título do seu vídeo (começa pelo do original, para trocar) e o canal onde ele nasce. */
 function FazerEsteVideo({ video, canais, aoCancelar, aoCriado }: {
-  video: VideoDoNicho; canais: Canal[]; aoCancelar: () => void; aoCriado: (canal: Canal) => void;
+  video: VideoDoNicho; canais: Canal[]; aoCancelar: () => void; aoCriado: (canal: Canal, video: Video) => void;
 }) {
   const [titulo, setTitulo] = useState(video.sugestao);
   const [canalId, setCanalId] = useState<number | "">(canais.length === 1 ? canais[0].id : "");
@@ -102,10 +102,11 @@ function FazerEsteVideo({ video, canais, aoCancelar, aoCriado }: {
     const canal = canais.find((c) => c.id === canalId);
     if (!canal) { setErro("Escolha o canal onde o vídeo nasce."); return; }
     setCriando(true); setErro("");
-    const { error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body: {
-      titulo, modelo: { titulo: video.titulo, link: video.link, views: video.views, canal: video.canal } } });
+    // 17/11: só criar deixava o roteiro parado, e nada aparecia no Monitor; agora ele entra na fila, como no "Criar e começar"
+    const { data, error } = await api.POST("/api/canais/{canal_id}/videos", { params: { path: { canal_id: canal.id } }, body: {
+      titulo, comecar: true, modelo: { titulo: video.titulo, link: video.link, views: video.views, canal: video.canal } } });
     setCriando(false);
-    if (error) setErro(mensagemDeErro(error)); else aoCriado(canal);
+    if (error || !data) setErro(mensagemDeErro(error)); else aoCriado(canal, data);
   };
   if (canais.length === 0) return <p className="dica">Crie um canal primeiro: o vídeo nasce dentro de um canal seu.</p>;
   return (
@@ -124,7 +125,8 @@ function FazerEsteVideo({ video, canais, aoCancelar, aoCriado }: {
       {erro && <p className="erro-texto">{erro}</p>}
       <div className="acoes">
         <button className="botao" onClick={aoCancelar}>Agora não</button>
-        <button className="botao principal" disabled={criando || !titulo.trim() || canalId === ""} onClick={criar}>Criar o vídeo</button>
+        <button className="botao principal" disabled={criando || !titulo.trim() || canalId === ""} onClick={criar}>
+          {criando ? <LoaderCircle size={14} className="girando" /> : <Play size={14} />} Criar e começar</button>
       </div>
     </div>
   );
