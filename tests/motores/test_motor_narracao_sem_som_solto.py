@@ -10,8 +10,8 @@ import wave
 import pytest
 
 from tests.motores.conftest import MOTOR_MAPA, rodar
-from tests.motores.test_motor_narracao_em_blocos import (ENTRE_FRASES, ENTRE_PALAVRAS, PALAVRA, TAXA, VoiceStudioDeMentira,
-                                                         duracao, short_de_quatro_cenas)  # noqa: F401 (a fixture)
+from tests.motores.test_motor_narracao_frase_por_frase import (ENTRE_FRASES, ENTRE_PALAVRAS, PALAVRA, TAXA, VoiceStudioDeMentira,
+                                                                 duracao, short_de_quatro_cenas)  # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.lento
 
@@ -54,14 +54,16 @@ def comeca_com_o_som_solto(wav) -> bool:
     return bool(trecho) and cruzamentos / (len(trecho) / TAXA) / 2 > 400
 
 
-def test_o_som_solto_do_comeco_do_lote_sai_da_primeira_cena(short_de_quatro_cenas, ambiente):
+def test_o_som_solto_sai_de_cada_frase(short_de_quatro_cenas, ambiente):
+    """17/11: cada frase sai sozinha do VoiceStudio, e cada uma pode vir com o som solto antes da primeira palavra."""
     vs = VozQueSoltaUmSom()
     r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
-    s01 = short_de_quatro_cenas / "audio" / "S01.wav"
-    assert not comeca_com_o_som_solto(s01)
-    assert fala(5) - 0.05 <= duracao(s01) <= fala(5) + 0.45  # só a fala, com a margem de sempre
+    for cena, palavras in (("S01", 5), ("S02", 6), ("S03", 5), ("S04", 6)):
+        wav = short_de_quatro_cenas / "audio" / f"{cena}.wav"
+        assert not comeca_com_o_som_solto(wav), cena
+        assert fala(palavras) - 0.05 <= duracao(wav) <= fala(palavras) + 0.45, cena  # só a fala, com a margem de sempre
 
 
 def test_o_som_solto_sai_tambem_da_cena_refeita_sozinha(short_de_quatro_cenas, ambiente):

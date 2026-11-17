@@ -814,27 +814,3 @@ def test_o_desenho_que_anda_olha_para_onde_vai(m, tmp_path):
     assert nariz(para_a_esquerda, "esq") == "esquerda"
     assert nariz(para_a_direita, "dir") == "direita"
     assert nariz({**para_a_direita, "virar": True}, "virado") == "esquerda"  # o desenho que saiu do outro jeito
-
-
-def test_o_corte_da_narracao_cai_no_silencio_de_verdade(m, tmp_path):
-    """16/11, o vídeo 10, aos 0:42: o reconhecedor marcou o fim de "caídas" cedo; o corte do bloco da narração caiu na
-    pausinha entre "caí" e "das", e o "das" foi parar no começo da cena seguinte. O corte vai para o silêncio de verdade."""
-    import wave
-    taxa = 24000
-
-    def tom(seg, amp=0.3):
-        return amp * np.sin(2 * np.pi * 220 * np.arange(int(taxa * seg)) / taxa)
-
-    # "caí", a pausinha (-30 dB), "das", o silêncio entre as frases e "Em"
-    x = np.concatenate([tom(0.8), tom(0.05, 0.01), tom(0.15), np.zeros(int(taxa * 0.3)), tom(0.7)])
-    caminho = tmp_path / "bloco.wav"
-    with wave.open(str(caminho), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(taxa)
-        w.writeframes((x * 32767).astype("<i2").tobytes())
-    params, dados = m.ler_wav(str(caminho))
-    ouvidas = [{"word": "terras", "start": 0.1, "end": 0.4}, {"word": "caídas.", "start": 0.4, "end": 0.8},
-               {"word": "Em", "start": 0.85, "end": 1.2}, {"word": "Manacapuru,", "start": 1.4, "end": 1.9}]
-
-    corte, = m.pontos_de_corte(["terras caídas.", "Em Manacapuru,"], ouvidas, dados, params)
-
-    assert 1.0 <= corte <= 1.3  # no silêncio entre as frases, e não na pausinha dentro da palavra

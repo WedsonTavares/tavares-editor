@@ -4,7 +4,7 @@
 
 **Bloqueado por:** nada.
 
-**Status:** done (09/11, no pcprincipal)
+**Status:** done (09/11, no pcprincipal); **substituída em 17/11 pela narração frase por frase** (o corte do bloco caía no silêncio de dentro da palavra: o "caídas" do vídeo 10, o "mapa" e o "certo" do vídeo 16 do Lupa no Mapa). Pedido do Wedson: "gera frase por frase isolada e depois junta".
 
 - [x] As cenas sem áudio, seguidas, são narradas em blocos (até 4 cenas ou uns 350 caracteres).
 - [x] O bloco é transcrito com o tempo de cada palavra e cortado no silêncio entre a última palavra de uma cena e a primeira da seguinte, com um fade curto para não estalar. Cada cena continua com o seu WAV: conferência, "Refazer esta parte" e montagem não mudam.

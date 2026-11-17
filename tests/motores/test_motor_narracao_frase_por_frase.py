@@ -1,6 +1,9 @@
-"""Tarefa 36: a narração em blocos. O motor narrava cada cena sozinha (20 a 30 frases por Short): a entonação recomeçava a
-cada frase. Agora várias cenas seguidas saem de uma vez e são cortadas no silêncio entre uma e outra, pelo tempo de cada
-palavra; cada cena continua com o seu WAV. Sem um corte seguro, as cenas do bloco são narradas uma a uma, como antes."""
+"""A narração frase por frase (17/11, pedido do Wedson: "separa o roteiro em frases e pausas, e gera frase por frase
+isolada e depois junta"). A tarefa 36 narrava até 4 cenas de uma vez e cortava o áudio no silêncio entre elas, mas o
+corte caía no silêncio curto de dentro da palavra: no vídeo 10 do Lupa no Mapa, o "das" de "caídas" foi para a cena
+seguinte; no vídeo 16, o "pa" de "mapa" e o "to" de "certo", com a pausa errada junto. Agora cada cena sai do VoiceStudio
+sozinha, inteira, sem corte; as pausas entre elas são do motor (o tempo entre a última palavra de uma e a primeira da
+seguinte)."""
 import io
 import json
 import math
@@ -106,28 +109,28 @@ def duracao(wav):
         return w.getnframes() / w.getframerate()
 
 
-def test_quatro_cenas_saem_de_uma_vez_e_cada_uma_com_o_seu_audio(short_de_quatro_cenas, ambiente):
+def test_cada_frase_sai_sozinha_e_inteira(short_de_quatro_cenas, ambiente):
     vs = VoiceStudioDeMentira()
     r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
-    assert vs.pedidos == ["Como Roma secou um lago? Ano quarenta e um, nas montanhas. O lago não tem saída. "
-                          "Quando chove, ele engole as lavouras."]
+    assert vs.pedidos == ["Como Roma secou um lago?", "Ano quarenta e um, nas montanhas.", "O lago não tem saída.",
+                          "Quando chove, ele engole as lavouras."]  # uma síntese por frase, nunca duas juntas
     audio = short_de_quatro_cenas / "audio"
     for cena, palavras in (("S01", 5), ("S02", 6), ("S03", 5), ("S04", 6)):
-        d = duracao(audio / f"{cena}.wav")
         fala = palavras * PALAVRA + (palavras - 1) * ENTRE_PALAVRAS
-        assert fala - 0.05 <= d <= fala + 0.45, (cena, d, fala)  # a cena inteira, sem pedaço da vizinha
+        assert duracao(audio / f"{cena}.wav") >= fala, cena  # a frase inteira: nada foi cortado
     assert not list(audio.glob("_bloco*"))
 
 
-def test_sem_corte_seguro_as_cenas_do_bloco_saem_uma_a_uma(short_de_quatro_cenas, ambiente):
+def test_a_transcricao_errada_nao_corta_nada(short_de_quatro_cenas, ambiente):
+    """O bloco dependia da transcrição para achar o corte; a frase sozinha não depende."""
     vs = VoiceStudioDeMentira(erra_a_transcricao=True)
     r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
-    assert vs.pedidos[1:] == ["Como Roma secou um lago?", "Ano quarenta e um, nas montanhas.", "O lago não tem saída.",
-                              "Quando chove, ele engole as lavouras."]
+    assert vs.pedidos == ["Como Roma secou um lago?", "Ano quarenta e um, nas montanhas.", "O lago não tem saída.",
+                          "Quando chove, ele engole as lavouras."]
     assert all((short_de_quatro_cenas / "audio" / f"S0{i}.wav").exists() for i in range(1, 5))
 
 
@@ -156,7 +159,7 @@ def test_pronuncia_vale_so_para_a_voz(short_de_quatro_cenas, ambiente):
     r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
-    assert vs.pedidos == ["Como Rôma secou um lago? Ano quarenta e um, nas montanhas. O lago não tem saída. "
+    assert vs.pedidos == ["Como Rôma secou um lago?", "Ano quarenta e um, nas montanhas.", "O lago não tem saída.",
                           "Quando chove, ele engole as lavôras."]
-    assert all((short_de_quatro_cenas / "audio" / f"S0{i}.wav").exists() for i in range(1, 5))  # o corte casou
+    assert all((short_de_quatro_cenas / "audio" / f"S0{i}.wav").exists() for i in range(1, 5))
     assert json.loads(arquivo.read_text(encoding="utf-8"))["cenas"][0]["texto"] == "Como Roma secou um lago?"

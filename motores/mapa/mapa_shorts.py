@@ -160,8 +160,10 @@ def vs_request(path, payload=None, timeout=600, raw=None, headers=None):
     with opener.open(req, timeout=timeout) as r:
         return r.read()
 
-BLOCO_CENAS, BLOCO_CARACTERES = 4, 350  # tarefa 36: até quantas cenas seguidas saem numa síntese só
-MARGEM_DO_CORTE = 0.1                   # s de silêncio que cada cena cortada guarda antes e depois da fala
+# 17/11 (o vídeo 16 do Lupa no Mapa; pedido do Wedson: "gera frase por frase isolada e depois junta"): cada cena sai do
+# VoiceStudio sozinha e inteira. A narração em blocos da tarefa 36 cortava o áudio no silêncio curto de dentro da palavra
+# (o "das" de "caídas", o "pa" de "mapa"), e o pedaço ia para a cena seguinte com a pausa errada junto.
+MARGEM_DO_CORTE = 0.1  # s de silêncio que fica antes da fala quando o som solto do começo sai
 
 def sintetizar(voz, texto):
     return vs_request('/v1/audio/speech', {'model': voz.get('modelo', 'omnivoice'), 'input': texto, 'voice': voz['perfil'],
@@ -176,91 +178,10 @@ def para_a_voz(texto, pronuncia):
         texto = re.sub(r'(?<!\w)' + re.escape(certo) + r'(?!\w)', como_le, texto, flags=re.IGNORECASE)
     return texto
 
-def blocos_de_cenas(cenas, faltam):
-    """As cenas sem áudio, seguidas, agrupadas em blocos (até BLOCO_CENAS cenas ou BLOCO_CARACTERES de fala)."""
-    ids = {c['id'] for c in faltam}
-    blocos, atual = [], []
-    for c in cenas:
-        if c['id'] not in ids:
-            if atual: blocos.append(atual); atual = []
-            continue
-        fala = c.get('fala', c['texto'])
-        if atual and (len(atual) >= BLOCO_CENAS or sum(len(x.get('fala', x['texto'])) for x in atual) + len(fala) > BLOCO_CARACTERES):
-            blocos.append(atual); atual = []
-        atual.append(c)
-    if atual:
-        blocos.append(atual)
-    return blocos
-
 def ler_wav(caminho):
     with wave.open(caminho, 'rb') as w:
         params = w.getparams(); dados = w.readframes(w.getnframes())
     return params, dados
-
-def energia(dados, params, t0, t1, janela=0.01):
-    """(instante, energia) a cada 10 ms entre t0 e t1 (mono ou o primeiro canal)."""
-    import array
-    larg, canais, taxa = params.sampwidth, params.nchannels, params.framerate
-    if larg != 2:
-        return []
-    amostras = array.array('h'); amostras.frombytes(dados)
-    passo = max(1, int(taxa * janela)); out = []
-    i0, i1 = max(0, int(t0 * taxa)), min(len(amostras) // canais, int(t1 * taxa))
-    for i in range(i0, max(i0, i1 - passo) + 1, passo):
-        trecho = amostras[i * canais:(i + passo) * canais:canais]
-        out.append((i / taxa + janela / 2, sum(v * v for v in trecho) / max(1, len(trecho))))
-    return out
-
-# Tarefa 118i (16/11, o vídeo 10, aos 0:42: "cortou o fim da caídas e sobrou na S10"): o reconhecedor marcou o fim de
-# "caídas" cedo, e o ponto mais quieto entre as marcações caiu na pausinha entre "caí" e "das". O corte vai para o meio do
-# primeiro silêncio de verdade (pelo menos SILENCIO_DO_CORTE_S abaixo de SILENCIO_DO_CORTE_DB do pico do bloco) que
-# começa até PROCURA_DO_CORTE_S depois do fim marcado da palavra; sem ele, vale o ponto mais quieto, como antes.
-SILENCIO_DO_CORTE_DB, SILENCIO_DO_CORTE_S, PROCURA_DO_CORTE_S = 40.0, 0.06, 0.8
-
-def silencio_depois(dados, params, a, pico):
-    """O meio do primeiro silêncio de verdade depois do instante a, ou None."""
-    if pico <= 0:
-        return None
-    limiar = pico * 10 ** (-SILENCIO_DO_CORTE_DB / 10)
-    corrida = []
-    for t, e in energia(dados, params, max(0.0, a - 0.05), a + PROCURA_DO_CORTE_S + 1.0):
-        if e < limiar:
-            corrida.append(t)
-            continue
-        if corrida and len(corrida) * 0.01 >= SILENCIO_DO_CORTE_S and corrida[0] <= a + PROCURA_DO_CORTE_S:
-            return (corrida[0] + corrida[-1]) / 2
-        if corrida and corrida[0] > a + PROCURA_DO_CORTE_S:
-            return None
-        corrida = []
-    return None
-
-def pontos_de_corte(falas, palavras, dados, params):
-    """Os instantes de corte entre as cenas de um bloco: no ponto mais silencioso entre a última palavra de uma cena e a
-    primeira da seguinte. None se a emenda não for segura (a palavra da emenda não apareceu na transcrição)."""
-    esperadas, de_qual = [], []
-    for i, fala in enumerate(falas):
-        for p in fala.split():
-            if norm(p):
-                esperadas.append(norm(p)); de_qual.append(i)
-    ouvidas = [(norm(w.get('word', '')), float(w.get('start', 0)), float(w.get('end', 0))) for w in palavras if norm(w.get('word', ''))]
-    casa = {}
-    for bl in difflib.SequenceMatcher(None, esperadas, [o[0] for o in ouvidas], autojunk=False).get_matching_blocks():
-        for k in range(bl.size):
-            casa[bl.a + k] = ouvidas[bl.b + k]
-    cortes = []
-    pico = max((e for _t, e in energia(dados, params, 0.0, params.nframes / params.framerate)), default=0.0)
-    for i in range(len(falas) - 1):
-        ultima = max(j for j, q in enumerate(de_qual) if q == i)
-        primeira = min(j for j, q in enumerate(de_qual) if q == i + 1)
-        if ultima not in casa or primeira not in casa or casa[primeira][1] < casa[ultima][2]:
-            return None
-        a, b = casa[ultima][2], casa[primeira][1]
-        corte = silencio_depois(dados, params, a, pico)  # tarefa 118i
-        if corte is None:
-            vale = energia(dados, params, a - 0.05, b + 0.05)
-            corte = min(vale, key=lambda e: e[1])[0] if vale else (a + b) / 2
-        cortes.append(corte)
-    return cortes
 
 COMECO_SOLTO_ATE_S = 1.6  # s: o começo da fala que passa disso não é som solto, é a transcrição que errou
 PROCURA_DO_COMECO = 3      # a primeira palavra do texto tem de estar entre as 3 primeiras ouvidas
@@ -322,8 +243,8 @@ def gravar_trecho(caminho, params, dados, t0, t1):
         w.writeframes(trecho.tobytes())
 
 def gerar_narracao(proj, pasta):
-    """Narra as cenas sem áudio. As seguidas saem em blocos (tarefa 36: a entonação continua de uma frase para a outra) e
-    são cortadas no silêncio entre uma e outra; sem um corte seguro, as do bloco saem uma a uma, como antes."""
+    """Narra as cenas sem áudio, uma a uma: cada frase sai sozinha e inteira, sem corte, e o motor põe as pausas entre
+    elas (a Linha conta da última palavra de uma cena à primeira da seguinte)."""
     voz = proj['voz']
     fala_de = lambda c: para_a_voz(c.get('fala', c['texto']), proj.get('pronuncia'))
     os.makedirs(os.path.join(pasta, 'audio'), exist_ok=True)
@@ -334,46 +255,13 @@ def gerar_narracao(proj, pasta):
         vs_request('/health', timeout=8)
     except Exception:
         die('O VoiceStudio não está respondendo. Abra o VoiceStudio e espere aparecer "Motor pronto".')
-    feitas = 0
-    def gravar(c, audio):
-        nonlocal feitas
+    for feitas, c in enumerate(faltam):
+        log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
+        progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {c["id"]}')
+        audio = sem_o_som_solto(sintetizar(voz, fala_de(c)), fala_de(c), pasta)
         tmp = os.path.join(pasta, 'audio', '_gerando.wav')
         open(tmp, 'wb').write(audio)
         os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
-        feitas += 1
-        progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {c["id"]}')
-    for bloco in blocos_de_cenas(proj['cenas'], faltam):
-        ids = ', '.join(c['id'] for c in bloco)
-        if len(bloco) > 1:
-            log(f'Narração {ids}, de uma vez...')
-            progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {ids}')
-            falas = [fala_de(c) for c in bloco]
-            arq = os.path.join(pasta, 'audio', '_bloco.wav')
-            try:
-                open(arq, 'wb').write(sintetizar(voz, ' '.join(falas)))
-                params, dados = ler_wav(arq)
-                ouvidas = transcrever(arq, ' '.join(falas)).get('words') or []
-                cortes = pontos_de_corte(falas, ouvidas, dados, params)
-            except Exception as e:  # noqa: BLE001 - sem o bloco, as cenas saem uma a uma
-                log(f'  aviso: o bloco {ids} não deu certo ({e}); narrando uma a uma')
-                cortes = None
-            if cortes is not None:
-                inicio = comeco_da_fala(falas[0], ouvidas)  # 11/11: o som solto antes da primeira palavra do bloco sai
-                limites = [max(0.0, inicio - MARGEM_DO_CORTE) if inicio else 0.0] + cortes + [params.nframes / params.framerate]
-                for c, t0, t1 in zip(bloco, limites, limites[1:]):
-                    tmp = os.path.join(pasta, 'audio', '_gerando.wav')
-                    gravar_trecho(tmp, params, dados, t0, t1)
-                    os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
-                    feitas += 1
-                os.remove(arq)
-                progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {ids}')
-                continue
-            if os.path.exists(arq):
-                os.remove(arq)
-            log(f'  aviso: a emenda entre as cenas de {ids} não apareceu na transcrição; narrando uma a uma')
-        for c in bloco:
-            log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
-            gravar(c, sem_o_som_solto(sintetizar(voz, fala_de(c)), fala_de(c), pasta))
     progresso('narracao', feito=len(faltam), total=len(faltam))
 
 def transcrever(path, prompt=''):
