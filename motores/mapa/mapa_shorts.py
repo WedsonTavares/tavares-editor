@@ -5170,18 +5170,20 @@ class Video:
                 break
             g = g if isinstance(g, dict) else {}
             cid = c['id']; alvo = self.cams[i]
+            aproxima_de = None
             if 'de' in g:
                 origem, plano = (float(g['de'][0]), float(g['de'][1]), None), False
-            elif i > 0:
+            elif i > 0:  # 17/11: a aproximação da cena anterior entra quando as tomadas existem (aproximar_a_saida_dos_globos)
                 anterior = self.cams[i - 1]
-                origem, plano = (anterior[0], anterior[1], anterior[2] * (1 + self.empurrao)
-                                 * self.aproximacao(i - 1, linha.inicio[cid])), True
+                origem, plano, aproxima_de = (anterior[0], anterior[1], anterior[2] * (1 + self.empurrao)), True, i - 1
             else:  # abertura sem "de": a Terra vista um pouco a oeste e mais perto do equador, para girar até o lugar
                 origem, plano = (alvo[0] - 70.0, alvo[1] * 0.35, None), False
             t0 = linha.inicio[cid]
             dur = max(1.0, min(float(g.get('dur', GLOBO_DUR)), linha.fim_cena(cid) - t0 - 0.2))
             self.globos[cid] = {'t0': t0, 'dur': dur, 'origem': origem, 'alvo': alvo, 'plano': plano,
                                 'distancia': distancia_graus(origem, alvo)}
+            if aproxima_de is not None:
+                self.globos[cid].update(origem_base=origem, aproxima_de=aproxima_de)
             if do_cartao:  # a Terra inteira girando, mesmo entre lugares perto: é a abertura de um assunto novo
                 self.globos[cid]['distancia'] = max(self.globos[cid]['distancia'], GLOBO_LONGE)
         self.globos_das_cenas = {k: dict(g) for k, g in self.globos.items()}  # os pedidos ("globo" na cena)
@@ -5209,11 +5211,22 @@ class Video:
             self.globos = {k: dict(g) for k, g in self.globos_das_cenas.items()}
             self.preparar_seguir()
             self.preparar_viagens()
+            self.aproximar_a_saida_dos_globos()
             if not self.seguir_depois_do_globo():
                 break
         if self.tema == 'atlas2':
             self.segurar_para_revelar()
+            self.aproximar_a_saida_dos_globos()  # o globo que saiu antes sai com a aproximação daquele instante
         self.preparar_volta_do_laco()
+
+    def aproximar_a_saida_dos_globos(self):
+        """Tarefa 115k e 17/11 (o vídeo 16 do Lupa no Mapa caía com "'Video' object has no attribute 'partida'"): o globo
+        pedido no meio do vídeo, sem "de", sai de onde a câmera da cena anterior estava, com a aproximação lenta que ela
+        já tinha feito. A conta usa as tomadas, que só existem depois das linhas seguidas e das viagens."""
+        for g in self.globos.values():
+            if g.get('aproxima_de') is not None:
+                base = g['origem_base']
+                g['origem'] = (base[0], base[1], base[2] * self.aproximacao(g['aproxima_de'], g['t0']))
 
     def revelado_ate(self, e):
         """Quando a informação do elemento termina de entrar: a entrada, a linha que se desenha, os lugares pintados um
@@ -5397,6 +5410,7 @@ class Video:
                     g = self.globos.get(ordem[j])
                     if g and g['plano']:  # o globo da cena seguinte sai do fim da rota, não de onde a cena estava
                         g['origem'] = final; g['distancia'] = distancia_graus(final, g['alvo'])
+                        g.pop('aproxima_de', None)  # 17/11: o fim da rota não é a câmera aproximada da cena anterior
                     if g and solta > g['t0']:
                         g['dur'] = max(1.0, min(g['dur'], self.L.fim_cena(ordem[j]) - solta - 0.2)); g['t0'] = solta
                     break

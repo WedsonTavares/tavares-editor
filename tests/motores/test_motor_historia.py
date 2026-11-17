@@ -539,6 +539,30 @@ def test_sem_o_modo_a_camera_do_atlas_2_fica_parada(m, tmp_path):
     assert len(zooms) == 1
 
 
+def test_o_globo_no_meio_do_video_sai_de_onde_a_aproximacao_parou(m, tmp_path):
+    """17/11, o vídeo 16 do Lupa no Mapa (a Groenlândia): a cena do meio com "globo": {} (sem "de") derrubava o
+    quadro-chave ('Video' object has no attribute 'partida'). A saída do globo contava a aproximação da cena anterior
+    antes de o motor montar as tomadas; agora ela entra depois, com as tomadas prontas."""
+    cenas = [{"id": "S01", "texto": "Em 1940, a França caiu, e Hitler olhou para o sul.", "camera": [-3.5, 40.0, 1.9]},
+             {"id": "S02", "texto": "Franco se ofereceu para entrar na guerra.", "elementos": []},
+             {"id": "S03", "texto": "Do outro lado do oceano, Washington só olhava.", "camera": [-77.0, 38.9, 1.6],
+              "globo": {}, "elementos": []}]
+    for c in cenas:
+        c.setdefault("elementos", [])
+    p = {"titulo": "Globo no meio", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": False, "tema": "atlas2", "cenas": cenas, "historia": True, "aproximacao": m.APROXIMACAO_MEDIDA}
+    pasta = tmp_path / "globo_no_meio"
+    pasta.mkdir()
+
+    v = m.Video(p, m.Linha(p, str(pasta), teste=True))
+
+    g = v.globos["S03"]
+    aproximou = v.aproximacao(1, g["t0"])
+    assert g["plano"] and aproximou > 1.0  # a câmera da tomada de S01 e S02 já tinha aproximado
+    assert g["origem"][2] == pytest.approx(v.cams[1][2] * (1 + v.empurrao) * aproximou)
+    v.quadro(g["t0"] + 0.3)  # o globo gira sem erro
+
+
 def test_a_viagem_sai_de_onde_a_aproximacao_parou(m, tmp_path):
     v = video_de_tomadas(m, tmp_path, True)
     passos = [v.camera(v.L.inicio["S04"] - 0.6 + i / 60)[2] for i in range(120)]
