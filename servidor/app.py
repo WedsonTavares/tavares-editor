@@ -222,6 +222,7 @@ def criar_app(cfg: Config, sistema: Sistema, ao_desligar: Callable[[], None],
 
     ctx.mineradora = Mineradora(ctx, executor_proprio())
     ctx.mineradora.ao_abrir()
+    ctx.etapas.narracao_antes_nos_videos_parados()  # tarefa 121: o vídeo do Atlas novo parado no roteiro entra na ordem nova
     ctx.conversas = Conversas(ctx, executor_proprio())
     from servidor.busca_do_dia import BuscaDoDia
     ctx.busca_do_dia = BuscaDoDia(ctx, executor_proprio())

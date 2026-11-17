@@ -11,7 +11,7 @@ from servidor import contexto, derivados, fichas, material, metricas, original, 
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import normalizar, novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
-from servidor.etapas import EtapaRecusada
+from servidor.etapas import EtapaRecusada, em_modo_historia
 from servidor import ficha_de_seo
 from servidor.pacote import PostDaNoite
 from servidor.perguntas import Perguntas
@@ -70,6 +70,7 @@ class Video(BaseModel):
     etapa_atual: str | None = None    # a primeira etapa que ainda não terminou (None: todas feitas)
     estado_atual: str | None = None
     publicado: bool = False           # tem o link do YouTube guardado (aba Métricas)
+    narra_antes: bool = False         # tarefa 121: a narração vem antes do quadro-chave (a aba Narração logo depois do Roteiro)
     tema_proprio: str | None = None   # 12/11: o visual escolhido só para este vídeo (None: o do canal)
     duracao_propria: int | None = None  # 12/11: a duração escolhida só para este vídeo (None: a do canal)
     formato_proprio: str | None = None  # tarefa 100: "longo", o vídeo longo deitado do 3.0 (None: o do canal)
@@ -350,7 +351,11 @@ def rotas(ctx) -> APIRouter:
                                                          numero_da_pauta=pauta["numero"] if pauta else None)
                 except ERROS_DE_PASTA as e:
                     raise erro_de_pasta(e) from e
-                ctx.etapas.criar_do_video(con, video_id, novo.jeito)
+                # tarefa 121: o vídeo de pauta do Atlas novo é narrado antes do quadro-chave
+                narra_antes = novo.jeito == "pauta" and em_modo_historia({
+                    "tema_mapa": novo.visual or canal.get("tema_mapa"), "estilo": canal["estilo"],
+                    "formato": "longo" if novo.formato == "longo" else canal["formato"], "relacao": None})
+                ctx.etapas.criar_do_video(con, video_id, novo.jeito, narra_antes=narra_antes)
                 if novo.visual is not None or novo.duracao is not None:  # 12/11: o visual e a duração só deste vídeo
                     con.execute("UPDATE video SET tema_proprio = ?, duracao_propria = ? WHERE id = ?",
                                 (novo.visual, novo.duracao, video_id))
@@ -403,7 +408,8 @@ def rotas(ctx) -> APIRouter:
     def situacao_do_video(v: dict) -> Video:
         atual = ctx.etapas.atual(v["id"])
         return Video(**v, etapa_atual=atual["nome"] if atual else None, estado_atual=atual["estado"] if atual else None,
-                     publicado=bool(metricas.ler_publicacao(Path(v["pasta"])).get("link")))
+                     publicado=bool(metricas.ler_publicacao(Path(v["pasta"])).get("link")),
+                     narra_antes=ctx.etapas.narra_antes(v["id"]))
 
     @r.get("/canais/{canal_id}/videos", response_model=list[Video])
     def listar_videos(canal_id: int):

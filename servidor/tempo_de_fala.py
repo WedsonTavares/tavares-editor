@@ -59,7 +59,11 @@ def _pausa_depois(trecho: str, seguinte: str) -> float:
 
 def segundos_das_falas(falas: list[str]) -> float:
     """A fala (as sílabas na velocidade da voz) mais as pausas entre os trechos e a folga do laço no fim."""
-    partes = trechos(falas)
+    return segundos_dos_trechos(trechos(falas))
+
+
+def segundos_dos_trechos(partes: list[str]) -> float:
+    """Os trechos já divididos como a voz lê (as linhas S do roteiro numerado, tarefa 121, ou o que `trechos` dividiu)."""
     if not partes:
         return 0.0
     fala = sum(silabas(p) for p in partes) * SEGUNDOS_POR_SILABA
@@ -67,6 +71,37 @@ def segundos_das_falas(falas: list[str]) -> float:
     return fala + pausas + RESPIRO_DO_LACO
 
 
+def segundos_do_trecho(trecho: str, seguinte: str = "") -> float:
+    """Tarefa 121: o tempo de uma linha S na voz, com a pausa depois dela."""
+    return silabas(trecho) * SEGUNDOS_POR_SILABA + (_pausa_depois(trecho, seguinte) if seguinte else 0.0)
+
+
 def segundos_do_roteiro(texto: str) -> float:
-    """O tempo do roteiro.md na voz, só com as falas (a Embalagem e as seções que não são fala ficam de fora)."""
+    """O tempo do roteiro.md na voz, só com as falas (a Embalagem e as seções que não são fala ficam de fora). O roteiro
+    numerado (tarefa 121) já vem dividido: cada linha S é um trecho."""
+    if (numeradas := linhas_numeradas(texto)):
+        return segundos_dos_trechos([fala for _id, fala in numeradas])
     return segundos_das_falas([fala for _lugar, fala in repeticao.falas_do_roteiro(texto)])
+
+
+# Tarefa 121 (17/11, pedido do Wedson: "quando criar o roteiro, já crie com o número ali de S1, S2, S3"): no vídeo que é
+# narrado antes do quadro-chave, cada linha da fala começa pelo número da cena ("S01: ...").
+LINHA_S = re.compile(r"^(\s*(?:[-*]\s*)?\**)S(\d{1,3})(\**\s*[:.\-–—]\s*)(.+?)\s*$")
+
+
+def linhas_de_fala(texto: str):
+    """(o índice da linha, a linha, se ela está numa seção de fala), linha a linha: a Embalagem, a Pronúncia, as Fontes e
+    as outras seções que não são fala ficam de fora."""
+    na_fala = True
+    for i, linha in enumerate(texto.splitlines()):
+        if linha.strip().startswith("#"):
+            na_fala = not repeticao._NAO_E_FALA.search(linha)
+            yield i, linha, False
+            continue
+        yield i, linha, na_fala
+
+
+def linhas_numeradas(texto: str) -> list[tuple[str, str]]:
+    """As linhas "S01: frase" das seções de fala, na ordem (o número como está escrito). Vazio no roteiro sem número."""
+    return [(f"S{int(m.group(2)):02d}", " ".join(m.group(4).split()))
+            for _i, linha, fala in linhas_de_fala(texto) if fala and (m := LINHA_S.match(linha))]

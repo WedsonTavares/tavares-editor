@@ -22,7 +22,7 @@ from typing import Callable
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contexto, derivados, ficha_de_seo, folhas_do_material,
                       marca_dagua, material, mensagens,
-                      metricas, original, pacote,
+                      metricas, narracao_antes, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       sobras, takes, tempo_de_fala, troca_de_fala, uso_da_ia, versao_em_ingles)
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
@@ -427,9 +427,27 @@ def esforco_da_etapa(chave: str) -> str:
     return ESFORCO_ALTO if chave in ETAPAS_DE_QUALIDADE else ESFORCO_PADRAO
 
 
-def etapas_do_jeito(jeito: str) -> list[Definicao]:
-    """As etapas do vídeo: de pauta (6 a 12) ou com o meu material (6M a 9M, e depois as 10 a 12 de sempre)."""
-    return ETAPAS_DO_MATERIAL + [d for d in ETAPAS_DO_VIDEO if d.numero >= 10] if jeito == "material" else ETAPAS_DO_VIDEO
+# Tarefa 121 (17/11, pedido do Wedson): no vídeo novo do Atlas novo, a narração vem logo depois do roteiro e o quadro-chave
+# depois dela, já com o tempo real da voz. As etapas são as mesmas, com os números 7 e 8 trocados: a fila libera a
+# seguinte pelo número, e quem precisa saber a ordem olha o número da linha da narração (7 aqui, 8 no vídeo de sempre).
+NUMERO_DA_NARRACAO_ANTES = 7
+ETAPAS_COM_A_NARRACAO_ANTES = sorted(
+    (replace(d, numero=NUMERO_DA_NARRACAO_ANTES) if d.chave == "narracao" else replace(d, numero=8) if d.chave == "quadro-chave"
+     else d for d in ETAPAS_DO_VIDEO), key=lambda d: d.numero)
+
+
+def etapas_do_jeito(jeito: str, narra_antes: bool = False) -> list[Definicao]:
+    """As etapas do vídeo: de pauta (6 a 12) ou com o meu material (6M a 9M, e depois as 10 a 12 de sempre). Tarefa 121:
+    `narra_antes` põe a narração antes do quadro-chave (o vídeo de pauta do Atlas novo)."""
+    if jeito == "material":
+        return ETAPAS_DO_MATERIAL + [d for d in ETAPAS_DO_VIDEO if d.numero >= 10]
+    return ETAPAS_COM_A_NARRACAO_ANTES if narra_antes else ETAPAS_DO_VIDEO
+
+
+def narra_antes_do_quadro(etapa: dict) -> bool:
+    """Tarefa 121: a etapa é de um vídeo com a narração antes do quadro-chave (pelo número da linha dela)."""
+    return ((etapa["chave"] == "narracao" and etapa["numero"] == NUMERO_DA_NARRACAO_ANTES)
+            or (etapa["chave"] == "quadro-chave" and etapa["numero"] == NUMERO_DA_NARRACAO_ANTES + 1))
 
 
 class EtapaRecusada(Exception):
@@ -656,6 +674,9 @@ class Etapas:
             # 12/11: o visual e a duração do vídeo, se ele tiver os dele; senão, os do canal (como sempre foi)
             " COALESCE(v.tema_proprio, c.tema_mapa) AS tema_mapa, COALESCE(v.duracao_propria, c.duracao_short) AS duracao_short,"
             " c.historia,"  # tarefa 115: o modo história do Atlas 2.0
+            # tarefa 121: a narração antes do quadro-chave (a linha da narração tem o número 7)
+            f" EXISTS (SELECT 1 FROM etapa e WHERE e.alvo_tipo = 'video' AND e.alvo_id = v.id AND e.chave = 'narracao'"
+            f" AND e.numero = {NUMERO_DA_NARRACAO_ANTES}) AS narra_antes,"
             " p.nome AS perfil_nome, p.pasta_estudio AS perfil_estudio"  # tarefa 103: a mídia comum do perfil
             " FROM video v JOIN canal c ON c.id = v.canal_id JOIN nicho n ON n.id = c.nicho_id"
             " JOIN perfil p ON p.id = n.perfil_id WHERE v.id = ?",
@@ -684,10 +705,45 @@ class Etapas:
             elif etapa["numero"] == ate + 1:
                 self._mudar(con, etapa, "pronta")
 
-    def criar_do_video(self, con, video_id: int, jeito: str = "pauta") -> None:
-        for d in etapas_do_jeito(jeito):
+    def criar_do_video(self, con, video_id: int, jeito: str = "pauta", narra_antes: bool = False) -> None:
+        for d in etapas_do_jeito(jeito, narra_antes):
             con.execute("INSERT INTO etapa (alvo_tipo, alvo_id, numero, chave, nome, estado) VALUES ('video', ?, ?, ?, ?, ?)",
                         (video_id, d.numero, d.chave, d.nome, "pronta" if d.numero == 6 else "bloqueada"))
+
+    def narra_antes(self, video_id: int) -> bool:
+        """Tarefa 121: o vídeo tem a narração antes do quadro-chave (a linha da narração tem o número 7)."""
+        with self.ctx.banco.conexao() as con:
+            return con.execute("SELECT 1 FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'narracao' "
+                               "AND numero = ?", (video_id, NUMERO_DA_NARRACAO_ANTES)).fetchone() is not None
+
+    def narracao_antes_nos_videos_parados(self) -> list[int]:
+        """Tarefa 121 (17/11, pedido do Wedson: "quero que já atualize, para que esse vídeo já chegue com essa
+        atualização"): o vídeo do Atlas novo que ainda não passou do roteiro (o quadro-chave e a narração nunca rodaram, e
+        não há projeto.json) passa para a ordem nova quando o painel abre. Os outros ficam como estão. Devolve os vídeos."""
+        trocados = []
+        with self.ctx.banco.conexao() as con:
+            for (video_id,) in con.execute("SELECT id FROM video WHERE jeito = 'pauta' AND relacao IS NULL").fetchall():
+                video = self._video(con, video_id)
+                if video["narra_antes"] or not em_modo_historia(video) or (Path(video["pasta"]) / "projeto.json").exists():
+                    continue
+                linhas = {e["chave"]: dict(e) for e in con.execute(
+                    "SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave IN ('quadro-chave', 'narracao')",
+                    (video_id,)).fetchall()}
+                quadro, narracao = linhas.get("quadro-chave"), linhas.get("narracao")
+                if (not quadro or not narracao or quadro["numero"] != 7 or narracao["numero"] != 8
+                        or quadro["estado"] not in ("bloqueada", "pronta") or narracao["estado"] != "bloqueada"):
+                    continue
+                # o número é único por vídeo: a narração passa por um número de passagem
+                con.execute("UPDATE etapa SET numero = -8 WHERE id = ?", (narracao["id"],))
+                con.execute("UPDATE etapa SET numero = 8, estado = 'bloqueada' WHERE id = ?", (quadro["id"],))
+                con.execute("UPDATE etapa SET numero = 7, estado = ? WHERE id = ?", (quadro["estado"], narracao["id"]))
+                try:
+                    contexto.anexar(Path(video["pasta"]), "Tarefa 121: o vídeo passou para a ordem nova (o roteiro numerado "
+                                    "em S01, S02..., a narração e depois o quadro-chave, com o tempo real da voz).")
+                except OSError:
+                    pass  # a pasta sumiu do disco: a ordem nova vale do mesmo jeito
+                trocados.append(video_id)
+        return trocados
 
     def rodar(self, etapa_id: int, voz_confirmada: bool = False) -> int:
         with self.ctx.banco.conexao() as con:
@@ -954,6 +1010,8 @@ class Etapas:
             rodando = next((s for s in seguintes if s["estado"] == "rodando"), None)
             if rodando:
                 raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer {etapa['nome']}.")
+            if etapa["chave"] == "narracao" and narra_antes_do_quadro(etapa):  # tarefa 121: o quadro-chave aprovado fica
+                seguintes = [s for s in seguintes if s["chave"] != "quadro-chave" or s["estado"] != "concluida"]
             self._guardar_versao(pasta, etapa)
             self._invalidar_seguintes(con, seguintes)
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
@@ -1015,6 +1073,8 @@ class Etapas:
         if etapa["estado"] not in ("pronta", "falhou", "desatualizada"):
             raise EtapaRecusada(f"A etapa {etapa['nome']} não pode rodar agora ({etapa['estado'].replace('_', ' ')}).")
         arquivo = Path(video["pasta"]) / "projeto.json"
+        if video.get("narra_antes"):  # tarefa 121: o projeto da narração vem do roteiro numerado
+            self._projeto_da_narracao(video)
         if not arquivo.exists():
             raise EtapaRecusada("Falta o projeto de cenas. Refaça o quadro-chave.", 400)
         projeto = json.loads(arquivo.read_text(encoding="utf-8"))
@@ -1039,6 +1099,8 @@ class Etapas:
                                                   (video_id, etapa["numero"])).fetchall()]
         if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
             raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de refazer a narração.")
+        if narra_antes_do_quadro(etapa):  # tarefa 121: o quadro-chave segue a palavra, não o segundo: só a montagem refaz
+            seguintes = [s for s in seguintes if s["chave"] != "quadro-chave" or s["estado"] != "concluida"]
         return etapa, pasta, seguintes
 
     def trocar_fala_da_narracao(self, video_id: int, cena: str, fala: str) -> dict:
@@ -1127,11 +1189,18 @@ class Etapas:
         for nome in POR_CHAVE[etapa["chave"]].saidas:
             if (pasta / nome).exists():
                 destino.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(pasta / nome), str(destino / nome))
+                if nome == "projeto.json" and narra_antes_do_quadro(etapa):  # tarefa 121: as cenas narradas ficam
+                    shutil.copy2(pasta / nome, destino / nome)
+                else:
+                    shutil.move(str(pasta / nome), str(destino / nome))
 
     def _liberar_proxima(self, con, etapa: dict) -> None:
         proxima = con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero = ?",
                               (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"] + 1)).fetchone()
+        if narra_antes_do_quadro(etapa) and proxima and proxima["chave"] == "quadro-chave" and proxima["estado"] == "concluida":
+            # tarefa 121: a narração refeita depois do quadro-chave aprovado segue direto para a montagem
+            proxima = con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero = ?",
+                                  (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"] + 2)).fetchone()
         if proxima and proxima["estado"] in ("bloqueada", "desatualizada"):
             self._mudar(con, dict(proxima), "pronta")
             return dict(proxima)
@@ -1414,12 +1483,59 @@ class Etapas:
             self.ctx.voicestudio.vozes()  # confere antes de começar: o motor narra pelo VoiceStudio
         except VoiceStudioFechado as e:
             raise FalhaDaEtapa(VoiceStudioFechado.mensagem) from e
+        if video.get("narra_antes"):  # tarefa 121: as cenas vêm do roteiro numerado, antes do quadro-chave
+            self._projeto_da_narracao(video, registrar)
         self._narrar_e_conferir(pasta, registrar)
         # tarefa 45 (pedido do Wedson, 10/11): a narração que você mandou refazer não segue sozinha para a montagem
         if (refeita := tirar_marca_de_refeita(pasta)) is not None:
             quais = "a narração toda" if refeita.get("toda") else ", ".join(refeita.get("cenas") or [])
             raise PrecisaOuvir(f"Narração refeita ({quais}): ouça na aba Narração e aprove para seguir para a montagem. "
                                "Se precisar, refaça outra parte antes.")
+        if video.get("narra_antes"):  # tarefa 121: você ouve antes de o quadro-chave desenhar (e só da primeira vez)
+            with self.ctx.banco.conexao() as con:
+                quadro = self._etapa_do_video(con, video["id"], "quadro-chave")
+            if quadro["estado"] != "concluida":
+                raise PrecisaOuvir(self._tempo_da_narracao(video))
+
+    def _projeto_da_narracao(self, video: dict, registrar=None) -> None:
+        """Tarefa 121: o projeto.json com as cenas do roteiro numerado (o id, a fala e a pausa do molde), a voz e a
+        pronúncia. O que já bate com o roteiro fica como está (o projeto do quadro-chave, quando a narração é refeita); o
+        de antes, com outras falas, vai para versoes/. O áudio das falas que não mudaram é aproveitado."""
+        pasta = Path(video["pasta"])
+        roteiro = pasta / "roteiro.md"
+        if not roteiro.exists():
+            raise FalhaDaEtapa("Falta o roteiro.md aprovado. Refaça a etapa Roteiro.")
+        texto = roteiro.read_text(encoding="utf-8")
+        arquivo = pasta / "projeto.json"
+        anterior = None
+        if arquivo.exists():
+            try:
+                anterior = json.loads(arquivo.read_text(encoding="utf-8"))
+            except ValueError:
+                anterior = None
+            if anterior is not None and not narracao_antes.cenas_diferentes(anterior, narracao_antes.falas(texto)):
+                return
+            shutil.copy2(arquivo, self._pasta_de_versao(pasta, "07-projeto-da-narracao") / "projeto.json")
+        voz = (anterior or {}).get("voz") if ((anterior or {}).get("voz") or {}).get("perfil") else self._voz_do_canal(video)
+        base = {"titulo": video["titulo"], "arquivo_saida": nome_do_mp4(video), "tema": video.get("tema_mapa"),
+                "historia": True, "laco": video["formato"] == "vertical"}
+        projeto = narracao_antes.projeto_da_narracao(texto, voz, base)
+        arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if registrar:
+            registrar(f"Projeto da narração montado do roteiro: {len(projeto['cenas'])} frases, uma por cena.")
+
+    def _tempo_da_narracao(self, video: dict) -> str:
+        """Tarefa 121: o tempo real da narração, com as pausas do molde, contra a duração do canal."""
+        pasta = Path(video["pasta"])
+        projeto = json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))
+        segundos = conferencia.duracao_da_narracao(pasta, projeto)
+        limite = video.get("duracao_short") or 60
+        texto = (f"Narração pronta e conferida: {len(projeto['cenas'])} frases"
+                 + (f", uns {round(segundos)} segundos com as pausas (o canal vai até {limite} s)" if segundos else "")
+                 + ". Ouça na aba Narração e aprove para o quadro-chave desenhar em cima do tempo real da voz.")
+        if segundos and segundos > limite:
+            texto += " Passou do tempo do canal: troque ou corte uma frase na aba Narração, ou aprove assim."
+        return texto
 
     def _guardar_partes(self, pasta: Path, cenas: list[str], motivo: str) -> None:
         """Tira da pasta de áudio as partes indicadas (WAV, transcrição e registros) e guarda em versoes/."""
@@ -2580,6 +2696,14 @@ class Etapas:
             comentario=comentario, roteiro=roteiro.read_text(encoding="utf-8").strip(),
             referencia=REFERENCIA_DO_MAPA.read_text(encoding="utf-8"), original_visual=visual,
             tema=self._visual_do_mapa(video), tela=tela, take=nota_do_take)
+        voz_narrada = None
+        if video.get("narra_antes"):  # tarefa 121: as cenas já narradas e o tempo real de cada fala
+            texto += narracao_antes.CENAS_PRONTAS.format(tempos=narracao_antes.tempos_para_o_pedido(
+                pasta, narracao_antes.falas(roteiro.read_text(encoding="utf-8"))))
+            try:
+                voz_narrada = json.loads((pasta / "projeto.json").read_text(encoding="utf-8")).get("voz")
+            except (OSError, ValueError):
+                voz_narrada = None
         marca_do_roteiro = hashlib.sha1(roteiro.read_bytes()).hexdigest()
         guardado = self._projeto_sem_desenhos(pasta, marca_do_roteiro, etapa)
         if guardado is not None:  # tarefa 115j
@@ -2594,6 +2718,8 @@ class Etapas:
             if contexto.marca(pasta) == antes:
                 raise FalhaDaEtapa("O Claude não atualizou o CONTEXTO.md do vídeo, então a etapa não conclui. Rode de novo.")
             sessao = resultado.sessao
+        if (voz_narrada or {}).get("perfil"):  # tarefa 121: o projeto reescrito sem a voz volta com a voz que narrou
+            self._repor_a_voz(pasta / "projeto.json", voz_narrada)
         try:
             sessao = self._projeto_aceito(video, sessao, registrar)
         except FaltaramOsDesenhos:
@@ -2621,6 +2747,17 @@ class Etapas:
             raise PrecisaOuvir("Quadro-chave pronto, mas " + " Além disso, ".join(avisos), sessao=sessao)
         registrar("Quadro-chave pronto; esperando a sua aprovação.")
         return sessao
+
+    @staticmethod
+    def _repor_a_voz(arquivo: Path, voz: dict) -> None:
+        """Tarefa 121: o projeto que o Claude escreveu sem a voz ganha a voz que já narrou as cenas."""
+        try:
+            projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return  # o painel recusa o projeto na conferência, com o motivo
+        if isinstance(projeto, dict) and not (projeto.get("voz") or {}).get("perfil"):
+            projeto["voz"] = voz
+            arquivo.write_text(json.dumps(projeto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     @staticmethod
     def _projeto_sem_desenhos(pasta: Path, marca_do_roteiro: str, etapa: dict) -> dict | None:
@@ -2661,7 +2798,29 @@ class Etapas:
                                 laco=bool(antes.get("laco")), formato=antes.get("formato"), take=take,
                                 historia=bool(antes.get("historia")))  # tarefa 115: o ajuste mantém o modo
             return
-        validar_e_completar(arquivo, self._voz_do_canal(video), nome_do_mp4(video), video.get("tema_mapa"),
+        voz = self._voz_do_canal(video)
+        if video.get("narra_antes"):  # tarefa 121: a voz que já narrou fica, e as cenas têm de ser as do roteiro
+            try:
+                atual = json.loads(arquivo.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                atual = {}
+            if (atual.get("voz") or {}).get("perfil"):
+                voz = atual["voz"]
+            roteiro = Path(video["pasta"]) / "roteiro.md"
+            if roteiro.exists() and isinstance(atual, dict):
+                texto_do_roteiro = roteiro.read_text(encoding="utf-8")
+                if (diferentes := narracao_antes.cenas_diferentes(atual, narracao_antes.falas(texto_do_roteiro))):
+                    raise ProjetoInvalido("; ".join(diferentes) + ". As cenas já foram narradas: mantenha o id e a fala "
+                                          "de cada uma, sem dividir nem juntar")
+                # a pronúncia é a do roteiro, que a narração já usou: mudar aqui narraria as frases de novo na montagem
+                lidos = narracao_antes.pronuncia(texto_do_roteiro)
+                if atual.get("pronuncia") != (lidos or None):
+                    if lidos:
+                        atual["pronuncia"] = lidos
+                    else:
+                        atual.pop("pronuncia", None)
+                    arquivo.write_text(json.dumps(atual, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        validar_e_completar(arquivo, voz, nome_do_mp4(video), video.get("tema_mapa"),
                             self._figurinhas(registrar, historia=em_modo_historia(video)),
                             laco=video["formato"] == "vertical",  # 12/11: o Short em laço
                             formato="deitado" if take is not None else None, take=take,
@@ -2866,7 +3025,7 @@ class Etapas:
         return (PEDIDOS / "roteiro.md").read_text(encoding="utf-8").format(
             canal=video["canal_nome"], formato=video["formato"], estilo=video["estilo"], canal_modelo=video["canal_modelo"],
             limite_da_fala=limite_da_fala(video), fim_do_video=fim_do_video(video["formato"]),  # tarefas 58 e 117b
-            ritmo_do_visual=ritmo_do_visual(video),
+            ritmo_do_visual=ritmo_do_visual(video) + (narracao_antes.NUMERACAO_DO_ROTEIRO if video.get("narra_antes") else ""),
             titulo=video["titulo"], contexto_canal=self._contexto_do_canal(video), comentario=comentario, pauta=pauta,
             seo=self._pesquisa_feita(video), recentes=self._titulos_recentes(video),
             original=(PEDIDOS / "mesma-historia.md").read_text(encoding="utf-8")
@@ -2920,11 +3079,26 @@ class Etapas:
             sessao = self._roteiro_de_um_minuto(video, roteiro, sessao, registrar)
         if longo_em_takes(video):  # tarefa 100: o roteiro longo tem os takes e os capítulos marcados
             sessao = self._conferir_takes(video, roteiro, sessao, registrar)
+        if video.get("narra_antes"):  # tarefa 121: as linhas S01, S02... em ordem, e o tempo de cada uma
+            self._numerar_o_roteiro(roteiro, registrar)
         if (repetidos := repeticao.repetido_no_roteiro(roteiro.read_text(encoding="utf-8"))):  # tarefa 30
             raise PrecisaOuvir(f"Roteiro pronto, mas ele repete: {repeticao.resumo(repetidos)}. Confira antes de aprovar: "
                                "Editar, na aba Roteiro, ou peça correção.", sessao=sessao)
         registrar("Roteiro entregue; esperando a sua aprovação.")
         return sessao
+
+    @staticmethod
+    def _numerar_o_roteiro(roteiro: Path, registrar) -> None:
+        """Tarefa 121: o roteiro sem número (ou com número pulado) ganha as linhas S01, S02... em ordem, e o registro mostra
+        o tempo de cada linha na voz, com a pausa depois dela."""
+        texto = roteiro.read_text(encoding="utf-8")
+        if (numerado := narracao_antes.numerar(texto)) is not None:
+            roteiro.write_text(numerado, encoding="utf-8")
+            texto = numerado
+            registrar("O painel numerou as linhas do roteiro em ordem (S01, S02...).")
+        tempos = narracao_antes.tempos(texto)
+        registrar(f"O roteiro tem {len(tempos)} frases, uma por cena: "
+                  + "; ".join(f"{cid} {segundos:.1f} s" for cid, _fala, segundos in tempos) + ".")
 
     def _conferir_takes(self, video: dict, roteiro: Path, sessao: str | None, registrar) -> str | None:
         """Tarefa 100: o roteiro longo sem a forma dos takes e dos capítulos volta uma vez ao Claude, na mesma sessão; se

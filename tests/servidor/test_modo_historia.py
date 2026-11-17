@@ -9,8 +9,7 @@ import pytest
 from servidor.etapas import Etapas, limite_do_short
 from servidor.projeto_mapa import validar_e_completar
 from tests.servidor.apoio import cliente, montar
-from tests.servidor.test_fila_e_roteiro import criar_canal, criar_video, esperar, rodar_roteiro
-from tests.servidor.test_quadro_chave import painel_do_mapa
+from tests.servidor.test_fila_e_roteiro import criar_canal
 
 VOZ = {"perfil": "4733a968", "nome": "Voz Lupa no Mapa", "idioma": "pt"}
 
@@ -49,15 +48,13 @@ def test_so_o_atlas_2_do_canal_com_o_modo_leva_a_historia(tmp_path, tema, histor
 
 
 def test_o_quadro_chave_do_canal_com_o_modo_leva_a_historia_ao_projeto(tmp_path):
-    app, *_ = painel_do_mapa(tmp_path)
+    """Tarefa 121: no vídeo novo do Atlas novo, a narração vem antes do quadro-chave (o 7 e o 8 trocados)."""
+    from tests.servidor.apoio import ClaudeFalso, MotorFalso
+    from tests.servidor.test_narracao_antes import PROJETO_DO_QUADRO, ate_o_quadro_chave
+    app, *_ = montar(tmp_path, claude=ClaudeFalso(cenarios=["escreve", "projeto"], projeto=PROJETO_DO_QUADRO),
+                     motores=MotorFalso())
     with cliente(app) as c:
-        canal = criar_canal(c, tmp_path)
-        c.put(f"/api/canais/{canal['id']}/tema-do-mapa", json={"tema": "atlas2"})
-        c.put(f"/api/canais/{canal['id']}/historia", json={"ligado": True})
-        video = criar_video(c, canal)
-        rodar_roteiro(c, video)
-        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
-        esperar(c, video, 7, "esperando_aprovacao", limite=15)
+        video = ate_o_quadro_chave(c, tmp_path)
 
     salvo = json.loads((Path(video["pasta"]) / "projeto.json").read_text(encoding="utf-8"))
     assert salvo["tema"] == "atlas2" and salvo["historia"] is True

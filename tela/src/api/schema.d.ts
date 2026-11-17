@@ -3678,6 +3678,11 @@ export interface components {
              * @default false
              */
             publicado?: boolean;
+            /**
+             * Narra Antes
+             * @default false
+             */
+            narra_antes?: boolean;
             /** Tema Proprio */
             tema_proprio?: string | null;
             /** Duracao Propria */

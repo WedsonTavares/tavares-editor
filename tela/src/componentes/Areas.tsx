@@ -454,6 +454,10 @@ function ProximoPassoDoVideo({ video, aoMudar }: { video: Video; aoMudar: (temTe
   return texto ? <p className="proximo-passo" title={texto}><ChevronRight size={13} /> {texto}</p> : null;
 }
 
+function AbaDaNarracao({ aba, setAba }: { aba: string; setAba: (a: "narracao") => void }) {
+  return <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>;
+}
+
 /** O que as etapas do vídeo produziram, em abas: o roteiro e o quadro-chave. */
 function VideoNoMonitor({ video }: { video: Video }) {
   const [quadros, setQuadros] = useState<string[]>([]);
@@ -488,10 +492,12 @@ function VideoNoMonitor({ video }: { video: Video }) {
             <button role="tab" aria-selected={aba === "roteiro"} onClick={() => setAba("roteiro")}>Roteiro</button>
           </>
         )}
+        {/* tarefa 121: no vídeo narrado antes do quadro-chave, a Narração vem logo depois do Roteiro */}
+        {!doMaterial && video.narra_antes && <AbaDaNarracao aba={aba} setAba={setAba} />}
         <button role="tab" aria-selected={aba === "quadro-chave"} onClick={() => setAba("quadro-chave")}>
           Quadro-chave{quadros.length ? ` (${quadros.length})` : ""}
         </button>
-        {!doMaterial && <button role="tab" aria-selected={aba === "narracao"} onClick={() => setAba("narracao")}>Narração</button>}
+        {!doMaterial && !video.narra_antes && <AbaDaNarracao aba={aba} setAba={setAba} />}
         <button role="tab" aria-selected={aba === "video"} onClick={() => setAba("video")}>Vídeo</button>
         <button role="tab" aria-selected={aba === "pacote"} onClick={() => setAba("pacote")}>Pacote</button>
         <button role="tab" aria-selected={aba === "metricas"} onClick={() => setAba("metricas")}>Métricas</button>

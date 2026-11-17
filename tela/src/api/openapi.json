@@ -10751,6 +10751,11 @@
             "title": "Publicado",
             "default": false
           },
+          "narra_antes": {
+            "type": "boolean",
+            "title": "Narra Antes",
+            "default": false
+          },
           "tema_proprio": {
             "anyOf": [
               {
