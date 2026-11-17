@@ -1,9 +1,10 @@
-import { CircleCheck, CircleX, ExternalLink, History, RefreshCw, Search } from "lucide-react";
+import { CircleCheck, CircleX, ExternalLink, History, RefreshCw, Search, Trophy } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, formatarNumero as numero, mensagemDeErro, type Candidato, type Nicho, type NichoDaPesquisa, type Perfil,
+import { api, formatarNumero as numero, mensagemDeErro, type Canal, type Candidato, type Nicho, type NichoDaPesquisa, type Perfil,
          type Pesquisa, type SugestaoDeCanal } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
 import { Janela } from "./Basicos";
+import { VideosDeSucesso } from "./VideosDeSucesso";
 
 const dataCurta = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "data não conferida");
 
@@ -39,7 +40,7 @@ function CartaoDoCandidato({ c, aoEscolher }: { c: Candidato; aoEscolher?: (c: C
 }
 
 /** Tarefa 42: um nicho que o Claude montou com os canais aprovados, com o calor, os temas que estão dando certo e os canais. */
-function CartaoDoNicho({ n, canais }: { n: NichoDaPesquisa; canais: Map<string, Candidato> }) {
+function CartaoDoNicho({ n, canais, aoVerVideos }: { n: NichoDaPesquisa; canais: Map<string, Candidato>; aoVerVideos: () => void }) {
   return (
     <li className={n.calor === "quente" ? "nicho-achado quente" : "nicho-achado"}>
       <div className="candidato-topo">
@@ -58,18 +59,22 @@ function CartaoDoNicho({ n, canais }: { n: NichoDaPesquisa; canais: Map<string, 
         const c = canais.get(id);
         return <span key={id}>{i ? ", " : ""}{c ? <a href={c.link} target="_blank" rel="noreferrer">{c.nome}</a> : id}</span>;
       })}</p>
+      {/* tarefa 120: os vídeos de verdade do nicho, para escolher qual fazer */}
+      <div className="linha"><button className="botao" onClick={aoVerVideos}><Trophy size={14} /> Ver os vídeos de sucesso</button></div>
     </li>
   );
 }
 
 /** A pesquisa dos nichos quentes e aquecidos: o andamento ao vivo e, no fim, os nichos com os temas e os canais (os
  *  quentes podem virar canal modelo; os aquecidos ficam para acompanhar). */
-export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, aoPesquisarDeNovo }: {
+export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, aoPesquisarDeNovo, aoCriado }: {
   pesquisaId: number; nichos: Nicho[]; aoFechar: () => void;
   aoEscolhido: (nicho: Nicho, sugestao: SugestaoDeCanal) => void; aoPesquisarDeNovo: (p: Pesquisa) => void;
+  aoCriado: (canal: Canal) => void;  // tarefa 120: o vídeo que nasceu de um vídeo de sucesso
 }) {
   const [p, setP] = useState<Pesquisa | null>(null);
   const [escolhendo, setEscolhendo] = useState<Candidato | null>(null);
+  const [videosDe, setVideosDe] = useState<number | null>(null);  // tarefa 120: o nicho cujos vídeos de sucesso estão abertos
   const [nomeDoNicho, setNomeDoNicho] = useState("");
   const [nichoId, setNichoId] = useState<number | "novo">("novo");
   const [erro, setErro] = useState("");
@@ -106,6 +111,9 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
         </div>
       ) : p.estado === "falhou" ? (
         <p className="erro-texto">{p.mensagem}</p>
+      ) : escolhendo ? null : videosDe !== null && nichosAchados[videosDe] ? (
+        <VideosDeSucesso pesquisaId={pesquisaId} indice={videosDe} nome={nichosAchados[videosDe].nome}
+                         canais={nichos.flatMap((n) => n.canais ?? [])} aoVoltar={() => setVideosDe(null)} aoCriado={aoCriado} />
       ) : (
         <>
           <p className="dica">
@@ -121,7 +129,7 @@ export function PesquisaDeNichos({ pesquisaId, nichos, aoFechar, aoEscolhido, ao
           {nichosAchados.length > 0 && (
             <section aria-label="Nichos">
               <h4>Nichos ({nichosAchados.length})</h4>
-              <ul className="candidatos">{nichosAchados.map((n) => <CartaoDoNicho key={n.nome} n={n} canais={porId} />)}</ul>
+              <ul className="candidatos">{nichosAchados.map((n, i) => <CartaoDoNicho key={n.nome} n={n} canais={porId} aoVerVideos={() => setVideosDe(i)} />)}</ul>
             </section>
           )}
           {candidatos.length === 0 && <p>Nenhum canal quente desta vez. {promissores.length ? "Veja os aquecidos abaixo, ou pesquise de novo em alguns dias." : "Tente um nicho ou pesquise de novo em alguns dias."}</p>}

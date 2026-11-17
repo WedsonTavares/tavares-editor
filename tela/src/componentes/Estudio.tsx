@@ -113,6 +113,7 @@ export function Estudio({ perfil, estilos, selecionado, video = null, aoSelecion
       {pesquisa !== null && (
         <PesquisaDeNichos pesquisaId={pesquisa} nichos={nichos ?? []} aoFechar={() => setPesquisa(null)}
                           aoEscolhido={(nicho, s) => { setPesquisa(null); carregar(); setSugestao(s); setNovoCanalEm(nicho); }}
+                          aoCriado={(canal) => { setPesquisa(null); carregar(); aoSelecionar(canal); }}
                           aoPesquisarDeNovo={async (antiga) => {
                             const body = { tema: antiga.tema, janela_dias: antiga.janela_dias };
                             const { data } = antiga.nicho_id

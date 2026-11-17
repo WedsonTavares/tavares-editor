@@ -1933,6 +1933,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pesquisas/{pesquisa_id}/nichos/{indice}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver */
+        get: operations["ver_api_pesquisas__pesquisa_id__nichos__indice__videos_get"];
+        put?: never;
+        /**
+         * Buscar
+         * @description Só no clique: busca no YouTube e guarda na pasta da pesquisa (abrir de novo não gasta a cota).
+         */
+        post: operations["buscar_api_pesquisas__pesquisa_id__nichos__indice__videos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2746,6 +2767,20 @@ export interface components {
             proposta: string | null;
             uso_da_ia?: components["schemas"]["UsoDaIA"] | null;
             tempo_de_criacao?: components["schemas"]["TempoDeCriacao"] | null;
+        };
+        /**
+         * ModeloDoVideo
+         * @description Tarefa 120: o vídeo de sucesso que este vídeo modela (dos vídeos de sucesso do nicho, na pesquisa de nichos).
+         */
+        ModeloDoVideo: {
+            /** Titulo */
+            titulo: string;
+            /** Link */
+            link: string;
+            /** Views */
+            views?: number | null;
+            /** Canal */
+            canal?: string | null;
         };
         /** ModoHistoria */
         ModoHistoria: {
@@ -3686,6 +3721,29 @@ export interface components {
              */
             canal?: string;
         };
+        /** VideoDoNicho */
+        VideoDoNicho: {
+            /** Id */
+            id: string;
+            /** Titulo */
+            titulo: string;
+            /** Sugestao */
+            sugestao: string;
+            /** Canal */
+            canal: string | null;
+            /** Do Nicho */
+            do_nicho: boolean;
+            /** Views */
+            views: number;
+            /** Publicado Em */
+            publicado_em: string | null;
+            /** Dias */
+            dias: number;
+            /** Views Por Dia */
+            views_por_dia: number;
+            /** Link */
+            link: string;
+        };
         /** VideoNovo */
         VideoNovo: {
             /**
@@ -3693,6 +3751,7 @@ export interface components {
              * @default
              */
             titulo?: string;
+            modelo?: components["schemas"]["ModeloDoVideo"] | null;
             /** Visual */
             visual?: ("pergaminho" | "satelite" | "atlas" | "atlas2") | null;
             /** Duracao */
@@ -3714,6 +3773,25 @@ export interface components {
             ficha?: string | null;
             /** Formato */
             formato?: "longo" | null;
+        };
+        /** VideosDoNicho */
+        VideosDoNicho: {
+            /** Quando */
+            quando: string;
+            /** Nicho */
+            nicho: string;
+            /** Formato */
+            formato: string;
+            /** Termos */
+            termos: string[];
+            /** Sucesso */
+            sucesso: components["schemas"]["VideoDoNicho"][];
+            /** Quentes */
+            quentes: components["schemas"]["VideoDoNicho"][];
+            /** Avisos */
+            avisos: string[];
+            /** Unidades */
+            unidades: number;
         };
         /** Voz */
         Voz: {
@@ -7596,6 +7674,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CriandoAVersao"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_api_pesquisas__pesquisa_id__nichos__indice__videos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pesquisa_id: number;
+                indice: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideosDoNicho"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_api_pesquisas__pesquisa_id__nichos__indice__videos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pesquisa_id: number;
+                indice: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideosDoNicho"];
                 };
             };
             /** @description Validation Error */

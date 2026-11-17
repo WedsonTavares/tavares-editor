@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal, takes
 from servidor.banco import FORMATO_DO_VIDEO
@@ -22,8 +22,17 @@ Visual = Literal["pergaminho", "satelite", "atlas", "atlas2"]  # 12/11: os visua
 Duracao = Literal[60, 90, 100]                             # 12/11: as durações do Short, as mesmas do canal (tarefa 58)
 
 
+class ModeloDoVideo(BaseModel):
+    """Tarefa 120: o vídeo de sucesso que este vídeo modela (dos vídeos de sucesso do nicho, na pesquisa de nichos)."""
+    titulo: str = Field(max_length=300)
+    link: str = Field(max_length=300)
+    views: int | None = None
+    canal: str | None = Field(None, max_length=200)
+
+
 class VideoNovo(BaseModel):
     titulo: str = ""
+    modelo: ModeloDoVideo | None = None  # tarefa 120: anotado no CONTEXTO.md do vídeo (vazio: como sempre)
     visual: Visual | None = None    # 12/11: o visual só deste vídeo (vazio: o do canal)
     duracao: Duracao | None = None  # 12/11: a duração só deste vídeo (vazio: a do canal)
     pauta: int | None = None   # o número da pauta do canal (pautas.json): o título e os fatos vêm dela
@@ -342,6 +351,13 @@ def rotas(ctx) -> APIRouter:
                     pautas.escrever_no_video(pasta, pauta)
                     contexto.anexar(pasta, f"Vídeo criado da pauta {pauta['numero']:02d} do canal: os fatos e o que "
                                            "conferir antes de gravar estão em pauta.md.")
+                if novo.modelo:  # tarefa 120: o vídeo de sucesso que ele modela
+                    m = novo.modelo
+                    views = f", com {m.views:,} views".replace(",", ".") if m.views is not None else ""
+                    contexto.acrescentar_secao(pasta, "Vídeo modelo (dos vídeos de sucesso do nicho)", "\n".join([
+                        f"- \"{m.titulo}\"{f', do canal {m.canal}' if m.canal else ''}{views}: {m.link}",
+                        "- Este vídeo conta o mesmo assunto do jeito deste canal, com os fatos conferidos, sem copiar o "
+                        "título nem o roteiro do modelo."]))
             if pauta:  # só depois de o banco gravar: a marca nunca aponta para um vídeo que não existe
                 pautas.marcar_video(Path(canal["pasta"]), pauta["numero"], video_id, pasta)
         roteiro = next((e for e in ctx.etapas.do_video(video_id) if e["chave"] == "roteiro"), None) if novo.comecar else None

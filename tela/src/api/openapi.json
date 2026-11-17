@@ -5527,6 +5527,107 @@
           }
         }
       }
+    },
+    "/api/pesquisas/{pesquisa_id}/nichos/{indice}/videos": {
+      "get": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Ver",
+        "operationId": "ver_api_pesquisas__pesquisa_id__nichos__indice__videos_get",
+        "parameters": [
+          {
+            "name": "pesquisa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pesquisa Id"
+            }
+          },
+          {
+            "name": "indice",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Indice"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideosDoNicho"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pesquisas"
+        ],
+        "summary": "Buscar",
+        "description": "Só no clique: busca no YouTube e guarda na pasta da pesquisa (abrir de novo não gasta a cota).",
+        "operationId": "buscar_api_pesquisas__pesquisa_id__nichos__indice__videos_post",
+        "parameters": [
+          {
+            "name": "pesquisa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pesquisa Id"
+            }
+          },
+          {
+            "name": "indice",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Indice"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideosDoNicho"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8176,6 +8277,50 @@
         ],
         "title": "MetricasDoVideo"
       },
+      "ModeloDoVideo": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Titulo"
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Link"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views"
+          },
+          "canal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo",
+          "link"
+        ],
+        "title": "ModeloDoVideo",
+        "description": "Tarefa 120: o vídeo de sucesso que este vídeo modela (dos vídeos de sucesso do nicho, na pesquisa de nichos)."
+      },
       "ModoHistoria": {
         "properties": {
           "ligado": {
@@ -10753,12 +10898,94 @@
         ],
         "title": "VideoDoAsset"
       },
+      "VideoDoNicho": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "sugestao": {
+            "type": "string",
+            "title": "Sugestao"
+          },
+          "canal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canal"
+          },
+          "do_nicho": {
+            "type": "boolean",
+            "title": "Do Nicho"
+          },
+          "views": {
+            "type": "integer",
+            "title": "Views"
+          },
+          "publicado_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Em"
+          },
+          "dias": {
+            "type": "number",
+            "title": "Dias"
+          },
+          "views_por_dia": {
+            "type": "integer",
+            "title": "Views Por Dia"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "sugestao",
+          "canal",
+          "do_nicho",
+          "views",
+          "publicado_em",
+          "dias",
+          "views_por_dia",
+          "link"
+        ],
+        "title": "VideoDoNicho"
+      },
       "VideoNovo": {
         "properties": {
           "titulo": {
             "type": "string",
             "title": "Titulo",
             "default": ""
+          },
+          "modelo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModeloDoVideo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "visual": {
             "anyOf": [
@@ -10844,6 +11071,66 @@
         },
         "type": "object",
         "title": "VideoNovo"
+      },
+      "VideosDoNicho": {
+        "properties": {
+          "quando": {
+            "type": "string",
+            "title": "Quando"
+          },
+          "nicho": {
+            "type": "string",
+            "title": "Nicho"
+          },
+          "formato": {
+            "type": "string",
+            "title": "Formato"
+          },
+          "termos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Termos"
+          },
+          "sucesso": {
+            "items": {
+              "$ref": "#/components/schemas/VideoDoNicho"
+            },
+            "type": "array",
+            "title": "Sucesso"
+          },
+          "quentes": {
+            "items": {
+              "$ref": "#/components/schemas/VideoDoNicho"
+            },
+            "type": "array",
+            "title": "Quentes"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "unidades": {
+            "type": "integer",
+            "title": "Unidades"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quando",
+          "nicho",
+          "formato",
+          "termos",
+          "sucesso",
+          "quentes",
+          "avisos",
+          "unidades"
+        ],
+        "title": "VideosDoNicho"
       },
       "Voz": {
         "properties": {
