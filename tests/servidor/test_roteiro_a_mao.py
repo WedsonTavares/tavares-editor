@@ -37,6 +37,34 @@ def test_editar_o_roteiro_aprovado_guarda_o_anterior_e_pede_para_refazer_o_resto
     assert any("Texto do roteiro." in a.read_text(encoding="utf-8") for a in pasta.glob("versoes/*/roteiro.md"))
 
 
+def test_trocar_o_roteiro_faz_as_etapas_seguintes_comecarem_do_zero(tmp_path):
+    """18/11, o vídeo 06 do Lupa no Mapa (o Chile): o quadro-chave tinha parado no meio quando o painel fechou e guardava a
+    conversa do Claude para continuar de onde parou. Trocado o roteiro, ele continuaria aquela conversa, que era do roteiro
+    antigo. Pedido do Wedson: "quando eu trocar, ele use o meu, sem gerar conflitos com o antigo". O que fica para refazer
+    começa do zero, com o roteiro novo."""
+    import sqlite3
+    claude = ClaudeFalso(cenarios=["escreve", "projeto", "projeto"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        c.post(f"/api/etapas/{esperar(c, video, 6, 'esperando_aprovacao')['id']}/aprovar")
+        quadro = esperar(c, video, 7, "esperando_aprovacao")
+        with sqlite3.connect(tmp_path / "dados" / "tavares.db") as con:  # parou no meio, com a conversa guardada
+            con.execute("UPDATE etapa SET estado = 'falhou', retomar = 3, sessao = 'conversa-do-roteiro-antigo' WHERE id = ?",
+                        (quadro["id"],))
+
+        assert c.put(f"/api/videos/{video['id']}/roteiro", content="# Roteiro\n\nO meu roteiro novo.".encode()).status_code == 200
+        with sqlite3.connect(tmp_path / "dados" / "tavares.db") as con:
+            assert con.execute("SELECT retomar, sessao FROM etapa WHERE id = ?", (quadro["id"],)).fetchone() == (0, None)
+        c.post(f"/api/etapas/{etapa(c, video, 6)['id']}/aprovar")
+        esperar(c, video, 7, "esperando_aprovacao")
+
+    pedidos = [ch for ch in claude.chamadas if "O roteiro aprovado está em roteiro.md" in ch.texto]
+    assert len(pedidos) == 2  # o quadro-chave pediu de novo, do começo, em vez de continuar a conversa antiga
+    assert pedidos[1].sessao is None and "O meu roteiro novo." in pedidos[1].texto
+
+
 def test_nao_edita_com_o_roteiro_rodando_nem_vazio(tmp_path):
     claude = ClaudeFalso(cenarios=["lento"])
     app, *_ = montar(tmp_path, claude=claude)

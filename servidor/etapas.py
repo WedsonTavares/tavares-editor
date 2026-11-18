@@ -1053,15 +1053,20 @@ class Etapas:
             contexto.anexar(pasta, f"Roteiro escrito à mão por {video['perfil_nome']}, na tela; o anterior ficou em versoes/.")
 
     def _invalidar_seguintes(self, con, seguintes: list[dict]) -> None:
-        """O que veio depois foi feito com a saída velha: concluídas ficam desatualizadas, as outras voltam a bloqueadas."""
+        """O que veio depois foi feito com a saída velha: concluídas ficam desatualizadas, as outras voltam a bloqueadas.
+        18/11 (o vídeo 06 do Lupa no Mapa; pedido do Wedson: "quando eu trocar, ele use o meu, sem gerar conflitos com o
+        antigo"): a conversa do Claude guardada para continuar (a parada no meio, as perguntas, o limite da conta) era da
+        saída velha; a etapa refeita começa do zero."""
         for seguinte in seguintes:
             if seguinte["estado"] in ("concluida", "esperando_aprovacao"):
-                self._mudar(con, seguinte, "desatualizada")
+                self._mudar(con, seguinte, "desatualizada", retomar=0, sessao=None)
             elif seguinte["estado"] in ("pronta", "falhou", "na_fila", "esperando_resposta", "esperando_conta"):
                 for item in con.execute("SELECT id FROM item_fila WHERE etapa_id = ? AND estado = 'na_fila'",
                                         (seguinte["id"],)).fetchall():
                     self.ctx.fila.remover(con, item["id"])  # rodaria com a saída velha desta etapa
-                self._mudar(con, seguinte, "bloqueada")
+                self._mudar(con, seguinte, "bloqueada", retomar=0, sessao=None)
+            elif seguinte["retomar"] or seguinte["sessao"]:  # a bloqueada ou a desatualizada que guardava a conversa velha
+                con.execute("UPDATE etapa SET retomar = 0, sessao = NULL WHERE id = ?", (seguinte["id"],))
 
     def confirmar_voz(self, etapa_id: int, voz: dict) -> int:
         """Grava a voz escolhida no projeto e põe a narração na fila."""
