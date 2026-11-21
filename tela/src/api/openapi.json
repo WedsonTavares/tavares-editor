@@ -1546,6 +1546,98 @@
         }
       }
     },
+    "/api/videos/{video_id}/revisao": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Revisao",
+        "description": "Tarefa 122g: todos os quadros da revisão do desenho, com os problemas de cada um.",
+        "operationId": "ver_revisao_api_videos__video_id__revisao_get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisaoDosQuadros"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/revisao/{nome}": {
+      "get": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Ver Quadro Da Revisao",
+        "operationId": "ver_quadro_da_revisao_api_videos__video_id__revisao__nome__get",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          },
+          {
+            "name": "nome",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nome"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/etapas/{etapa_id}/confirmar-voz": {
       "post": {
         "tags": [
@@ -1673,6 +1765,59 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{video_id}/quadro-chave/corrigir": {
+      "post": {
+        "tags": [
+          "videos"
+        ],
+        "summary": "Corrigir Cenas",
+        "description": "Tarefa 122i: o Claude corrige só as cenas escolhidas; o resto do projeto e a fala ficam como estão.",
+        "operationId": "corrigir_cenas_api_videos__video_id__quadro_chave_corrigir_post",
+        "parameters": [
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrecaoDasCenas"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__videos__Ok"
+                }
               }
             }
           },
@@ -6455,6 +6600,30 @@
         ],
         "title": "Conversa"
       },
+      "CorrecaoDasCenas": {
+        "properties": {
+          "cenas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Cenas"
+          },
+          "comentario": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Comentario",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "cenas"
+        ],
+        "title": "CorrecaoDasCenas"
+      },
       "CorteDaDecupagem": {
         "properties": {
           "arquivo": {
@@ -9488,6 +9657,34 @@
         "title": "PostDaNoite",
         "description": "O post das 18h: o \"teste\" (o quiz, com a resposta certa e a explicação que aparece depois do voto) ou a \"enquete\"\nde texto (sem resposta certa)."
       },
+      "ProblemaDaRevisao": {
+        "properties": {
+          "cena": {
+            "type": "string",
+            "title": "Cena"
+          },
+          "de": {
+            "type": "number",
+            "title": "De"
+          },
+          "ate": {
+            "type": "number",
+            "title": "Ate"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cena",
+          "de",
+          "ate",
+          "texto"
+        ],
+        "title": "ProblemaDaRevisao"
+      },
       "Proposta": {
         "properties": {
           "id": {
@@ -9598,6 +9795,54 @@
         },
         "type": "object",
         "title": "Publicacao"
+      },
+      "QuadroDaRevisao": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "cena": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cena"
+          },
+          "segundo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segundo"
+          },
+          "marcado": {
+            "type": "boolean",
+            "title": "Marcado",
+            "default": false
+          },
+          "problemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problemas",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "title": "QuadroDaRevisao"
       },
       "Quadros": {
         "properties": {
@@ -9711,6 +9956,35 @@
           "relatorio"
         ],
         "title": "ResultadoDaMigracao"
+      },
+      "RevisaoDosQuadros": {
+        "properties": {
+          "quadros": {
+            "items": {
+              "$ref": "#/components/schemas/QuadroDaRevisao"
+            },
+            "type": "array",
+            "title": "Quadros"
+          },
+          "folhas": {
+            "type": "boolean",
+            "title": "Folhas",
+            "default": false
+          },
+          "problemas": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemaDaRevisao"
+            },
+            "type": "array",
+            "title": "Problemas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quadros",
+          "problemas"
+        ],
+        "title": "RevisaoDosQuadros"
       },
       "SituacaoDaFila": {
         "properties": {

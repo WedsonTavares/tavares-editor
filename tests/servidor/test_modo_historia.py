@@ -110,7 +110,29 @@ def test_o_modo_historia_poe_as_pausas_do_isso_virou_historia(tmp_path):
 
     pausas = [c.get("pausa_depois", 0) for c in p["cenas"]]
     # o tempo total entre as falas (tarefa 116a): pergunta, pergunta, resposta curta, antes do "Mas", data
-    assert pausas == [0.6, 0, 0.6, 0.5, 0.45, 0, 0.85, 0]
+    assert pausas == [0.5, 0, 0.5, 0.5, 0.45, 0, 0.6, 0]
+
+
+def test_as_pausas_da_data_e_da_pergunta_ficaram_mais_curtas():
+    """18/11, o vídeo 17 do Lupa no Mapa (cinco datas e três perguntas): o Wedson ouviu \"alguns atrasinhos na voz\".
+    Depois da data, 0,6 s (era 0,85); depois da pergunta, 0,5 s (era 0,6). A resposta curta e o \"Mas\" ficam."""
+    from servidor import projeto_mapa
+    assert (projeto_mapa.PAUSA_DEPOIS_DA_DATA, projeto_mapa.PAUSA_DEPOIS_DA_PERGUNTA) == (0.6, 0.5)
+    assert (projeto_mapa.PAUSA_DEPOIS_DA_RESPOSTA, projeto_mapa.PAUSA_ANTES_DA_VIRADA) == (0.5, 0.45)
+
+
+def test_o_atlas_novo_tira_o_que_entrou_e_troca_de_continente_pelo_globo():
+    """18/11, o vídeo 17 do Lupa no Mapa: o Peru e os outros países ficaram pintados o vídeo inteiro, a rota amarela
+    ficou 20 segundos na tela, e a câmera atravessou o mundo pelo mapa plano do Japão ao Brasil."""
+    pedido = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    assert "Só a história com lados" in pedido and "o tira (\"ate\") quando ela sai de lá" in pedido
+    assert "(16) o que entra sai" in pedido and "(17) a troca de continente vai pelo globo" in pedido
+
+
+def test_na_troca_de_lugar_o_desenho_do_mapa_espera_a_camera_chegar():
+    """Tarefa 122, o vídeo 20 do Lupa no Mapa: com o desenho na primeira palavra da cena, a viagem virava um pulo."""
+    pedido = Etapas._visual_do_mapa({"tema_mapa": "atlas2"})
+    assert "(18) na cena em que a câmera troca de lugar" in pedido and "terceira ou quarta palavra" in pedido
 
 
 def test_sem_o_modo_as_cenas_ficam_sem_pausa(tmp_path):

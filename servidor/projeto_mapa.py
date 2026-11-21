@@ -737,7 +737,9 @@ def _capitulos_do_take(bruto: dict, take: dict) -> list[str]:
 # Tarefa 116a: é o tempo total entre as falas (o motor conta da última palavra de uma cena à primeira da seguinte),
 # como nos Shorts deles: depois da data que abre a virada ~0,85 s; da pergunta ~0,6; da resposta curta ~0,5; antes do
 # "Mas" ~0,45 (o buraco comum é de 0,2 s).
-PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_ANTES_DA_VIRADA = 0.85, 0.6, 0.5, 0.45
+# 18/11 (o vídeo 17 do Lupa no Mapa, com cinco datas e três perguntas: o Wedson ouviu "alguns atrasinhos na voz"): depois da
+# data, 0,6 s, e depois da pergunta, 0,5 s; a resposta curta e o "Mas" ficam como estavam.
+PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA, PAUSA_DEPOIS_DA_RESPOSTA, PAUSA_ANTES_DA_VIRADA = 0.6, 0.5, 0.5, 0.45
 VIRADAS = ("mas ", "mas,", "só que ", "porém ")
 
 

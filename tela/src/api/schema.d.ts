@@ -563,6 +563,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{video_id}/revisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Revisao
+         * @description Tarefa 122g: todos os quadros da revisão do desenho, com os problemas de cada um.
+         */
+        get: operations["ver_revisao_api_videos__video_id__revisao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/revisao/{nome}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Quadro Da Revisao */
+        get: operations["ver_quadro_da_revisao_api_videos__video_id__revisao__nome__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/etapas/{etapa_id}/confirmar-voz": {
         parameters: {
             query?: never;
@@ -608,6 +645,26 @@ export interface paths {
         get: operations["ouvir_parte_api_videos__video_id__narracao__cena__wav_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{video_id}/quadro-chave/corrigir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Corrigir Cenas
+         * @description Tarefa 122i: o Claude corrige só as cenas escolhidas; o resto do projeto e a fala ficam como estão.
+         */
+        post: operations["corrigir_cenas_api_videos__video_id__quadro_chave_corrigir_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2225,6 +2282,16 @@ export interface components {
             corrigiveis: components["schemas"]["EtapaDaConversa"][];
             etapa_perguntando: components["schemas"]["EtapaDaConversa"] | null;
         };
+        /** CorrecaoDasCenas */
+        CorrecaoDasCenas: {
+            /** Cenas */
+            cenas: string[];
+            /**
+             * Comentario
+             * @default
+             */
+            comentario?: string;
+        };
         /** CorteDaDecupagem */
         CorteDaDecupagem: {
             /** Arquivo */
@@ -3242,6 +3309,17 @@ export interface components {
              */
             explicacao?: string;
         };
+        /** ProblemaDaRevisao */
+        ProblemaDaRevisao: {
+            /** Cena */
+            cena: string;
+            /** De */
+            de: number;
+            /** Ate */
+            ate: number;
+            /** Texto */
+            texto: string;
+        };
         /**
          * Proposta
          * @description Tarefa 32: a regra que o Claude da Conversa propõe. Só entra com Aprovar.
@@ -3276,6 +3354,25 @@ export interface components {
             retencao?: number | null;
             /** Ctr */
             ctr?: number | null;
+        };
+        /** QuadroDaRevisao */
+        QuadroDaRevisao: {
+            /** Nome */
+            nome: string;
+            /** Cena */
+            cena?: string | null;
+            /** Segundo */
+            segundo?: number | null;
+            /**
+             * Marcado
+             * @default false
+             */
+            marcado?: boolean;
+            /**
+             * Problemas
+             * @default []
+             */
+            problemas?: string[];
         };
         /** Quadros */
         Quadros: {
@@ -3334,6 +3431,18 @@ export interface components {
             relatorio: string;
             /** Aviso */
             aviso?: string | null;
+        };
+        /** RevisaoDosQuadros */
+        RevisaoDosQuadros: {
+            /** Quadros */
+            quadros: components["schemas"]["QuadroDaRevisao"][];
+            /**
+             * Folhas
+             * @default false
+             */
+            folhas?: boolean;
+            /** Problemas */
+            problemas: components["schemas"]["ProblemaDaRevisao"][];
         };
         /** SituacaoDaFila */
         SituacaoDaFila: {
@@ -4918,6 +5027,69 @@ export interface operations {
             };
         };
     };
+    ver_revisao_api_videos__video_id__revisao_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisaoDosQuadros"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_quadro_da_revisao_api_videos__video_id__revisao__nome__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+                nome: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirmar_voz_api_etapas__etapa_id__confirmar_voz_post: {
         parameters: {
             query?: never;
@@ -5003,6 +5175,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    corrigir_cenas_api_videos__video_id__quadro_chave_corrigir_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrecaoDasCenas"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__videos__Ok"];
                 };
             };
             /** @description Validation Error */

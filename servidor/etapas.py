@@ -25,6 +25,7 @@ from servidor import (amostra_da_voz, banco_de_assets, capa, conferencia, contex
                       metricas, narracao_antes, original, pacote,
                       pautas, perguntas, projeto_documentario, regras_da_fabrica, repeticao, roteiro_de_edicao, seo, skill_do_canal,
                       sobras, takes, tempo_de_fala, troca_de_fala, uso_da_ia, versao_em_ingles)
+from servidor import correcao_das_cenas, revisao_dos_quadros  # tarefa 122i
 from servidor.projeto_mapa import SATELITES, ProjetoInvalido, saidas_do_video, validar_e_completar
 import json
 
@@ -83,11 +84,14 @@ DURACOES_DO_SHORT = {60: "1 minuto", 90: "1 minuto e meio", 100: "1 minuto e 40 
 HISTORIA_DO_ATLAS2 = (
     " Este canal usa o modo história do Atlas 2.0, o molde do Isso Virou História: um documentário sério sobre o mapa, "
     "com cara de livro de história. O que vale por cima do que vem antes:"
-    " (1) a cena da história já está pronta no primeiro quadro: na S01, os países de que a história trata entram pintados "
-    "nas cores de cada lado (\"pintar\" com \"em\" na primeira palavra), com os personagens e os objetos no mapa, sem "
-    "globo vazio; o mapa vazio esperando a fala é o que este molde não tem;"
+    " (1) a cena da história já está pronta no primeiro quadro: na S01, o lugar de que a história trata entra pintado"
+    " (\"pintar\" com \"em\" na primeira palavra), com os personagens e os objetos no mapa, sem globo vazio; o mapa vazio"
+    " esperando a fala é o que este molde não tem. Só a história com lados (uma guerra, uma disputa entre países) pinta os"
+    " lados na S01 e os deixa até o fim (\"fica\"); a história que anda de país em país pinta cada um quando a fala chega"
+    " nele e o tira (\"ate\") quando ela sai de lá;"
     " (2) nada de bonequinhos fofos, rostos nem emoções desenhadas: o tom é sério, e a graça vem do fato, não do desenho;"
-    " (3) a cor de cada lado fica a mesma do começo ao fim (o país da história numa cor só, o rival em outra);"
+    " (3) na história com lados, a cor de cada lado fica a mesma do começo ao fim (o país da história numa cor só, o rival"
+    " em outra);"
     " (4) a câmera continua parada enquanto a informação entra, e anda entre uma revelação e outra;"
     " (5) as cenas se dividem onde a voz deles respira: a pergunta termina a cena, a resposta curta é uma cena só dela, o"
     " \"Mas\" começa cena e a data que abre uma virada fica numa cena só dela, terminando em vírgula (\"Em 1947,\"), com a"
@@ -126,7 +130,18 @@ HISTORIA_DO_ATLAS2 = (
     " (\"riscar\"). Os quadros de cartão (o esquema, o corte, a lupa, o cartão, o gráfico, as barras) não entram: o"
     " painel recusa. Para explicar, use o próprio mapa (o rio que alarga com a \"area\", a \"linha\", o \"anel\") e o"
     " desenho de época com \"gerar\", que pode ser a cena inteira (\"a muddy Amazon riverbank collapsing into the river,"
-    " trees falling\")."
+    " trees falling\");"
+    " (16) o que entra sai: a linha, a área, o anel, o país pintado e a figurinha têm \"ate\" na fala em que a história muda"
+    " de lugar ou de assunto, e nada atravessa as cenas seguintes sem a fala pedir (18/11, o vídeo 17 do Lupa no Mapa: a"
+    " rota do Japão ao Brasil ficou 20 segundos na tela, o verde do Cerrado atravessou a resposta e o fecho, e o Peru, o"
+    " Brasil, os EUA e o Japão ficaram pintados o vídeo inteiro);"
+    " (17) a troca de continente vai pelo globo: ponha \"globo\": {} na cena que chega ao lugar novo; a linha seguida"
+    " (\"seguir\") é só entre lugares perto, e a rota de um continente a outro é a \"linha\" sem \"seguir\", com a câmera"
+    " indo pelo globo (no vídeo 17, a câmera seguiu a rota do Japão ao Brasil pelo mapa plano, atravessando o mundo);"
+    " (18) na cena em que a câmera troca de lugar, o primeiro desenho no mapa (o anel, a linha, o rótulo, o país pintado)"
+    " entra da terceira ou quarta palavra em diante: a câmera precisa desse tempo para afastar e chegar; o ano, o título e"
+    " o carimbo, que ficam na tela, podem entrar na primeira palavra (21/11, o vídeo 20 do Lupa no Mapa: com o desenho na"
+    " primeira palavra, a viagem do Brasil à África virou um pulo de meio segundo, colado no mapa)."
     " Se a skill do canal pedir algo do visual antigo (o medalhão, o pergaminho, o ícone do game-icons.net, o bonequinho,"
     " a emoção, a piada de imagem), vale este molde (tarefa 116j)."
     " As seções desses elementos estão no PROJETO.md, em \"O modo história\"."
@@ -914,6 +929,7 @@ class Etapas:
             if not self._mudar(con, etapa, "pronta", de=("esperando_aprovacao",), comentario=comentario):
                 raise EtapaRecusada(f"A etapa {etapa['nome']} não está mais esperando aprovação.")
             pasta = Path(self._alvo(con, etapa)["pasta"])
+            correcao_das_cenas.descartar(pasta)  # tarefa 122i: o reprovado refaz pelo comentário, não pela correção pendente
             contexto.anexar(pasta, f"{etapa['nome']} reprovado. O que mudar: {comentario}")
         self._na_conversa(pasta, etapa, "voce", comentario, tipo="pedido", etapa=etapa["nome"])
         if POR_CHAVE[etapa["chave"]].refaz_ao_reprovar:
@@ -1013,6 +1029,7 @@ class Etapas:
             if etapa["chave"] == "narracao" and narra_antes_do_quadro(etapa):  # tarefa 121: o quadro-chave aprovado fica
                 seguintes = [s for s in seguintes if s["chave"] != "quadro-chave" or s["estado"] != "concluida"]
             self._guardar_versao(pasta, etapa)
+            correcao_das_cenas.descartar(pasta)  # tarefa 122i: refazer é o quadro-chave inteiro, não a correção pendente
             self._invalidar_seguintes(con, seguintes)
             con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa_id,))
             self._mudar(con, etapa, "pronta", **({"comentario": comentario} if comentario else {}))
@@ -1166,6 +1183,115 @@ class Etapas:
             self._mudar(con, etapa, "pronta")
             contexto.anexar(pasta, f"Narração da cena {cena} mandada refazer; a anterior foi guardada em versoes/.")
         return self.rodar(etapa["id"], voz_confirmada=True)
+
+    def corrigir_cenas(self, video_id: int, cenas: list[str], comentario: str) -> int:
+        """Tarefa 122i: o quadro-chave roda de novo só para corrigir as cenas escolhidas (ver correcao_das_cenas). O que
+        veio depois espera, menos a narração já feita: a fala das cenas não muda."""
+        with self.ctx.banco.conexao() as con:
+            linha = con.execute("SELECT * FROM etapa WHERE alvo_tipo = 'video' AND alvo_id = ? AND chave = 'quadro-chave'",
+                                (video_id,)).fetchone()
+            if not linha:
+                raise EtapaRecusada("Este vídeo não tem a etapa Quadro-chave.", 404)
+            etapa = dict(linha)
+            if etapa["estado"] not in ("concluida", "esperando_aprovacao", "desatualizada"):
+                raise EtapaRecusada("O quadro-chave ainda não terminou: corrija as cenas depois que ele ficar pronto.")
+            video = self._alvo(con, etapa)
+            pasta = Path(video["pasta"])
+            try:
+                ids = [c.get("id") for c in json.loads((pasta / "projeto.json").read_text(encoding="utf-8"))["cenas"]]
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                raise EtapaRecusada("Não achei o projeto de cenas deste vídeo. Refaça o quadro-chave.") from e
+            fora = [c for c in cenas if c not in ids]
+            if fora:
+                raise EtapaRecusada(f"O projeto não tem a cena {', '.join(fora)}.", 400)
+            escolhidas = [c for c in ids if c in cenas]  # na ordem do vídeo, sem repetir
+            seguintes = [dict(s) for s in con.execute("SELECT * FROM etapa WHERE alvo_tipo = ? AND alvo_id = ? AND numero > ?",
+                                                      (etapa["alvo_tipo"], etapa["alvo_id"], etapa["numero"])).fetchall()]
+            if (rodando := next((s for s in seguintes if s["estado"] == "rodando"), None)):
+                raise EtapaRecusada(f"Espere a etapa {rodando['nome']} terminar antes de corrigir as cenas.")
+            seguintes = [s for s in seguintes if s["chave"] != "narracao" or s["estado"] not in ("concluida", "esperando_aprovacao")]
+            problemas = [p for p in revisao_dos_quadros.ler(pasta)["problemas"] if p["cena"] in escolhidas]
+            correcao_das_cenas.pedir(pasta, escolhidas, comentario, problemas)
+            self._invalidar_seguintes(con, seguintes)
+            con.execute("UPDATE etapa SET versao = versao + 1 WHERE id = ?", (etapa["id"],))
+            self._mudar(con, etapa, "pronta")
+            contexto.anexar(pasta, f"Quadro-chave: mandadas corrigir só as cenas {', '.join(escolhidas)}"
+                            + (f" ({comentario})" if comentario else "") + "; o resto do projeto fica como está.")
+        return self.rodar(etapa["id"])
+
+    def _corrigir_as_cenas(self, etapa: dict, video: dict, pedido: dict, registrar) -> str | None:
+        """Tarefa 122i: o modo de correção do quadro-chave. O Claude recebe só as cenas escolhidas, a trava leva só elas
+        (sem a fala) para o projeto de antes, e a revisão do motor mede de novo e desenha os quadros. Se a correção não
+        servir, o projeto e os quadros voltam como estavam."""
+        pasta = Path(video["pasta"])
+        arquivo = pasta / "projeto.json"
+        for nome in POR_CHAVE[etapa["chave"]].saidas:  # o rodar guardou em versoes/: a correção parte do que existia
+            if not (pasta / nome).exists() and (guardado := self._ultima_versao(pasta, etapa, nome)) is not None:
+                (shutil.copytree if guardado.is_dir() else shutil.copy2)(guardado, pasta / nome)
+        try:
+            antes = json.loads(arquivo.read_text(encoding="utf-8"))
+            antes["cenas"]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            correcao_das_cenas.descartar(pasta)
+            raise FalhaDaEtapa("Não achei o projeto de cenas para corrigir. Refaça o quadro-chave.") from e
+        cenas, sessao = pedido["cenas"], etapa.get("sessao")
+        lista = ", ".join(cenas)
+        quadros_antes = {p.name: p.read_bytes() for p in (pasta / "quadro-chave").glob("*.png")}
+
+        def voltar(motivo: str):
+            arquivo.write_text(json.dumps(antes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            for nome, dados in quadros_antes.items():
+                (pasta / "quadro-chave" / nome).write_bytes(dados)
+            correcao_das_cenas.descartar(pasta)
+            contexto.anexar(pasta, f"A correção das cenas {lista} não serviu ({motivo}); o projeto voltou como estava.")
+            raise PrecisaOuvir(f"A correção das cenas {lista} não serviu ({motivo}). O projeto voltou como estava: aprove "
+                               "assim ou peça a correção de novo.", sessao=sessao)
+
+        registrar(f"Corrigindo só as cenas {lista}; o resto do projeto fica como está.")
+        relatorio = revisao_dos_quadros.ler(pasta)
+        problemas = "\n".join(f"- [{p.get('cena')}, {p.get('de')} s] {p.get('texto')}" for p in pedido["problemas"])
+        if pedido["comentario"]:
+            problemas += f"\n- O que {video['perfil_nome']} viu: {pedido['comentario']}"
+        quadros = "\n".join(f"- quadro-chave/revisao/{q['nome']} ({q['cena']}, {q['segundo']} s)"
+                            for q in relatorio["quadros"] if q.get("cena") in cenas)
+        texto = (PEDIDOS / "correcao-das-cenas.md").read_text(encoding="utf-8").format(
+            cenas=lista, problemas=problemas or "- nada medido: olhe os quadros e corrija o que estiver errado.",
+            quadros=quadros or "- (sem quadros soltos: as folhas estão em quadro-chave/revisao)")
+        if not sessao:  # sem a conversa do quadro-chave, a referência do motor vai junto
+            texto += "\n\n---\n\n" + REFERENCIA_DO_MAPA.read_text(encoding="utf-8")
+        resultado = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
+                                                       sessao=sessao), video["perfil_id"], registrar)
+        if not resultado.ok:
+            voltar(resultado.mensagem or "o Claude terminou com erro")
+        sessao = resultado.sessao or sessao
+        try:
+            depois = json.loads(arquivo.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            depois = {}
+        corrigido, desfeito = correcao_das_cenas.travar(antes, depois, cenas)
+        if desfeito:
+            registrar("A trava desfez o que mudou fora do pedido: " + "; ".join(desfeito) + ".")
+        if corrigido == antes:
+            voltar("o Claude não mudou nada nas cenas escolhidas")
+        arquivo.write_text(json.dumps(corrigido, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        try:
+            self._completar_o_projeto(arquivo, video, registrar, antes=antes)
+        except (ProjetoInvalido, FaltaramOsDesenhos) as e:
+            voltar(str(e))
+        restam = self._relatorio_do_desenho(pasta, registrar).get("problemas") or []
+        motor = self.ctx.motores.rodar("mapa", pasta, ["--quadros", INSTANTES_DO_QUADRO_CHAVE], self._ao_motor(registrar))
+        if not motor.ok:
+            raise FalhaDaEtapa(motor.mensagem)
+        correcao_das_cenas.descartar(pasta)
+        contexto.anexar(pasta, f"Quadro-chave: corrigidas só as cenas {lista}"
+                        + (f"; a trava desfez {'; '.join(desfeito)}" if desfeito else "") + ".")
+        if restam:
+            raise PrecisaOuvir(f"Cenas {lista} corrigidas. A conferência do desenho ainda acha {len(restam)} problema(s): "
+                               + "; ".join(f"[{p.get('cena')}] {p.get('texto')}" for p in restam[:6])
+                               + ". Veja os quadros marcados na aba Quadro-chave. Aprove assim ou peça outra correção.",
+                               sessao=sessao)
+        registrar("Cenas corrigidas; esperando a sua aprovação.")
+        return sessao
 
     @staticmethod
     def _resumo_do_material(itens: list[dict]) -> str:
@@ -2684,6 +2810,8 @@ class Etapas:
             return self._quadro_chave_documentario(etapa, video, registrar)
         if video["estilo"] != "mapa":
             raise FalhaDaEtapa("O quadro-chave deste estilo ainda não está pronto no painel.")
+        if (pedido_de_correcao := correcao_das_cenas.ler(pasta)) is not None:  # tarefa 122i: só as cenas escolhidas
+            return self._corrigir_as_cenas(etapa, video, pedido_de_correcao, registrar)
         roteiro = pasta / "roteiro.md"
         if not roteiro.exists():
             raise FalhaDaEtapa("Falta o roteiro.md aprovado. Refaça a etapa Roteiro.")

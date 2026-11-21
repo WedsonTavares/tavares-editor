@@ -539,6 +539,45 @@ def test_sem_o_modo_a_camera_do_atlas_2_fica_parada(m, tmp_path):
     assert len(zooms) == 1
 
 
+def projeto_do_japao(m, tmp_path, cenas, nome):
+    for c in cenas:
+        c.setdefault("elementos", [])
+    p = {"titulo": "Soja", "arquivo_saida": "a.mp4", "voz": VOZ, "fps": 30, "palavras_por_minuto": 165,
+         "legendas": False, "tema": "atlas2", "cenas": cenas, "historia": True, "aproximacao": m.APROXIMACAO_MEDIDA}
+    pasta = tmp_path / nome
+    pasta.mkdir()
+    return m.Video(p, m.Linha(p, str(pasta), teste=True))
+
+
+def test_a_viagem_longa_numa_cena_curta_vai_pelo_globo(m, tmp_path):
+    """18/11, o vídeo 17 do Lupa no Mapa (a soja): dos EUA ao Japão, a câmera pousava na cena "O Japão.", de 1,4 s. O globo
+    pedia mais de 2 s de cena, e a câmera atravessou o mundo pelo mapa plano em 1 s (o Wedson: "não deu aquele zoom para
+    trás para ver o globo inteiro"). O tempo da viagem conta o lugar inteiro, até a próxima troca de câmera."""
+    v = projeto_do_japao(m, tmp_path, [
+        {"id": "S01", "texto": "Os Estados Unidos proibiram vender soja para fora.", "camera": [-100.0, 40.0, 1.0]},
+        {"id": "S02", "texto": "O Japão.", "camera": [138.0, 37.0, 2.2]},
+        {"id": "S03", "texto": "Comprava deles quase toda a soja do shoyu e do tofu."}], "japao")
+
+    assert "S02" in v.globos and 1 not in v.viagens  # pelo globo, e não pelo mapa plano
+    assert v.globos["S02"]["dur"] > 2.0  # o tempo da distância de verdade, e não o da cena curta
+
+
+def test_o_contador_chega_no_numero_quando_a_voz_fala_o_numero(m, tmp_path):
+    """18/11, o vídeo 17: a voz dizia "cento e oitenta milhões" e a tela ainda mostrava 62 milhões; o contador começava a
+    contar na palavra e chegava ao número depois que a voz já tinha passado. Agora ele conta antes e chega ao número
+    quando a palavra termina."""
+    v = projeto_do_japao(m, tmp_path, [
+        {"id": "S01", "texto": "Hoje, o Brasil colhe 180 milhões de toneladas de soja.",
+         "fala": "Hoje, o Brasil colhe cento e oitenta milhões de toneladas de soja.", "camera": [-54.0, -14.0, 1.0],
+         "elementos": [{"tipo": "contador", "em": ":180", "valor": 180, "legenda": "milhões de toneladas"}]}], "contador")
+
+    contador = next(e for e in v.elems if isinstance(e, m.Contador))
+    _w, inicio, fim = next(p for p in v.L.palavras["S01"] if p[0].startswith("180"))
+    assert contador.valor_em(fim) == 180  # chegou quando a voz terminou o número
+    assert contador.valor_em(inicio) > 0  # e já estava contando quando ele começou
+    assert contador.t0 >= v.L.inicio["S01"]
+
+
 def test_o_globo_no_meio_do_video_sai_de_onde_a_aproximacao_parou(m, tmp_path):
     """17/11, o vídeo 16 do Lupa no Mapa (a Groenlândia): a cena do meio com "globo": {} (sem "de") derrubava o
     quadro-chave ('Video' object has no attribute 'partida'). A saída do globo contava a aproximação da cena anterior

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from servidor import contexto, derivados, fichas, material, metricas, original, pautas, skill_do_canal, takes
+from servidor import revisao_dos_quadros
 from servidor.banco import FORMATO_DO_VIDEO
 from servidor.estudio import normalizar, novo_video
 from servidor.rotas.estudio import ERROS_DE_PASTA, erro_de_pasta
@@ -569,6 +570,36 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "Quadro não encontrado.")
         return FileResponse(arq)
 
+    class QuadroDaRevisao(BaseModel):  # tarefa 122g
+        nome: str                      # dentro de quadro-chave/revisao ("quadros/001_S01_001.4s.jpg" ou "folha_01.jpg")
+        cena: str | None = None        # sem cena e sem segundo: a folha de um vídeo de antes da tarefa 122
+        segundo: float | None = None
+        marcado: bool = False          # a conferência acusou algo neste quadro
+        problemas: list[str] = []
+
+    class ProblemaDaRevisao(BaseModel):
+        cena: str
+        de: float
+        ate: float
+        texto: str
+
+    class RevisaoDosQuadros(BaseModel):
+        quadros: list[QuadroDaRevisao]
+        folhas: bool = False           # os quadros são as folhas (o vídeo de antes, sem os quadros soltos)
+        problemas: list[ProblemaDaRevisao]
+
+    @r.get("/videos/{video_id}/revisao", response_model=RevisaoDosQuadros)
+    def ver_revisao(video_id: int):
+        """Tarefa 122g: todos os quadros da revisão do desenho, com os problemas de cada um."""
+        return RevisaoDosQuadros(**revisao_dos_quadros.ler(pasta_de_quadros(video_id).parent))
+
+    @r.get("/videos/{video_id}/revisao/{nome:path}")
+    def ver_quadro_da_revisao(video_id: int, nome: str):
+        arq = revisao_dos_quadros.arquivo(pasta_de_quadros(video_id).parent, nome)
+        if arq is None:
+            raise HTTPException(404, "Quadro não encontrado.")
+        return FileResponse(arq)
+
     def linha_do_video(video_id: int):
         with ctx.banco.conexao() as con:
             video = con.execute(f"SELECT v.pasta, v.jeito, {FORMATO_DO_VIDEO} AS formato FROM video v"
@@ -631,6 +662,18 @@ def rotas(ctx) -> APIRouter:
             raise HTTPException(404, "Parte da narração não encontrada.")
         # a parte refeita tem o mesmo nome: o navegador não guarda, senão toca o áudio antigo (pedido do Wedson, 10/11)
         return FileResponse(arq, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    class CorrecaoDasCenas(BaseModel):  # tarefa 122i
+        cenas: list[str] = Field(min_length=1, max_length=60)
+        comentario: str = Field("", max_length=2000)  # o que está errado (opcional: os problemas medidos vão junto)
+
+    @r.post("/videos/{video_id}/quadro-chave/corrigir", response_model=Ok)
+    def corrigir_cenas(video_id: int, pedido: CorrecaoDasCenas):
+        """Tarefa 122i: o Claude corrige só as cenas escolhidas; o resto do projeto e a fala ficam como estão."""
+        try:
+            return Ok(item=ctx.etapas.corrigir_cenas(video_id, pedido.cenas, " ".join(pedido.comentario.split())))
+        except EtapaRecusada as e:
+            raise _recusa(e) from e
 
     @r.post("/videos/{video_id}/narracao/{cena}/refazer", response_model=Ok)
     def refazer_parte(video_id: int, cena: str):

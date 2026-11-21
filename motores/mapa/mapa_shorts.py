@@ -430,6 +430,15 @@ class Linha:
             AVISOS_DE_TEMPO.add((cid, ref))
         return self.inicio[cid] + off
 
+    def fim_da_palavra(self, ref, cena_atual=None):
+        """Quando a palavra de uma referência ("S03:fome", ":180") termina na fala, ou None (sem palavra ou não achada)."""
+        m = re.match(r'^(S\d+[a-z]?)?:([^+\-]+?)(?:[+\-][\d.]+)?$', str(ref or '').strip())
+        if not m or m.group(2) == 'fim':
+            return None
+        cid = m.group(1) or cena_atual
+        alvo = norm(m.group(2))
+        return next((e for w, s, e in self.palavras.get(cid, []) if norm(w).startswith(alvo)), None)
+
 # ----------------------------------------------------------------- mapa
 class Mapa:
     def __init__(self):
@@ -589,19 +598,20 @@ def regiao_das_cameras(proj):
 
 LONGE_DO_GLOBO = 45.0  # graus: no Atlas, a viagem mais longa que isso vai pelo globo (afasta, gira e aproxima)
 
-def viagem_da_camera(ini, alvo, transicao=0.9, atlas=False, dada=False):
+def viagem_da_camera(ini, alvo, transicao=0.9, atlas=False, dada=False, sem_globo=False):
     """A viagem da câmera entre duas cenas: a duração, quanto ela se afasta no meio e se vai pelo globo. Fora do Atlas,
     a de sempre (0,9 s, quase sem afastar). No Atlas (pedido do Wedson em 11/11: "quando for mostrar um ponto em outro
     lugar do mapa, deve ser mais devagar, com o globo se distanciando e depois se aproximando"), demora conforme a
-    distância e se afasta mais; muito longe, vai pelo globo."""
+    distância e se afasta mais; muito longe, vai pelo globo. `sem_globo` (tarefa 122): a de longe que não coube no globo
+    vai pelo mapa, afastando como as outras."""
     if not atlas:
         dist = math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1])
         return {'dur': transicao, 'afasta': min(0.5, dist / 40), 'globo': False}
-    if abs(alvo[0] - ini[0]) > 180:  # tarefa 65: pela linha de data (o Bering), no mapa plano seria o mundo inteiro;
-        dist = distancia_graus(ini, alvo)  # vai pelo globo, no tempo da distância de verdade
+    if abs(alvo[0] - ini[0]) > 180 and not sem_globo:  # tarefa 65: pela linha de data (o Bering), no mapa plano seria o
+        dist = distancia_graus(ini, alvo)  # mundo inteiro; vai pelo globo, no tempo da distância de verdade
         return {'dur': clamp(2.2 + dist / 90, 2.2, 3.6), 'afasta': 0.0, 'globo': True}
-    dist = math.hypot((alvo[0] - ini[0]) * math.cos(math.radians((alvo[1] + ini[1]) / 2)), alvo[1] - ini[1])
-    if dist > LONGE_DO_GLOBO:
+    dist = distancia_no_mapa(ini, alvo)
+    if dist > LONGE_DO_GLOBO and not sem_globo:
         return {'dur': clamp(2.2 + dist / 90, 2.2, 3.6), 'afasta': 0.0, 'globo': True}
     if dist < 1.0:
         return {'dur': transicao, 'afasta': min(0.5, dist / 40), 'globo': False}
@@ -4335,6 +4345,13 @@ class Contador(Elemento):
     Z = 8
     def preparar(self):
         self.dur = clamp(float(self.s.get('dur', 1.2)), 0.3, 4.0)
+        # 18/11 (o vídeo 17 do Lupa no Mapa: a voz dizia "cento e oitenta milhões" e a tela ainda mostrava 62): o contador
+        # que entra numa palavra conta antes dela e chega ao número quando a voz termina de falar a palavra (no modo
+        # história, o dos dois canais de mapa; fora dele, o Short desenha como antes)
+        if ('dur' not in self.s and getattr(self.mapa, 'historia', False)
+                and (fim := self.L.fim_da_palavra(self.s.get('em'), self.cena)) is not None):
+            self.t0 = max(self.L.inicio[self.cena], min(self.t0, fim - self.dur))
+            self.dur = max(0.3, fim - self.t0)
         self.t1 = max(self.t1, self.t0 + self.dur + 0.6)
         if self.s.get('som', True):
             self.sfx.append((self.t0 + self.dur, 'fim', self.s.get('volume', 0.45)))
@@ -4880,8 +4897,20 @@ except ImportError:
 SEGURA_S = 0.6             # s: a informação que acabou de entrar fica na tela parada pelo menos isso antes de a câmera sair
 FOLGA_S = 0.12             # s: a câmera para um pouco antes de a informação seguinte entrar
 ADIANTA_S = 1.6            # s: a viagem sai no máximo isso antes da cena
-VIAGEM_MINIMA_S = 0.7      # s: a viagem no mapa encurtada para caber antes da informação
-GLOBO_MINIMO_S = 1.5       # s: a viagem pelo globo encurtada
+VIAGEM_MINIMA_S = 0.7      # s: a viagem no mapa encurtada para caber antes da informação (a de perto)
+# tarefa 122 (21/11, o vídeo 20 do Lupa no Mapa: a Groenlândia passava voando em 1,5 s, e as viagens de 26° a 40°, em 0,7 s,
+# coladas no mapa): o globo encurtado fica com pelo menos 2 s, e a viagem no mapa com um mínimo que cresce com a distância
+GLOBO_MINIMO_S = 2.0       # s: a viagem pelo globo encurtada
+VIAGEM_LONGA_ATE_S = 2.0   # s: o mínimo da viagem no mapa, na mais longa
+VIAGEM_LONGA_GRAUS = 15.0  # graus: daí para cima, a revisão acusa a viagem que ainda anda quando o mapa entra
+
+def minimo_da_viagem(dist):
+    """Tarefa 122: o mínimo da viagem no mapa encurtada, pela distância em graus (a perto, 0,7 s; a de 30°, 1,7 s)."""
+    return clamp(0.5 + dist / 25.0, VIAGEM_MINIMA_S, VIAGEM_LONGA_ATE_S)
+
+def distancia_no_mapa(ini, alvo):
+    """A distância da viagem no mapa, em graus (a longitude encolhida pela latitude do meio), a mesma da viagem do Atlas."""
+    return math.hypot((alvo[0] - ini[0]) * math.cos(math.radians((alvo[1] + ini[1]) / 2)), alvo[1] - ini[1])
 
 GLOBO_RAIO = 430           # px numa tela de 1080: a Terra inteira, com folga
 GLOBO_DUR = 3.2            # s: a duração padrão da viagem pelo globo
@@ -5034,6 +5063,10 @@ class Video:
         # tarefa 93: no Atlas 2.0 o globo não tem borda, e a câmera vai até o zoom que o painel aceita (0,95), o mesmo do
         # globo da viagem; no mapa plano, abaixo de 1 apareceria a borda do mapa
         self.zoom_minimo = 0.95 if self.tema == 'atlas2' else 1.0
+        # tarefa 122 (21/11, o vídeo 20 do Lupa no Mapa: "o globo não tá afastando, tá ficando muito colado"): o mínimo de
+        # 0,95 cortava o afastamento no meio do voo, e quase toda câmera do modo história fica em 0,95. No Atlas 2.0 o mapa
+        # é o globo, sem borda: no meio do voo a câmera afasta até no máximo a Terra inteira na tela (nas pontas, nada muda)
+        self.zoom_da_terra = (GLOBO_RAIO * ESCALA / self.mapa.raio(1.0)) if self.tema == 'atlas2' else self.zoom_minimo
         # tarefa 99, o take do vídeo longo: a câmera em que o take anterior parou (o take começa nela e viaja até a cena 1)
         self.camera_inicial = tuple(float(x) for x in proj['camera_inicial']) if proj.get('camera_inicial') else None
         # tarefa 48: a luz de cada cena (sem "luz", a da cena anterior; na primeira, a do projeto) e o ambiente de cada uma
@@ -5131,7 +5164,9 @@ class Video:
         uma revelação e outra). Só no Atlas 2.0: se a viagem de uma cena (no mapa ou pelo globo) ainda estaria andando
         quando a primeira informação dela entra, ela sai antes da cena, depois de a informação da cena anterior ficar
         SEGURA_S na tela (até ADIANTA_S antes), e, se ainda não der, fica mais curta, até o mínimo. As cenas com a linha
-        seguida ficam como estão: a câmera anda com a linha."""
+        seguida ficam como estão: a câmera anda com a linha. Tarefa 122: só o que é preso ao mapa segura a câmera (o painel
+        do ano, o título e os outros presos na tela entram com ela andando), e o mínimo da viagem no mapa cresce com a
+        distância."""
         L = self.L; ordem = L.ordem
         com_seguir = {e.cena for e in self.elems if isinstance(e, Traco) and e.s.get('seguir')}
         livre_desde = 0.0  # o fim da viagem anterior
@@ -5147,16 +5182,17 @@ class Video:
             if not mov:
                 continue
             inicio, dur = L.inicio[cid], mov['dur']
-            primeira = min((e.t0 for e in self.elems if e.cena == cid and e.s['tipo'] != 'escurecer'),
+            primeira = min((e.t0 for e in self.elems if e.cena == cid and not self.preso_na_tela(e)),
                            default=L.fim_cena(cid))
             if inicio + dur <= primeira - FOLGA_S:  # já chega antes da informação
                 livre_desde = inicio + dur
                 continue
             anterior = ordem[i - 1]
-            visto = max((self.revelado_ate(e) for e in self.elems if e.cena == anterior), default=L.inicio[anterior])
+            visto = max((self.revelado_ate(e) for e in self.elems if e.cena == anterior and not self.preso_na_tela(e)),
+                        default=L.inicio[anterior])
             cedo = min(inicio, max(inicio - ADIANTA_S, visto + SEGURA_S, livre_desde + SEGURA_S, L.inicio[anterior]))
             sai = max(cedo, min(inicio, primeira - FOLGA_S - dur))
-            minimo = GLOBO_MINIMO_S if g else VIAGEM_MINIMA_S
+            minimo = GLOBO_MINIMO_S if g else minimo_da_viagem(distancia_no_mapa(self.cams[i - 1], self.cams[i]))
             curta = max(min(dur, minimo), min(dur, primeira - FOLGA_S - sai))
             if not g and curta < dur:  # a viagem no mapa encurtada afasta menos e não vira mergulho (o borrão)
                 ini, alvo, afasta = self.cams[i - 1], self.cams[i], mov['afasta']
@@ -5304,6 +5340,14 @@ class Video:
                     break
             self.seguidas.append({'t0': e.t0, 'dur': e.dur, 'solta': solta, 'caminho': m, 'cx': cx, 'zoom': zoom})
 
+    def fim_do_lugar(self, i):
+        """Quando a câmera sai do lugar da cena i: o começo da próxima cena com câmera ou globo próprio (ou o fim)."""
+        cenas, ordem = self.proj['cenas'], self.L.ordem
+        for j in range(i + 1, len(ordem)):
+            if cenas[j].get('camera') or cenas[j].get('globo') not in (None, False):
+                return self.L.inicio[ordem[j]]
+        return self.L.total
+
     def preparar_viagens(self):
         """Tarefa 62: a viagem de cada cena (a duração e quanto se afasta). No Atlas, a muito longe vira globo."""
         self.viagens = {}
@@ -5317,11 +5361,18 @@ class Video:
             cena = self.proj['cenas'][i]
             v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), self.tema in ATLAS, 'transicao' in cena)
             T0, T1 = self.partida.get(i, self.L.inicio[cid]), self.L.fim_cena(cid)  # tarefa 65: depois da linha
-            if v['globo'] and np is not None and T1 - T0 > 2.0:
-                dur = max(1.0, min(v['dur'], T1 - T0 - 0.2))
+            # 18/11 (o vídeo 17 do Lupa no Mapa: "O Japão.", de 1,4 s, atravessou o mundo pelo mapa plano): no Atlas 2.0, o
+            # globo conta o tempo do lugar inteiro, até a próxima troca de câmera, e não só o da cena que chega
+            fim_do_lugar = self.fim_do_lugar(i) if self.tema == 'atlas2' else T1
+            if v['globo'] and np is not None and fim_do_lugar - T0 > 2.0:
+                dur = max(1.0, min(v['dur'], fim_do_lugar - T0 - 0.2))
                 self.globos[cid] = {'t0': T0, 'dur': dur, 'origem': ini, 'alvo': alvo, 'plano': True,
                                     'distancia': distancia_graus(ini, alvo)}
                 continue
+            if v['globo'] and self.tema == 'atlas2':
+                # tarefa 122 (o vídeo 20: o Atlântico atravessado em 1,45 s, colado no mapa): sem tempo para o globo, o voo
+                # no mapa afasta pela distância (antes, herdava o "afasta 0" do plano do globo)
+                v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), True, 'transicao' in cena, sem_globo=True)
             v['dur'] = max(0.3, min(v['dur'], (T1 - T0) * 0.8))
             self.viagens[i] = v
 
@@ -5488,7 +5539,7 @@ class Video:
             z = math.exp(lerp(math.log(ini[2]), math.log(alvo[2]), k))
             afasta = viagem['afasta'] if viagem else min(0.5, math.hypot((alvo[0] - ini[0]) * 0.766, alvo[1] - ini[1]) / 40)
             z = z / (1 + afasta * math.sin(k * math.pi))
-            return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(self.zoom_minimo, z))
+            return (lerp(ini[0], alvo[0], k), lerp(ini[1], alvo[1], k), max(self.zoom_da_terra, z))  # tarefa 122
         base_t = T0 + (dur_tr if ini != alvo else 0)
         k = clamp((t - base_t) / max(0.1, T1 - base_t))
         return (alvo[0], alvo[1], max(self.zoom_minimo, alvo[2] * (1 + self.empurrao * k) * self.aproximacao(i, t)))
@@ -5564,6 +5615,11 @@ class Video:
         q.alpha_composite(self.vinheta(q.size))
         self.carimbar(q)
         return q.convert('RGB')
+
+    def preso_na_tela(self, e):
+        """Tarefa 122: o que fica na tela, e não no mapa, entra sem precisar da câmera parada: os painéis, o ano, o
+        escurecer, o impacto e o que é preso em {"x", "y"} (o mesmo que aparece por cima do globo)."""
+        return e.s['tipo'] in ('ano', 'escurecer', 'impacto') or self.no_globo(e)
 
     def no_globo(self, e):
         """O que aparece por cima do globo: os painéis e, no Atlas (tarefa 65), o que é preso na tela, não ao mapa (a
@@ -6591,6 +6647,28 @@ def revisar(proj, pasta):
         anotar(('palavra', cid, ref), 'palavra', cid, linha.inicio.get(cid, 0),
                f'"{ref}" na cena {cid}: essa palavra não está no "texto" da cena, então o elemento entra no começo da cena, '
                f'fora de sincronia. Use uma palavra que a cena fala.')
+    # tarefa 122 (21/11, o vídeo 20 do Lupa no Mapa): no Atlas 2.0, a viagem longa que ainda anda quando a informação do
+    # mapa da cena entra volta para a IA abrir espaço no começo da cena
+    if video.tema == 'atlas2':
+        com_seguir = {e.cena for e in video.elems if isinstance(e, Traco) and e.s.get('seguir')}
+        for i, cid in enumerate(linha.ordem[1:], 1):
+            g = video.globos.get(cid)
+            if cid in com_seguir or linha.ordem[i - 1] in com_seguir or not (g or i in video.viagens):
+                continue
+            if g:
+                chega, dist = g['t0'] + g['dur'], g.get('distancia', 0.0)
+            else:
+                chega = video.partida.get(i, linha.inicio[cid]) + video.viagens[i]['dur']
+                dist = distancia_no_mapa(video.cams[i - 1], video.cams[i])
+            cedo = [e for e in video.elems if e.cena == cid and not video.preso_na_tela(e) and e.t0 < chega - 0.05]
+            if dist < VIAGEM_LONGA_GRAUS or not cedo:
+                continue
+            e = min(cedo, key=lambda x: x.t0)
+            precisa = GLOBO_MINIMO_S if g else minimo_da_viagem(dist)
+            anotar(('viagem', cid), 'viagem_andando', cid, e.t0,
+                   f'A câmera viaja {dist:.0f}° até a cena {cid} e ainda está andando quando {nome_do_elemento(e)} entra '
+                   f'({chega - e.t0:.1f} s antes de ela chegar). Ponha o "em" dele uma ou duas palavras depois: a viagem '
+                   f'longa precisa de uns {precisa:.1f} s sem informação nova no mapa para afastar e chegar.')
     # folhas de contato: cada cena no meio e perto do fim, com o que a conferência acusa marcado em vermelho
     momentos = []
     for cid in linha.ordem:
@@ -6602,6 +6680,10 @@ def revisar(proj, pasta):
     mw, mh = MINIATURA; margem, faixa = 16, 44
     rotulo = ImageFont.truetype(os.path.join(FONTES, 'Montserrat-ExtraBold.ttf'), 26)
     folhas = []
+    # tarefa 122 (pedido do Wedson em 21/11: "eu quero que apareça todos os quadros [...] e os que tiver estranho [...] ele
+    # marca qual que é"): cada quadro também solto, para a aba Quadro-chave mostrar, com a cena, o segundo e a marca
+    os.makedirs(os.path.join(destino, 'quadros'), exist_ok=True)
+    soltos = []
     for f0 in range(0, len(momentos), por_folha):
         grupo = momentos[f0:f0 + por_folha]
         folha = Image.new('RGB', (FOLHA_COLUNAS * mw + (FOLHA_COLUNAS + 1) * margem,
@@ -6612,9 +6694,14 @@ def revisar(proj, pasta):
             mini = video.quadro(tq).resize((mw, mh), Image.LANCZOS)
             dm = ImageDraw.Draw(mini)
             esc = mw / BASE_W
+            marcado = False
             for _ch, _tipo, _c, _txt, caixas, _nomes in checar_instante(video, tq):
                 for (x0, y0, x1, y1) in caixas:
                     dm.rectangle((x0 * esc, y0 * esc, x1 * esc, y1 * esc), outline=(230, 30, 30), width=3)
+                    marcado = True
+            solto = f'quadros/{len(soltos) + 1:03d}_{cid}_{tq:05.1f}s.jpg'
+            mini.convert('RGB').save(os.path.join(destino, *solto.split('/')), quality=85)
+            soltos.append({'arquivo': solto, 'cena': cid, 't': round(tq, 1), 'marcado': marcado})
             col, lin = i % FOLHA_COLUNAS, i // FOLHA_COLUNAS
             x = margem + col * (mw + margem); y = margem + lin * (mh + faixa + margem)
             df.text((x, y + faixa / 2), f'{cid} · {tq:.1f} s'.replace('.', ','), font=rotulo, fill=(255, 214, 77), anchor='lm')
@@ -6627,7 +6714,8 @@ def revisar(proj, pasta):
         if nomes:
             p['texto'] = p['texto'].replace('{nomes}', ', '.join(nomes[:-1]) + ' e ' + nomes[-1] if len(nomes) > 1 else nomes[0])
     lista = sorted(problemas.values(), key=lambda p: (p['de'], p['cena']))
-    json.dump({'duracao': round(linha.total, 1), 'cenas': len(linha.ordem), 'folhas': folhas, 'problemas': lista},
+    json.dump({'duracao': round(linha.total, 1), 'cenas': len(linha.ordem), 'folhas': folhas, 'quadros': soltos,
+               'problemas': lista},
               open(os.path.join(destino, 'relatorio.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     progresso('quadros', feito=len(momentos), total=len(momentos))
     progresso('pronto', arquivo=destino, problemas=len(lista), folhas=len(folhas))

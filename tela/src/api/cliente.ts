@@ -16,6 +16,7 @@ export type Pergunta = Esquemas["Pergunta"];
 export type PerguntaPendente = Esquemas["PerguntaPendente"];
 export type ContaClaude = Esquemas["ContaClaude"];
 export type ParteDaNarracao = Esquemas["ParteDaNarracao"];
+export type RevisaoDosQuadros = Esquemas["RevisaoDosQuadros"];  // tarefa 122g
 export type SituacaoDoPrograma = Esquemas["SituacaoDoPrograma"];
 export type PacoteDePublicacao = Esquemas["PacoteDePublicacao"];
 export type SituacaoDaMigracao = Esquemas["SituacaoDaMigracao"];

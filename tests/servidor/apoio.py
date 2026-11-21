@@ -405,6 +405,10 @@ class ClaudeFalso:
     # "corrige" tira o cartão da S02 na palavra certa, "estraga" deixa o projeto sem cenas. O último se repete.
     revisoes: list = field(default_factory=lambda: ["nada"])
     revisoes_feitas: list = field(default_factory=list)
+    # tarefa 122i: a correção das cenas escolhidas também é à parte: "cena" põe a faixa da S02 mais acima e, de quebra,
+    # mexe na câmera da S01 e na fala da S02 (a trava do painel desfaz as duas); "estraga" deixa o projeto sem cenas
+    correcoes: list = field(default_factory=lambda: ["cena"])
+    correcoes_feitas: list = field(default_factory=list)
     modelo: str | None = None  # tarefa 66: quem respondeu, como o executor diz (None: não disse)
     uso: dict | None = None  # 12/11: o uso que o evento final informa (None: não informou)
     chamadas: list = field(default_factory=list)
@@ -429,12 +433,29 @@ class ClaudeFalso:
             arquivo.write_text(json.dumps({"titulo": "sem cenas"}), encoding="utf-8")
         return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-revisao")
 
+    def _corrigir(self, pedido):
+        from servidor.claude import ResultadoClaude
+        cenario = self.correcoes[min(len(self.correcoes_feitas), len(self.correcoes) - 1)]
+        self.correcoes_feitas.append(pedido)
+        arquivo = pedido.pasta / "projeto.json"
+        if cenario == "cena":
+            projeto = json.loads(arquivo.read_text(encoding="utf-8"))
+            projeto["cenas"][1]["elementos"][0]["y"] = 380
+            projeto["cenas"][1]["fala"] = "Em três meses, acabou de vez."
+            projeto["cenas"][0]["camera"] = [0.0, 0.0, 3.0]
+            arquivo.write_text(json.dumps(projeto, ensure_ascii=False), encoding="utf-8")
+        elif cenario == "estraga":
+            arquivo.write_text(json.dumps({"titulo": "sem cenas"}), encoding="utf-8")
+        return ResultadoClaude(ok=True, sessao=pedido.sessao or "sessao-correcao")
+
     def rodar(self, pedido, ao_evento):
         from servidor.claude import ResultadoClaude
         if self.parado.is_set():  # como o executor de verdade: com o painel fechando, não começa outro Claude
             return ResultadoClaude(ok=False, mensagem="O painel está fechando.")
         if "confira o que você desenhou" in pedido.texto:
             return self._revisar(pedido)
+        if "Corrija só o que está errado nas cenas" in pedido.texto:
+            return self._corrigir(pedido)
         cenario = self.cenarios[min(len(self.chamadas), len(self.cenarios) - 1)]
         self.chamadas.append(pedido)
         # tarefa 49: "escreve+sem_humanizer" diz que o Claude não carregou o humanizer; "+com_humanizer", que carregou

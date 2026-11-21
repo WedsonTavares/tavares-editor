@@ -80,8 +80,9 @@ def test_a_data_que_abre_a_frase_e_a_pergunta_contam_a_pausa_do_molde():
     com_pergunta = tempo_de_fala.segundos_do_roteiro("O Chile cresceu para o sul?\n\nO Chile venceu a guerra.\n")
 
     # "Em mil oitocentos e dezoito,": 10 sílabas, mais a pausa da data
-    assert com_data - seco == pytest.approx(10 * tempo_de_fala.SEGUNDOS_POR_SILABA + 0.85, abs=0.01)
-    assert com_pergunta - seco == pytest.approx(0.6 - 0.35, abs=0.01)
+    from servidor.projeto_mapa import PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA
+    assert com_data - seco == pytest.approx(10 * tempo_de_fala.SEGUNDOS_POR_SILABA + PAUSA_DEPOIS_DA_DATA, abs=0.01)
+    assert com_pergunta - seco == pytest.approx(PAUSA_DEPOIS_DA_PERGUNTA - 0.35, abs=0.01)
 
 
 def test_palavra_curta_cabe_mais_que_palavra_longa():

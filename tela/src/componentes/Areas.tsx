@@ -10,6 +10,7 @@ import { Area, Janela, NOME_DO_FORMATO, SeloDeEstado } from "./Basicos";
 import { ConfirmarVoz, PartesDaNarracao } from "./Narracao";
 import { MetricasDoVideoPublicado } from "./Metricas";
 import { PacoteDePublicacao } from "./Pacote";
+import { QuadrosDaRevisao } from "./QuadrosDaRevisao";
 import { PlacarDoCanal } from "./Placar";
 import { ApagarDoPainel } from "./Apagar";
 import { BuscaDoDia, SeloDoDia } from "./BuscaDoDia";
@@ -505,13 +506,17 @@ function VideoNoMonitor({ video }: { video: Video }) {
       {aba === "material" ? <MaterialDoVideo video={video} /> : aba === "decupagem" ? <DecupagemDoVideo video={video} /> : aba === "roteiro" ? <TextoDoVideo key="roteiro" video={video} qual="roteiro" /> : aba === "original" ? <TextoDoVideo key="original" video={video} qual="original" /> : aba === "narracao" ? <PartesDaNarracao video={video} /> :
        aba === "video" ? <PlayerDoVideo video={video} /> : aba === "pacote" ? <PacoteDePublicacao video={video} /> :
        aba === "metricas" ? <MetricasDoVideoPublicado video={video} /> : quadros.length ? (
-        <div className="area-corpo quadros">
-          {quadros.map((q) => (
-            <figure key={q}>
-              <img src={urlDeMidia(`/api/videos/${video.id}/quadros/${encodeURIComponent(q)}`)} alt={`Quadro ${q}`} loading="lazy" />
-              <figcaption>{segundosDoQuadro(q)}</figcaption>
-            </figure>
-          ))}
+        <div className="area-corpo quadro-chave-corpo">
+          <div className="quadros">
+            {quadros.map((q) => (
+              <figure key={q}>
+                <img src={urlDeMidia(`/api/videos/${video.id}/quadros/${encodeURIComponent(q)}`)} alt={`Quadro ${q}`} loading="lazy" />
+                <figcaption>{segundosDoQuadro(q)}</figcaption>
+              </figure>
+            ))}
+          </div>
+          {/* tarefa 122g: todos os quadros da revisão, com os marcados e a correção só das cenas escolhidas */}
+          {!doMaterial && <QuadrosDaRevisao video={video} />}
         </div>
       ) : (
         <div className="vazio">

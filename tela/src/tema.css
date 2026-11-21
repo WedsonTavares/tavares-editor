@@ -335,6 +335,18 @@ select.entrada { appearance: auto; }
 .quadros figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .quadros img { width: 100%; max-height: calc(100vh - 330px); object-fit: contain; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--painel); }
 .quadros figcaption { color: var(--texto-2); font-size: 12px; }
+/* tarefa 122g: embaixo dos três quadros, todos os quadros da revisão, os marcados em vermelho, e a correção das cenas */
+.quadro-chave-corpo { display: grid; gap: 16px; align-content: start; }
+.revisao-quadros { display: grid; gap: 10px; border-top: 1px solid var(--borda); padding-top: 12px; }
+.revisao-topo { display: flex; align-items: center; gap: 10px; }
+.revisao-problemas { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 12px; color: var(--texto-2); }
+.quadros-revisao { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.quadros-revisao img { max-height: 320px; }
+.quadros-revisao figure.marcado img { border: 2px solid var(--erro); }
+.quadros-revisao figcaption { display: grid; gap: 3px; justify-items: center; text-align: center; }
+.escolher-cena { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.corrigir-cenas { display: grid; gap: 8px; }
+.corrigir-cenas .dica, .corrigir-cenas .erro-texto { margin: 0; }
 
 /* ------------------------------------------------------------ tarefa 08: narração, vídeo e andamento */
 .partes { display: grid; gap: 8px; align-content: start; }

@@ -109,15 +109,17 @@ def test_cada_linha_tem_o_tempo_dela_com_a_pausa_do_molde():
 
     assert [cid for cid, _fala, _s in tempos] == ["S01", "S02", "S03", "S04"]
     pergunta, data = tempos[0][2], tempos[2][2]
-    assert pergunta == pytest.approx(tempo_de_fala.silabas(tempos[0][1]) * tempo_de_fala.SEGUNDOS_POR_SILABA + 0.6)
-    assert data == pytest.approx(tempo_de_fala.silabas(tempos[2][1]) * tempo_de_fala.SEGUNDOS_POR_SILABA + 0.85)
+    from servidor.projeto_mapa import PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA
+    assert pergunta == pytest.approx(tempo_de_fala.silabas(tempos[0][1]) * tempo_de_fala.SEGUNDOS_POR_SILABA + PAUSA_DEPOIS_DA_PERGUNTA)
+    assert data == pytest.approx(tempo_de_fala.silabas(tempos[2][1]) * tempo_de_fala.SEGUNDOS_POR_SILABA + PAUSA_DEPOIS_DA_DATA)
 
 
 def test_o_projeto_da_narracao_tem_as_frases_as_pausas_a_voz_e_a_pronuncia():
     projeto = narracao_antes.projeto_da_narracao(ROTEIRO, VOZ, {"titulo": "Noruega", "historia": True})
 
     assert [(c["id"], c["fala"]) for c in projeto["cenas"]] == narracao_antes.falas(ROTEIRO)
-    assert projeto["cenas"][0]["pausa_depois"] == 0.6 and projeto["cenas"][2]["pausa_depois"] == 0.85
+    from servidor.projeto_mapa import PAUSA_DEPOIS_DA_DATA, PAUSA_DEPOIS_DA_PERGUNTA
+    assert projeto["cenas"][0]["pausa_depois"] == PAUSA_DEPOIS_DA_PERGUNTA and projeto["cenas"][2]["pausa_depois"] == PAUSA_DEPOIS_DA_DATA
     assert projeto["voz"] == VOZ and projeto["pronuncia"]["Blücher"] == "Blíkher" and projeto["historia"] is True
 
 
