@@ -123,7 +123,7 @@ def test_o_retrato_espera_a_camera_chegar(m, tmp_path):
               "elementos": [{"tipo": "ano", "ano": "1912", "nome": "A ideia", "em": ":Alfred"},
                             {"tipo": "documento", "cabecalho": "Petermanns Geographische Mitteilungen",
                              "titulo": "Die Entstehung der Kontinente", "data": "1912", "pos": {"x": 760, "y": 900},
-                             "em": ":Wegener"}]}]
+                             "em": ":dizer"}]}]  # como o retrato do vídeo 20, umas palavras depois do começo
     v = video(m, tmp_path, cenas, "retrato")
 
     retrato = next(e for e in v.elems if e.s["tipo"] == "documento")  # o cartão preso na tela, como o retrato
@@ -131,6 +131,23 @@ def test_o_retrato_espera_a_camera_chegar(m, tmp_path):
         "S02" in v.globos and v.globos["S02"]["t0"] + v.globos["S02"]["dur"] <= retrato.t0 + 1e-6)
     assert v.preso_na_tela(next(e for e in v.elems if e.s["tipo"] == "ano"))
     assert not v.preso_na_tela(retrato)
+
+
+def test_no_modo_historia_a_camera_so_sai_quando_a_voz_termina_a_frase(m, tmp_path):
+    """22/11, o vídeo 20 remontado (o Wedson: "a partir do 0:50 fica tudo mal colocado, frases cortadas"): o globo para a
+    S15 saía 1 s antes de a voz terminar "a última peça a sair", com o som da viagem por cima do fim da frase. No modo
+    história (o Lupa no Mapa), a câmera espera a frase da cena anterior terminar."""
+    cenas = [{"id": "S01", "texto": "Ela se soltou, a última peça a sair do encaixe.", "camera": [2.0, -6.0, 0.95],
+              "elementos": [{"tipo": "anel", "pos": [4.6, 4.4], "em": ":soltou"}]},
+             {"id": "S02", "texto": "Alfred Wegener usou esse encaixe para dizer que os continentes andam.",
+              "camera": [-30.0, -6.0, 1.0], "globo": {},
+              "elementos": [{"tipo": "contorno", "pais": "Brasil", "em": ":Wegener", "dur": 1.0}]}]
+    v = video(m, tmp_path, cenas, "fim_da_frase")
+
+    fim_da_fala = v.L.palavras["S01"][-1][2]
+    g = v.globos["S02"]
+    assert g["t0"] >= fim_da_fala - 1e-6  # a câmera sai depois de a voz terminar
+    assert g["dur"] >= m.GLOBO_MINIMO_S - 1e-6
 
 
 def test_o_painel_do_ano_na_primeira_palavra_nao_espreme_a_viagem(m, tmp_path):

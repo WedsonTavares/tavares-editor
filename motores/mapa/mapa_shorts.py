@@ -5191,8 +5191,15 @@ class Video:
             if not mov:
                 continue
             inicio, dur = L.inicio[cid], mov['dur']
-            primeira = min((e.t0 for e in self.elems if e.cena == cid and not self.preso_na_tela(e)),
-                           default=L.fim_cena(cid))
+            if self.historia:  # 22/11: no modo história, o lugar inteiro (a cena curta sem desenho não espreme a viagem)
+                lugar = {cid} | set(ordem[i + 1:next((j for j in range(i + 1, len(ordem))
+                                                      if self.proj['cenas'][j].get('camera')
+                                                      or self.proj['cenas'][j].get('globo') not in (None, False)), len(ordem))])
+                primeira = min((e.t0 for e in self.elems if e.cena in lugar and not self.preso_na_tela(e)),
+                               default=self.fim_do_lugar(i))
+            else:
+                primeira = min((e.t0 for e in self.elems if e.cena == cid and not self.preso_na_tela(e)),
+                               default=L.fim_cena(cid))
             if inicio + dur <= primeira - FOLGA_S:  # já chega antes da informação
                 livre_desde = inicio + dur
                 continue
@@ -5200,6 +5207,10 @@ class Video:
             visto = max((self.revelado_ate(e) for e in self.elems if e.cena == anterior and not self.preso_na_tela(e)),
                         default=L.inicio[anterior])
             cedo = min(inicio, max(inicio - ADIANTA_S, visto + SEGURA_S, livre_desde + SEGURA_S, L.inicio[anterior]))
+            if self.historia and L.palavras.get(anterior):
+                # 22/11, o vídeo 20 remontado (o Wedson: "a partir do 0:50 fica tudo mal colocado, frases cortadas"): no
+                # modo história, a câmera e o som da viagem esperam a voz terminar a frase da cena anterior
+                cedo = max(cedo, min(inicio, L.palavras[anterior][-1][2]))
             sai = max(cedo, min(inicio, primeira - FOLGA_S - dur))
             minimo = GLOBO_MINIMO_S if g else minimo_da_viagem(distancia_no_mapa(self.cams[i - 1], self.cams[i]))
             curta = max(min(dur, minimo), min(dur, primeira - FOLGA_S - sai))
