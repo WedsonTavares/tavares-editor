@@ -11,7 +11,7 @@ from tests.motores.conftest import MOTOR_MAPA, RAIZ, VOZ
 # tarefa 96, o último commit antes do 3.0 (fa5f332), até a tarefa 122 (21/11): o Atlas 2.0 mudou de propósito (a câmera que
 # afasta de verdade nas trocas de lugar, pedido do Wedson no vídeo 20 do Lupa no Mapa); os outros visuais saem iguais aos de
 # fa5f332. É o que os Shorts desenham hoje.
-REFERENCIA = "f08d005"
+REFERENCIA = "8b1e717"  # 21/11: o voo afasta na medida da distância (o vídeo 20 refeito)
 
 FALA_1 = "Roma dominava o Mediterrâneo inteiro, e os navios levavam trigo do Egito até o porto de Óstia."
 FALA_2 = "Do outro lado do mundo, no Brasil, ninguém sabia que Roma existia, e a mata cobria quase tudo."
