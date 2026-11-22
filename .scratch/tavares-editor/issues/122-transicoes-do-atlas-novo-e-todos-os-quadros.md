@@ -28,7 +28,8 @@ Pedido do Wedson (21/11), sobre o vídeo 20 do Lupa no Mapa (a Pangeia): "o glob
 - [x] **122f.** A revisão guarda cada quadro solto (cena, segundo, marcado), e a rota entrega os quadros com os problemas de cada um.
 - [x] **122g.** A aba Quadro-chave mostra todos os quadros, com os marcados em vermelho e o texto do problema; nos vídeos de antes, as folhas.
 - [x] **122i.** "Corrigir as cenas marcadas" (pedido do Wedson: "refaço apenas ele"; "coloque regras [...] para não mudar o resultado lá, apenas corrigir erros"): o Claude recebe só as cenas escolhidas; a trava refaz o projeto a partir do de antes com só elas, sem o id, a fala, o texto e a pausa; sem a revisão da IA nas outras; se não servir, o projeto e os quadros voltam como estavam. A narração feita fica; o que vem depois espera.
-- [ ] **122h.** A referência dos quadros de controle (o Atlas 2.0 muda de propósito), a suíte, o commit e o push.
+- [x] **122h.** A referência dos quadros de controle (o Atlas 2.0 muda de propósito), a suíte, o commit e o push. Na suíte de 21/11, `test_banco_de_assets.py::test_a_montagem_do_meu_material_guarda_fotos_e_musicas_com_licenca_propria` falhou e passou sozinho, alternando (3 de 6 também no commit de antes da tarefa 122): é instável de antes, sem relação com esta tarefa (lê o banco antes de a montagem terminar de gravar).
+- [x] **122j.** A revisão acusa o destaque do mapa que fica demais (pedido do Wedson: "deixar o claude mais eficiente na precisão"; perguntado se mais regras ajudariam, a resposta foi medir em vez de escrever regra): no Atlas 2.0, a linha, a área, o anel e o país pintado que atravessam 3 cenas ou mais e ficam 12 s ou mais na tela, sem "fica". Nos projetos reais: o vídeo 17 acusa a linha amarela de 20 s (S18 a S23, a do 1:27), outra linha de 20 s e o país pintado de 32 s; o vídeo 20 acusaria a linha do rasgo (S10 a S14), que ali é de propósito, e a mensagem deixa a IA manter. Só o aviso: o desenho não muda.
 
 ## Comments
 

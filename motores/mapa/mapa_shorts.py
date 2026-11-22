@@ -6332,6 +6332,9 @@ VISIVEL_MINIMO = 0.6   # o que mostra menos que isso da própria caixa saiu da t
 MARGEM_DA_BORDA = 6    # px
 REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
 CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
+# tarefa 122j: o destaque do mapa que atravessa CENAS_DEMAIS cenas e fica isso na tela (as cenas da frase cortada são curtas)
+DESTAQUES_DO_MAPA = ('linha', 'area', 'anel', 'pintar')
+DESTAQUE_DEMAIS_S = 12.0
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
 # Tarefa 116e (15/11, o Chile: "as informações acontecendo na tela junto com a legenda, não gostei"): no Atlas novo, como
 # no Isso Virou História, é um painel por vez (além da legenda e do ano), e o título fica sozinho na tela
@@ -6363,7 +6366,7 @@ def nome_do_elemento(e):
              'foto': 'a foto', 'esquema': 'o esquema', 'pintar': 'o país pintado', 'etiqueta': 'a etiqueta', 'figurinha': 'a figurinha', 'retrato': 'o retrato',
              'contador': 'o contador', 'selo': 'o selo', 'contorno': 'o contorno', 'carimbo': 'o carimbo',
              'miniatura': 'a miniatura', 'anel': 'o anel', 'ano': 'a linha do tempo',
-             'documento': 'o documento'}  # tarefas 89, 115d e 115f
+             'documento': 'o documento', 'linha': 'a linha', 'area': 'a área'}  # tarefas 89, 115d, 115f e 122j
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
 
 def _inter(a, b):
@@ -6578,6 +6581,21 @@ def revisar(proj, pasta):
                 anotar(('demais', id(e)), 'fica_demais', e.cena, e.t0,
                        f'{nome_do_elemento(e)} {"ficam" if e.s["tipo"] == "barras" else "fica"} na tela por {n} cenas ({e.cena} a {ultima}). Tire quando o assunto '
                        f'mudar, com "ate" na palavra certa.')
+    # tarefa 122j (21/11, pedido do Wedson: "deixar o claude mais eficiente na precisão"; no vídeo 17 do Lupa no Mapa a linha
+    # amarela ficou 20 s na tela e o verde do Cerrado atravessou a resposta e o fecho): no Atlas 2.0, o destaque do mapa
+    # que atravessa as cenas sem sair também volta para a IA. O "fica" (a cor de cada lado da história) fica de fora.
+    if video.tema == 'atlas2':
+        for e in video.elems:
+            if e.s['tipo'] not in DESTAQUES_DO_MAPA or e.s.get('fica') or e.t0 is None or e.t1 is None:
+                continue
+            fim = min(e.t1, linha.total)
+            cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < fim - Elemento.MOSTRA]
+            n = len(set(cenas) | {e.cena})
+            if n >= CENAS_DEMAIS and fim - e.t0 >= DESTAQUE_DEMAIS_S:
+                anotar(('demais_no_mapa', id(e)), 'fica_demais', e.cena, e.t0,
+                       f'{nome_do_elemento(e)} fica no mapa por {fim - e.t0:.0f} s, por {n} cenas ({e.cena} a '
+                       f'{(cenas or [e.cena])[-1]}). Tire com "ate" na fala em que a história muda de lugar ou de assunto; '
+                       'se a fala dessas cenas ainda trata dele, deixe como está.')
     # abertura e fechamento (pedido do Wedson): o gancho na tela nos primeiros segundos; o fim limpo e com algo da última cena
     t, gancho = 0.0, False
     while t <= min(ABERTURA_S, linha.total) and not gancho:
