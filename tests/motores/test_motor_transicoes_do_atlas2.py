@@ -86,6 +86,53 @@ def test_a_camera_no_zoom_minimo_tambem_afasta_ate_no_maximo_a_terra_inteira(m, 
         assert zooms[0] == pytest.approx(0.95, abs=0.02) and zooms[-1] == pytest.approx(0.95, abs=0.02)  # sem pulo
 
 
+def test_o_voo_afasta_so_o_bastante_para_a_origem_e_o_destino_caberem(m, tmp_path):
+    """21/11, o vídeo 20 refeito: os voos de 22° a 34° iam até a Terra inteira, parada no espaço (o Wedson: "o efeito de
+    transição tá demais, reduza ele pra 50%"; "se a viagem for longa pode ir mais zoom"). Agora o voo afasta o bastante
+    para os dois lugares caberem juntos na tela, com folga: o curto afasta pouco, o longo mais, e a Terra inteira fica
+    para o globo."""
+    cenas = [{"id": "S01", "texto": "Há uns duzentos milhões de anos, a Pangeia inteira começou a se partir pelo meio.",
+              "camera": [-4.0, 6.0, 0.95]},
+             {"id": "S02", "texto": "Há uns cento e trinta milhões de anos, o rasgo chegou ao sul, entre Brasil e África.",
+              "camera": [8.0, -14.0, 0.95]},
+             {"id": "S03", "texto": "Mais tarde, o mar avançou para o sul e abriu o caminho até a ponta da América.",
+              "camera": [-30.0, -40.0, 0.95]}]
+    v = video(m, tmp_path, cenas, "na_medida")
+
+    curto, longo = v.viagens[1], v.viagens[2]
+    assert curto["afasta"] < longo["afasta"]  # a viagem mais longa afasta mais
+    for i in (1, 2):
+        sai = v.partida.get(i, v.L.inicio[v.L.ordem[i]])
+        meio = sai + v.viagens[i]["dur"] / 2
+        cam = v.camera(meio)
+        assert cam[2] < 0.8 * 0.95  # afastou
+        assert cam[2] > 1.4 * v.zoom_da_terra  # e não foi até a Terra inteira
+        caixa = v.mapa.caixa(cam)
+        for lon, lat, _z in (cenas[i - 1]["camera"], cenas[i]["camera"]):  # no meio do voo, os dois lugares na tela
+            x, y = v.mapa.para_tela(caixa, lon, lat)
+            assert 0 <= x <= m.W and 0 <= y <= m.H, (i, lon, lat, x, y)
+
+
+def test_o_retrato_espera_a_camera_chegar(m, tmp_path):
+    """21/11, o vídeo 20 refeito: o retrato do Wegener aparecia transparente por cima do globo ainda girando. O retrato, a
+    foto e o documento esperam a câmera; só o ano, o título, a faixa, o carimbo e o contador entram com ela andando."""
+    cenas = [{"id": "S01", "texto": "Os continentes se encaixam como peças de um quebra-cabeça.", "camera": [2.0, -6.0, 0.95],
+              "elementos": [{"tipo": "carimbo", "texto": "A ÚLTIMA PEÇA", "em": ":peças"}]},
+             {"id": "S02", "texto": "Alfred Wegener usou esse encaixe para dizer que os continentes andam.",
+              "camera": [-30.0, -6.0, 1.0],
+              "elementos": [{"tipo": "ano", "ano": "1912", "nome": "A ideia", "em": ":Alfred"},
+                            {"tipo": "documento", "cabecalho": "Petermanns Geographische Mitteilungen",
+                             "titulo": "Die Entstehung der Kontinente", "data": "1912", "pos": {"x": 760, "y": 900},
+                             "em": ":Wegener"}]}]
+    v = video(m, tmp_path, cenas, "retrato")
+
+    retrato = next(e for e in v.elems if e.s["tipo"] == "documento")  # o cartão preso na tela, como o retrato
+    assert fim_da_viagem(v, 1) <= retrato.t0 + 1e-6 or (
+        "S02" in v.globos and v.globos["S02"]["t0"] + v.globos["S02"]["dur"] <= retrato.t0 + 1e-6)
+    assert v.preso_na_tela(next(e for e in v.elems if e.s["tipo"] == "ano"))
+    assert not v.preso_na_tela(retrato)
+
+
 def test_o_painel_do_ano_na_primeira_palavra_nao_espreme_a_viagem(m, tmp_path):
     """A data entra na primeira palavra ("Há uns 130 milhões"): ela fica no alto da tela e pode entrar com a câmera andando.
     O que segura a câmera é a linha, presa ao mapa. O impacto no fim da cena anterior também não prende a câmera."""
@@ -116,7 +163,9 @@ def test_a_viagem_longa_nunca_vira_um_pulo(m, tmp_path):
     assert 25 < dist < m.LONGE_DO_GLOBO
     assert v.viagens[1]["dur"] >= m.minimo_da_viagem(dist) - 1e-6
     assert m.minimo_da_viagem(dist) >= 1.4 and m.minimo_da_viagem(3.0) == pytest.approx(m.VIAGEM_MINIMA_S)
-    assert v.viagens[1]["afasta"] >= 0.8
+    sai = v.partida.get(1, v.L.inicio["S02"])
+    zooms = [v.camera(sai + v.viagens[1]["dur"] * k / 20)[2] for k in range(21)]
+    assert min(zooms) < 0.85 * min(cenas[0]["camera"][2], cenas[1]["camera"][2])  # afasta, sem virar um pulo colado
 
 
 def test_o_globo_espremido_tem_pelo_menos_2_segundos(m, tmp_path):

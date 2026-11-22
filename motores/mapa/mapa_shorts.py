@@ -4904,6 +4904,15 @@ GLOBO_MINIMO_S = 2.0       # s: a viagem pelo globo encurtada
 VIAGEM_LONGA_ATE_S = 2.0   # s: o mínimo da viagem no mapa, na mais longa
 VIAGEM_LONGA_GRAUS = 15.0  # graus: daí para cima, a revisão acusa a viagem que ainda anda quando o mapa entra
 
+# 21/11, o vídeo 20 refeito (o Wedson: "o efeito de transição tá demais, reduza ele pra 50%"; "se a viagem for longa pode
+# ir mais zoom"): no Atlas 2.0, o voo afasta o bastante para a origem e o destino caberem juntos na tela, com folga, e a
+# Terra inteira fica para o globo. FOLGA_DO_VOO: a tela tem esse tanto do caminho (2,2: os dois lugares a menos da metade
+# do caminho até a borda); AFASTA_DE_PERTO: o afastamento de quem já cabe na tela (o zoom 0,95 vai a 0,68)
+FOLGA_DO_VOO = 2.2
+AFASTA_DE_PERTO = 0.4
+# o que entra com a câmera andando, porque fica na tela e não no mapa (o resto espera a câmera chegar)
+PRESOS_NA_TELA = ('ano', 'titulo', 'faixa', 'carimbo', 'contador', 'curtir', 'escurecer', 'impacto')
+
 def minimo_da_viagem(dist):
     """Tarefa 122: o mínimo da viagem no mapa encurtada, pela distância em graus (a perto, 0,7 s; a de 30°, 1,7 s)."""
     return clamp(0.5 + dist / 25.0, VIAGEM_MINIMA_S, VIAGEM_LONGA_ATE_S)
@@ -5373,6 +5382,8 @@ class Video:
                 # tarefa 122 (o vídeo 20: o Atlântico atravessado em 1,45 s, colado no mapa): sem tempo para o globo, o voo
                 # no mapa afasta pela distância (antes, herdava o "afasta 0" do plano do globo)
                 v = viagem_da_camera(ini, alvo, float(cena.get('transicao', 0.9)), True, 'transicao' in cena, sem_globo=True)
+            if self.tema == 'atlas2':
+                v['afasta'] = self.afasta_na_medida(ini, alvo)
             v['dur'] = max(0.3, min(v['dur'], (T1 - T0) * 0.8))
             self.viagens[i] = v
 
@@ -5616,10 +5627,22 @@ class Video:
         self.carimbar(q)
         return q.convert('RGB')
 
+    def afasta_na_medida(self, ini, alvo):
+        """Tarefa 122 (o vídeo 20 refeito): no Atlas 2.0, quanto o voo afasta: o bastante para a origem e o destino
+        caberem juntos na tela no meio da viagem, com FOLGA_DO_VOO, pela largura e pela altura (o caminho de lado e o de
+        cima a baixo); quem já cabe afasta AFASTA_DE_PERTO; e nunca mais que a conta antiga (até 2,5)."""
+        dist = distancia_no_mapa(ini, alvo)
+        dx = math.radians(abs(alvo[0] - ini[0]) * math.cos(math.radians((alvo[1] + ini[1]) / 2)))
+        dy = math.radians(abs(alvo[1] - ini[1]))
+        r1 = self.mapa.raio(1.0)
+        cabe = min((lado / (FOLGA_DO_VOO * d * r1) for lado, d in ((W, dx), (H, dy)) if d > 1e-6), default=float('inf'))
+        return clamp(min(ini[2], alvo[2]) / cabe - 1, min(AFASTA_DE_PERTO, dist / 30), min(2.5, dist / 12))
+
     def preso_na_tela(self, e):
-        """Tarefa 122: o que fica na tela, e não no mapa, entra sem precisar da câmera parada: os painéis, o ano, o
-        escurecer, o impacto e o que é preso em {"x", "y"} (o mesmo que aparece por cima do globo)."""
-        return e.s['tipo'] in ('ano', 'escurecer', 'impacto') or self.no_globo(e)
+        """Tarefa 122: o que fica na tela, e não no mapa, entra sem precisar da câmera parada (PRESOS_NA_TELA). 21/11 (o
+        vídeo 20 refeito: o retrato do Wegener aparecia transparente por cima do globo girando): o retrato, a foto, o
+        documento e o resto esperam a câmera chegar."""
+        return e.s['tipo'] in PRESOS_NA_TELA
 
     def no_globo(self, e):
         """O que aparece por cima do globo: os painéis e, no Atlas (tarefa 65), o que é preso na tela, não ao mapa (a
