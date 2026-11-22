@@ -75,14 +75,16 @@ def test_o_painel_numera_o_roteiro_que_veio_sem_numero():
     novo = narracao_antes.numerar(SEM_NUMERO)
 
     assert ("## Roteiro\n\nS01: O Brasil tem muitos militares.\n\nS02: A Noruega tem poucos.\n\n"
-            "S03: Em mil novecentos e quarenta,\n\nS04: o Blücher afundou.\n\n## Fontes") in novo
+            "S03: Em mil novecentos e quarenta, o Blücher afundou.\n\n## Fontes") in novo  # a data fica com a frase
     assert "## Embalagem\n\nTítulo: X" in novo and "- https://exemplo.org" in novo
     assert narracao_antes.falas(novo) == narracao_antes.falas(SEM_NUMERO)  # a mesma divisão, agora escrita
 
 
-def test_so_a_data_que_abre_a_frase_fica_sozinha_e_a_frase_entre_aspas_fica_inteira():
+def test_a_data_fica_na_frase_dela_e_a_frase_entre_aspas_fica_inteira():
     """17/11, o roteiro do vídeo 11 do Lupa no Mapa: a divisão do quadro-chave partia "trezentos e sessenta mil militares,"
-    e "cinquenta anos e eram alemães," como se fossem datas, e cortava a frase do Eriksen no meio das aspas."""
+    e "cinquenta anos e eram alemães," como se fossem datas, e cortava a frase do Eriksen no meio das aspas. 22/11, o vídeo
+    20 (a Pangeia): a data sozinha ("Há uns cem milhões de anos,") era narrada com o tom de fim de frase e uma pausa
+    longa; o Wedson escolheu a data na mesma linha da frase."""
     falas = ["O Brasil tem uns trezentos e sessenta mil militares, mais de dez vezes os da Noruega.",
              "Os canhões dele tinham quase cinquenta anos e eram alemães, da Krupp.",
              'Ele disse: "Ou eu ganho uma medalha, ou vou à corte marcial. Fogo!"',
@@ -92,7 +94,12 @@ def test_so_a_data_que_abre_a_frase_fica_sozinha_e_a_frase_entre_aspas_fica_inte
         "O Brasil tem uns trezentos e sessenta mil militares, mais de dez vezes os da Noruega.",
         "Os canhões dele tinham quase cinquenta anos e eram alemães, da Krupp.",
         'Ele disse: "Ou eu ganho uma medalha, ou vou à corte marcial. Fogo!"',
-        "Em mil novecentos e quarenta e cinco,", "o rei voltou.", "Dois meses depois, a Noruega caiu."]
+        "Em mil novecentos e quarenta e cinco, o rei voltou.", "Dois meses depois, a Noruega caiu."]
+
+
+def test_o_pedido_do_roteiro_poe_a_data_na_mesma_linha_da_frase():
+    regra = narracao_antes.NUMERACAO_DO_ROTEIRO
+    assert "na mesma linha da frase dela" in regra and "numa linha só dela, terminando em vírgula" not in regra
 
 
 def test_o_numero_que_pulou_e_refeito_na_ordem():

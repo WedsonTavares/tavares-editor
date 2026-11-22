@@ -29,8 +29,10 @@ NUMERACAO_DO_ROTEIRO = """
   cena na frente e uma linha em branco entre elas ("S01: Se o Brasil invadisse a Noruega, quem lutaria por ela?",
   depois "S02: ...").
   - Divida onde a voz respira, no molde: a pergunta termina a linha; a resposta curta fica numa linha só dela; o "Mas"
-    começa linha; a data que abre uma virada fica numa linha só dela, terminando em vírgula ("S07: Em mil novecentos e
-    quarenta,"), com a frase na linha seguinte. O painel põe a pausa entre as linhas por essas mesmas regras.
+    começa linha; a data que abre uma virada fica na mesma linha da frase dela ("S07: Em mil novecentos e quarenta, a
+    França caiu."). A voz narra cada linha sozinha: a data numa linha só sairia com o tom de fim de frase, e a frase
+    pareceria cortada; na mesma linha, a voz faz a pausa na vírgula. O painel põe a pausa entre as linhas por essas
+    mesmas regras.
   - Cada linha diz uma coisa que dá para mostrar naquele instante: ela é a cena.
   - Os números seguem em ordem, sem pular: S01, S02, S03...
   - Os nomes que a voz pode ler errado (estrangeiros, siglas) vão numa seção "## Pronúncia", depois do roteiro, um por
@@ -52,15 +54,13 @@ CENAS_PRONTAS = (
     "(\"em\": \"S05:Mercator\"), e não num segundo fixo: a montagem liga tudo à voz.")
 
 
-# a data que abre a frase começa pelo tempo ("Em mil novecentos e quarenta,"); "O Brasil tem uns trezentos e sessenta mil
-# militares," e "tinham quase cinquenta anos e eram alemães," não são data (17/11, o roteiro do vídeo 11 do Lupa no Mapa)
-_ABRE_COM_TEMPO = re.compile(r"^(?:em|no|na|nos|nas|desde|até|ate|há|ha)\b", re.IGNORECASE)
 _ASPAS = re.compile(r"[\"“”]")
 
 
 def trechos_da_voz(textos: list[str]) -> list[str]:
-    """As falas divididas como a voz lê: uma frase por trecho (a frase entre aspas fica inteira) e a data que abre a frase
-    num trecho só dela. É a divisão que o painel usa quando o roteiro vem sem número."""
+    """As falas divididas como a voz lê: uma frase por trecho (a frase entre aspas fica inteira). É a divisão que o
+    painel usa quando o roteiro vem sem número. 22/11 (o vídeo 20 do Lupa no Mapa: a data sozinha, "Há uns cem milhões de
+    anos,", saía com o tom de fim de frase; escolha do Wedson): a data que abre a frase fica com ela."""
     saida = []
     for texto in textos:
         frases, juntando = [], ""
@@ -71,9 +71,7 @@ def trechos_da_voz(textos: list[str]) -> list[str]:
                 juntando = ""
         if juntando:
             frases.append(juntando)
-        for frase in frases:
-            data = tempo_de_fala._DATA_NO_COMECO.match(frase)
-            saida.extend([data.group(1), data.group(2)] if data and _ABRE_COM_TEMPO.match(frase) else [frase])
+        saida.extend(frases)
     return [t for t in saida if t]
 
 
