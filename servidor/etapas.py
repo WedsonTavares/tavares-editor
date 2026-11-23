@@ -163,14 +163,20 @@ def limite_do_short(video: dict) -> tuple[int, str]:
 def limite_da_fala(video: dict) -> str:
     """Tarefa 117b (15/11, pedido do Wedson: "não limitar essas palavras, e sim o tempo [...] porém as palavras não ficar
     tão regrada"): como o pedido do roteiro diz o limite do Short. No Atlas novo, em tempo (servidor/tempo_de_fala.py);
-    nos outros visuais, em palavras, como antes."""
+    nos outros visuais, em palavras, como antes. 22/11 (pedido do Wedson: "a história pode acabar se ele decidir que fica
+    melhor assim, claro com regras [...] o tempo limite é aquele mas não é obrigado a usar tudo"): no Atlas novo, o limite é
+    o teto, e não a meta."""
     palavras, nome = limite_do_short(video)
     if not em_modo_historia(video):
         return f"no máximo {nome}, ou seja, até {palavras} palavras de fala (o limite é do canal)"
     return (f"no máximo {nome}, medido em tempo: o painel mede a fala pelas sílabas, na velocidade da voz do canal, e soma "
             "as pausas do molde, então não há conta fixa de palavras (a data por extenso tem palavras curtas; o nome "
-            "comprido pesa mais). Os Shorts do Isso Virou História têm de 230 a 250 palavras, em 82 a 105 segundos. Use "
-            "quase todo o tempo, sem passar; se passar, o painel pede o corte em segundos")
+            "comprido pesa mais). Esse é o teto, e você não precisa usar todo o tempo: a história acaba quando está contada. "
+            "Use o tempo que ela pede, de uns 60 segundos até o teto. Antes de fechar o roteiro, confira: a pergunta do "
+            "título foi respondida com o fato que a explica? Cada passo do meio faz a história andar? A fala que só repete, "
+            "enfeita ou estica sai; o gancho, a virada e o fecho nunca saem para encurtar, e o que explica a resposta "
+            "também não. Não encha para chegar perto do teto: o que vale é o vídeo bom de ver até o fim. Se passar do teto, "
+            "o painel pede o corte em segundos")
 
 
 # Tarefa 116j (15/11, pedido do Wedson: "procure mais vestígios aí dos vídeos mais antigos que a gente fazia para não
@@ -275,7 +281,8 @@ RITMO_DO_ATLAS2 = """
 RITMO_DA_HISTORIA = """
 - Este canal está no modo história: o roteiro segue o molde do Isso Virou História, o modelo do canal (medido nos 7
   Shorts deles). Por cima do que vem antes, a história tem quatro partes, e cada uma tem a sua regra. O tom é de
-  documentário sério: sem gíria, sem piada e sem meme; a graça vem do fato. Use quase todo o tempo do Short.
+  documentário sério: sem gíria, sem piada e sem meme; a graça vem do fato. O tempo é o que a história pede, até o teto
+  do canal (a regra da duração, acima).
   - O gancho (as duas primeiras falas): a primeira é a pergunta do título, inteira (ela entra escrita na tela, palavra
     por palavra); a segunda já traz o fato concreto que deixa a pergunta estranha, com nome, lugar ou número ("Hitler
     queria muito a Espanha."; "Nos mapas de voo, a Ásia está cheia de aviões. Menos aqui, o planalto tibetano."). Nada

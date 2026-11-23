@@ -172,6 +172,18 @@ def test_no_modo_historia_o_limite_e_o_tempo_e_nao_as_palavras():
                                                                   "palavras de fala (o limite é do canal)")
 
 
+def test_o_limite_e_o_teto_e_a_historia_acaba_quando_fica_melhor():
+    """22/11, pedido do Wedson: "a história pode acabar se ele decidir que fica melhor assim, claro com regras pra ele não
+    fazer besteira [...] o tempo limite é aquele mas não é obrigado a usar tudo". Nos Shorts do Lupa, os dois mais vistos
+    têm 75 s e os de 100 s ou mais, os menos vistos; o pedido mandava usar quase todo o tempo."""
+    from servidor.etapas import RITMO_DA_HISTORIA, limite_da_fala
+    pedido = limite_da_fala({"duracao_short": 100, "tema_mapa": "atlas2", "estilo": "mapa"})
+
+    assert "quase todo o tempo" not in pedido and "quase todo o tempo" not in RITMO_DA_HISTORIA
+    assert "não precisa usar todo o tempo" in pedido and "60 segundos" in pedido  # o teto, com um piso para não sair raso
+    assert "o gancho, a virada" in pedido  # o que nunca sai para encurtar
+
+
 def test_o_painel_confere_a_linha_do_tempo_e_o_documento(tmp_path):
     from servidor.projeto_mapa import ProjetoInvalido
     arquivo = tmp_path / "projeto.json"
