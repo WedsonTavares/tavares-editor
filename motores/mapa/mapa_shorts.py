@@ -6343,7 +6343,7 @@ VISIVEL_MINIMO = 0.6   # o que mostra menos que isso da própria caixa saiu da t
 MARGEM_DA_BORDA = 6    # px
 REGUA_MINIMA = 120     # px numa tela de 1080: régua menor não se lê
 CENAS_DEMAIS = 3       # painel que fica por tantas cenas enquanto a história anda
-# tarefa 122j: o destaque do mapa que atravessa CENAS_DEMAIS cenas e fica isso na tela (as cenas da frase cortada são curtas)
+# tarefa 122j: o destaque do mapa que atravessa CENAS_DEMAIS cenas e fica isso na tela vira pergunta para a IA
 DESTAQUES_DO_MAPA = ('linha', 'area', 'anel', 'pintar')
 DESTAQUE_DEMAIS_S = 12.0
 PAINEIS_DEMAIS = 3     # tantos painéis ao mesmo tempo é tela lotada
@@ -6379,6 +6379,14 @@ def nome_do_elemento(e):
              'miniatura': 'a miniatura', 'anel': 'o anel', 'ano': 'a linha do tempo',
              'documento': 'o documento', 'linha': 'a linha', 'area': 'a área'}  # tarefas 89, 115d, 115f e 122j
     return f"{nomes.get(s['tipo'], s['tipo'])} '{rot}' ({e.cena})" if rot else f"{nomes.get(s['tipo'], s['tipo'])} ({e.cena})"
+
+def lugares_do_destaque(e):
+    """O nome do que o destaque pinta (o estado ou o país), para a IA saber de qual a pergunta fala: ", Acre"."""
+    s = e.s
+    nomes = [n for n in [s.get('estado'), *(s.get('estados') or [])] if n] or [n for n in [s.get('pais'), *(s.get('paises') or [])] if n]
+    if not nomes:
+        return ''
+    return ', ' + ', '.join(nomes[:3]) + (f' e mais {len(nomes) - 3}' if len(nomes) > 3 else '') + ','
 
 def _inter(a, b):
     w = min(a[2], b[2]) - max(a[0], b[0]); h = min(a[3], b[3]) - max(a[1], b[1])
@@ -6472,7 +6480,9 @@ def checar_instante(video, t):
                 achados.append((('legenda', id(a)), 'legenda', a.cena,
                                 f'{nome_do_elemento(a)} cobre a legenda (a faixa de y 1330 a 1550 é dela).', [ba, lb], None))
         visivel = _inter(ba, TELA) / _area(ba)
-        if visivel < VISIVEL_MINIMO:
+        # 23/11 (o vídeo 14 do Lupa no Mapa): o botão de curtir deslizando para fora, depois da hora dele, não é erro
+        saindo = getattr(video, 'historia', False) and a.s['tipo'] == 'curtir' and t > a.t1
+        if visivel < VISIVEL_MINIMO and not saindo:
             achados.append((('fora', id(a)), 'fora_da_tela', a.cena,
                             f'{nome_do_elemento(a)} está fora do enquadramento da câmera nesta cena.' if visivel <= 0.01 else
                             f'{nome_do_elemento(a)} sai da tela (só {int(visivel * 100)}% aparece).', [ba], None))
@@ -6562,17 +6572,17 @@ def revisar(proj, pasta):
         shutil.rmtree(destino, ignore_errors=True)
     os.makedirs(destino, exist_ok=True)
     problemas = {}
-    def anotar(chave, tipo, cena, t, texto, nomes=None):
+    def anotar(chave, tipo, cena, t, texto, nomes=None, instante=False):
         p = problemas.get(chave)
-        if p is None:
+        if p is None:  # "instante" (23/11): só vale no tempo em que foi medido; sem ele, vale para a cena
             p = problemas[chave] = {'tipo': tipo, 'cena': cena, 'de': round(t, 1), 'ate': round(t, 1), 'texto': texto,
-                                    '_nomes': {}}
+                                    'instante': instante, '_nomes': {}}
         p['ate'] = round(t, 1)
         p['_nomes'].update(nomes or {})
     t = 0.0
     while t < linha.total:
         for chave, tipo, cena, texto, _caixas, nomes in checar_instante(video, t):
-            anotar(chave, tipo, cena, t, texto, nomes)
+            anotar(chave, tipo, cena, t, texto, nomes, instante=True)
         t += PASSO_DA_MEDIDA
     for e in video.elems:
         if e.s['tipo'] in PAINEIS and e.s['tipo'] != 'curtir':
@@ -6592,21 +6602,23 @@ def revisar(proj, pasta):
                 anotar(('demais', id(e)), 'fica_demais', e.cena, e.t0,
                        f'{nome_do_elemento(e)} {"ficam" if e.s["tipo"] == "barras" else "fica"} na tela por {n} cenas ({e.cena} a {ultima}). Tire quando o assunto '
                        f'mudar, com "ate" na palavra certa.')
-    # tarefa 122j (21/11, pedido do Wedson: "deixar o claude mais eficiente na precisão"; no vídeo 17 do Lupa no Mapa a linha
-    # amarela ficou 20 s na tela e o verde do Cerrado atravessou a resposta e o fecho): no Atlas 2.0, o destaque do mapa
-    # que atravessa as cenas sem sair também volta para a IA. O "fica" (a cor de cada lado da história) fica de fora.
+    # tarefa 122j, refeita em 23/11 (o vídeo 14 do Lupa no Mapa: 8 avisos, e nenhum era erro; o Wedson: "não quero que os
+    # quadros que sejam certos cheguem com erros"): o tempo e as cenas não dizem se o destaque do mapa ficou demais (a linha
+    # errada do vídeo 17 e a certa do 20 têm 20 s e 5 cenas cada). No Atlas 2.0, vira pergunta para a IA, que lê a fala: não
+    # é problema, não marca quadro, e o que fica o vídeo inteiro ("fica") entra também
+    perguntas = []
     if video.tema == 'atlas2':
         for e in video.elems:
-            if e.s['tipo'] not in DESTAQUES_DO_MAPA or e.s.get('fica') or e.t0 is None or e.t1 is None:
+            if e.s['tipo'] not in DESTAQUES_DO_MAPA or e.t0 is None or e.t1 is None:
                 continue
             fim = min(e.t1, linha.total)
             cenas = [c for c in linha.ordem if e.t0 - 0.05 <= linha.inicio[c] < fim - Elemento.MOSTRA]
             n = len(set(cenas) | {e.cena})
             if n >= CENAS_DEMAIS and fim - e.t0 >= DESTAQUE_DEMAIS_S:
-                anotar(('demais_no_mapa', id(e)), 'fica_demais', e.cena, e.t0,
-                       f'{nome_do_elemento(e)} fica no mapa por {fim - e.t0:.0f} s, por {n} cenas ({e.cena} a '
-                       f'{(cenas or [e.cena])[-1]}). Tire com "ate" na fala em que a história muda de lugar ou de assunto; '
-                       'se a fala dessas cenas ainda trata dele, deixe como está.')
+                ate = 'até o fim do vídeo' if fim >= linha.total - 0.05 else f'até a {(cenas or [e.cena])[-1]}'
+                perguntas.append({'cena': e.cena, 'de': round(e.t0, 1), 'ate': round(fim, 1),
+                                  'texto': f'{nome_do_elemento(e)}{lugares_do_destaque(e)} fica no mapa por '
+                                           f'{fim - e.t0:.0f} s, da {e.cena} {ate} ({n} cenas).'})
     # abertura e fechamento (pedido do Wedson): o gancho na tela nos primeiros segundos; o fim limpo e com algo da última cena
     t, gancho = 0.0, False
     while t <= min(ABERTURA_S, linha.total) and not gancho:
@@ -6720,7 +6732,8 @@ def revisar(proj, pasta):
             anotar(('viagem', cid), 'viagem_andando', cid, e.t0,
                    f'A câmera viaja {dist:.0f}° até a cena {cid} e ainda está andando quando {nome_do_elemento(e)} entra '
                    f'({chega - e.t0:.1f} s antes de ela chegar). Ponha o "em" dele uma ou duas palavras depois: a viagem '
-                   f'longa precisa de uns {precisa:.1f} s sem informação nova no mapa para afastar e chegar.')
+                   f'longa precisa de uns {precisa:.1f} s sem informação nova no mapa para afastar e chegar.', instante=True)
+            problemas[('viagem', cid)]['ate'] = round(chega, 1)  # 23/11: depois que a câmera chega, o quadro está certo
     # folhas de contato: cada cena no meio e perto do fim, com o que a conferência acusa marcado em vermelho
     momentos = []
     for cid in linha.ordem:
@@ -6767,7 +6780,7 @@ def revisar(proj, pasta):
             p['texto'] = p['texto'].replace('{nomes}', ', '.join(nomes[:-1]) + ' e ' + nomes[-1] if len(nomes) > 1 else nomes[0])
     lista = sorted(problemas.values(), key=lambda p: (p['de'], p['cena']))
     json.dump({'duracao': round(linha.total, 1), 'cenas': len(linha.ordem), 'folhas': folhas, 'quadros': soltos,
-               'problemas': lista},
+               'problemas': lista, 'perguntas': perguntas},
               open(os.path.join(destino, 'relatorio.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     progresso('quadros', feito=len(momentos), total=len(momentos))
     progresso('pronto', arquivo=destino, problemas=len(lista), folhas=len(folhas))

@@ -93,6 +93,36 @@ def test_revisao_que_nao_muda_nada_nao_roda_de_novo(tmp_path):
         assert PROBLEMA["texto"] in quadro["mensagem"]
 
 
+PERGUNTA = {"cena": "S01", "de": 0.0, "ate": 15.1, "texto": "o país pintado (S01), Acre, fica no mapa por 15 s."}
+
+
+def test_a_pergunta_do_destaque_vai_so_para_a_ia(tmp_path):
+    """23/11, o vídeo 14 do Lupa no Mapa: a medida do destaque que fica demais chegava como erro em quadro certo. Agora a IA
+    recebe como pergunta; sem problema medido, não há segunda rodada nem aviso na aprovação."""
+    motor = MotorFalso(perguntas_do_desenho=[PERGUNTA])
+    app, claude, _ = painel_do_mapa(tmp_path, motor=motor)
+    claude.revisoes = ["corrige"]
+    with cliente(app) as c:
+        quadro = esperar(c, ate_o_quadro_chave(c, tmp_path), 7, "esperando_aprovacao")
+
+        assert len(claude.revisoes_feitas) == 1  # a pergunta sozinha não pede a segunda rodada
+        pedido = claude.revisoes_feitas[0].texto
+        assert PERGUNTA["texto"] in pedido and "não são erros" in pedido and "deixe como está" in pedido
+        assert PERGUNTA["texto"] not in (quadro["mensagem"] or "")  # e não chega para você
+
+
+def test_a_pergunta_nao_se_repete_na_segunda_rodada(tmp_path):
+    motor = MotorFalso(problemas_do_desenho=[[PROBLEMA], [PROBLEMA], []], perguntas_do_desenho=[PERGUNTA])
+    app, claude, _ = painel_do_mapa(tmp_path, motor=motor)
+    claude.revisoes = ["corrige", "nada"]
+    with cliente(app) as c:
+        esperar(c, ate_o_quadro_chave(c, tmp_path), 7, "esperando_aprovacao")
+
+        assert len(claude.revisoes_feitas) == 2
+        assert PERGUNTA["texto"] in claude.revisoes_feitas[0].texto
+        assert PERGUNTA["texto"] not in claude.revisoes_feitas[1].texto
+
+
 def test_revisao_que_estraga_o_projeto_falha_com_o_erro(tmp_path):
     app, claude, _ = painel_do_mapa(tmp_path)
     claude.revisoes = ["estraga"]

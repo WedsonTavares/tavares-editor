@@ -42,6 +42,11 @@ REFERENCIA_DA_EDICAO = Path(__file__).resolve().parents[1] / "motores" / "edicao
 INSTANTES_DO_QUADRO_CHAVE = "10%,50%,90%"  # começo, meio e fim
 RODADAS_DE_REVISAO = 2     # tarefa 33: quantas vezes a IA confere e corrige o desenho antes da aprovação
 PROBLEMAS_NO_PEDIDO = 40   # o resto fica no relatório, que ela pode abrir
+# 23/11 (o vídeo 14 do Lupa no Mapa; o Wedson: "não quero que os quadros que sejam certos cheguem com erros"): o destaque do
+# mapa que dura muito é pergunta para a IA, que lê a fala, e não erro
+PARA_CONFERIR = ("\n\nPara conferir, só nesta rodada (não são erros): estes destaques do mapa ficam na tela por várias cenas. "
+                 "Se a fala dessas cenas ainda trata do lugar, ou se é a cor de um lado da história, deixe como está, sem "
+                 "mexer. Tire com \"ate\" só o que continua na tela depois de a história ter saído dele:\n")
 CORRECOES_DO_PROJETO = 2   # tarefa 55: quantas vezes o projeto recusado pelo painel volta para a IA antes de a etapa falhar
 PROTOCOLO_DE_PERGUNTAS = (PEDIDOS / "_perguntas.md").read_text(encoding="utf-8")
 PROTOCOLO_NA_RETOMADA = (PEDIDOS / "_perguntas-na-retomada.md").read_text(encoding="utf-8")
@@ -3020,6 +3025,9 @@ class Etapas:
                 rodada=rodada, rodadas=RODADAS_DE_REVISAO,
                 folhas="\n".join(f"- quadro-chave/revisao/{f}" for f in relatorio.get("folhas", [])),
                 problemas=lista or "- nada (mesmo assim, olhe as folhas: a medida não vê desenho sem sentido).")
+            if rodada == 1 and (perguntas := relatorio.get("perguntas") or []):  # 23/11: só a IA vê, e uma vez
+                texto += PARA_CONFERIR + "\n".join(f"- [{p.get('cena')}, {p.get('de')} s] {p.get('texto')}"
+                                                   for p in perguntas[:PROBLEMAS_NO_PEDIDO])
             antes = arquivo.read_bytes()
             resultado = self.rodar_no_rodizio(PedidoClaude(pasta=pasta, texto=texto, ferramentas=FERRAMENTAS_DE_TEXTO,
                                                            sessao=sessao), video["perfil_id"], registrar)

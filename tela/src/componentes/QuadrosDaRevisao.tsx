@@ -24,6 +24,8 @@ export function QuadrosDaRevisao({ video }: { video: Video }) {
 
   if (!revisao || !revisao.quadros.length) return null;
   const marcados = revisao.quadros.filter((q) => q.marcado).length;
+  // 23/11: o aviso de um instante que não cai em nenhum quadro não pinta quadro certo: fica só na lista
+  const semQuadro = revisao.folhas ? [] : revisao.problemas.filter((p) => !revisao.quadros.some((q) => (q.problemas ?? []).includes(p.texto)));
   const alternar = (cena: string) =>
     setEscolhidas((atual) => (atual.includes(cena) ? atual.filter((c) => c !== cena) : [...atual, cena]));
   const corrigir = async () => {
@@ -42,8 +44,13 @@ export function QuadrosDaRevisao({ video }: { video: Video }) {
         <strong>{revisao.folhas ? "As folhas da revisão" : `Todos os quadros (${revisao.quadros.length})`}</strong>
         {!revisao.folhas && (marcados
           ? <span className="estado estado-esperando_aprovacao"><CircleAlert size={11} /> {marcados} com problema</span>
-          : <span className="dica">nenhum problema medido</span>)}
+          : <span className="dica">{semQuadro.length ? "nenhum quadro com problema" : "nenhum problema medido"}</span>)}
       </header>
+      {semQuadro.length > 0 && (
+        <ul className="revisao-problemas">
+          {semQuadro.map((p, i) => <li key={i}><strong>{p.cena}</strong>, {p.de.toLocaleString("pt-BR")} s (entre um quadro e outro): {p.texto}</li>)}
+        </ul>
+      )}
       {revisao.folhas && (
         <p className="dica">Este quadro-chave é de antes da lista de quadros: aqui estão as folhas que a revisão desenhou. Refaça o
           quadro-chave para ver cada quadro com a marca do problema.</p>

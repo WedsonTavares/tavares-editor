@@ -223,6 +223,8 @@ def test_a_revisao_acusa_a_viagem_longa_que_anda_quando_o_mapa_entra(m, tmp_path
     andando = [p for p in rel["problemas"] if p["tipo"] == "viagem_andando"]
     assert len(andando) == 1 and andando[0]["cena"] == "S02", rel["problemas"]
     assert "palavra" in andando[0]["texto"]
+    # 23/11: vale só até a câmera chegar (depois, o quadro da cena está certo e não é marcado)
+    assert andando[0]["instante"] is True and andando[0]["ate"] > andando[0]["de"]
 
 
 def test_a_revisao_guarda_cada_quadro_com_a_cena_o_segundo_e_a_marca(m, tmp_path, ambiente):

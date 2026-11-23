@@ -241,6 +241,7 @@ class MotorFalso:
     baixadas: list = field(default_factory=list)  # documentário: imagens "baixadas do Wikimedia" (sem as do banco)
     falhar_no_final: int = 0  # motor de edição: quantas vezes o vídeo final cai (a prévia sai), como num painel fechado no meio
     problemas_do_desenho: list = field(default_factory=list)  # tarefa 33: o que cada --revisao acusa (uma lista por rodada)
+    perguntas_do_desenho: list = field(default_factory=list)  # 23/11: o que toda --revisao pergunta só para a IA (não é erro)
     emenda_aparece: bool = False  # tarefa 100e: a junção mede a emenda entre o Take 1 e o Take 2 destoando das vizinhas
 
     def rodar(self, motor, pasta, args, ao_progresso):
@@ -290,7 +291,7 @@ class MotorFalso:
             problemas = self.problemas_do_desenho.pop(0) if self.problemas_do_desenho else []
             (destino / "relatorio.json").write_text(json.dumps({
                 "duracao": 10.0, "cenas": len(projeto.get("cenas", [])), "folhas": ["folha_01.jpg"],
-                "problemas": problemas}, ensure_ascii=False), encoding="utf-8")
+                "problemas": problemas, "perguntas": self.perguntas_do_desenho}, ensure_ascii=False), encoding="utf-8")
             return ResultadoMotor(ok=True, final={"fase": "pronto"})
         if "--narracao" in args:
             for cena in projeto.get("cenas", []):
