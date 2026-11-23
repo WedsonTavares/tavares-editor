@@ -1,4 +1,5 @@
 """Tarefa 11: a chave do YouTube do perfil, os números de cada vídeo, a decisão da etapa 12 e o placar do canal."""
+import subprocess
 from pathlib import Path
 from typing import Literal
 
@@ -6,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
-from servidor import metricas, skill_do_canal, takes, tempo_de_criacao, uso_da_ia
+from servidor import limpeza_do_publicado, metricas, skill_do_canal, takes, tempo_de_criacao, uso_da_ia
 from servidor.etapas import EtapaRecusada
 from servidor.youtube import FORMATO_DA_CHAVE, ContaDoYouTube, ErroDoYouTube, NaoAchado, id_do_video
 
@@ -249,15 +250,36 @@ def rotas(ctx) -> APIRouter:
                                proposta=proposta.read_text(encoding="utf-8") if proposta.is_file() else None,
                                uso_da_ia=uso_da_ia.resumo(pasta), tempo_de_criacao=tempo_de_criacao.resumo(pasta))
 
+    def limpar_se_publicado(video: dict, pasta: Path) -> None:
+        """Tarefa 123: com o link confirmado pelo YouTube, o resto da pasta do vídeo vai para a Lixeira (uma vez só). Se a
+        Lixeira falhar, a leitura segue, e a limpeza tenta de novo na próxima confirmação."""
+        if not limpeza_do_publicado.vale_para(video):
+            return
+        try:
+            limpeza_do_publicado.depois_de_publicar(pasta, ctx.sistema.mandar_varios_para_lixeira)
+        except (OSError, subprocess.CalledProcessError):
+            pass
+
     @r.put("/videos/{video_id}/publicacao", response_model=Ok)
     def guardar_publicacao(video_id: int, publicacao: Publicacao):
-        pasta = Path(video_ou_404(video_id)["pasta"])
+        video = video_ou_404(video_id)
+        pasta = Path(video["pasta"])
         campos = publicacao.model_dump(exclude_unset=True)
         if "link" in campos:
             youtube_id = id_do_video(campos["link"] or "")
             if not youtube_id:
                 raise HTTPException(400, "Não reconheci esse link do YouTube. Cole o endereço do vídeo, como youtube.com/shorts/...")
             metricas.gravar_publicacao(pasta, link=campos["link"].strip(), youtube_id=youtube_id)
+            # tarefa 123: com a chave do YouTube, o link já é conferido e, achado o vídeo, a pasta é limpa (a conferência
+            # não vira leitura: as leituras seguem pelo "Ler os números"); sem a chave, ou se o YouTube falhar, a limpeza
+            # espera a primeira leitura que der certo
+            if limpeza_do_publicado.vale_para(video) and conta(video["perfil_id"]).chave() is not None:
+                try:
+                    achado = youtube_id in conta(video["perfil_id"]).numeros([youtube_id])
+                except ErroDoYouTube:
+                    achado = False
+                if achado:
+                    limpar_se_publicado(video, pasta)
         if set(campos) & set(metricas.DO_STUDIO):
             metricas.gravar_do_studio(pasta, **{c: campos.get(c) for c in metricas.DO_STUDIO})
         return Ok()
@@ -275,7 +297,9 @@ def rotas(ctx) -> APIRouter:
                 raise NaoAchado("O YouTube não achou esse vídeo: ele está privado, foi apagado ou o link está errado.")
         except ErroDoYouTube as e:
             raise erro(e) from e
-        return Leitura(**metricas.anotar(pasta, youtube_id, numeros))
+        leitura = metricas.anotar(pasta, youtube_id, numeros)
+        await run_in_threadpool(limpar_se_publicado, video, pasta)  # tarefa 123: o YouTube achou o vídeo publicado
+        return Leitura(**leitura)
 
     # --- decisão da etapa 12 --------------------------------------------------------------------------------
     @r.post("/videos/{video_id}/decisao", response_model=Ok)

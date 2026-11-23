@@ -49,6 +49,15 @@ class SistemaFalso:
         shutil.move(str(pasta), str(destino))
         self.pedidos.append(("lixeira", pasta))
 
+    def mandar_varios_para_lixeira(self, caminhos) -> None:
+        """Tarefa 123: vários de uma vez, cada um com o nome dele na Lixeira."""
+        import shutil
+        lixeira = self.area_de_trabalho_.parent / "_lixeira"
+        lixeira.mkdir(parents=True, exist_ok=True)
+        for caminho in caminhos:
+            shutil.move(str(caminho), str(lixeira / caminho.name))
+        self.pedidos.append(("lixeira_varios", list(caminhos)))
+
 
 class ComfyUIFalso:
     """Tarefa 61b: faz o papel do ComfyUI (o FLUX que desenha e o BiRefNet que recorta), instalado ou não. Anota o que fez."""

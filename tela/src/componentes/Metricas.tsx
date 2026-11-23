@@ -94,6 +94,10 @@ export function MetricasDoVideoPublicado({ video }: { video: Video }) {
           </button>
         </div>
         <p className="dica">Dica: no placar do canal, "Atualizar números" lê todos os vídeos do canal de uma vez e liga cada um pelo título publicado.</p>
+        {video.jeito !== "material" && (
+          <p className="dica">Quando o YouTube confirmar o link que você guardou, os arquivos deste vídeo (inclusive o vídeo final) vão para a
+            Lixeira, e ficam só os textos que as métricas leem.</p>
+        )}
         {m.leituras.length > 0 ? (
           <table className="tabela">
             <thead><tr><th>Lido em</th><th>Views</th><th>Curtidas</th><th>Comentários</th><th>Do Studio</th></tr></thead>

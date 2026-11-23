@@ -42,6 +42,8 @@ class Sistema(Protocol):
 
     def mandar_para_lixeira(self, pasta: Path) -> None: ...
 
+    def mandar_varios_para_lixeira(self, caminhos: list[Path]) -> None: ...  # tarefa 123
+
 
 class VoiceStudio(Protocol):
     def vozes(self) -> list[dict]: ...

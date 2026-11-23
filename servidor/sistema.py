@@ -89,6 +89,22 @@ class SistemaDoComputador:
             f"[Trash Info]\nPath={pasta}\nDeletionDate={__import__('datetime').datetime.now():%Y-%m-%dT%H:%M:%S}\n", encoding="utf-8")
         shutil.move(str(pasta), str(destino))
 
+    def mandar_varios_para_lixeira(self, caminhos: list[Path]) -> None:
+        """Tarefa 123: arquivos e pastas para a Lixeira de uma vez (cada um dá para recuperar). Só o painel pede, e só o
+        que está dentro das pastas que ele mesmo criou."""
+        if WINDOWS:
+            script = ("Add-Type -AssemblyName Microsoft.VisualBasic; "
+                      "foreach ($c in ($env:TAVARES_CAMINHOS -split \"`n\")) { if (-not $c) { continue }; "
+                      "if (Test-Path -LiteralPath $c -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::"
+                      "DeleteDirectory($c, 'OnlyErrorDialogs', 'SendToRecycleBin') } elseif (Test-Path -LiteralPath $c) { "
+                      "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($c, 'OnlyErrorDialogs', 'SendToRecycleBin') } }")
+            subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], check=True,
+                           capture_output=True, env={**os.environ, "TAVARES_CAMINHOS": "\n".join(str(c) for c in caminhos)},
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+            return
+        for caminho in caminhos:
+            self.mandar_para_lixeira(caminho)
+
     def abrir_terminal(self, pasta: Path, config_dir: Path | None, comando: list[str]) -> None:
         """Abre um terminal na pasta rodando o comando (o Claude), na conta pedida (CLAUDE_CONFIG_DIR)."""
         env = dict(os.environ)
