@@ -3312,6 +3312,7 @@
           "videos"
         ],
         "summary": "Retomar",
+        "description": "Tarefa 124: com o vídeo, roda só ele (o perfil é o do vídeo); sem ele, como antes.",
         "operationId": "retomar_api_fila_retomar_post",
         "parameters": [
           {
@@ -3328,6 +3329,22 @@
                 }
               ],
               "title": "Perfil Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Video Id"
             }
           }
         ],
@@ -3650,6 +3667,49 @@
         "summary": "Liberar",
         "description": "Para quando você sabe que o limite já renovou: a conta volta a ser usada na hora.",
         "operationId": "liberar_api_contas__conta_id__liberar_post",
+        "parameters": [
+          {
+            "name": "conta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servidor__rotas__contas__Ok"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contas/{conta_id}": {
+      "delete": {
+        "tags": [
+          "contas"
+        ],
+        "summary": "Remover",
+        "description": "Tarefa 125: tira a conta do rodízio; a pasta do login fica no PC (ver Contas.remover).",
+        "operationId": "remover_api_contas__conta_id__delete",
         "parameters": [
           {
             "name": "conta_id",
@@ -9998,6 +10058,17 @@
             },
             "type": "array",
             "title": "Itens"
+          },
+          "so_video": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "So Video"
           }
         },
         "type": "object",

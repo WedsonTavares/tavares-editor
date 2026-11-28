@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, KeyRound, LogIn, Plus, Unlock } from "lucide-react";
+import { ArrowDown, ArrowUp, KeyRound, LogIn, Plus, Trash2, Unlock } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, mensagemDeErro, type ContaClaude, type Perfil } from "../api/cliente";
 import { useAoVivo } from "../aoVivo";
@@ -21,6 +21,14 @@ export function ContasDoClaude({ perfil, aoFechar }: { perfil: Perfil; aoFechar:
   const [ordem, setOrdem] = useState<number[]>([]);
   const [nome, setNome] = useState("");
   const [erro, setErro] = useState("");
+  const [removendo, setRemovendo] = useState<number | null>(null);  // tarefa 125: a confirmação na própria linha
+
+  const remover = async (id: number) => {
+    const { error } = await api.DELETE("/api/contas/{conta_id}", { params: { path: { conta_id: id } } });
+    setRemovendo(null);
+    setErro(error ? mensagemDeErro(error) : "");
+    carregar();
+  };
 
   const carregar = useCallback(async () => {
     const [{ data: lista }, { data: ord }] = await Promise.all([
@@ -73,7 +81,18 @@ export function ContasDoClaude({ perfil, aoFechar }: { perfil: Perfil; aoFechar:
                         title="Abre o terminal nesta conta: digite /login e entre com o e-mail dela">
                   <LogIn size={14} /> Entrar
                 </button>
+                <button className="botao icone mini" title="Remover esta conta do painel" onClick={() => setRemovendo(c.id)}>
+                  <Trash2 size={13} />
+                </button>
               </span>
+              {removendo === c.id && (
+                <div className="aviso-caixa">
+                  <span>Remover {c.nome}? Ela sai do rodízio de todos os perfis. O login dela fica guardado no PC: cadastrar de
+                    novo com o mesmo nome volta com ele. Se uma etapa estiver usando esta conta agora, ela termina normalmente.</span>
+                  <button className="botao" onClick={() => setRemovendo(null)}>Cancelar</button>
+                  <button className="botao principal" onClick={() => remover(c.id)}><Trash2 size={14} /> Remover</button>
+                </div>
+              )}
             </li>
           );
         })}

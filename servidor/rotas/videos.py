@@ -234,6 +234,7 @@ class ItemDaFila(BaseModel):
 class SituacaoDaFila(BaseModel):
     pausada: bool
     itens: list[ItemDaFila]
+    so_video: int | None = None  # tarefa 124: o perfil está rodando só este vídeo (os outros esperam o Retomar deles)
 
 
 class Evento(BaseModel):
@@ -1186,7 +1187,8 @@ def rotas(ctx) -> APIRouter:
         from servidor.etapas import POR_CHAVE
         itens = [ItemDaFila(**dict(l), trabalho=POR_CHAVE[l["chave"]].trabalho) for l in linhas]
         # tarefa 114: com o perfil, a pausa é a dele (cada perfil pausa e retoma o que é seu)
-        return SituacaoDaFila(pausada=ctx.fila.pausada if perfil_id is None else ctx.fila.pausada_do(perfil_id), itens=itens)
+        return SituacaoDaFila(pausada=ctx.fila.pausada if perfil_id is None else ctx.fila.pausada_do(perfil_id), itens=itens,
+                              so_video=None if perfil_id is None else ctx.fila.so_video(perfil_id))
 
     @r.post("/fila/pausar", response_model=Ok)
     def pausar(perfil_id: int | None = None):
@@ -1194,8 +1196,16 @@ def rotas(ctx) -> APIRouter:
         return Ok()
 
     @r.post("/fila/retomar", response_model=Ok)
-    def retomar(perfil_id: int | None = None):
-        ctx.fila.retomar(perfil_id)
+    def retomar(perfil_id: int | None = None, video_id: int | None = None):
+        """Tarefa 124: com o vídeo, roda só ele (o perfil é o do vídeo); sem ele, como antes."""
+        if video_id is not None:
+            with ctx.banco.conexao() as con:
+                linha = con.execute("SELECT n.perfil_id FROM video v JOIN canal c ON c.id = v.canal_id"
+                                    " JOIN nicho n ON n.id = c.nicho_id WHERE v.id = ?", (video_id,)).fetchone()
+            if not linha:
+                raise HTTPException(404, "Vídeo não encontrado.")
+            perfil_id = linha["perfil_id"]
+        ctx.fila.retomar(perfil_id, video_id)
         return Ok()
 
     @r.delete("/fila/{item_id}", response_model=Ok)

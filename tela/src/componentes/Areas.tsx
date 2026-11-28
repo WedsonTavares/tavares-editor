@@ -21,7 +21,14 @@ import { CanalEmIngles, VersaoEmIngles } from "./VersaoEmIngles";
 import { tempo } from "./Basicos";
 import { MaterialDoVideo } from "./Material";
 import { estadoDoBloco, situacaoDaFila, situacaoDoBloco, ultimosDasEtapas } from "../situacaoDaFila";
-import { doPerfilAberto } from "../perfil";
+import { doPerfilAberto, lerPerfilDaSessao } from "../perfil";
+
+/** Tarefa 124: o Retomar de um vídeo (roda só ele) ou de todos, com o perfil aberto. */
+function retomarFila(videoId?: number) {
+  const perfil = lerPerfilDaSessao();
+  return api.POST("/api/fila/retomar", { params: { query: {
+    ...(perfil ? { perfil_id: perfil.id } : {}), ...(videoId != null ? { video_id: videoId } : {}) } } });
+}
 
 /* ------------------------------------------------------------------ Monitor */
 
@@ -108,14 +115,28 @@ function SemSkill({ canal, aoUsar }: { canal: Canal; aoUsar: () => void }) {
   );
 }
 
-/** Com etapa esperando na fila pausada (ela sempre abre pausada), o aviso e o Retomar ali mesmo. */
-function AvisoDeFilaPausada() {
+/** Com etapa esperando na fila pausada (ela sempre abre pausada), o aviso e o Retomar ali mesmo. Tarefa 124: dentro de um
+ *  vídeo, o aviso é das etapas dele, e o Retomar roda só ele. */
+function AvisoDeFilaPausada({ videoId }: { videoId?: number }) {
   const fila = useFila();
-  if (!fila?.pausada || !fila.itens.some((i) => i.estado === "na_fila")) return null;
+  if (!fila) return null;
+  if (videoId == null) {
+    if (!fila.pausada || !fila.itens.some((i) => i.estado === "na_fila")) return null;
+    return (
+      <div className="aviso-caixa">
+        <span>Tem etapa na fila, mas a fila está pausada (ela sempre abre assim, para nada rodar sem você).</span>
+        <button className="botao principal" onClick={() => retomarFila()}><Play size={14} /> Retomar a fila</button>
+      </div>
+    );
+  }
+  const soOutro = fila.so_video != null && fila.so_video !== videoId;
+  if (!(fila.pausada || soOutro) || !fila.itens.some((i) => i.estado === "na_fila" && i.video_id === videoId)) return null;
   return (
     <div className="aviso-caixa">
-      <span>Tem etapa na fila, mas a fila está pausada (ela sempre abre assim, para nada rodar sem você).</span>
-      <button className="botao principal" onClick={() => api.POST("/api/fila/retomar", { params: doPerfilAberto() })}><Play size={14} /> Retomar a fila</button>
+      <span>{fila.pausada ? "Este vídeo tem etapa na fila, mas a fila está pausada (ela sempre abre assim, para nada rodar sem você)."
+        : "Este vídeo tem etapa na fila, mas a fila está rodando só outro vídeo."}</span>
+      <button className="botao principal" title="Roda só este vídeo, e as próximas etapas dele. Os outros vídeos esperam até você retomar cada um."
+              onClick={() => retomarFila(videoId)}><Play size={14} /> Retomar este vídeo</button>
     </div>
   );
 }
@@ -922,7 +943,7 @@ function EtapasDoItem({ alvo, canal, aoConversar, emAcao }: {
           }}><SquareTerminal size={14} /> Abrir no terminal</button>
         )}
       </div>
-      <AvisoDeFilaPausada />
+      <AvisoDeFilaPausada videoId={alvo.tipo === "video" ? alvo.id : undefined} />
       {erro && <p className="erro-texto">{erro}</p>}
       <ol className="etapas">
         {etapas.map((e) => (
@@ -1171,7 +1192,11 @@ export function Fila({ fila: filaInteira, video = null, canal = null, semTopo = 
   const [progresso, setProgresso] = useState<Record<number, { feito: number; total: number; falta_s?: number }>>({});
   useAoVivo(["log"], (e) => setAndamento((a) => ({ ...a, [e.dados.item as number]: String(e.dados.texto) })));
   useAoVivo(["progresso"], (e) => setProgresso((p) => ({ ...p, [e.dados.item as number]: e.dados as { feito: number; total: number; falta_s?: number } })));
-  const alternar = () => api.POST(fila?.pausada ? "/api/fila/retomar" : "/api/fila/pausar", { params: doPerfilAberto() });
+  // tarefa 124: com um vídeo aberto, o Retomar roda só ele; o Pausar continua o mesmo (termina a etapa e nada mais começa)
+  const soOutro = (id?: number | null) => filaInteira?.so_video != null && id !== filaInteira.so_video;
+  const doVideo = video && !todos ? video : null;  // "Ver todos" volta ao botão da fila inteira
+  const parado = !!filaInteira?.pausada || (doVideo ? soOutro(doVideo.id) : filaInteira?.so_video != null);
+  const alternar = () => (parado ? retomarFila(doVideo?.id) : api.POST("/api/fila/pausar", { params: doPerfilAberto() }));
   const [erroDoBloco, setErroDoBloco] = useState<Record<number, string>>({});
   // só o bloco mais novo de cada etapa pode tentar de novo (os antigos ficam como histórico)
   const ultimoDaEtapa = ultimosDasEtapas(fila);
@@ -1189,7 +1214,8 @@ export function Fila({ fila: filaInteira, video = null, canal = null, semTopo = 
     setErroDoBloco((e) => ({ ...e, [i.id]: error ? mensagemDeErro(error) : "" }));
   };
   const bloco = fila?.itens.find((i) => i.id === escolhido);
-  const situacao = bloco ? situacaoDoBloco(bloco, ultimoDaEtapa.get(bloco.etapa_id) === bloco.id, !!fila?.pausada, andamento[bloco.id])
+  const situacao = bloco ? situacaoDoBloco(bloco, ultimoDaEtapa.get(bloco.etapa_id) === bloco.id, !!fila?.pausada, andamento[bloco.id],
+                                           soOutro(bloco.video_id))
     : situacaoDaFila(fila, andamento);
   return (
     <Area nome="Fila" classe="fila" semTopo={semTopo} extras={
@@ -1209,9 +1235,11 @@ export function Fila({ fila: filaInteira, video = null, canal = null, semTopo = 
           {bloco && <button className="botao icone mini" title="Voltar ao resumo da Fila" onClick={() => setEscolhido(null)}><X size={12} /></button>}
           <span className="texto-cortado">{situacao.texto}</span>
         </p>
-        <button className={fila?.pausada ? "botao principal" : "botao"} onClick={alternar} disabled={!fila}
-                title={fila?.pausada ? "Retoma o que está na fila e as etapas que esperam conta do Claude. Etapa que falhou volta pelo Tentar de novo, no bloco dela." : "Pausa depois do que está rodando"}>
-          {fila?.pausada ? <><Play size={14} /> Retomar</> : <><Pause size={14} /> Pausar</>}
+        <button className={parado ? "botao principal" : "botao"} onClick={alternar} disabled={!fila}
+                title={!parado ? "Pausa depois do que está rodando: a etapa termina, nada se perde, e nada mais começa sozinho"
+                  : doVideo ? "Roda só este vídeo, e as próximas etapas dele. Os outros vídeos esperam até você retomar cada um."
+                  : "Retoma o que está na fila, de todos os vídeos, e as etapas que esperam conta do Claude. Etapa que falhou volta pelo Tentar de novo, no bloco dela."}>
+          {parado ? <><Play size={14} /> {doVideo ? "Retomar este vídeo" : "Retomar"}</> : <><Pause size={14} /> Pausar</>}
         </button>
       </>
     }>

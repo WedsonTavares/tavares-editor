@@ -80,6 +80,13 @@ def rotas(ctx) -> APIRouter:
         ctx.etapas.retomar_esperando_conta()
         return Ok()
 
+    @r.delete("/contas/{conta_id}", response_model=Ok)
+    def remover(conta_id: int):
+        """Tarefa 125: tira a conta do rodízio; a pasta do login fica no PC (ver Contas.remover)."""
+        conta_ou_404(conta_id)
+        ctx.contas.remover(conta_id)
+        return Ok()
+
     @r.get("/perfis/{perfil_id}/ordem-das-contas", response_model=OrdemDasContas)
     def ver_ordem(perfil_id: int):
         return OrdemDasContas(contas=[c.id for c in ctx.contas.ordem(perfil_id)])

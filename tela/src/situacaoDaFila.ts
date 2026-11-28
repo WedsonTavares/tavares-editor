@@ -22,10 +22,15 @@ export function estadoDoBloco(i: ItemDaFila, ehOUltimo: boolean): string {
 }
 
 /** A situação de um bloco: o estado real, o motivo e o que fazer. */
-export function situacaoDoBloco(i: ItemDaFila, ehOUltimo: boolean, pausada: boolean, andamento?: string): Situacao {
+export function situacaoDoBloco(i: ItemDaFila, ehOUltimo: boolean, pausada: boolean, andamento?: string,
+                                soOutroVideo = false): Situacao {
   const quem = `${i.etapa} de "${i.video}"`;
   if (i.estado === "rodando") return { texto: `Rodando ${quem}${andamento ? `: ${andamento}` : "."}`, tom: "ok" };
   if (i.estado === "na_fila") {
+    if (!pausada && soOutroVideo) {  // tarefa 124: a fila está rodando só outro vídeo
+      return { texto: `${quem} está na fila, esperando: a fila está rodando só outro vídeo. Abra este vídeo e clique em `
+        + "Retomar este vídeo.", tom: "aviso" };
+    }
     return pausada
       ? { texto: `${quem} está na fila, mas a fila está pausada. Clique em Retomar para começar.`, tom: "aviso" }
       : { texto: `${quem} está na fila: roda assim que o que está na frente terminar.`, tom: "normal" };
@@ -68,6 +73,9 @@ export function situacaoDaFila(fila: SituacaoDaFila | null, andamento: Record<nu
     return { texto: `Rodando ${rodando.etapa} de "${rodando.video}"${andamento[rodando.id] ? `: ${andamento[rodando.id]}` : ""}${extra}`, tom: "ok" };
   }
   if (naFila && fila.pausada) return { texto: `Pausada com ${naFila} na fila. Clique em Retomar para começar.`, tom: "aviso" };
+  if (naFila && fila.so_video != null) {  // tarefa 124: os de outros vídeos esperam o Retomar de cada um
+    return { texto: `A fila está rodando só um vídeo: ${naFila} na fila esperando o Retomar do vídeo deles.`, tom: "aviso" };
+  }
   if (esperandoConta) return situacaoDoBloco(esperandoConta, true, fila.pausada);
   const comVoce = atuais.find((i) => i.estado !== "falhou" && ["esperando_resposta", "esperando_aprovacao"].includes(i.etapa_estado));
   if (comVoce && !naFila) return situacaoDoBloco(comVoce, true, fila.pausada);

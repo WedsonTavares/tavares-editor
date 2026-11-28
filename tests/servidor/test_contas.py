@@ -243,3 +243,43 @@ def test_sem_conta_cadastrada_a_etapa_volta_quando_o_limite_renova(tmp_path):
         rodar_roteiro(c, video)
 
         esperar(c, video, 6, "esperando_aprovacao", limite=10)
+
+
+# ----------------------------------------------------------------- tarefa 125: remover a conta
+def test_remover_a_conta_tira_do_rodizio_e_guarda_o_login(tmp_path):
+    """27/11, pedido do Wedson: "tire também daqui, de contas Claude [...] A opção de remover [...] as que tiver inativa aqui
+    eu quero estar removendo". A conta sai da lista e da ordem de todos os perfis; a pasta do login fica no PC (ela aponta
+    para as conversas e as skills de todas as contas, e apagar poderia levar junto o que é das outras)."""
+    claude = ClaudeFalso(cenarios=["escreve"])
+    app, *_ = montar(tmp_path, claude=claude)
+    with cliente(app) as c:
+        inativa, ativa = cadastrar(c, "Diny Vlogs", "Wedson 81")
+        perfil = c.post("/api/perfis", json={"nome": "Edilaine", "pasta_estudio": str(tmp_path / "e")}).json()
+        c.put(f"/api/perfis/{perfil['id']}/ordem-das-contas", json={"contas": [inativa["id"], ativa["id"]]})
+
+        r = c.delete(f"/api/contas/{inativa['id']}")
+
+        assert r.status_code == 200
+        assert [x["id"] for x in c.get("/api/contas").json()] == [ativa["id"]]
+        assert c.get(f"/api/perfis/{perfil['id']}/ordem-das-contas").json()["contas"] == [ativa["id"]]
+        pasta = Path(inativa["pasta"])
+        assert (pasta / ".credentials.json").exists()  # nada sai do disco
+        assert (Path(ativa["pasta"]) / "projects").resolve().is_dir()  # as conversas de todas continuam
+
+        video = criar_video(c, criar_canal(c, tmp_path))
+        rodar_roteiro(c, video)
+        esperar(c, video, 6, "esperando_aprovacao")
+        assert [p.config_dir for p in claude.chamadas] == [Path(ativa["pasta"])]  # o rodízio já não usa a removida
+
+
+def test_remover_conta_que_nao_existe(painel):
+    assert painel.cliente.delete("/api/contas/999").status_code == 404
+
+
+def test_cadastrar_de_novo_com_o_mesmo_nome_volta_com_o_login(painel):
+    conta, = cadastrar(painel.cliente, "Diny Vlogs")
+    painel.cliente.delete(f"/api/contas/{conta['id']}")
+
+    de_novo = painel.cliente.post("/api/contas", json={"nome": "Diny Vlogs"})
+
+    assert de_novo.status_code == 201 and de_novo.json()["com_login"] is True

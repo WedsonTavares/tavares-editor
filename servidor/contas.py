@@ -170,6 +170,15 @@ class Contas:
                         (ate.isoformat(timespec="seconds"), mensagem[:300], conta_id))
         return ate
 
+    def remover(self, conta_id: int) -> None:
+        """Tarefa 125 (pedido do Wedson em 27/11: "a opção de remover [...] as que tiver inativa"): a conta sai do rodízio e
+        da ordem de todos os perfis. A pasta do login fica no PC: ela aponta para as conversas e as skills de todas as
+        contas (projects/ e skills/), e apagar poderia levar junto o que é das outras. Cadastrar de novo com o mesmo nome
+        volta com o login. A etapa que estiver rodando nela termina normalmente."""
+        with self.banco.conexao() as con:
+            con.execute("DELETE FROM ordem_conta WHERE conta_id = ?", (conta_id,))
+            con.execute("DELETE FROM conta_claude WHERE id = ?", (conta_id,))
+
     def liberar(self, conta_id: int) -> None:
         with self.banco.conexao() as con:
             con.execute("UPDATE conta_claude SET bloqueada_ate = NULL WHERE id = ?", (conta_id,))

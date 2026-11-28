@@ -1209,7 +1209,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retomar */
+        /**
+         * Retomar
+         * @description Tarefa 124: com o vídeo, roda só ele (o perfil é o do vídeo); sem ele, como antes.
+         */
         post: operations["retomar_api_fila_retomar_post"];
         delete?: never;
         options?: never;
@@ -1341,6 +1344,26 @@ export interface paths {
          */
         post: operations["liberar_api_contas__conta_id__liberar_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contas/{conta_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remover
+         * @description Tarefa 125: tira a conta do rodízio; a pasta do login fica no PC (ver Contas.remover).
+         */
+        delete: operations["remover_api_contas__conta_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3450,6 +3473,8 @@ export interface components {
             pausada: boolean;
             /** Itens */
             itens: components["schemas"]["ItemDaFila"][];
+            /** So Video */
+            so_video?: number | null;
         };
         /** SituacaoDaMigracao */
         SituacaoDaMigracao: {
@@ -6218,6 +6243,7 @@ export interface operations {
         parameters: {
             query?: {
                 perfil_id?: number | null;
+                video_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -6455,6 +6481,37 @@ export interface operations {
         };
     };
     liberar_api_contas__conta_id__liberar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conta_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["servidor__rotas__contas__Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remover_api_contas__conta_id__delete: {
         parameters: {
             query?: never;
             header?: never;
