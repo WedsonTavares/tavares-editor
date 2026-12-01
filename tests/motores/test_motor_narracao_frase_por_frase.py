@@ -30,10 +30,11 @@ def _norm(p):
 
 class VoiceStudioDeMentira:
     """Fala cada palavra como um tom curto, com pausa maior depois de ponto; transcreve devolvendo os tempos que gerou.
-    `erra_a_transcricao` devolve palavras que não batem com o texto (o corte não é seguro)."""
+    `erra_a_transcricao` devolve palavras que não batem com o texto (o corte não é seguro). `falha` (o número do pedido de
+    fala, o código e o corpo) responde com erro nesse pedido, como o VoiceStudio faz."""
 
-    def __init__(self, erra_a_transcricao=False):
-        self.pedidos, self.gerados, self.erra = [], {}, erra_a_transcricao
+    def __init__(self, erra_a_transcricao=False, falha=None):
+        self.pedidos, self.gerados, self.erra, self.falha = [], {}, erra_a_transcricao, falha
         dono = self
 
         class Atende(BaseHTTPRequestHandler):
@@ -48,6 +49,12 @@ class VoiceStudioDeMentira:
                 if self.path == "/v1/audio/speech":
                     texto = json.loads(corpo)["input"]
                     dono.pedidos.append(texto)
+                    if dono.falha and len(dono.pedidos) == dono.falha[0]:
+                        self.send_response(dono.falha[1]); self.send_header("Content-Type", "application/json")
+                        corpo_do_erro = dono.falha[2]  # o texto puro vai como está; o resto, em JSON
+                        self.end_headers(); self.wfile.write(corpo_do_erro.encode() if isinstance(corpo_do_erro, str)
+                                                             else json.dumps(corpo_do_erro).encode())
+                        return
                     resposta, tipo = dono.falar(texto), "audio/wav"
                 else:
                     resposta, tipo = json.dumps(dono.transcrever(corpo)).encode(), "application/json"
@@ -145,6 +152,49 @@ def test_refazer_uma_parte_narra_so_ela(short_de_quatro_cenas, ambiente):
 
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
     assert vs.pedidos[-1] == "O lago não tem saída."
+
+
+def _linha_do_erro(saida):
+    return next(linha for linha in saida.splitlines() if "ERRO:" in linha)
+
+
+def test_o_motor_da_voz_que_cai_ao_carregar_vem_com_o_que_fazer(short_de_quatro_cenas, ambiente):
+    """01/12 (o vídeo 19 do Lupa no Mapa, a voz nova no VoxCPM2): o painel só mostrava "HTTPError: HTTP Error 500". O
+    VoiceStudio guarda uma cópia do motor para a tela dele e outra para a API; com a da tela ainda carregada (ela fica 5
+    minutos depois da última geração), a do painel não coube na memória e caiu ao carregar."""
+    queda = {"error": {"message": "voxcpm2 sidecar closed pipe mid-generate. Last stderr: …h: ~\\AppData\\Local\\OmniVoice"
+                                  " | Loading model from safetensors: model.safetensors", "type": "server_error"}}
+    vs = VoiceStudioDeMentira(falha=(2, 500, queda))
+
+    r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
+
+    assert r.returncode != 0
+    erro = _linha_do_erro(r.stdout)
+    assert "S02" in erro and "motor da voz" in erro and "5 minutos" in erro and "Tentar de novo" in erro, erro
+    assert "voxcpm2 sidecar closed pipe mid-generate" in erro, erro  # o motivo dele aparece, sem o fim do log
+    assert "HTTPError" not in erro and "Last stderr" not in erro, erro
+    assert (short_de_quatro_cenas / "audio" / "S01.wav").exists()  # a frase narrada antes fica
+    assert not (short_de_quatro_cenas / "audio" / "S02.wav").exists()
+
+
+def test_outro_erro_do_voicestudio_mostra_o_motivo_dele(short_de_quatro_cenas, ambiente):
+    vs = VoiceStudioDeMentira(falha=(1, 404, {"detail": "Voice profile not found"}))
+
+    r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
+
+    assert r.returncode != 0
+    erro = _linha_do_erro(r.stdout)
+    assert "S01" in erro and "404" in erro and "Voice profile not found" in erro, erro
+    assert "5 minutos" not in erro, erro
+
+
+def test_a_resposta_em_texto_puro_tambem_aparece(short_de_quatro_cenas, ambiente):
+    vs = VoiceStudioDeMentira(falha=(1, 500, "Engine crashed: CUDA error"))
+
+    r = rodar(MOTOR_MAPA, [short_de_quatro_cenas, "--narracao"], {**ambiente, "TAVARES_VOICESTUDIO": vs.url})
+
+    assert r.returncode != 0
+    assert "Engine crashed: CUDA error" in _linha_do_erro(r.stdout)
 
 
 def test_pronuncia_vale_so_para_a_voz(short_de_quatro_cenas, ambiente):

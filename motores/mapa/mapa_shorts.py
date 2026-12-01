@@ -242,6 +242,32 @@ def gravar_trecho(caminho, params, dados, t0, t1):
         w.setnchannels(canais); w.setsampwidth(params.sampwidth); w.setframerate(taxa)
         w.writeframes(trecho.tobytes())
 
+# 01/12 (o vídeo 19 do Lupa no Mapa, a voz nova no VoxCPM2): o painel só mostrava "HTTPError: HTTP Error 500". O
+# VoiceStudio guarda uma cópia do motor da voz para a tela dele e outra para a API; com a da tela ainda carregada (ela fica
+# 5 minutos depois da última geração), a do painel não coube na memória e caiu ao carregar ("voxcpm2 sidecar closed pipe
+# mid-generate. Last stderr: ..."). O "closed pipe" diz só que o motor da voz caiu; o resto (o fim do log dele) fica fora.
+MOTOR_DA_VOZ_CAIU, LOG_DO_MOTOR_DA_VOZ = 'closed pipe', '. Last stderr'
+
+def erro_da_fala(cena, e):
+    """O motivo que o VoiceStudio deu para não narrar a cena, para o painel mostrar (e o log guardar)."""
+    try:
+        texto = e.read().decode('utf-8', 'replace')
+    except Exception:
+        texto = ''
+    try:
+        corpo = json.loads(texto)
+        motivo = corpo['error']['message'] if isinstance(corpo.get('error'), dict) else corpo.get('detail')
+    except Exception:
+        motivo = texto
+    motivo = str(motivo or e.reason).split(LOG_DO_MOTOR_DA_VOZ)[0].strip()[:300]
+    log(f'Resposta do VoiceStudio (erro {e.code}): {motivo}')
+    if MOTOR_DA_VOZ_CAIU in motivo:
+        return (f'O VoiceStudio não conseguiu narrar a {cena}: o motor da voz dele caiu ("{motivo}"). Isso costuma acontecer '
+                'quando o motor ainda está carregado por uma geração feita na tela do VoiceStudio (ele fica 5 minutos depois '
+                'da última) e não sobra memória para a cópia do painel. Espere uns 5 minutos sem gerar nada pela tela, ou '
+                'feche e abra o VoiceStudio, e clique em Tentar de novo: as frases já narradas ficam.')
+    return f'O VoiceStudio não conseguiu narrar a {cena} (erro {e.code}): {motivo}'
+
 def gerar_narracao(proj, pasta):
     """Narra as cenas sem áudio, uma a uma: cada frase sai sozinha e inteira, sem corte, e o motor põe as pausas entre
     elas (a Linha conta da última palavra de uma cena à primeira da seguinte)."""
@@ -258,7 +284,11 @@ def gerar_narracao(proj, pasta):
     for feitas, c in enumerate(faltam):
         log(f'Narração {c["id"]} ({feitas + 1}/{len(faltam)})...')
         progresso('narracao', feito=feitas, total=len(faltam), mensagem=f'Narração {c["id"]}')
-        audio = sem_o_som_solto(sintetizar(voz, fala_de(c)), fala_de(c), pasta)
+        try:
+            falado = sintetizar(voz, fala_de(c))
+        except urllib.error.HTTPError as e:
+            die(erro_da_fala(c['id'], e))
+        audio = sem_o_som_solto(falado, fala_de(c), pasta)
         tmp = os.path.join(pasta, 'audio', '_gerando.wav')
         open(tmp, 'wb').write(audio)
         os.replace(tmp, os.path.join(pasta, 'audio', c['id'] + '.wav'))
